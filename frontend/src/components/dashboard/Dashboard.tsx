@@ -789,49 +789,12 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6 page-animate">
-      {/* Welcome Banner - Clean minimal style */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              Hey, {user?.name?.split(" ")[0]}
-            </h1>
-            <p className="text-gray-500 mt-1 text-sm">
-              {new Date().toLocaleDateString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-              })}
-            </p>
-          </div>
-        </div>
-      </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
-        {/* Fixed expense paid/unpaid summary */}
-        {["chairman", "company_admin", "branch_head"].includes(
-          user?.role || ""
-        ) && (
-          <>
-            <StatCard
-              title="Fixed Paid (This Month)"
-              value={`₹${fixedPaidTotal.toLocaleString()}`}
-              icon={CheckCircle}
-              color="success"
-            />
-            <StatCard
-              title="Fixed Unpaid (This Month)"
-              value={`₹${fixedUnpaidTotal.toLocaleString()}`}
-              icon={XCircle}
-              color="warning"
-            />
-          </>
-        )}
         {/* Combined Expense + Inventory card for management */}
         {["chairman", "company_admin", "branch_head"].includes(
           user?.role || ""

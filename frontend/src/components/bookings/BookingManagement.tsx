@@ -215,12 +215,14 @@ const BookingManagement = () => {
     bookingBranch: "",
     services: [] as any[],
     totalAmount: 0,
+    finalAmount: 0,
     applyGST: false,
     gstIncluded: true,
     gstRate: 18,
     gstAmount: 0,
     discountAmount: 0,
     manualTotal: false,
+    manualFinal: false,
     advanceAmount: 0,
     status: "enquiry",
     notes: "",
@@ -247,7 +249,10 @@ const BookingManagement = () => {
         // set branch filter in header to user's branch so they see their branch bookings by default
         setFilterBranch(user.branchId);
         // prefill booking form branch (keeps any existing bookingBranch value if present)
-  setFormData((prev) => ({ ...prev, bookingBranch: prev.bookingBranch || user.branchId || "" }));
+        setFormData((prev) => ({
+          ...prev,
+          bookingBranch: prev.bookingBranch || user.branchId || "",
+        }));
       }
     } catch (err) {
       // no-op
@@ -416,15 +421,17 @@ const BookingManagement = () => {
       serviceNeeded: "",
       inventorySelection: [],
       assignedStaff: [],
-  bookingBranch: user?.branchId || "",
+      bookingBranch: user?.branchId || "",
       services: [],
       totalAmount: 0,
+      finalAmount: 0,
       applyGST: false,
       gstIncluded: true,
       gstRate: 18,
       gstAmount: 0,
       discountAmount: 0,
       manualTotal: false,
+      manualFinal: false,
       advanceAmount: 0,
       status: "enquiry",
       notes: "",
@@ -502,26 +509,41 @@ const BookingManagement = () => {
       const subtotal = computeSubtotalFromForm();
       const gstRate = formData.gstRate ?? 18;
       const apply = !!formData.applyGST;
-      const included = !!formData.gstIncluded;
-      const computed = apply
-        ? included
-          ? Number(((subtotal * gstRate) / (100 + gstRate)).toFixed(2))
-          : Number((subtotal * (gstRate / 100)).toFixed(2))
+      // simple GST-on-top calculation
+      const computedGst = apply
+        ? Number((subtotal * (gstRate / 100)).toFixed(2))
         : 0;
-      // If user hasn't entered an override (<= 0), update total automatically
-      if (!formData.totalAmount || Number(formData.totalAmount) <= 0) {
-        const total =
-          apply && !included
-            ? Number((subtotal + computed).toFixed(2))
-            : Number(subtotal.toFixed(2));
-        setFormData((prev) => ({
+
+      setFormData((prev) => {
+        const shouldUpdateTotal =
+          !prev.manualTotal ||
+          !prev.totalAmount ||
+          Number(prev.totalAmount) <= 0;
+        const baseTotal = shouldUpdateTotal
+          ? subtotal
+          : Number(prev.totalAmount || 0);
+        const shouldUpdateFinal = !prev.manualFinal;
+        const finalDefault = Number(
+          (
+            baseTotal +
+            (apply && !prev.gstIncluded
+              ? computedGst
+              : prev.gstIncluded
+              ? 0
+              : computedGst) -
+            (prev.discountAmount || 0) -
+            (prev.advanceAmount || 0)
+          ).toFixed(2)
+        );
+        return {
           ...prev,
-          gstAmount: computed,
-          totalAmount: total,
-        }));
-      } else {
-        setFormData((prev) => ({ ...prev, gstAmount: computed }));
-      }
+          gstAmount: computedGst,
+          totalAmount: shouldUpdateTotal
+            ? Number(subtotal.toFixed(2))
+            : prev.totalAmount,
+          finalAmount: shouldUpdateFinal ? finalDefault : prev.finalAmount,
+        };
+      });
     } catch (err) {
       // ignore
     }
@@ -530,6 +552,7 @@ const BookingManagement = () => {
     formData.gstRate,
     formData.gstIncluded,
     formData.applyGST,
+    formData.discountAmount,
   ]);
 
   const handleEditBooking = async (booking: Booking) => {
@@ -727,6 +750,7 @@ const BookingManagement = () => {
         (booking as any).branch?._id || booking.bookingBranch?._id || "",
       services: booking.services || [],
       totalAmount: booking.pricing.totalAmount,
+      finalAmount: booking.pricing.totalAmount,
       applyGST:
         (booking.pricing as any)?.applyGST ??
         !!((booking.pricing && (booking.pricing as any).gstAmount) || false),
@@ -735,6 +759,7 @@ const BookingManagement = () => {
       gstAmount: (booking.pricing as any)?.gstAmount ?? 0,
       discountAmount: (booking.pricing as any)?.discountAmount ?? 0,
       manualTotal: !!(booking.pricing as any)?.manualTotal || false,
+      manualFinal: !!(booking.pricing as any)?.manualTotal || false,
       advanceAmount: booking.pricing.advanceAmount,
       status: booking.status || "enquiry",
       notes: (booking as any).notes || "",
@@ -887,27 +912,25 @@ const BookingManagement = () => {
 
       // compute GST and final totals respecting user override
       const gstRateForCalc = formData.gstRate ?? 18;
-      const computedGstAmount = formData.applyGST
-        ? formData.gstIncluded
-          ? // GST already included in subtotal: extract portion
-            Number(
-              ((subtotal * gstRateForCalc) / (100 + gstRateForCalc)).toFixed(2)
-            )
-          : // GST not included: compute on top of subtotal
-            Number((subtotal * (gstRateForCalc / 100)).toFixed(2))
-        : 0;
+      const computedGstAmount = Number(formData.gstAmount || 0);
 
-      // determine final total: if user provided a non-zero totalAmount, prefer it; otherwise compute
-      const rawFinal =
+      // determine final total: prefer explicit finalAmount when provided, else compute
+      const baseTotal =
         Number(formData.totalAmount) > 0
           ? Number(formData.totalAmount)
-          : formData.applyGST && !formData.gstIncluded
-          ? Number((subtotal + computedGstAmount).toFixed(2))
-          : Number(subtotal.toFixed(2));
-      const finalTotalAmount = Math.max(
-        0,
-        rawFinal - (formData.discountAmount || 0)
+          : subtotal;
+      const autoGst =
+        formData.applyGST && !formData.gstIncluded
+          ? Number((subtotal * (gstRateForCalc / 100)).toFixed(2))
+          : 0;
+      const computedFinal = Number(
+        (baseTotal + autoGst - (formData.discountAmount || 0)).toFixed(2)
       );
+      const rawFinal =
+        Number(formData.finalAmount) > 0
+          ? Number(formData.finalAmount)
+          : computedFinal;
+      const finalTotalAmount = Math.max(0, rawFinal);
 
       const remainingAmount = Math.max(
         0,
@@ -953,6 +976,7 @@ const BookingManagement = () => {
           discountAmount: formData.discountAmount || 0,
           manualTotal: !!formData.manualTotal,
           totalAmount: finalTotalAmount,
+          finalAmount: finalTotalAmount,
           advanceAmount: formData.advanceAmount,
           remainingAmount,
         },
@@ -1031,6 +1055,30 @@ const BookingManagement = () => {
         },
       ],
     }));
+  };
+
+  // Insert a new empty schedule entry after the given index
+  const insertScheduleEntryAfter = (index: number) => {
+    setFormData((prev: any) => {
+      const ss = [...(prev.servicesSchedule || [])];
+      const newEntry = {
+        serviceCategoryId: "",
+        serviceType: [] as string[],
+        event: "",
+        date: new Date().toISOString().split("T")[0],
+        startTime: "",
+        endTime: "",
+        venueName: "",
+        venueAddress: "",
+        assignedStaff: [],
+        inventorySelection: [],
+        quantity: 1,
+        price: undefined,
+        amount: undefined,
+      };
+      ss.splice(index + 1, 0, newEntry);
+      return { ...prev, servicesSchedule: ss };
+    });
   };
 
   const removeScheduleEntry = (index: number) => {
@@ -1262,7 +1310,8 @@ const BookingManagement = () => {
       booking.bookingBranch?._id ||
       booking.bookingBranch ||
       "";
-    const bookingClientId = (booking as any).client?._id || (booking as any).client || "";
+    const bookingClientId =
+      (booking as any).client?._id || (booking as any).client || "";
     if (user?.role === "chairman" && user.branchId) {
       if (bookingBranchId !== user.branchId) return false;
     }
@@ -1274,8 +1323,10 @@ const BookingManagement = () => {
         .includes(searchTerm.toLowerCase());
     const matchesStatus =
       filterStatus === "all" || booking.status === filterStatus;
-    const matchesBranch = filterBranch === "all" || bookingBranchId === filterBranch;
-    const matchesClient = filterClient === "all" || bookingClientId === filterClient;
+    const matchesBranch =
+      filterBranch === "all" || bookingBranchId === filterBranch;
+    const matchesClient =
+      filterClient === "all" || bookingClientId === filterClient;
     return matchesSearch && matchesStatus && matchesBranch && matchesClient;
   });
 
@@ -1368,11 +1419,12 @@ const BookingManagement = () => {
             className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           >
             <option value="all">All Branches</option>
-            {branches && branches.map((br: any) => (
-              <option key={br._id} value={br._id}>
-                {br.name}
-              </option>
-            ))}
+            {branches &&
+              branches.map((br: any) => (
+                <option key={br._id} value={br._id}>
+                  {br.name}
+                </option>
+              ))}
           </select>
 
           <select
@@ -1381,11 +1433,12 @@ const BookingManagement = () => {
             className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           >
             <option value="all">All Clients</option>
-            {clients && clients.map((cl: any) => (
-              <option key={cl._id} value={cl._id}>
-                {cl.name}
-              </option>
-            ))}
+            {clients &&
+              clients.map((cl: any) => (
+                <option key={cl._id} value={cl._id}>
+                  {cl.name}
+                </option>
+              ))}
           </select>
 
           <select
@@ -1417,249 +1470,247 @@ const BookingManagement = () => {
       {/* Bookings List */}
       <div className="overflow-x-auto">
         <table className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                Booking Details
+              </th>
+              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                Client
+              </th>
+              {user?.role === "chairman" && (
                 <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                  Booking Details
+                  Branch
                 </th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                  Client
-                </th>
-                {user?.role === "chairman" && (
-                  <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                    Branch
-                  </th>
-                )}
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                  Status
-                </th>
-                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                  Total
-                </th>
-                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                  Received
-                </th>
-                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                  Balance Due
-                </th>
-                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredBookings.map((booking) => (
-                <tr key={booking._id || booking.bookingNumber}>
-                  <td className="px-4 py-2 whitespace-nowrap">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900">
-                        {booking.bookingNumber}
-                      </div>
-
-                      {(booking.pricing as any)?.gstAmount ? (
-                        <div className="text-xs text-gray-400">
-                          + GST ({(booking.pricing as any).gstRate}%): ₹
-                          {(
-                            (booking.pricing as any).gstAmount || 0
-                          ).toLocaleString()}
-                        </div>
-                      ) : null}
+              )}
+              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                Status
+              </th>
+              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                Total
+              </th>
+              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                Received
+              </th>
+              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                Balance Due
+              </th>
+              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                Actions
+              </th>
+            </tr>
+          </thead>
+          <tbody className="bg-white divide-y divide-gray-200">
+            {filteredBookings.map((booking) => (
+              <tr key={booking._id || booking.bookingNumber}>
+                <td className="px-4 py-2 whitespace-nowrap">
+                  <div>
+                    <div className="text-sm font-medium text-gray-900">
+                      {booking.bookingNumber}
                     </div>
-                  </td>
 
+                    {(booking.pricing as any)?.gstAmount ? (
+                      <div className="text-xs text-gray-400">
+                        + GST ({(booking.pricing as any).gstRate}%): ₹
+                        {(
+                          (booking.pricing as any).gstAmount || 0
+                        ).toLocaleString()}
+                      </div>
+                    ) : null}
+                  </div>
+                </td>
+
+                <td className="px-4 py-2 whitespace-nowrap">
+                  <div>
+                    <div className="text-sm font-medium text-gray-900">
+                      {booking.client.name}
+                    </div>
+                    <div className="text-sm text-gray-500">
+                      {booking.client.phone}
+                    </div>
+                  </div>
+                </td>
+                {user?.role === "chairman" && (
                   <td className="px-4 py-2 whitespace-nowrap">
                     <div>
                       <div className="text-sm font-medium text-gray-900">
-                        {booking.client.name}
+                        {(booking as any).branch?.name ||
+                          booking.bookingBranch?.name ||
+                          "—"}
                       </div>
                       <div className="text-sm text-gray-500">
-                        {booking.client.phone}
+                        {(booking as any).branch?._id ||
+                          booking.bookingBranch?._id ||
+                          ""}
                       </div>
                     </div>
                   </td>
-                  {user?.role === "chairman" && (
-                    <td className="px-4 py-2 whitespace-nowrap">
-                      <div>
-                        <div className="text-sm font-medium text-gray-900">
-                          {(booking as any).branch?.name ||
-                            booking.bookingBranch?.name ||
-                            "—"}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {(booking as any).branch?._id ||
-                            booking.bookingBranch?._id ||
-                            ""}
-                        </div>
-                      </div>
-                    </td>
-                  )}
-                  <td className="px-4 py-2 whitespace-nowrap">
-                    <div className="flex items-center gap-3">
-                      <span
-                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                          booking.status === "completed"
-                            ? "bg-green-100 text-green-800"
-                            : booking.status === "confirmed"
-                            ? "bg-blue-100 text-blue-800"
-                            : booking.status === "in_progress"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : booking.status === "cancelled"
-                            ? "bg-red-100 text-red-800"
-                            : "bg-gray-100 text-gray-800"
-                        }`}
-                      >
-                        {booking.status}
+                )}
+                <td className="px-4 py-2 whitespace-nowrap">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                        booking.status === "completed"
+                          ? "bg-green-100 text-green-800"
+                          : booking.status === "confirmed"
+                          ? "bg-blue-100 text-blue-800"
+                          : booking.status === "in_progress"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : booking.status === "cancelled"
+                          ? "bg-red-100 text-red-800"
+                          : "bg-gray-100 text-gray-800"
+                      }`}
+                    >
+                      {booking.status}
+                    </span>
+
+                    {/* Payment status / remaining amount */}
+                    {(booking as any).paymentStatus === "completed" ? (
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                        Paid
                       </span>
-
-                      {/* Payment status / remaining amount */}
-                      {(booking as any).paymentStatus === "completed" ? (
-                        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
-                          Paid
-                        </span>
-                      ) : (booking as any).paymentStatus === "partial" ? (
-                        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
-                          Partial
-                        </span>
-                      ) : (booking as any).pricing?.remainingAmount ? (
-                        <span className="text-sm text-gray-600">
-                          Remaining: ₹
-                          {Number(
-                            (booking as any).pricing.remainingAmount
-                          ).toLocaleString()}
-                        </span>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-right">
-                    {typeof booking.pricing?.totalAmount === "number" &&
-                    booking.pricing.totalAmount > 0
-                      ? `₹${booking.pricing.totalAmount.toLocaleString()}`
-                      : "-"}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-right">
-                    {typeof booking.pricing?.advanceAmount === "number" &&
-                    booking.pricing.advanceAmount > 0
-                      ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
-                      : "-"}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-right">
-                    {typeof booking.pricing?.remainingAmount === "number" &&
-                    booking.pricing.remainingAmount > 0
-                      ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
-                      : "-"}
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
-                    <div className="flex space-x-2">
-                      {user?.role === "staff" ? (
-                        // Staff users can only update status — show clear action buttons for allowed next states
-                        <div className="flex items-center space-x-2">
-                          {
-                            // Determine allowed next action based on current status
-                            (() => {
-                              const status = booking.status;
-                              // No actions for cancelled or completed bookings
-                              if (
-                                status === "completed" ||
-                                status === "cancelled"
-                              ) {
-                                return (
-                                  <button
-                                    disabled
-                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                  >
-                                    No actions
-                                  </button>
-                                );
-                              }
-
-                              // Map current status to the next logical action(s)
-                              const transitions: {
-                                [key: string]: { key: string; label: string }[];
-                              } = {
-                                pending: [
-                                  { key: "confirmed", label: "Confirm" },
-                                ],
-                                confirmed: [
-                                  {
-                                    key: "in_progress",
-                                    label: "Mark In Progress",
-                                  },
-                                ],
-                                in_progress: [
-                                  { key: "completed", label: "Complete" },
-                                ],
-                              };
-
-                              const allowed = transitions[status] || [];
-                              // If no allowed transitions, show disabled
-                              if (allowed.length === 0)
-                                return (
-                                  <button
-                                    disabled
-                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                  >
-                                    No actions
-                                  </button>
-                                );
-
-                              return allowed.map((t) => (
+                    ) : (booking as any).paymentStatus === "partial" ? (
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                        Partial
+                      </span>
+                    ) : (booking as any).pricing?.remainingAmount ? (
+                      <span className="text-sm text-gray-600">
+                        Remaining: ₹
+                        {Number(
+                          (booking as any).pricing.remainingAmount
+                        ).toLocaleString()}
+                      </span>
+                    ) : null}
+                  </div>
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap text-right">
+                  {typeof booking.pricing?.totalAmount === "number" &&
+                  booking.pricing.totalAmount > 0
+                    ? `₹${booking.pricing.totalAmount.toLocaleString()}`
+                    : "-"}
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap text-right">
+                  {typeof booking.pricing?.advanceAmount === "number" &&
+                  booking.pricing.advanceAmount > 0
+                    ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
+                    : "-"}
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap text-right">
+                  {typeof booking.pricing?.remainingAmount === "number" &&
+                  booking.pricing.remainingAmount > 0
+                    ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
+                    : "-"}
+                </td>
+                <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
+                  <div className="flex space-x-2">
+                    {user?.role === "staff" ? (
+                      // Staff users can only update status — show clear action buttons for allowed next states
+                      <div className="flex items-center space-x-2">
+                        {
+                          // Determine allowed next action based on current status
+                          (() => {
+                            const status = booking.status;
+                            // No actions for cancelled or completed bookings
+                            if (
+                              status === "completed" ||
+                              status === "cancelled"
+                            ) {
+                              return (
                                 <button
-                                  key={t.key}
-                                  onClick={() => {
-                                    if (
-                                      !window.confirm(
-                                        `Are you sure you want to ${t.label.toLowerCase()} this booking?`
-                                      )
-                                    )
-                                      return;
-                                    handleStatusUpdate(booking._id, t.key);
-                                  }}
-                                  className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                                  disabled
+                                  className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
                                 >
-                                  {t.label}
+                                  No actions
                                 </button>
-                              ));
-                            })()
-                          }
-                        </div>
-                      ) : (
-                        // Admin/Manager users can edit and delete
-                        <>
-                          <button
-                            onClick={() => handleEditBooking(booking)}
-                            className="text-blue-600 hover:text-blue-900 mr-2"
-                            title="Edit Booking"
-                          >
-                            <Edit className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => generatePDF(booking)}
-                            className="text-green-600 hover:text-green-900 mr-2"
-                            title="Generate PDF"
-                          >
-                            <FileText className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleDeleteBooking(
-                                booking._id,
-                                booking.bookingNumber
-                              )
+                              );
                             }
-                            className="text-red-600 hover:text-red-900"
-                            title="Delete Booking"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+
+                            // Map current status to the next logical action(s)
+                            const transitions: {
+                              [key: string]: { key: string; label: string }[];
+                            } = {
+                              pending: [{ key: "confirmed", label: "Confirm" }],
+                              confirmed: [
+                                {
+                                  key: "in_progress",
+                                  label: "Mark In Progress",
+                                },
+                              ],
+                              in_progress: [
+                                { key: "completed", label: "Complete" },
+                              ],
+                            };
+
+                            const allowed = transitions[status] || [];
+                            // If no allowed transitions, show disabled
+                            if (allowed.length === 0)
+                              return (
+                                <button
+                                  disabled
+                                  className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
+                                >
+                                  No actions
+                                </button>
+                              );
+
+                            return allowed.map((t) => (
+                              <button
+                                key={t.key}
+                                onClick={() => {
+                                  if (
+                                    !window.confirm(
+                                      `Are you sure you want to ${t.label.toLowerCase()} this booking?`
+                                    )
+                                  )
+                                    return;
+                                  handleStatusUpdate(booking._id, t.key);
+                                }}
+                                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                              >
+                                {t.label}
+                              </button>
+                            ));
+                          })()
+                        }
+                      </div>
+                    ) : (
+                      // Admin/Manager users can edit and delete
+                      <>
+                        <button
+                          onClick={() => handleEditBooking(booking)}
+                          className="text-blue-600 hover:text-blue-900 mr-2"
+                          title="Edit Booking"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => generatePDF(booking)}
+                          className="text-green-600 hover:text-green-900 mr-2"
+                          title="Generate PDF"
+                        >
+                          <FileText className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleDeleteBooking(
+                              booking._id,
+                              booking.bookingNumber
+                            )
+                          }
+                          className="text-red-600 hover:text-red-900"
+                          title="Delete Booking"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {filteredBookings.length === 0 && (
         <div className="text-center py-12">
@@ -1715,12 +1766,19 @@ const BookingManagement = () => {
                     >
                       <option value="">Select a client</option>
                       {(() => {
-                        const bookingBranchToUse = formData.bookingBranch || user?.branchId || "";
-                        const visible = (clients || []).filter((client: any) => {
-                          if (!bookingBranchToUse) return true;
-                          const cb = client.branch?._id || client.branch || client.branchId || "";
-                          return String(cb) === String(bookingBranchToUse);
-                        });
+                        const bookingBranchToUse =
+                          formData.bookingBranch || user?.branchId || "";
+                        const visible = (clients || []).filter(
+                          (client: any) => {
+                            if (!bookingBranchToUse) return true;
+                            const cb =
+                              client.branch?._id ||
+                              client.branch ||
+                              client.branchId ||
+                              "";
+                            return String(cb) === String(bookingBranchToUse);
+                          }
+                        );
                         return visible.map((client: any) => (
                           <option key={client._id} value={client._id}>
                             {client.name} - {client.phone}
@@ -1783,7 +1841,7 @@ const BookingManagement = () => {
                               </button>
                             </div>
                           </div>
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                             <div>
                               <label className="text-sm text-gray-600">
                                 Service
@@ -1922,7 +1980,7 @@ const BookingManagement = () => {
                                     e.target.value
                                   )
                                 }
-                                className="w-full px-3 py-2 border rounded"
+                                className="w-40 px-3 py-2 border rounded"
                               />
                             </div>
                             <div>
@@ -1939,7 +1997,7 @@ const BookingManagement = () => {
                                     e.target.value
                                   )
                                 }
-                                className="w-full px-3 py-2 border rounded"
+                                className="w-40 px-3 py-2 border rounded"
                               />
                             </div>
                             <div>
@@ -1991,7 +2049,7 @@ const BookingManagement = () => {
                                     Number(e.target.value)
                                   )
                                 }
-                                className="w-full px-3 py-2 border rounded"
+                                className="w-full px-2 py-1 border rounded text-sm"
                               />
                             </div>
                             <div>
@@ -2015,7 +2073,7 @@ const BookingManagement = () => {
                                       : Number(e.target.value)
                                   )
                                 }
-                                className="w-full px-3 py-2 border rounded"
+                                className="w-full px-2 py-1 border rounded text-sm"
                               />
                             </div>
                             <div>
@@ -2039,11 +2097,8 @@ const BookingManagement = () => {
                                       : Number(e.target.value)
                                   )
                                 }
-                                className="w-full px-3 py-2 border rounded"
+                                className="w-full px-2 py-1 border rounded text-sm"
                               />
-                              <p className="text-xs text-gray-500 mt-1">
-                                kis cheez ka kitna lagega
-                              </p>
                             </div>
                           </div>
 
@@ -2983,74 +3038,268 @@ const BookingManagement = () => {
                         </div>
 
                         {/* Add Service button after each service entry */}
-                        <div className="mt-3 text-center">
+                        <div className="mt-3 flex justify-end">
                           <button
                             type="button"
-                            onClick={addScheduleEntry}
+                            onClick={() => insertScheduleEntryAfter(idx)}
                             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                           >
-                            Add Another Service
+                            Add Another
                           </button>
                         </div>
                       </div>
                     )
                   )}
                 </div>
+
               </div>
               <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Pricing
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Total Amount (calculated from schedule)
-                    </label>
-                    <input
-                      type="number"
-                      readOnly
-                      value={(formData.servicesSchedule || []).reduce(
-                        (s: number, it: any) => s + (Number(it.amount) || 0),
-                        0
+                <div className="mt-4 p-3 bg-white rounded-lg border border-gray-200">
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div>
+                      <div className="text-xs text-gray-500">GST</div>
+                      <div className="flex items-center space-x-3 mt-2">
+                        <label className="text-sm">Apply GST</label>
+                        <input
+                          type="checkbox"
+                          checked={formData.applyGST}
+                          onChange={(e) => {
+                            const apply = e.target.checked;
+                            const subtotal = computeSubtotalFromForm();
+                            const gstRate = formData.gstRate || 18;
+                            const computedGst = apply
+                              ? Number((subtotal * (gstRate / 100)).toFixed(2))
+                              : 0;
+                            setFormData((prev) => {
+                              const baseTotal =
+                                Number(prev.totalAmount) > 0
+                                  ? Number(prev.totalAmount)
+                                  : subtotal;
+                              const finalDefault = Number(
+                                (
+                                  baseTotal +
+                                  (apply && !prev.gstIncluded
+                                    ? computedGst
+                                    : prev.gstIncluded
+                                    ? 0
+                                    : computedGst) -
+                                  (prev.discountAmount || 0)
+                                ).toFixed(2)
+                              );
+                              return {
+                                ...prev,
+                                applyGST: apply,
+                                gstAmount: computedGst,
+                                finalAmount: prev.manualFinal
+                                  ? prev.finalAmount
+                                  : finalDefault,
+                              };
+                            });
+                          }}
+                        />
+                      </div>
+                      {formData.applyGST && (
+                        <div className="mt-2">
+                          <div className="flex items-center space-x-2">
+                            <label className="text-sm">Included</label>
+                            <input
+                              type="radio"
+                              name={`gstIncluded_${Math.random()}`}
+                              checked={formData.gstIncluded}
+                              onChange={() => {
+                                const subtotal = computeSubtotalFromForm();
+                                const gstRate = formData.gstRate || 18;
+                                // treat current totalAmount as GST-included value when user picks Included
+                                const includedTotal =
+                                  Number(formData.totalAmount) > 0
+                                    ? Number(formData.totalAmount)
+                                    : subtotal;
+                                const gstAmount = Number(
+                                  (
+                                    includedTotal *
+                                    (gstRate / (100 + gstRate))
+                                  ).toFixed(2)
+                                );
+                                const finalDefault = Number(
+                                  (
+                                    includedTotal -
+                                    (formData.discountAmount || 0)
+                                  ).toFixed(2)
+                                );
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  applyGST: true,
+                                  gstIncluded: true,
+                                  gstAmount,
+                                  finalAmount: prev.manualFinal
+                                    ? prev.finalAmount
+                                    : finalDefault,
+                                }));
+                              }}
+                            />
+                            <label className="text-sm cursor-pointer">
+                              Not Included (+{formData.gstRate || 18}%)
+                            </label>
+                            <input
+                              type="radio"
+                              name={`gstIncluded_${Math.random()}`}
+                              checked={!formData.gstIncluded}
+                              onChange={() => {
+                                const subtotal = computeSubtotalFromForm();
+                                const gstRate = formData.gstRate || 18;
+                                const gstAmount = Number(
+                                  (subtotal * (gstRate / 100)).toFixed(2)
+                                );
+                                const total = Number(
+                                  (
+                                    (Number(formData.totalAmount) > 0
+                                      ? Number(formData.totalAmount)
+                                      : subtotal) + gstAmount
+                                  ).toFixed(2)
+                                );
+                                const finalDefault = Number(
+                                  (
+                                    total - (formData.discountAmount || 0)
+                                  ).toFixed(2)
+                                );
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  applyGST: true,
+                                  gstIncluded: false,
+                                  gstAmount,
+                                  finalAmount: prev.manualFinal
+                                    ? prev.finalAmount
+                                    : finalDefault,
+                                }));
+                              }}
+                            />
+                          </div>
+                        </div>
                       )}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100"
-                    />
-                  </div>
+                    </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Advance Amount
-                    </label>
-                    <input
-                      type="number"
-                      value={formData.advanceAmount}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          advanceAmount: Number(e.target.value),
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
+                    <div>
+                      <div className="text-xs text-gray-500">Discount</div>
+                      <div className="mt-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={formData.discountAmount || 0}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              discountAmount: Number(e.target.value) || 0,
+                              // finalAmount should represent invoice total AFTER GST & discount
+                              // but MUST NOT subtract advance here. Remaining is finalAmount - advance.
+                              finalAmount: prev.manualFinal
+                                ? prev.finalAmount
+                                : Number(
+                                    (
+                                      (Number(prev.totalAmount) > 0
+                                        ? Number(prev.totalAmount)
+                                        : computeSubtotalFromForm(prev)) +
+                                      (prev.applyGST && !prev.gstIncluded
+                                        ? Number(
+                                            (
+                                              computeSubtotalFromForm(prev) *
+                                              (prev.gstRate / 100)
+                                            ).toFixed(2)
+                                          )
+                                        : 0) -
+                                      Number(e.target.value || 0)
+                                    ).toFixed(2)
+                                  ),
+                            }))
+                          }
+                          className="w-full px-2 py-1 border rounded"
+                        />
+                        <div className="text-sm text-gray-500 mt-1">
+                          Discount will be subtracted from final total
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-xs text-gray-500">
+                        Advance Amount
+                      </div>
+                      <div className="mt-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={formData.advanceAmount || 0}
+                          onChange={(e) => {
+                            const val = Number(e.target.value || 0);
+                            setFormData((prev) => {
+                              const subtotal = computeSubtotalFromForm(prev);
+                              const baseTotal =
+                                Number(prev.totalAmount) > 0
+                                  ? Number(prev.totalAmount)
+                                  : subtotal;
+                              const gstRate = prev.gstRate || 18;
+                              const gst =
+                                prev.applyGST && !prev.gstIncluded
+                                  ? Number(
+                                      (subtotal * (gstRate / 100)).toFixed(2)
+                                    )
+                                  : 0;
+                              // Do NOT subtract advance from finalAmount here. finalAmount is the invoice total
+                              // after GST & discount. The remaining amount = finalAmount - advanceAmount.
+                              const recomputedFinal = Number(
+                                (
+                                  baseTotal +
+                                  gst -
+                                  (prev.discountAmount || 0)
+                                ).toFixed(2)
+                              );
+                              return {
+                                ...prev,
+                                advanceAmount: val,
+                                finalAmount: prev.manualFinal
+                                  ? prev.finalAmount
+                                  : recomputedFinal,
+                              };
+                            });
+                          }}
+                          className="w-full px-2 py-1 border rounded"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-xs text-gray-500">GST Amount</div>
+                      <div className="mt-2 text-sm text-gray-900 font-medium">
+                        ₹{(formData.gstAmount || 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500">Final Amount</div>
+                      <div className="mt-2">
+                        <input
+                          type="number"
+                          value={formData.finalAmount}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              finalAmount: Number(e.target.value || 0),
+                              manualFinal: true,
+                            }))
+                          }
+                          className="w-full px-3 py-2 border rounded"
+                        />
+                        <div className="text-sm text-gray-500 mt-1">
+                          Editable final total after GST & discount
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-4 p-3 bg-gray-50 rounded-lg">
-                  <p className="text-sm text-gray-600">
-                    Balance Amount: ₹
-                    {(
-                      (formData.servicesSchedule || []).reduce(
-                        (s: number, it: any) => s + (Number(it.amount) || 0),
-                        0
-                      ) - formData.advanceAmount
-                    ).toLocaleString()}
-                  </p>
                 </div>
               </div>
               <div className="mt-8">
                 <h3 className="text-lg font-medium text-gray-900 mb-4">
                   Output Specifications
                 </h3>
-                <div className="space-y-4">
+                <div className="grid grid-cols-4">
                   <div className="flex items-start space-x-3">
                     <input
                       type="checkbox"
@@ -3230,18 +3479,14 @@ const BookingManagement = () => {
                   />
                 </div>
               </div>
-
-              {/* Status selection (admin/managers) */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Status
-                </label>
+              {/* Submit Buttons */}
+              <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
                 <select
                   value={formData.status}
                   onChange={(e) =>
                     setFormData({ ...formData, status: e.target.value })
                   }
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-50 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 >
                   <option value="enquiry">Enquiry</option>
                   <option value="pending">Pending</option>
@@ -3250,265 +3495,6 @@ const BookingManagement = () => {
                   <option value="completed">Completed</option>
                   <option value="cancelled">Cancelled</option>
                 </select>
-              </div>
-
-              {/* Summary Section */}
-              <div className="mt-8 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <h4 className="text-md font-semibold mb-2 text-gray-900">
-                  Summary
-                </h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <div className="text-xs text-gray-500">Client</div>
-                    <div className="text-sm text-gray-900 font-medium">
-                      {clients.find((c) => c._id === formData.clientId)?.name ||
-                        "N/A"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">Assigned Staff</div>
-                    <div className="text-sm text-gray-900 font-medium">
-                      {formData.assignedStaff.length > 0
-                        ? staff
-                            .filter((s) =>
-                              formData.assignedStaff.includes(s._id)
-                            )
-                            .map((s) => s.name)
-                            .join(", ")
-                        : "None"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">Equipment</div>
-                    <div className="text-sm text-gray-900 font-medium">
-                      {formData.inventorySelection.length > 0
-                        ? (Array.isArray(inventory)
-                            ? inventory
-                            : "docs" in inventory &&
-                              Array.isArray((inventory as any).docs)
-                            ? (inventory as any).docs
-                            : []
-                          )
-                            .filter((i: InventoryItem) =>
-                              formData.inventorySelection.includes(i._id)
-                            )
-                            .map((i: InventoryItem) => i.name)
-                            .join(", ")
-                        : "None"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">GST</div>
-                    <div className="flex items-center space-x-3">
-                      <label className="text-sm">Apply GST</label>
-                      <input
-                        type="checkbox"
-                        checked={formData.applyGST}
-                        onChange={(e) => {
-                          const apply = e.target.checked;
-                          setFormData((prev) => {
-                            let subtotal = computeSubtotalFromForm(prev);
-                            if (
-                              (!subtotal || subtotal === 0) &&
-                              selectedBooking?.pricing?.subtotal
-                            ) {
-                              subtotal = selectedBooking.pricing.subtotal || 0;
-                            }
-                            const gstRate = prev.gstRate || 18;
-                            const base = computeBaseExcludingGST(
-                              prev,
-                              subtotal,
-                              gstRate
-                            );
-                            const gstAmount = apply
-                              ? prev.gstIncluded
-                                ? Number(
-                                    (
-                                      (base * gstRate) /
-                                      (100 + gstRate)
-                                    ).toFixed(2)
-                                  )
-                                : Number((base * (gstRate / 100)).toFixed(2))
-                              : 0;
-                            const total =
-                              apply && !prev.gstIncluded
-                                ? Number((base + gstAmount).toFixed(2))
-                                : Number(base.toFixed(2));
-                            return {
-                              ...prev,
-                              applyGST: apply,
-                              gstAmount,
-                              totalAmount: total,
-                            };
-                          });
-                        }}
-                      />
-                      {formData.applyGST && (
-                        <div className="flex items-center space-x-2">
-                          <label className="text-sm">Included</label>
-                          <input
-                            type="radio"
-                            name="gstIncluded"
-                            checked={formData.gstIncluded}
-                            onChange={() => {
-                              setFormData((prev) => {
-                                let subtotal = computeSubtotalFromForm(prev);
-                                if (
-                                  (!subtotal || subtotal === 0) &&
-                                  selectedBooking?.pricing?.subtotal
-                                ) {
-                                  subtotal =
-                                    selectedBooking.pricing.subtotal || 0;
-                                }
-                                const gstRate = prev.gstRate || 18;
-                                const base = computeBaseExcludingGST(
-                                  prev,
-                                  subtotal,
-                                  gstRate
-                                );
-                                const gstAmount = Number(
-                                  ((base * gstRate) / (100 + gstRate)).toFixed(
-                                    2
-                                  )
-                                );
-                                const total = Number(base.toFixed(2));
-                                return {
-                                  ...prev,
-                                  applyGST: true,
-                                  gstIncluded: true,
-                                  gstAmount,
-                                  totalAmount: total,
-                                };
-                              });
-                            }}
-                          />
-                          <label
-                            className="text-sm cursor-pointer"
-                            onClick={() => {
-                              setFormData((prev) => {
-                                // compute fresh subtotal from current services
-                                let subtotal = computeSubtotalFromForm(prev);
-                                if (
-                                  (!subtotal || subtotal === 0) &&
-                                  selectedBooking?.pricing?.subtotal
-                                ) {
-                                  subtotal =
-                                    selectedBooking.pricing.subtotal || 0;
-                                }
-                                const gstRate = prev.gstRate || 18;
-                                // base is the subtotal (when prices don't include GST)
-                                const base = Number(subtotal || 0);
-                                const gstAmount = Number(
-                                  (base * (gstRate / 100)).toFixed(2)
-                                );
-                                const total = Number(
-                                  (base + gstAmount).toFixed(2)
-                                );
-                                return {
-                                  ...prev,
-                                  applyGST: true,
-                                  gstIncluded: false,
-                                  gstAmount,
-                                  totalAmount: total,
-                                };
-                              });
-                            }}
-                          >
-                            Not Included (+{formData.gstRate || 18}% )
-                          </label>
-                          <input
-                            type="radio"
-                            name="gstIncluded"
-                            checked={!formData.gstIncluded}
-                            onChange={() => {
-                              setFormData((prev) => {
-                                let subtotal = computeSubtotalFromForm(prev);
-                                if (
-                                  (!subtotal || subtotal === 0) &&
-                                  selectedBooking?.pricing?.subtotal
-                                ) {
-                                  subtotal =
-                                    selectedBooking.pricing.subtotal || 0;
-                                }
-                                const gstRate = prev.gstRate || 18;
-                                const base = Number(subtotal || 0);
-                                const gstAmount = Number(
-                                  (base * (gstRate / 100)).toFixed(2)
-                                );
-                                const total = Number(
-                                  (base + gstAmount).toFixed(2)
-                                );
-                                return {
-                                  ...prev,
-                                  applyGST: true,
-                                  gstIncluded: false,
-                                  gstAmount,
-                                  totalAmount: total,
-                                };
-                              });
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">Discount</div>
-                    <div>
-                      <input
-                        type="number"
-                        min={0}
-                        value={formData.discountAmount || 0}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            discountAmount: Number(e.target.value) || 0,
-                          }))
-                        }
-                        className="w-full px-2 py-1 border rounded"
-                      />
-                      <div className="text-sm text-gray-500 mt-1">
-                        Discount will be subtracted from final total
-                      </div>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500">Total Amount</div>
-                    <div>
-                      <input
-                        type="number"
-                        value={formData.totalAmount}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            totalAmount: Number(e.target.value),
-                            manualTotal: true,
-                          }))
-                        }
-                        className="w-full px-2 py-1 border rounded"
-                      />
-                      {formData.applyGST && !formData.gstIncluded ? (
-                        <div className="text-sm text-gray-500 mt-1">
-                          Computed with GST: ₹
-                          {(
-                            computeSubtotalFromForm() +
-                            (formData.gstAmount || 0) -
-                            (formData.discountAmount || 0)
-                          ).toLocaleString()}
-                        </div>
-                      ) : formData.applyGST && formData.gstIncluded ? (
-                        <div className="text-sm text-gray-500 mt-1">
-                          GST included portion: ₹
-                          {(formData.gstAmount || 0).toLocaleString()}
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Submit Buttons */}
-              <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
                 {selectedBooking && getRemainingAmount(selectedBooking) > 0 && (
                   <button
                     type="button"
