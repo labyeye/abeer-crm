@@ -95,7 +95,8 @@ const DashboardLayout = () => {
         <Header setSidebarOpen={setSidebarOpen} />
         
         <main className="flex-1 overflow-auto bg-gray-50 p-6">
-          <div className="max-w-7xl mx-auto">
+          {/* Use full available width to reduce large left/right gaps */}
+          <div className="w-full max-w-full mx-auto px-4 sm:px-6 lg:px-8">
             {renderContent()}
           </div>
         </main>

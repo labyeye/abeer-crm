@@ -89,6 +89,20 @@ const Dashboard = () => {
     fetchDashboardStats();
   }, []);
 
+  // Listen for booking updates elsewhere in the app (create/update) and refresh dashboard
+  useEffect(() => {
+    const handler = () => {
+      try {
+        console.debug("[Dashboard] booking:updated event received, refreshing stats");
+      } catch (err) {
+        /* ignore */
+      }
+      fetchDashboardStats();
+    };
+    window.addEventListener("booking:updated", handler as EventListener);
+    return () => window.removeEventListener("booking:updated", handler as EventListener);
+  }, []);
+
   // derive top performers & revenue after data loads
   useEffect(() => {
     if (!bookingStats || !staffStats) return;
@@ -233,7 +247,8 @@ const Dashboard = () => {
         }
       }
       setInventoryStats(inventoryRes.data);
-      setBookingStats(bookingRes.data);
+  setBookingStats(bookingRes.data);
+  console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
       setStaffStats(staffRes.data);
       // normalize payments response (some APIs return { data: [...] }, some return [...] )
       const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
@@ -946,19 +961,27 @@ const Dashboard = () => {
                                 fd.assignedStaff.length > 0) ||
                               (Array.isArray(fd.staffAssignment) &&
                                 fd.staffAssignment.length > 0) ||
+                              (Array.isArray(fd.outsourceStaff) &&
+                                fd.outsourceStaff.length > 0) ||
                               (Array.isArray(svc.assignedStaff) &&
                                 svc.assignedStaff.length > 0) ||
                               (Array.isArray(svc.staffAssignment) &&
-                                svc.staffAssignment.length > 0);
+                                svc.staffAssignment.length > 0) ||
+                              (Array.isArray(svc.outsourceStaff) &&
+                                svc.outsourceStaff.length > 0);
                             const hasInv =
                               (Array.isArray(fd.inventorySelection) &&
                                 fd.inventorySelection.length > 0) ||
                               (Array.isArray(fd.inventory) &&
                                 fd.inventory.length > 0) ||
+                              (Array.isArray(fd.outsourceEquipment) &&
+                                fd.outsourceEquipment.length > 0) ||
                               (Array.isArray(svc.inventorySelection) &&
                                 svc.inventorySelection.length > 0) ||
                               (Array.isArray(svc.inventory) &&
-                                svc.inventory.length > 0);
+                                svc.inventory.length > 0) ||
+                              (Array.isArray(svc.outsourceEquipment) &&
+                                svc.outsourceEquipment.length > 0);
                             return !hasStaff || !hasInv;
                           });
                         }
@@ -1004,12 +1027,16 @@ const Dashboard = () => {
                                 (Array.isArray(svc.assignedStaff) &&
                                   svc.assignedStaff.length > 0) ||
                                 (Array.isArray(svc.staffAssignment) &&
-                                  svc.staffAssignment.length > 0);
+                                  svc.staffAssignment.length > 0) ||
+                                (Array.isArray(svc.outsourceStaff) &&
+                                  svc.outsourceStaff.length > 0);
                               const hasInv =
                                 (Array.isArray(svc.inventorySelection) &&
                                   svc.inventorySelection.length > 0) ||
                                 (Array.isArray(svc.inventory) &&
-                                  svc.inventory.length > 0);
+                                  svc.inventory.length > 0) ||
+                                (Array.isArray(svc.outsourceEquipment) &&
+                                  svc.outsourceEquipment.length > 0);
                               return { hasStaff: !!hasStaff, hasInv: !!hasInv };
                             })
                           : [];

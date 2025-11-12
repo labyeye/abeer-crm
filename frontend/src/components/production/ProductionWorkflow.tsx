@@ -80,7 +80,6 @@ interface ProductionStage {
 }
 
 const ProductionWorkflow = () => {
-  const { user } = useAuth();
   const { addNotification } = useNotification();
   const [projects, setProjects] = useState<ProductionProject[]>([]);
   const [filteredProjects, setFilteredProjects] = useState<ProductionProject[]>([]);

@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  Menu, 
-  Bell, 
+  Menu,
   Search, 
   Settings, 
   LogOut,
@@ -17,7 +16,6 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ setSidebarOpen }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const { user, logout } = useAuth();
   const { addNotification } = useNotification();
 

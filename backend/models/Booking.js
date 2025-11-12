@@ -96,6 +96,49 @@ const bookingSchema = new mongoose.Schema(
             ref: "Inventory",
           },
         ],
+        // Outsourced professionals/vendors for this service (clients of category 'professional')
+        // store as subdocuments so we can keep name/phone/amount along with optional client reference
+        outsourceStaff: [
+          {
+            personId: {
+              type: mongoose.Schema.Types.ObjectId,
+              ref: "Client",
+            },
+            name: String,
+            phone: String,
+            rentingAmount: {
+              type: Number,
+              default: 0,
+            },
+          },
+        ],
+        // Outsourced equipment assigned specifically for this service
+        // store detailed objects describing rented equipment
+        outsourceEquipment: [
+          {
+            sku: String,
+            modelNo: String,
+            name: String,
+            brand: String,
+            qty: {
+              type: Number,
+              default: 1,
+            },
+            rentingAmount: {
+              type: Number,
+              default: 0,
+            },
+            rentingFromPersonId: {
+              type: mongoose.Schema.Types.ObjectId,
+              ref: "Client",
+            },
+            rentingFromPersonName: String,
+            rentingFromPersonPhone: String,
+            email: String,
+            phone: String,
+            address: String,
+          },
+        ],
       },
     ],
     services: [

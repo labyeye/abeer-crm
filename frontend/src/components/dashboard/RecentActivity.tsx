@@ -1,4 +1,3 @@
-import React from 'react';
 import { Calendar, IndianRupee, Users, Camera } from 'lucide-react';
 
 const RecentActivity = () => {

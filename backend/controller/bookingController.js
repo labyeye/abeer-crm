@@ -90,9 +90,10 @@ const getBookings = asyncHandler(async (req, res) => {
   const bookings = await Booking.find(query)
     .populate("branch", "name code")
     .populate("client", "name phone email")
-    // populate per-service assigned staff and inventory selection
-    .populate("functionDetailsList.assignedStaff", "name employeeId")
-    .populate("functionDetailsList.inventorySelection", "name category")
+  // populate per-service assigned staff, outsourced staff and inventory selection
+  .populate("functionDetailsList.assignedStaff", "name employeeId")
+  .populate("functionDetailsList.outsourceStaff.personId", "name phone")
+  .populate("functionDetailsList.inventorySelection", "name category")
     .populate("staffAssignment.staff", "user name")
     .populate("equipmentAssignment.equipment", "name sku category")
     .populate("invoice", "_id")
@@ -123,6 +124,12 @@ const getBooking = asyncHandler(async (req, res) => {
     .populate(
       "functionDetailsList.inventorySelection",
       "name category quantity"
+    )
+    // outsourceStaff/outsourceEquipment are subdocuments now; still populate names if references present
+    .populate("functionDetailsList.outsourceStaff.personId", "name phone")
+    .populate(
+      "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+      "name phone"
     )
     .populate("staffAssignment.staff", "user designation department")
     .populate("equipmentAssignment.equipment", "name sku category")
@@ -306,9 +313,18 @@ const createBooking = asyncHandler(async (req, res) => {
       path: "functionDetailsList.assignedStaff",
       select: "name designation employeeId",
     },
+    // populate nested person references inside outsource subdocuments when present
+    {
+      path: "functionDetailsList.outsourceStaff.personId",
+      select: "name phone",
+    },
     {
       path: "functionDetailsList.inventorySelection",
       select: "name category quantity",
+    },
+    {
+      path: "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+      select: "name phone",
     },
   ]);
 
@@ -507,8 +523,16 @@ const updateBooking = asyncHandler(async (req, res) => {
       select: "name designation employeeId",
     },
     {
+      path: "functionDetailsList.outsourceStaff.personId",
+      select: "name phone",
+    },
+    {
       path: "functionDetailsList.inventorySelection",
       select: "name category quantity",
+    },
+    {
+      path: "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+      select: "name phone",
     },
   ]);
 
