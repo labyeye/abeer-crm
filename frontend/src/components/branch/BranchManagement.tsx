@@ -450,8 +450,8 @@ const BranchManagement = () => {
 
         {/* Create Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[9999]">
-            <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0  flex items-center justify-center p-4 z-[9999]">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-7xl max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Add New Branch</h2>
@@ -468,7 +468,7 @@ const BranchManagement = () => {
 
                 <form onSubmit={handleCreateBranch} className="space-y-6">
                   {/* Form fields */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                       <label className="text-sm">Name</label>
                       <input name="name" value={formData.name} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />

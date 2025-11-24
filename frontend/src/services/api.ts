@@ -232,6 +232,14 @@ export const staffAPI = {
     const response = await api.get(`/staff/${id}/salary`, { params });
     return response.data;
   },
+  getStaffDailySalaries: async (id: string, params?: QueryParams) => {
+    const response = await api.get(`/staff/${id}/daily-salaries`, { params });
+    return response.data;
+  },
+  getAllSalaries: async (params?: QueryParams) => {
+    const response = await api.get(`/staff/salaries`, { params });
+    return response.data;
+  },
   createStaffSalary: async (id: string, salaryData?: QueryParams) => {
     const response = await api.post(`/staff/${id}/salary`, salaryData);
     return response.data;
@@ -261,8 +269,11 @@ export const advanceAPI = {
   listAdvancesForStaff: async (staffId: string) => {
     const response = await api.get(`/advances/staff/${staffId}`);
     return response.data;
-  }
-  ,
+  },
+  listAllAdvances: async (params?: QueryParams) => {
+    const response = await api.get(`/advances`, { params });
+    return response.data;
+  },
   // update advance remaining/repayment status
   updateAdvance: async (advanceId: string, data?: QueryParams) => {
     const response = await api.put(`/advances/${advanceId}`, data);

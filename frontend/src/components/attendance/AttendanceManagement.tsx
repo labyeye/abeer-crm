@@ -1013,8 +1013,8 @@ const AttendanceManagement = () => {
         </div>
         {}
         {showCheckInModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Mark Check In
@@ -1156,8 +1156,8 @@ const AttendanceManagement = () => {
         )}
         {}
         {showCheckOutModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Mark Check Out
@@ -1232,8 +1232,8 @@ const AttendanceManagement = () => {
           </div>
         )}
         {attendanceModalStaff && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Attendance History - {attendanceModalStaff.name}
@@ -1480,8 +1480,8 @@ const AttendanceManagement = () => {
 
         {/* Emergency Leave modal */}
         {showEmergencyModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-lg p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Emergency Leave

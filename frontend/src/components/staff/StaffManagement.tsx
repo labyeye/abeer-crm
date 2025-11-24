@@ -8,6 +8,7 @@ import {
   Phone,
   Mail,
   Calendar,
+  Printer,
   Edit,
   Trash2,
   X,
@@ -450,9 +451,14 @@ const StaffManagement = () => {
         staff.education && staff.education.length > 0
           ? staff.education.map((e: any) => ({
               type:
-                (typeof e.type === "string" && ["school", "college", "university"].includes(e.type))
+                typeof e.type === "string" &&
+                ["school", "college", "university"].includes(e.type)
                   ? e.type
-                  : e.type || e.degree || e.class || e.qualification || "college",
+                  : e.type ||
+                    e.degree ||
+                    e.class ||
+                    e.qualification ||
+                    "college",
               degree: e.degree || e.class || e.qualification || "",
               institution: e.institution || e.school || e.college || "",
               year: e.year || e.passingYear || undefined,
@@ -500,7 +506,7 @@ const StaffManagement = () => {
     });
     setShowEditModal(true);
     // prefill preview if staff has an avatarUrl
-    setStaffPhoto((staff as any).avatarUrl || '');
+    setStaffPhoto((staff as any).avatarUrl || "");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -514,7 +520,9 @@ const StaffManagement = () => {
           ? ed.subjects.map((s: any) => ({
               name: s.name || "Overall",
               marks:
-                s.marks !== undefined && s.marks !== "" ? Number(s.marks) : undefined,
+                s.marks !== undefined && s.marks !== ""
+                  ? Number(s.marks)
+                  : undefined,
             }))
           : [];
 
@@ -523,9 +531,12 @@ const StaffManagement = () => {
         let t = (ed.type || ed.degree || "").toString().toLowerCase();
         if (!allowedTypes.includes(t)) {
           // try infer from degree keywords
-          if (/school|class|ssc|hs|10th|12th/i.test(ed.degree || "")) t = "school";
-          else if (/college|bachelor|bs|ba|bsc|btech|ba/i.test(ed.degree || "")) t = "college";
-          else if (/university|master|ms|ma|mtech|phd/i.test(ed.degree || "")) t = "university";
+          if (/school|class|ssc|hs|10th|12th/i.test(ed.degree || ""))
+            t = "school";
+          else if (/college|bachelor|bs|ba|bsc|btech|ba/i.test(ed.degree || ""))
+            t = "college";
+          else if (/university|master|ms|ma|mtech|phd/i.test(ed.degree || ""))
+            t = "university";
           else t = "college";
         }
 
@@ -547,19 +558,31 @@ const StaffManagement = () => {
       }
 
       // Ensure we have an auth token locally before calling protected API
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem("token");
       if (!token) {
-        addNotification({ type: 'error', title: 'Not authenticated', message: 'No auth token found. Please login again and retry.' });
+        addNotification({
+          type: "error",
+          title: "Not authenticated",
+          message: "No auth token found. Please login again and retry.",
+        });
         setSubmitting(false);
         return;
       }
 
       if (selectedStaff) {
         await staffAPI.updateStaff(selectedStaff._id, payload);
-        addNotification({ type: "success", title: "Success", message: "Staff member updated successfully" });
+        addNotification({
+          type: "success",
+          title: "Success",
+          message: "Staff member updated successfully",
+        });
       } else {
         await staffAPI.createStaff(payload);
-        addNotification({ type: "success", title: "Success", message: "Staff member created successfully" });
+        addNotification({
+          type: "success",
+          title: "Success",
+          message: "Staff member created successfully",
+        });
       }
       fetchStaff();
       // notify other components (e.g., BranchManagement) to refresh branch stats/counts
@@ -572,7 +595,7 @@ const StaffManagement = () => {
       setShowEditModal(false);
       setSelectedStaff(null);
       resetForm();
-      setStaffPhoto('');
+      setStaffPhoto("");
     } catch (error: any) {
       addNotification({
         type: "error",
@@ -733,6 +756,193 @@ const StaffManagement = () => {
           message: error.message || "Failed to delete staff member",
         });
       }
+    }
+  };
+
+  // Generate a printable HTML page (school-form style) for a staff member
+  const generateStaffPrintHtml = (staff: StaffMember) => {
+    const avatar = staff.avatarUrl
+      ? `<img src="${staff.avatarUrl}" alt="avatar" style="width:90px;height:90px;border-radius:50%;object-fit:cover;"/>`
+      : "";
+
+    const branchLogo = (staff.branch as any)?.logoUrl || "";
+    const brandColor = (staff.branch as any)?.brandColor || (staff.branch as any)?.color || "";
+
+    const childrenText = (() => {
+      const boys = staff.children?.boys?.names?.join(", ") || "";
+      const girls = staff.children?.girls?.names?.join(", ") || "";
+      return `Boys: ${boys || (staff.children?.boys?.count ?? 0)} | Girls: ${
+        girls || (staff.children?.girls?.count ?? 0)
+      }`;
+    })();
+
+    const educationHtml = (staff.education || [])
+      .map((ed) => {
+        const subjects = (ed.subjects || [])
+          .map(
+            (s: any) =>
+              `<tr><td style="padding:4px">${s.name}</td><td style="padding:4px">${s.marks ?? ""}</td></tr>`
+          )
+          .join("");
+        return `<div style="margin-bottom:8px"><strong>${ed.degree || ""} - ${ed.institution || ""} (${ed.year || ""})</strong><table style="width:100%;border-collapse:collapse;border:1px solid #ddd;margin-top:6px">${subjects}</table></div>`;
+      })
+      .join("");
+
+    // Logo/band and script to sample logo color (if available) and set banner background
+    return `
+      <!doctype html>
+      <html>
+      <head>
+        <meta charset="utf-8" />
+        <title>Staff Details - ${staff.name}</title>
+        <style>
+          @page { size: A4; margin: 20mm; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; color: #111827; }
+          .banner { padding:16px 20px; color: #ffffff; display:flex; align-items:center; justify-content:space-between; }
+          .banner .left { display:flex; align-items:center; gap:12px; }
+          .banner .title { font-size:20px; font-weight:700; }
+          .container { max-width: 800px; margin: 18px auto; background: #ffffff; padding:18px; box-shadow: 0 0 0 rgba(0,0,0,0); }
+          .header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:12px; }
+          .section { margin-top:12px; }
+          table.details { width:100%; border-collapse:collapse; }
+          table.details td { padding:6px 8px; vertical-align:top; border:1px solid #eee; }
+          .label { font-weight:600; width:30%; background:#f9fafb; }
+          .logo-img { width:80px; height:80px; object-fit:contain; border-radius:6px; background:#fff; padding:6px; }
+        </style>
+      </head>
+      <body>
+        <div id="banner" class="banner" style="background:${brandColor || '#1f2937'}">
+          <div class="left">
+            ${branchLogo ? `<img id="companyLogo" src="${branchLogo}" class="logo-img"/>` : ''}
+            <div>
+              <div class="title">${staff.branch?.companyName || 'Organization'}</div>
+              <div style="font-size:12px;color:rgba(255,255,255,0.9)">${staff.branch?.name || ''} ${staff.branch?.code ? '('+staff.branch.code+')' : ''}</div>
+            </div>
+          </div>
+          <div style="font-size:12px;opacity:0.95">Staff Information Form</div>
+        </div>
+
+        <div class="container">
+          <div class="header">
+            <div>
+              <div style="font-size:18px;font-weight:700">${staff.name || ''}</div>
+              <div style="color:#6b7280;">${staff.designation || ''} · ${staff.department || ''}</div>
+            </div>
+            <div>${avatar}</div>
+          </div>
+
+          <div class="section">
+            <table class="details">
+              <tr>
+                <td class="label">Full Name</td><td>${staff.name || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Employee ID</td><td>${staff.employeeId || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Designation / Dept</td><td>${staff.designation || ''} / ${staff.department || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Branch</td><td>${staff.branch?.name || ''} (${staff.branch?.code || ''})</td>
+              </tr>
+              <tr>
+                <td class="label">Joining Date</td><td>${new Date(staff.joiningDate).toLocaleDateString()}</td>
+              </tr>
+              <tr>
+                <td class="label">Contact</td><td>${staff.phone || ''} / ${staff.user?.email || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Address</td><td>${(staff.address && `${staff.address.street}, ${staff.address.city}, ${staff.address.state} - ${staff.address.pincode}`) || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Father / Mother</td><td>${staff.fatherName || ''} / ${staff.motherName || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Aadhar Numbers</td><td>Staff: ${staff.aadharNumbers?.staff || ''} | Father: ${staff.aadharNumbers?.father || ''} | Mother: ${staff.aadharNumbers?.mother || ''}</td>
+              </tr>
+              <tr>
+                <td class="label">Salary</td><td>₹ ${typeof (staff as any).salary === 'object' ? ((staff as any).salary.basic || 0) : ((staff as any).salary || 0)}</td>
+              </tr>
+              <tr>
+                <td class="label">Marital / Children</td><td>${staff.maritalStatus || ''} | ${childrenText}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="section">
+            <h4 style="margin:6px 0">Education</h4>
+            ${educationHtml || "<div style='color:#6b7280'>No education details</div>"}
+          </div>
+
+          <div style="margin-top:18px; color:#6b7280; font-size:12px;">Generated: ${new Date().toLocaleString()}</div>
+        </div>
+
+        <script>
+          (function(){
+            var brandColor = ${brandColor ? `'${brandColor}'` : 'null'};
+            var logoSrc = ${branchLogo ? `'${branchLogo}'` : 'null'};
+            function setBanner(color){ try{ document.getElementById('banner').style.background = color; }catch(e){} }
+            if(brandColor) setBanner(brandColor);
+            else if(logoSrc){
+              var img = new Image();
+              img.crossOrigin = 'Anonymous';
+              img.src = logoSrc;
+              img.onload = function(){
+                try{
+                  var canvas = document.createElement('canvas');
+                  canvas.width = img.width; canvas.height = img.height;
+                  var ctx = canvas.getContext('2d');
+                  ctx.drawImage(img,0,0);
+                  var data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
+                  var r=0,g=0,b=0,count=0;
+                  for(var i=0;i<data.length;i+=4){ var alpha=data[i+3]; if(alpha<125) continue; r+=data[i]; g+=data[i+1]; b+=data[i+2]; count++; }
+                  if(count>0){ r=Math.round(r/count); g=Math.round(g/count); b=Math.round(b/count); setBanner('rgb('+r+','+g+','+b+')'); }
+                }catch(e){}
+              };
+              img.onerror = function(){};
+            }
+          })();
+        </script>
+      </body>
+      </html>
+    `;
+  };
+
+  // Open a printable window/tab with the staff form and trigger print (user can save as PDF)
+  const printStaff = (staff: StaffMember) => {
+    try {
+      const html = generateStaffPrintHtml(staff);
+      const w = window.open(
+        "",
+        "_blank",
+        "toolbar=no,location=no,menubar=no,width=900,height=800"
+      );
+      if (!w) {
+        addNotification({
+          type: "error",
+          title: "Popup blocked",
+          message: "Please allow popups to print/download the form.",
+        });
+        return;
+      }
+      w.document.open();
+      w.document.write(html);
+      w.document.close();
+      w.focus();
+      // Wait a bit for assets to render then call print
+      setTimeout(() => {
+        try {
+          w.print();
+        } catch (err) {
+          console.warn("Print failed", err);
+        }
+      }, 600);
+    } catch (err: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: err.message || "Failed to prepare print",
+      });
     }
   };
 
@@ -909,6 +1119,13 @@ const StaffManagement = () => {
 
             <div className="flex justify-end space-x-2 pt-4 border-t border-gray-200">
               <button
+                onClick={() => printStaff(staff)}
+                className="p-2 text-gray-700 hover:bg-gray-50 rounded-lg transition-colors"
+                title="Print / Download"
+              >
+                <Printer className="w-4 h-4" />
+              </button>
+              <button
                 onClick={() => handleEditStaff(staff)}
                 className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                 title="Edit Staff"
@@ -941,8 +1158,8 @@ const StaffManagement = () => {
 
       {}
       {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0  flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">
                 {selectedStaff ? "Edit Staff Member" : "Add New Staff Member"}
@@ -995,7 +1212,7 @@ const StaffManagement = () => {
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Basic Information
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Full Name *
@@ -1021,6 +1238,26 @@ const StaffManagement = () => {
                       value={formData.phone}
                       onChange={(e) =>
                         setFormData({ ...formData, phone: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Staff Alternate Contact *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={formData.contacts.staff}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          contacts: {
+                            ...formData.contacts,
+                            staff: e.target.value,
+                          },
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
@@ -1163,6 +1400,26 @@ const StaffManagement = () => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Staff Aadhar *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.aadharNumbers.staff}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          aadharNumbers: {
+                            ...formData.aadharNumbers,
+                            staff: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1193,67 +1450,69 @@ const StaffManagement = () => {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      City *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.address.city}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          address: {
-                            ...formData.address,
-                            city: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
+                  <div className="grid grid-cols-3 gap-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        City *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.address.city}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            address: {
+                              ...formData.address,
+                              city: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      State *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.address.state}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          address: {
-                            ...formData.address,
-                            state: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        State *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.address.state}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            address: {
+                              ...formData.address,
+                              state: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      PIN Code *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.address.pincode}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          address: {
-                            ...formData.address,
-                            pincode: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        PIN Code *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={formData.address.pincode}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            address: {
+                              ...formData.address,
+                              pincode: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1289,6 +1548,90 @@ const StaffManagement = () => {
                       value={formData.motherName}
                       onChange={(e) =>
                         setFormData({ ...formData, motherName: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                <div className="w-full grid grid-cols-4 gap-6 mt-10">
+                  <div className="w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Father's Contact *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={formData.contacts.father}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          contacts: {
+                            ...formData.contacts,
+                            father: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  <div className="w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Mother's Contact *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={formData.contacts.mother}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          contacts: {
+                            ...formData.contacts,
+                            mother: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div className="w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Father's Aadhar *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.aadharNumbers.father}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          aadharNumbers: {
+                            ...formData.aadharNumbers,
+                            father: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  <div className="w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Mother's Aadhar *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.aadharNumbers.mother}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          aadharNumbers: {
+                            ...formData.aadharNumbers,
+                            mother: e.target.value,
+                          },
+                        })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
@@ -1340,82 +1683,13 @@ const StaffManagement = () => {
               </div>
 
               {}
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Aadhar Numbers
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Staff Aadhar *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.aadharNumbers.staff}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          aadharNumbers: {
-                            ...formData.aadharNumbers,
-                            staff: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Father's Aadhar *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.aadharNumbers.father}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          aadharNumbers: {
-                            ...formData.aadharNumbers,
-                            father: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Mother's Aadhar *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.aadharNumbers.mother}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          aadharNumbers: {
-                            ...formData.aadharNumbers,
-                            mother: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-              </div>
 
               {}
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Children Details
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-8 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Boys (count)
@@ -1771,82 +2045,13 @@ const StaffManagement = () => {
                 </div>
               </div>
               {}
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Contact Numbers
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Staff Contact *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={formData.contacts.staff}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          contacts: {
-                            ...formData.contacts,
-                            staff: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Father's Contact *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={formData.contacts.father}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          contacts: {
-                            ...formData.contacts,
-                            father: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Mother's Contact *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={formData.contacts.mother}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          contacts: {
-                            ...formData.contacts,
-                            mother: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-              </div>
 
               {}
               <div>
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Login Credentials
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Email *
@@ -1904,7 +2109,7 @@ const StaffManagement = () => {
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Employment Details
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Staff Type *

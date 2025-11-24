@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import Dashboard from '../dashboard/Dashboard';
@@ -81,6 +81,64 @@ const DashboardLayout = () => {
         return <Dashboard />;
     }
   };
+
+  // Map URL paths to tabs so deep links work (e.g. /salary-management)
+  useEffect(() => {
+    const path = (window.location.pathname || '').replace(/\/$/, '');
+    const map: Record<string, string> = {
+      '/': 'dashboard',
+      '/dashboard': 'dashboard',
+      '/staff': 'staff',
+      '/salary-management': 'salary',
+      '/bookings': 'bookings',
+      '/assigned-bookings': 'assigned-bookings',
+      '/clients': 'clients',
+      '/finance': 'finance',
+      '/receive-payments': 'receive-payments',
+      '/inventory': 'inventory',
+      '/attendance': 'attendance',
+      '/tasks': 'tasks',
+      '/daily-expenses': 'daily-expenses',
+      '/analytics': 'analytics',
+      '/loans': 'loans',
+      '/categories': 'categories',
+      '/reports': 'reports',
+      '/special-reports': 'special-reports',
+      '/profile': 'profile',
+    };
+    if (map[path]) setActiveTab(map[path]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Keep the URL in sync with the active tab (so clicks update the path)
+  useEffect(() => {
+    const reverseMap: Record<string, string> = {
+      dashboard: '/',
+      staff: '/staff',
+      salary: '/salary-management',
+      bookings: '/bookings',
+      'assigned-bookings': '/assigned-bookings',
+      clients: '/clients',
+      finance: '/finance',
+      'receive-payments': '/receive-payments',
+      inventory: '/inventory',
+      attendance: '/attendance',
+      tasks: '/tasks',
+      'daily-expenses': '/daily-expenses',
+      analytics: '/analytics',
+      loans: '/loans',
+      categories: '/categories',
+      reports: '/reports',
+      'special-reports': '/special-reports',
+      profile: '/profile',
+    };
+    const next = reverseMap[activeTab] || '/';
+    try {
+      window.history.replaceState({}, '', next);
+    } catch (e) {
+      // ignore
+    }
+  }, [activeTab]);
 
   return (
     <div className="flex h-screen bg-gray-50">

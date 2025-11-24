@@ -91,7 +91,10 @@ const listAdvances = asyncHandler(async (req, res) => {
   if (staffId) query.staff = staffId;
   if (req.query.branch) query.branch = req.query.branch;
 
-  const advs = await Advance.find(query).sort({ createdAt: -1 });
+  const advs = await Advance.find(query)
+    .populate('staff', 'name designation')
+    .sort({ createdAt: -1 })
+    .limit(200); // limit to prevent too many
   res.status(200).json({ success: true, count: advs.length, data: advs });
 });
 

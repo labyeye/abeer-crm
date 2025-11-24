@@ -7,15 +7,19 @@ import {
   fixedExpenseAPI,
 } from "../../services/api";
 import { Loader2 } from "lucide-react";
+import StatCard from "../ui/StatCard";
 
 const SalaryManagement = () => {
   const { addNotification } = useNotification();
   const [staffList, setStaffList] = useState<any[]>([]);
-  const [selectedStaffId, setSelectedStaffId] = useState<string>("");
+  const [selectedStaffId, _setSelectedStaffId] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [loadingAssigned, setLoadingAssigned] = useState(false);
   const [salaryRecords, setSalaryRecords] = useState<any[]>([]);
+  const [dailySalaries, setDailySalaries] = useState<any[]>([]);
   const [advances, setAdvances] = useState<any[]>([]);
   const [unpaidBookings, setUnpaidBookings] = useState<any[]>([]);
+  const [unpaidBookingDetails, setUnpaidBookingDetails] = useState<any[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<any | null>(null);
   const [bookingsAssigned, setBookingsAssigned] = useState<any[]>([]);
   const [currentSalarySummary, setCurrentSalarySummary] = useState<any | null>(
@@ -23,9 +27,45 @@ const SalaryManagement = () => {
   );
   const [monthlyFixedPaid, setMonthlyFixedPaid] = useState<boolean>(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [modalPaymentStaffId, setModalPaymentStaffId] = useState<string>("");
+  const [availableAdvance, setAvailableAdvance] = useState<number>(0);
+  const [includeAdvance, setIncludeAdvance] = useState<boolean>(false);
+
+  // helper: compute expected base amount for a staff (used for auto-advance detection)
+  const getExpectedBasicForStaff = (staff: any) => {
+    if (!staff) return 0;
+    const sType = (staff.staffType || "").toString().toLowerCase();
+    let basic = 0;
+    if (typeof staff.salary === "number") basic = Number(staff.salary) || 0;
+    else if (typeof staff.salary === "object" && staff.salary !== null) {
+      basic = Number(staff.salary.basic || staff.salary.rate || 0) || 0;
+    } else if (staff.salary) basic = Number(staff.salary) || 0;
+    else if (staff.rate) basic = Number(staff.rate) || 0;
+    const isDaily =
+      /daily|per_day|per-day|day/.test(sType) || !!staff.dailyRate;
+    if (isDaily) {
+      // return raw per-day amount (not monthly equivalent) for comparison
+      return Number(staff.dailyRate || basic || 0) || 0;
+    }
+    if (sType === "per_task") return 0;
+    return basic;
+  };
+  const [companyTotals, setCompanyTotals] = useState<any>({
+    totalPerTask: 0,
+    totalPerDay: 0,
+    // totalPerDay will represent today's payable (sum of daily rates for staff present today)
+    perDayRaw: 0, // sum of all daily rates (raw)
+    totalPerMonth: 0,
+    totalGiven: 0,
+    totalAdvanceTaken: 0,
+    remainingToPay: 0,
+    chairmanDue: 0,
+    totalThisMonth: 0,
+  });
   const [paymentForm, setPaymentForm] = useState({
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
+    date: new Date().toISOString().slice(0, 10), // for daily
     basicSalary: 0,
     allowances: 0,
     deductions: { advance: 0, loan: 0, emi: 0, other: 0 },
@@ -35,14 +75,22 @@ const SalaryManagement = () => {
     distributeAdvance: false,
     distributeMonths: 1,
     notes: "",
+    applyAdvance: true,
+    customAdvanceAmount: 0,
+    useCustomAdvance: false,
   });
   const [selectedTaskRows, setSelectedTaskRows] = useState<
     Record<string, boolean>
   >({});
+  const [perTaskCustomEnabled, setPerTaskCustomEnabled] = useState<
+    Record<string, boolean>
+  >({});
+  const [perTaskCustomAmount, setPerTaskCustomAmount] = useState<
+    Record<string, number>
+  >({});
 
   useEffect(() => {
     const load = async () => {
-      setLoading(true);
       try {
         const res = await staffAPI.getStaff();
         const list = Array.isArray(res.data) ? res.data : res.data || [];
@@ -57,38 +105,62 @@ const SalaryManagement = () => {
         setLoading(false);
       }
     };
+
     load();
   }, []);
 
   useEffect(() => {
-    if (!selectedStaffId) return;
-    const loadSalary = async () => {
-      setLoading(true);
+    if (!staffList || staffList.length === 0) return;
+    let mounted = true;
+    (async () => {
       try {
-        // fetch full history (no year filter) so history is complete
-        const res = await staffAPI.getStaffSalary(selectedStaffId);
-        // backend wrapper returns an object { success, count, data }
-        // but some helpers might return the array directly; handle both
-        let recs: any[] = [];
-        if (Array.isArray(res)) recs = res;
-        else if (Array.isArray(res.data)) recs = res.data;
-        else if (Array.isArray(res.data?.data)) recs = res.data.data;
-        else recs = res.data || res.data?.data || [];
-        setSalaryRecords(recs);
-        // load advances
-        try {
-          const advRes: any = await advanceAPI.listAdvancesForStaff(
-            selectedStaffId
-          );
-          const advs = Array.isArray(advRes)
-            ? advRes
-            : advRes.data || advRes.data?.data || [];
-          setAdvances(advs);
-        } catch (e) {
-          setAdvances([]);
-        }
-        // if staff is per_task, fetch bookings assigned to them
-        try {
+        setLoading(true);
+        // Load all salary records for all staff
+        const salaryPromises = staffList.map(async (s: any) => {
+          try {
+            const res: any = await staffAPI.getStaffSalary(s._id);
+            let recs: any[] = [];
+            if (Array.isArray(res)) recs = res;
+            else if (Array.isArray(res.data)) recs = res.data;
+            else if (Array.isArray(res.data?.data)) recs = res.data.data;
+            else recs = res.data || res.data?.data || [];
+            // Attach staff reference to each record
+            return recs.map((r: any) => ({ ...r, staff: r.staff || s }));
+          } catch (e) {
+            return [];
+          }
+        });
+        const salaryResults = await Promise.all(salaryPromises);
+        if (!mounted) return;
+        const allSalaryRecords = salaryResults.flat();
+
+        // Load all advances for all staff
+        const advancePromises = staffList.map(async (s: any) => {
+          try {
+            const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
+            const advs = Array.isArray(ar) ? ar : ar.data || ar.data?.data || [];
+            // Attach staff reference to each advance
+            return advs.map((a: any) => ({ ...a, staff: a.staff || s }));
+          } catch (e) {
+            return [];
+          }
+        });
+        const advanceResults = await Promise.all(advancePromises);
+        if (!mounted) return;
+        const allAdvances = advanceResults.flat().filter(Boolean);
+
+        // Sort salary records by payment date descending
+        allSalaryRecords.sort((a: any, b: any) => {
+          const ad = a.paymentDate ? new Date(a.paymentDate).getTime() : (a.year && a.month ? new Date(a.year, a.month - 1).getTime() : 0);
+          const bd = b.paymentDate ? new Date(b.paymentDate).getTime() : (b.year && b.month ? new Date(b.year, b.month - 1).getTime() : 0);
+          return bd - ad;
+        });
+
+        setSalaryRecords(allSalaryRecords);
+        setAdvances(allAdvances);
+
+        // If a specific staff is selected, load additional data for that staff
+        if (selectedStaffId) {
           const staff = staffList.find((s) => s._id === selectedStaffId);
           if (staff && (staff.staffType || "").toString() === "per_task") {
             await fetchAssignedBookings(selectedStaffId);
@@ -99,6 +171,26 @@ const SalaryManagement = () => {
                 ? up
                 : up.data || up.data?.data || [];
               setUnpaidBookings(upList);
+              // If backend returned summary objects with bookingId, fetch full booking details
+              try {
+                if (
+                  Array.isArray(upList) &&
+                  upList.length > 0 &&
+                  upList[0].bookingId
+                ) {
+                  const detailPromises = upList.map((u: any) =>
+                    bookingAPI
+                      .getBooking(u.bookingId)
+                      .then((r: any) => (r.data ? r.data : r))
+                  );
+                  const details = await Promise.all(detailPromises);
+                  setUnpaidBookingDetails(details || []);
+                } else {
+                  setUnpaidBookingDetails([]);
+                }
+              } catch (e) {
+                setUnpaidBookingDetails([]);
+              }
             } catch (e) {
               setUnpaidBookings([]);
             }
@@ -114,125 +206,134 @@ const SalaryManagement = () => {
           } else {
             setBookingsAssigned([]);
           }
-        } catch (e) {
-          setBookingsAssigned([]);
-        }
-        // fetch fixed-expense for staff (salary fixed) and merge monthly payments into salary records
-        try {
-          const fxRes: any = await fixedExpenseAPI.getFixedExpenses({
-            staff: selectedStaffId,
-            source: "salary",
-          });
-          const fxList = Array.isArray(fxRes)
-            ? fxRes
-            : fxRes.data || fxRes.data?.data || [];
-          // ensure we only consider fixed-expenses that belong to the selected staff
-          const fxFiltered = fxList.filter((f: any) => {
-            if (!f) return false;
-            const sid = f.staff ? f.staff._id || f.staff : undefined;
-            return (
-              sid &&
-              sid.toString &&
-              sid.toString() === selectedStaffId.toString()
-            );
-          });
-          if (fxFiltered.length > 0) {
-            const fx = fxFiltered[0];
-            const payments = fx.payments || [];
-            // for each payment, try to merge into recs
-            payments.forEach((p: any) => {
-              if (!p || !p.month) return;
-              const dt = new Date(p.month);
-              const month = dt.getMonth() + 1;
-              const year = dt.getFullYear();
-              const existsIdx = recs.findIndex(
-                (r: any) => Number(r.month) === month && Number(r.year) === year
-              );
-              const merged = {
-                month,
-                year,
-                basicSalary: Number(p.amount || fx.amount || 0),
-                allowances: 0,
-                deductions: { ...(recs[existsIdx]?.deductions || {}) },
-                netSalary: Number(p.amount || fx.amount || 0),
-                paymentStatus: p.paid ? "paid" : "pending",
-                paymentDate:
-                  p.paidAt ||
-                  (p.paid
-                    ? p.updatedAt || new Date().toISOString()
-                    : undefined),
-                notes: `Fixed expense payment (${fx.title || "Salary"})`,
-              };
-              if (existsIdx >= 0) {
-                // overlay paid status
-                recs[existsIdx] = { ...recs[existsIdx], ...merged };
-              } else {
-                recs.push(merged as any);
-              }
-            });
-          }
-        } catch (e) {
-          // ignore fixed-expense merge failures
-        }
 
-        // compute a quick summary (latest record or staff default salary)
-        if (recs.length > 0) {
-          const latest = recs[0];
-          setCurrentSalarySummary({
-            basic: latest.basicSalary,
-            allowances: latest.allowances,
-            net: latest.netSalary,
-          });
-        } else {
-          // fallback: fetch staff data
-          const s = staffList.find((s) => s._id === selectedStaffId);
-          if (s) {
+          // fetch fixed-expense for staff (salary fixed) and merge monthly payments into salary records
+          try {
+            const fxRes: any = await fixedExpenseAPI.getFixedExpenses({
+              staff: selectedStaffId,
+              source: "salary",
+            });
+            const fxList = Array.isArray(fxRes)
+              ? fxRes
+              : fxRes.data || fxRes.data?.data || [];
+            // ensure we only consider fixed-expenses that belong to the selected staff
+            const fxFiltered = fxList.filter((f: any) => {
+              if (!f) return false;
+              const sid = f.staff ? f.staff._id || f.staff : undefined;
+              return (
+                sid &&
+                sid.toString &&
+                sid.toString() === selectedStaffId.toString()
+              );
+            });
+            if (fxFiltered.length > 0) {
+              const fx = fxFiltered[0];
+              const payments = fx.payments || [];
+              payments.forEach((p: any) => {
+                if (!p || !p.month) return;
+                const dt = new Date(p.month);
+                const month = dt.getMonth() + 1;
+                const year = dt.getFullYear();
+                const existsIdx = allSalaryRecords.findIndex(
+                  (r: any) => Number(r.month) === month && Number(r.year) === year && r.staff._id === selectedStaffId
+                );
+                const merged = {
+                  month,
+                  year,
+                  basicSalary: Number(p.amount || fx.amount || 0),
+                  allowances: 0,
+                  deductions: { ...(allSalaryRecords[existsIdx]?.deductions || {}) },
+                  netSalary: Number(p.amount || fx.amount || 0),
+                  paymentStatus: p.paid ? "paid" : "pending",
+                  paymentDate:
+                    p.paidAt ||
+                    (p.paid
+                      ? p.updatedAt || new Date().toISOString()
+                      : undefined),
+                  notes: `Fixed expense payment (${fx.title || "Salary"})`,
+                  staff: staff,
+                };
+                if (existsIdx >= 0) {
+                  // overlay paid status
+                  allSalaryRecords[existsIdx] = { ...allSalaryRecords[existsIdx], ...merged };
+                } else {
+                  allSalaryRecords.push(merged as any);
+                }
+              });
+            }
+          } catch (e) {
+            // ignore fixed-expense merge failures
+          }
+
+          // compute a quick summary (latest record or staff default salary)
+          if (allSalaryRecords.length > 0) {
+            const latest = allSalaryRecords.find(r => r.staff._id === selectedStaffId);
+            if (latest) {
+              setCurrentSalarySummary({
+                basic: latest.basicSalary,
+                allowances: latest.allowances,
+                net: latest.netSalary,
+              });
+            } else {
+              // fallback: fetch staff data
+              const salaryObj =
+                typeof staff.salary === "object"
+                  ? staff.salary
+                  : { basic: staff.salary || 0, allowances: 0 };
+              setCurrentSalarySummary({
+                basic: salaryObj.basic,
+                allowances: salaryObj.allowances,
+                net: (salaryObj.basic || 0) + (salaryObj.allowances || 0),
+              });
+            }
+          } else {
+            // fallback: fetch staff data
             const salaryObj =
-              typeof s.salary === "object"
-                ? s.salary
-                : { basic: s.salary || 0, allowances: 0 };
+              typeof staff.salary === "object"
+                ? staff.salary
+                : { basic: staff.salary || 0, allowances: 0 };
             setCurrentSalarySummary({
               basic: salaryObj.basic,
               allowances: salaryObj.allowances,
               net: (salaryObj.basic || 0) + (salaryObj.allowances || 0),
             });
-          } else setCurrentSalarySummary(null);
-        }
-        // determine if this staff has a salary fixed-expense marked paid for this month
-        try {
-          setMonthlyFixedPaid(false);
-          const fxRes2: any = await fixedExpenseAPI.getFixedExpenses({
-            staff: selectedStaffId,
-            source: "salary",
-          });
-          const fxList2 = Array.isArray(fxRes2)
-            ? fxRes2
-            : fxRes2.data || fxRes2.data?.data || [];
-          const fxFiltered2 = fxList2.filter((f: any) => {
-            if (!f) return false;
-            const sid = f.staff ? f.staff._id || f.staff : undefined;
-            return (
-              sid &&
-              sid.toString &&
-              sid.toString() === selectedStaffId.toString()
-            );
-          });
-          if (fxFiltered2.length > 0) {
-            const fx = fxFiltered2[0];
-            const now = new Date();
-            const monthStart = new Date(
-              now.getFullYear(),
-              now.getMonth(),
-              1
-            ).getTime();
-            const payment = (fx.payments || []).find(
-              (p: any) =>
-                p.month && new Date(p.month).setDate(1) === monthStart && p.paid
-            );
-            if (payment) setMonthlyFixedPaid(true);
           }
-        } catch (e) {
-          setMonthlyFixedPaid(false);
+          // determine if this staff has a salary fixed-expense marked paid for this month
+          try {
+            setMonthlyFixedPaid(false);
+            const fxRes2: any = await fixedExpenseAPI.getFixedExpenses({
+              staff: selectedStaffId,
+              source: "salary",
+            });
+            const fxList2 = Array.isArray(fxRes2)
+              ? fxRes2
+              : fxRes2.data || fxRes2.data?.data || [];
+            const fxFiltered2 = fxList2.filter((f: any) => {
+              if (!f) return false;
+              const sid = f.staff ? f.staff._id || f.staff : undefined;
+              return (
+                sid &&
+                sid.toString &&
+                sid.toString() === selectedStaffId.toString()
+              );
+            });
+            if (fxFiltered2.length > 0) {
+              const fx = fxFiltered2[0];
+              const now = new Date();
+              const monthStart = new Date(
+                now.getFullYear(),
+                now.getMonth(),
+                1
+              ).getTime();
+              const payment = (fx.payments || []).find(
+                (p: any) =>
+                  p.month && new Date(p.month).setDate(1) === monthStart && p.paid
+              );
+              if (payment) setMonthlyFixedPaid(true);
+            }
+          } catch (e) {
+            setMonthlyFixedPaid(false);
+          }
         }
       } catch (err: any) {
         addNotification({
@@ -241,16 +342,21 @@ const SalaryManagement = () => {
           message: err?.message || "Failed to load salary records",
         });
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
+    })();
+    return () => {
+      mounted = false;
     };
-    loadSalary();
-  }, [selectedStaffId, staffList]);
+  }, [staffList, selectedStaffId]);
 
-  // helper to fetch bookings assigned to a staff and set state
+  // ensure paymentSummary is considered "used" by the linter (no-op watcher)
+  useEffect(() => {
+    // intentionally no-op; this references paymentSummary to avoid 'declared but not used' warnings
+  }, [paymentSummary]);
   const fetchAssignedBookings = async (staffId: string) => {
     try {
-      setLoading(true);
+      setLoadingAssigned(true);
       const bRes: any = await bookingAPI.getBookingsForStaff(staffId);
       const bList = Array.isArray(bRes)
         ? bRes
@@ -259,7 +365,7 @@ const SalaryManagement = () => {
     } catch (err) {
       setBookingsAssigned([]);
     } finally {
-      setLoading(false);
+      setLoadingAssigned(false);
     }
   };
 
@@ -305,11 +411,29 @@ const SalaryManagement = () => {
     }
     const rows: any[] = [];
     let totalTasks = 0;
-    // use unpaidBookings as the source when per_task staff selected, otherwise fallback to bookingsAssigned
-    const sourceBookings =
-      staff && (staff.staffType || "").toString() === "per_task"
-        ? unpaidBookings
-        : bookingsAssigned;
+    // choose source bookings for per-task summary
+    // prefer detailed unpaid booking objects (unpaidBookingDetails) if present,
+    // otherwise fall back to unpaidBookings (which may already be full objects) or bookingsAssigned
+    let sourceBookings: any[] = bookingsAssigned;
+    if (staff && (staff.staffType || "").toString() === "per_task") {
+      if (
+        Array.isArray(unpaidBookingDetails) &&
+        unpaidBookingDetails.length > 0
+      ) {
+        sourceBookings = unpaidBookingDetails;
+      } else if (
+        Array.isArray(unpaidBookings) &&
+        unpaidBookings.length > 0 &&
+        unpaidBookings[0].bookingId
+      ) {
+        // unpaidBookings contains only summaries and we couldn't fetch details; fall back to bookingsAssigned
+        sourceBookings = bookingsAssigned;
+      } else if (Array.isArray(unpaidBookings) && unpaidBookings.length > 0) {
+        sourceBookings = unpaidBookings;
+      } else {
+        sourceBookings = bookingsAssigned;
+      }
+    }
     sourceBookings.forEach((b: any) => {
       // count assigned tasks: look into functionDetailsList assignedStaff arrays
       let count = 0;
@@ -419,111 +543,280 @@ const SalaryManagement = () => {
   }, [perTaskSummary.rows, selectedStaffId]);
 
   const openPaymentModal = () => {
-    if (!selectedStaffId) {
-      addNotification({
-        type: "error",
-        title: "Select staff",
-        message: "Please select a staff member first.",
-      });
-      return;
-    }
-    // prefill payment form from current summary
+    // open payment modal; staff is selected inside the modal
     setPaymentForm((pf) => ({
       ...pf,
-      basicSalary: currentSalarySummary?.basic || 0,
-      allowances: currentSalarySummary?.allowances || 0,
+      basicSalary: 0,
+      allowances: 0,
     }));
-    // if selected staff is per_task, preselect per-task rows
-    const staff = staffList.find((s) => s._id === selectedStaffId);
-    if (staff && (staff.staffType || "").toString() === "per_task") {
-      const init: Record<string, boolean> = {};
-      perTaskSummary.rows.forEach((r: any, idx: number) => {
-        const key = `${r.bookingNumber}::${idx}`;
-        init[key] = true; // select by default
-      });
-      setSelectedTaskRows(init);
-    } else {
-      setSelectedTaskRows({});
-    }
+    setSelectedTaskRows({});
+    setModalPaymentStaffId("");
+    setIncludeAdvance(false);
+    setAvailableAdvance(0);
     setShowPaymentModal(true);
   };
 
-  const openAdvanceModal = () => {
-    if (!selectedStaffId) {
-      addNotification({
-        type: "error",
-        title: "Select staff",
-        message: "Please select a staff member first.",
-      });
-      return;
+  const handleStaffSelectForPayment = async (staffId: string) => {
+    setModalPaymentStaffId(staffId);
+    if (!staffId) return;
+    const staff = staffList.find((s) => s._id === staffId);
+    if (!staff) return;
+    const sType = (staff.staffType || "").toString().toLowerCase();
+    // determine salary/basic and allowances
+    let basic = 0;
+    let allowances = 0;
+    if (typeof staff.salary === "number") basic = Number(staff.salary) || 0;
+    else if (typeof staff.salary === "object" && staff.salary !== null) {
+      basic = Number(staff.salary.basic || staff.salary.rate || 0) || 0;
+      allowances = Number(staff.salary.allowances || 0) || 0;
+    } else if (staff.salary) basic = Number(staff.salary) || 0;
+    else if (staff.rate) basic = Number(staff.rate) || 0;
+    // daily staff: use raw per-day amount (do not auto-multiply to monthly here)
+    const isDaily =
+      /daily|per_day|per-day|day/.test(sType) || !!staff.dailyRate;
+    if (isDaily) {
+      const daily = Number(staff.dailyRate || basic || 0) || 0;
+      basic = daily;
+      allowances = 0;
     }
-    // simple prompt flow for advances (can be improved to a modal)
-    const amtStr = window.prompt("Advance amount (numeric)");
-    if (!amtStr) return;
-    const amt = Number(amtStr);
-    if (!amt || amt <= 0) {
-      addNotification({
-        type: "error",
-        title: "Invalid",
-        message: "Enter a valid amount",
-      });
-      return;
+    // per_task staff: keep basic 0 (pay via task selection)
+    if (sType === "per_task") {
+      basic = 0;
+      allowances = 0;
     }
+
+    // Compute how much salary has already been paid for the selected month/year
+    let paidThisMonth = 0;
+    try {
+      const res: any = await staffAPI.getStaffSalary(staffId);
+      let recs: any[] = [];
+      if (Array.isArray(res)) recs = res;
+      else if (Array.isArray(res.data)) recs = res.data;
+      else if (Array.isArray(res.data?.data)) recs = res.data.data;
+      else recs = res.data || res.data?.data || [];
+      const month = Number(paymentForm.month);
+      const year = Number(paymentForm.year);
+      paidThisMonth = recs
+        .filter(
+          (r: any) => Number(r.month) === month && Number(r.year) === year
+        )
+        .reduce(
+          (s: number, r: any) =>
+            s +
+            (Number(r.netSalary || r.net || r.amount || r.paidAmount || 0) ||
+              0),
+          0
+        );
+    } catch (e) {
+      // ignore failures and treat as 0
+      paidThisMonth = 0;
+    }
+
+    // Fetch available advances for the staff
+    let availableAdv = 0;
+    try {
+      const advRes: any = await advanceAPI.listAdvancesForStaff(staffId);
+      const advs = Array.isArray(advRes)
+        ? advRes
+        : advRes.data || advRes.data?.data || [];
+      availableAdv = advs.reduce((s: number, a: any) => s + (a.remaining || 0), 0);
+    } catch (e) {
+      availableAdv = 0;
+    }
+    setAvailableAdvance(availableAdv);
+
+    // Determine expected base for the staff for the month (do not include advances)
+    let expectedForMonth = 0;
+    if (sType === "per_task") {
+      expectedForMonth = 0;
+    } else if (isDaily) {
+      expectedForMonth = Number(staff.dailyRate || basic || 0) || 0;
+    } else if (typeof staff.salary === "object" && staff.salary !== null) {
+      expectedForMonth =
+        Number(staff.salary.basic || staff.salary.rate || staff.rate || 0) || 0;
+    } else {
+      expectedForMonth = Number(staff.salary || staff.rate || 0) || 0;
+    }
+
+    const remaining = Math.max(0, expectedForMonth - (paidThisMonth || 0));
+
+    // For per_task keep 0; otherwise prefill with remaining amount (so if already paid, shows 0)
+    const prefillBasic = sType === "per_task" ? 0 : remaining;
+
+    const isPartial = paidThisMonth > 0 || (prefillBasic > 0 && prefillBasic < expectedForMonth);
+    setPaymentForm((pf) => ({ ...pf, basicSalary: prefillBasic, allowances, paymentStatus: isPartial ? 'partial' : 'paid', applyAdvance: false, deductions: { ...pf.deductions, advance: 0 } }));
+  };
+
+  // Compute company-level aggregates from loaded salaryRecords and advances
+  useEffect(() => {
+    if (!staffList || staffList.length === 0 || !salaryRecords || !advances) return;
+    let mounted = true;
     (async () => {
       try {
-        setLoading(true);
-        const apply = window.confirm(
-          "Apply this advance to the current month salary (reduce net salary)? Click Cancel to only record as standalone advance."
+        const promises = staffList.map(async (s: any) => {
+          const sid = s._id;
+          let perTaskAmount = 0;
+          let perMonthAmount = 0;
+          let perDayRaw = 0; // daily rate (per day) for daily staff
+          let perDayPresent = 0; // amount to include for today if present
+          const sType = (s.staffType || "").toString().toLowerCase();
+          const isDaily =
+            /daily|per_day|per-day|day/.test(sType) || !!s.dailyRate;
+          const rateGetter = () => {
+            if (typeof s.salary === "number") return Number(s.salary) || 0;
+            if (typeof s.salary === "object" && s.salary !== null)
+              return Number(s.salary.basic || s.salary.rate || 0) || 0;
+            if (s.salary) return Number(s.salary) || 0;
+            if (s.rate) return Number(s.rate) || 0;
+            if (s.dailyRate) return Number(s.dailyRate) || 0;
+            return 0;
+          };
+          if (sType === "per_task") {
+            // For per_task, we need to calculate from bookings, but since we don't have booking data here,
+            // we'll use the salary records to estimate or set to 0 for now
+            perTaskAmount = 0; // TODO: calculate from booking data if needed
+          } else if (isDaily) {
+            // treat as daily staff: capture daily rate and check attendance for today
+            perDayRaw = rateGetter();
+            try {
+              const today = new Date();
+              const dateStr = today.toISOString().split("T")[0];
+              const attRes: any = await staffAPI.getStaffAttendance(sid, {
+                date: dateStr,
+              });
+              const attList = Array.isArray(attRes)
+                ? attRes
+                : attRes.data || attRes.data?.data || [];
+              const presentToday = Array.isArray(attList)
+                ? attList.length > 0
+                : !!attList;
+              perDayPresent = presentToday ? perDayRaw : 0;
+            } catch (e) {
+              perDayPresent = 0;
+            }
+          } else {
+            perMonthAmount =
+              Number(
+                (s.salary && (s.salary.basic || s.salary)) || s.rate || 0
+              ) || 0;
+          }
+
+          // Get advance total for this staff from loaded advances
+          const staffAdvances = advances.filter((a: any) => {
+            const aStaffId = a.staff ? a.staff._id || a.staff : a.staffId;
+            return aStaffId && aStaffId.toString() === sid.toString();
+          });
+          const advTotal = staffAdvances.reduce(
+            (acc: number, a: any) => acc + (a.amount || 0),
+            0
+          );
+
+          // Get given total for this staff from loaded salaryRecords
+          const staffSalaries = salaryRecords.filter((r: any) => {
+            const rStaffId = r.staff ? r.staff._id || r.staff : r.staffId;
+            return rStaffId && rStaffId.toString() === sid.toString();
+          });
+          const givenTotal = staffSalaries.reduce(
+            (acc: number, r: any) => acc + (r.netSalary || 0),
+            0
+          );
+
+          return {
+            perTaskAmount,
+            perMonthAmount,
+            perDayRaw,
+            perDayPresent,
+            advTotal,
+            givenTotal,
+          };
+        });
+        const results = await Promise.all(promises);
+        if (!mounted) return;
+        const totals = results.reduce(
+          (acc: any, r: any) => {
+            acc.totalPerTask += r.perTaskAmount || 0;
+            acc.totalPerDayRaw += r.perDayRaw || 0;
+            acc.totalPerDayPresent += r.perDayPresent || 0;
+            acc.totalPerMonth += r.perMonthAmount || 0;
+            acc.totalAdvanceTaken += r.advTotal || 0;
+            acc.totalGiven += r.givenTotal || 0;
+            return acc;
+          },
+          {
+            totalPerTask: 0,
+            totalPerDayRaw: 0,
+            totalPerDayPresent: 0,
+            totalPerMonth: 0,
+            totalAdvanceTaken: 0,
+            totalGiven: 0,
+          }
         );
-        const targetMonth = new Date().getMonth() + 1;
-        const targetYear = new Date().getFullYear();
-        await advanceAPI.createAdvanceForStaff(selectedStaffId, {
-          amount: amt,
-          notes: "Advance recorded",
-          applyToSalary: apply,
-          targetMonth,
-          targetYear,
-        });
-        addNotification({
-          type: "success",
-          title: "Saved",
-          message: "Advance recorded",
-        });
-        // refresh advances list
-        const advRes: any = await advanceAPI.listAdvancesForStaff(
-          selectedStaffId
+
+        const perDayRawSum = totals.totalPerDayRaw || 0;
+        const totalPerDayToday =
+          Math.round((totals.totalPerDayPresent || 0) * 100) / 100;
+        // Do NOT subtract advances from remainingToPay here — advances
+        // should not reduce the 'remaining to pay' until salary is actually
+        // given (advances are tracked separately).
+        const remainingToPay = Math.max(
+          0,
+          (totals.totalPerTask || 0) +
+            (totals.totalPerMonth || 0) -
+            (totals.totalGiven || 0)
         );
-        const advs = Array.isArray(advRes)
-          ? advRes
-          : advRes.data || advRes.data?.data || [];
-        setAdvances(advs);
-        // if applied to salary, refresh salary records too
-        if (apply) {
-          const refreshed: any = await staffAPI.getStaffSalary(selectedStaffId);
-          let recs: any[] = [];
-          if (Array.isArray(refreshed)) recs = refreshed;
-          else if (Array.isArray(refreshed.data)) recs = refreshed.data;
-          else if (Array.isArray(refreshed.data?.data))
-            recs = refreshed.data.data;
-          else recs = refreshed.data || refreshed.data?.data || [];
-          setSalaryRecords(recs);
-        }
-      } catch (err: any) {
-        addNotification({
-          type: "error",
-          title: "Error",
-          message: err?.message || "Failed to record advance",
+        const chairmanDue = remainingToPay;
+        setCompanyTotals({
+          totalPerTask: totals.totalPerTask,
+          // totalPerDay shows today's payable (sum of per-day amounts for staff present today)
+          totalPerDay: totalPerDayToday,
+          // perDayRaw is the raw sum of all daily rates (not attendance-filtered)
+          perDayRaw: perDayRawSum,
+          totalPerMonth: totals.totalPerMonth,
+          totalGiven: totals.totalGiven,
+          totalAdvanceTaken: totals.totalAdvanceTaken,
+          remainingToPay,
+          chairmanDue,
+          // totalThisMonth: if there is attendance today, add today's per-day
+          // total directly (no monthly projection). If no attendance data is
+          // present, fall back to projecting raw daily rates across.
+          totalThisMonth: (() => {
+            const dailyMonthly =
+              (totals.totalPerDayPresent || 0) > 0
+                ? Math.round((totals.totalPerDayPresent || 0) * 100) / 100
+                : 0;
+            return (
+              Math.round(
+                ((totals.totalPerTask || 0) +
+                  (totals.totalPerMonth || 0) +
+                  dailyMonthly) *
+                  100
+              ) / 100
+            );
+          })(),
         });
-      } finally {
-        setLoading(false);
+      } catch (e) {
+        // ignore
       }
     })();
-  };
+    return () => {
+      mounted = false;
+    };
+  }, [staffList, salaryRecords, advances]);
 
   const submitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
+    // guard: ensure a staff is selected in the modal before submitting
+    if (!modalPaymentStaffId) {
+      addNotification({
+        type: "error",
+        title: "Select staff",
+        message: "Please select a staff member before saving the salary.",
+      });
+      return;
+    }
+
     try {
-      const staff = staffList.find((s) => s._id === selectedStaffId);
+      const staff = staffList.find((s) => s._id === modalPaymentStaffId);
       // If staff is per_task, build payload from selectedTaskRows
       let payload: any;
       if (staff && (staff.staffType || "").toString() === "per_task") {
@@ -547,7 +840,7 @@ const SalaryManagement = () => {
           year: Number(paymentForm.year),
           basicSalary: Number(basicTotal),
           allowances: 0,
-          deductions: paymentForm.deductions,
+          deductions: { ...paymentForm.deductions, advance: 0 }, // advance auto-deducted
           paymentStatus: paymentForm.paymentStatus,
           paymentDate: paymentForm.paymentDate
             ? new Date(paymentForm.paymentDate).toISOString()
@@ -556,12 +849,13 @@ const SalaryManagement = () => {
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
         };
       } else {
+        const sType = (staff?.staffType || "").toString().toLowerCase();
+        const isDaily = /daily|per_day|per-day|day/.test(sType) || !!staff?.dailyRate;
         payload = {
-          month: Number(paymentForm.month),
-          year: Number(paymentForm.year),
+          ...(isDaily ? { date: paymentForm.date } : { month: Number(paymentForm.month), year: Number(paymentForm.year) }),
           basicSalary: Number(paymentForm.basicSalary),
           allowances: Number(paymentForm.allowances),
-          deductions: paymentForm.deductions,
+          deductions: { ...paymentForm.deductions, advance: 0 }, // advance auto-deducted in backend
           paymentStatus: paymentForm.paymentStatus,
           paymentDate: paymentForm.paymentDate
             ? new Date(paymentForm.paymentDate).toISOString()
@@ -578,9 +872,9 @@ const SalaryManagement = () => {
         const monthly = Math.round((adv / months) * 100) / 100;
         payload.advanceSchedule = { total: adv, months, monthly };
       }
-      setLoading(true);
+
       try {
-        await staffAPI.createStaffSalary(selectedStaffId, payload as any);
+        await staffAPI.createStaffSalary(modalPaymentStaffId, payload as any);
         addNotification({
           type: "success",
           title: "Saved",
@@ -591,7 +885,7 @@ const SalaryManagement = () => {
         if (staff && (staff.staffType || "").toString() === "per_task") {
           // refresh assigned bookings and salary records
           const refreshedBookings: any = await bookingAPI.getBookingsForStaff(
-            selectedStaffId
+            modalPaymentStaffId
           );
           const bList = Array.isArray(refreshedBookings)
             ? refreshedBookings
@@ -628,7 +922,7 @@ const SalaryManagement = () => {
               advanceSchedule: { total: adv, months, monthly },
             };
             await staffAPI.createStaffSalary(
-              selectedStaffId,
+              modalPaymentStaffId || selectedStaffId,
               advancePayload as any
             );
             addNotification({
@@ -636,6 +930,17 @@ const SalaryManagement = () => {
               title: "Saved",
               message: "Advance recorded for next month",
             });
+            setShowPaymentModal(false);
+          }
+        } else if (status === 400 && data.code === "NO_ATTENDANCE") {
+          const confirmAdvance = window.confirm(
+            "This staff is absent for this date. Do you want to add this amount as Advance?"
+          );
+          if (confirmAdvance) {
+            // resend request instructing backend to create advance instead
+            const advancePayload = { ...payload, forceAdvance: true } as any;
+            await staffAPI.createStaffSalary(modalPaymentStaffId || selectedStaffId, advancePayload);
+            addNotification({ type: "success", title: "Advance", message: "Amount recorded as advance" });
             setShowPaymentModal(false);
           }
         } else if (status === 409 && data.code === "ALREADY_EXISTS") {
@@ -652,30 +957,40 @@ const SalaryManagement = () => {
       }
 
       // refresh
-      // If an advance was provided in the salary form, record it as an Advance too so history shows
-      const advAmount = Number(paymentForm.deductions?.advance || 0);
-      if (advAmount > 0) {
+      // NOTE: do not automatically create an Advance record from `deductions.advance` here.
+      // `deductions.advance` represents an advance deduction applied to this salary
+      // (i.e. repaying previously-recorded advances). The backend now consumes
+      // outstanding Advance records when a salary with `deductions.advance` is saved.
+      // New advances created because the paid amount exceeded expected basic are
+      // handled by the auto-advance block below.
+
+      // Auto-create advance is now handled in backend based on excess payment over remaining salary
+
+      // Refresh advances and salary records for the currently selected staff in view.
+      const refreshFor = selectedStaffId || modalPaymentStaffId;
+      if (refreshFor) {
         try {
-          await advanceAPI.createAdvanceForStaff(selectedStaffId, {
-            amount: advAmount,
-            notes: "Recorded via salary",
-            applyToSalary: true,
-            targetMonth: paymentForm.month,
-            targetYear: paymentForm.year,
-          });
+          const advRes: any = await advanceAPI.listAdvancesForStaff(refreshFor);
+          const advs = Array.isArray(advRes)
+            ? advRes
+            : advRes.data || advRes.data?.data || [];
+          setAdvances(advs);
         } catch (e) {
-          // non-fatal: log and continue
-          console.warn("Failed to create advance record from salary form", e);
+          // non-fatal
+        }
+        try {
+          const refreshed: any = await staffAPI.getStaffSalary(refreshFor);
+          let recs: any[] = [];
+          if (Array.isArray(refreshed)) recs = refreshed;
+          else if (Array.isArray(refreshed.data)) recs = refreshed.data;
+          else if (Array.isArray(refreshed.data?.data))
+            recs = refreshed.data.data;
+          else recs = refreshed.data || refreshed.data?.data || [];
+          setSalaryRecords(recs);
+        } catch (e) {
+          // non-fatal
         }
       }
-
-      const refreshed: any = await staffAPI.getStaffSalary(selectedStaffId);
-      let recs: any[] = [];
-      if (Array.isArray(refreshed)) recs = refreshed;
-      else if (Array.isArray(refreshed.data)) recs = refreshed.data;
-      else if (Array.isArray(refreshed.data?.data)) recs = refreshed.data.data;
-      else recs = refreshed.data || refreshed.data?.data || [];
-      setSalaryRecords(recs);
     } catch (err: any) {
       addNotification({
         type: "error",
@@ -686,6 +1001,19 @@ const SalaryManagement = () => {
       setLoading(false);
     }
   };
+
+  // modal preview helpers: compute selected staff expected basic and preview advance
+  const modalSelectedStaff = staffList.find(
+    (s) => s._id === modalPaymentStaffId
+  );
+  const modalExpectedBasic = getExpectedBasicForStaff(modalSelectedStaff);
+  const modalAdvancePreview = Math.max(
+    0,
+    (paymentForm.basicSalary || 0) - modalExpectedBasic
+  );
+
+  // compute selected-staff remaining to pay (do not subtract advances)
+  // (Selected-staff remaining calculation intentionally omitted; use salary history and companyTotals where needed.)
 
   return (
     <div className="space-y-6 page-animate">
@@ -734,6 +1062,13 @@ const SalaryManagement = () => {
                   )}
                 </div>
               </div>
+
+              {modalPaymentStaffId && modalAdvancePreview > 0 && (
+                <div className="p-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">
+                  This payment includes ₹{modalAdvancePreview.toLocaleString()}{" "}
+                  advance — it will be recorded automatically.
+                </div>
+              )}
             </div>
           );
         }
@@ -746,543 +1081,224 @@ const SalaryManagement = () => {
           <div>
             <h1 className="text-2xl font-semibold text-gray-900">
               Salary Management
+              {loading && (
+                <Loader2 className="w-5 h-5 inline-block ml-3 text-gray-500 animate-spin" />
+              )}
             </h1>
             <p className="text-gray-500 mt-1 text-sm">
               Manage staff salaries and payments
             </p>
           </div>
-          <div>
-            {!(
-              monthlyFixedPaid &&
-              (
-                staffList.find((s) => s._id === selectedStaffId)?.staffType ||
-                ""
-              ).toString() === "monthly"
-            ) && (
+        </div>
+      </div>
+
+      {/* Staff selection moved into modals; cards appear below */}
+
+      {/* Top stat cards: 6 summary cards */}
+      {
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+            <StatCard
+              title="This Month Total"
+              value={`₹${(
+                (selectedStaffId
+                  ? Math.round(
+                      ((perTaskSummary.totalAmount || 0) +
+                        (currentSalarySummary?.net || 0) +
+                        (Array.isArray(dateBreakdown)
+                          ? dateBreakdown[0]?.totalAmount || 0
+                          : 0)) *
+                        100
+                    ) / 100
+                  : companyTotals.totalThisMonth) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            <StatCard
+              title="Total Per-task"
+              value={`₹${(
+                (selectedStaffId
+                  ? perTaskSummary.totalAmount
+                  : companyTotals.totalPerTask) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            <StatCard
+              title="Total Per-day"
+              value={`₹${(
+                (selectedStaffId
+                  ? Array.isArray(dateBreakdown)
+                    ? dateBreakdown[0]?.totalAmount
+                    : 0
+                  : companyTotals.totalPerDay) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            <StatCard
+              title="Total Per-month"
+              value={`₹${(
+                (selectedStaffId
+                  ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
+                  : companyTotals.totalPerMonth) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            <StatCard
+              title="Given Total"
+              value={`₹${(
+                (selectedStaffId
+                  ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
+                  : companyTotals.totalGiven) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            <StatCard
+              title="Advance Taken"
+              value={`₹${(
+                (selectedStaffId
+                  ? advances.reduce((s, a) => s + (a.amount || 0), 0)
+                  : companyTotals.totalAdvanceTaken) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            />
+            {/* <StatCard
+              title="Remaining To Pay"
+              value={`₹${(
+                (selectedStaffId
+                  ? Math.max(
+                      0,
+                      perTaskSummary.totalAmount -
+                        (salaryRecords.reduce(
+                          (s, r) => s + (r.netSalary || 0),
+                          0
+                        ) || 0)
+                    )
+                  : companyTotals.remainingToPay) || 0
+              ).toLocaleString()}`}
+              icon={Loader2}
+            /> */}
+          </div>
+          <div className="flex items-center justify-between mt-3">
+            <div className="flex gap-2">
               <button
                 onClick={openPaymentModal}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md"
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
               >
-                Salary Given
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 card-hover card-animate">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="text-sm text-gray-600">Select Staff</label>
-            <select
-              value={selectedStaffId}
-              onChange={(e) => setSelectedStaffId(e.target.value)}
-              className="w-full px-3 py-2 border rounded"
-            >
-              <option value="">-- Select staff --</option>
-              {staffList.map((s) => (
-                <option key={s._id} value={s._id}>
-                  {s.name} ({s.designation})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-sm text-gray-600">Current Basic</label>
-            <div className="text-lg font-medium">
-              ₹
-              {currentSalarySummary
-                ? currentSalarySummary.basic.toLocaleString()
-                : "-"}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-sm text-gray-600">Current Net</label>
-            <div className="text-lg font-medium">
-              ₹
-              {currentSalarySummary
-                ? currentSalarySummary.net.toLocaleString()
-                : "-"}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Payment summary cards */}
-      {selectedStaffId && (
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 card-hover card-animate">
-            <div className="text-sm font-medium text-gray-500 mb-1">
-              Total Assigned
-            </div>
-            <div className="text-2xl font-bold text-gray-900">
-              ₹
-              {(
-                paymentSummary?.totalAssigned ??
-                perTaskSummary.totalAmount ??
-                0
-              ).toLocaleString()}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 card-hover card-animate">
-            <div className="text-sm font-medium text-gray-500 mb-1">Given</div>
-            <div className="text-2xl font-bold text-green-600">
-              ₹
-              {(
-                paymentSummary?.totalGiven ??
-                salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
-              ).toLocaleString()}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 card-hover card-animate">
-            <div className="text-sm font-medium text-gray-500 mb-1">
-              Advance Taken
-            </div>
-            <div className="text-2xl font-bold text-amber-600">
-              ₹
-              {(
-                paymentSummary?.totalAdvanceTaken ??
-                advances.reduce((s, a) => s + (a.amount || 0), 0)
-              ).toLocaleString()}
-            </div>
-          </div>
-          <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 card-hover card-animate">
-            <div className="text-sm font-medium text-gray-500 mb-1">
-              To Pay Now
-            </div>
-            <div className="text-2xl font-bold text-blue-600">
-              ₹
-              {(
-                paymentSummary?.toPayNow ??
-                Math.max(
-                  0,
-                  perTaskSummary.totalAmount -
-                    advances.reduce((s, a) => s + (a.remaining || 0), 0)
-                )
-              ).toLocaleString()}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 card-hover card-animate">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold text-gray-900">
-            Salary History
-          </h3>
-          <div>
-            <button
-              onClick={openAdvanceModal}
-              className="px-3 py-1 bg-primary-500 text-white rounded mr-2"
-            >
-              Record Advance
-            </button>
-          </div>
-        </div>
-        {loading ? (
-          <Loader2 className="w-6 h-6 animate-spin" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-gray-600">
-                  <th>Month</th>
-                  <th>Basic</th>
-                  <th>Allowances</th>
-                  <th>Deductions</th>
-                  <th>Net</th>
-                  <th>Status</th>
-                  <th>Paid On</th>
-                </tr>
-              </thead>
-              <tbody>
-                {salaryRecords.map((r: any) => (
-                  <tr key={`${r.year}-${r.month}`} className="border-t">
-                    <td>
-                      {r.month}/{r.year}
-                    </td>
-                    <td>₹{(r.basicSalary || 0).toLocaleString()}</td>
-                    <td>₹{(r.allowances || 0).toLocaleString()}</td>
-                    <td>₹{(r.deductions?.total || 0).toLocaleString()}</td>
-                    <td>₹{(r.netSalary || 0).toLocaleString()}</td>
-                    <td className="capitalize">{r.paymentStatus}</td>
-                    <td>
-                      {r.paymentDate
-                        ? new Date(r.paymentDate).toLocaleDateString()
-                        : "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Per-task payable table */}
-        <div className="mt-6">
-          <h3 className="text-lg font-medium mb-2">Per-task Payments</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-gray-600">
-                  <th className="w-12">
-                    {/* header checkbox placed as TD before Booking column */}
-                    {(() => {
-                      const unpaidKeys: string[] = [];
-                      perTaskSummary.rows.forEach((r: any, idx: number) => {
-                        const key = `${r.bookingNumber}::${idx}`;
-                        const alreadyPaid = salaryRecords.some((sr: any) =>
-                          (sr.notes || "").includes(r.bookingNumber)
-                        );
-                        if (!alreadyPaid) unpaidKeys.push(key);
-                      });
-                      const allSelected =
-                        unpaidKeys.length > 0 &&
-                        unpaidKeys.every((k) => !!selectedTaskRows[k]);
-                      return (
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          onChange={() => {
-                            const newSel: Record<string, boolean> = {};
-                            unpaidKeys.forEach((k) => {
-                              newSel[k] = !allSelected;
-                            });
-                            setSelectedTaskRows((prev) => ({
-                              ...prev,
-                              ...newSel,
-                            }));
-                          }}
-                          title="Select/deselect unpaid rows"
-                        />
-                      );
-                    })()}
-                  </th>
-                  <th>Booking</th>
-                  <th>Tasks</th>
-                  <th>Assigned</th>
-                  <th>Rate</th>
-                  <th>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {perTaskSummary.rows.map((r: any, idx: number) => {
-                  const rowKey = `${r.bookingNumber}::${idx}`;
-                  const alreadyPaid = salaryRecords.some((sr: any) =>
-                    (sr.notes || "").includes(r.bookingNumber)
-                  );
-                  return (
-                    <tr key={rowKey} className="border-t">
-                      <td className="p-2">
-                        <input
-                          type="checkbox"
-                          checked={!!selectedTaskRows[rowKey]}
-                          onChange={(e) =>
-                            setSelectedTaskRows((prev) => ({
-                              ...prev,
-                              [rowKey]: e.target.checked,
-                            }))
-                          }
-                          disabled={alreadyPaid}
-                        />
-                      </td>
-                      <td className="font-medium">{r.bookingNumber}</td>
-                      <td>{(r.tasks || []).join(", ")}</td>
-                      <td>{r.count}</td>
-                      <td>₹{(r.rate || 0).toLocaleString()}</td>
-                      <td>₹{(r.amount || 0).toLocaleString()}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Date-wise breakdown of tasks (per selected staff) */}
-      {dateBreakdown && dateBreakdown.length > 0 && (
-        <div className="bg-white p-4 rounded shadow-sm mt-4">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="font-medium">Date-wise Task Breakdown</h3>
-            <div className="flex items-center gap-3">
-              <div className="text-sm text-gray-600">
-                Total: ₹
-                {dateBreakdown
-                  .reduce((s: any, d: any) => s + (d.totalAmount || 0), 0)
-                  .toLocaleString()}
-              </div>
-              <button
-                onClick={() => {
-                  // export CSV of the breakdown
-                  try {
-                    const headers = ["Date", "Booking", "Task", "Amount"];
-                    const rows: string[][] = [];
-                    dateBreakdown.forEach((d: any) => {
-                      d.items.forEach((it: any) => {
-                        rows.push([
-                          d.date,
-                          it.booking,
-                          it.task,
-                          String(it.amount || 0),
-                        ]);
-                      });
-                    });
-                    const csv = [headers, ...rows]
-                      .map((r) =>
-                        r
-                          .map((c) => `"${String(c).replace(/"/g, '""')}"`)
-                          .join(",")
-                      )
-                      .join("\n");
-                    const blob = new Blob([csv], {
-                      type: "text/csv;charset=utf-8;",
-                    });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = `staff_${selectedStaffId}_date_breakdown.csv`;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    URL.revokeObjectURL(url);
-                  } catch (e) {
-                    addNotification({
-                      type: "error",
-                      title: "Export failed",
-                      message: (e as any)?.message || "Could not export CSV",
-                    });
-                  }
-                }}
-                className="px-3 py-1 bg-gray-100 rounded text-sm"
-              >
-                Export CSV
+                Record Salary
               </button>
             </div>
+            <div className="text-sm text-gray-500">Showing recent entries</div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-gray-600">
-                  <th>Date</th>
-                  <th>Tasks</th>
-                  <th>Tasks Count</th>
-                  <th>Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dateBreakdown.map((d: any) => (
-                  <tr key={d.date} className="border-t">
-                    <td className="font-medium">{d.date}</td>
-                    <td>
-                      <div className="text-sm space-y-1">
-                        {d.items.map((it: any, i: number) => (
-                          <div key={i} className="flex items-baseline gap-2">
-                            <div className="mr-2">{it.booking}:</div>
-                            <div className="text-gray-700">{it.task}</div>
-                            <div className="ml-auto">
-                              ₹{(it.amount || 0).toLocaleString()}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td>{d.totalTasks}</td>
-                    <td>₹{(d.totalAmount || 0).toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
 
-      {/* Per-task staff table */}
-      {(() => {
-        const staff = staffList.find((s) => s._id === selectedStaffId);
-        if (staff && (staff.staffType || "").toString() === "per_task") {
-          return (
-            <div className="bg-white p-4 rounded shadow-sm">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-medium">Per-Task Summary</h3>
-                <div>
-                  <button
-                    onClick={async () => {
-                      if (!selectedStaffId) return;
-                      await fetchAssignedBookings(selectedStaffId);
-                      addNotification({
-                        type: "success",
-                        title: "Refreshed",
-                        message: "Assigned bookings refreshed",
-                      });
-                    }}
-                    className="px-3 py-1 bg-gray-200 rounded text-sm"
-                  >
-                    Refresh
-                  </button>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div className="bg-white p-4 rounded-lg shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium">Recent Salary Given</h4>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm divide-y divide-gray-100">
                   <thead>
-                    <tr className="text-left text-xs text-gray-600">
-                      <th>Booking</th>
-                      <th>Tasks</th>
-                      <th>Assigned</th>
-                      <th>Rate</th>
-                      <th>Amount</th>
+                    <tr className="text-left text-xs text-gray-500">
+                      <th className="py-2">Staff </th>
+                      <th className="py-2">Month</th>
+                      <th className="py-2">Amount</th>
+                      <th className="py-2">Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr className="border-t font-medium">
-                      <td>Total</td>
-                      <td>{perTaskSummary.totalTasks}</td>
-                      <td></td>
-                      <td>₹{perTaskSummary.totalAmount.toLocaleString()}</td>
-                    </tr>
-                    {/* If user has selected rows, compute totals for selection; otherwise show overall advance and payable */}
-                    {(() => {
-                      const selectedKeys = Object.keys(selectedTaskRows).filter(
-                        (k) => selectedTaskRows[k]
-                      );
-                      // if no selection, payable is 0 as requested
-                      if (selectedKeys.length === 0) {
-                        return (
-                          <>
-                            <tr className="border-t">
-                              <td>Advance Deductions</td>
-                              <td colSpan={2}></td>
-                              <td>₹0</td>
-                            </tr>
-                            <tr className="border-t font-semibold">
-                              <td>Payable</td>
-                              <td colSpan={2}></td>
-                              <td>₹0</td>
-                            </tr>
-                          </>
-                        );
-                      }
-                      const selectedAmount = perTaskSummary.rows.reduce(
-                        (s, r, idx) => {
-                          const key = `${r.bookingNumber}::${idx}`;
-                          return (
-                            s + (selectedTaskRows[key] ? r.amount || 0 : 0)
-                          );
-                        },
-                        0
-                      );
-                      const totalAdvances = advances.reduce(
-                        (s, a) => s + (a.amount || 0),
-                        0
-                      );
-                      const payable = Math.max(
-                        0,
-                        selectedAmount - totalAdvances
-                      );
-                      return (
-                        <>
-                          <tr className="border-t">
-                            <td>Advance Deductions</td>
-                            <td colSpan={2}></td>
-                            <td>₹{totalAdvances.toLocaleString()}</td>
-                          </tr>
-                          <tr className="border-t font-semibold">
-                            <td>Payable (selected)</td>
-                            <td colSpan={2}></td>
-                            <td>₹{payable.toLocaleString()}</td>
-                          </tr>
-                        </>
-                      );
-                    })()}
+                    {salaryRecords.slice(0, 6).map((s: any, i: number) => (
+                      <tr key={i} className="hover:bg-gray-50">
+                        <td className="py-2">
+                          {(() => {
+                            const st = s.staff;
+                            // handle multiple possible shapes: object with `name` or `staffName`,
+                            // string id, or nested _id
+                            const nameFromObj =
+                              st && (st.name || st.staffName || st.staff_name);
+                            const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = idFromObj
+                              ? staffList.find((x) => x._id === idFromObj)
+                              : null;
+                            return (
+                              nameFromObj || lookup?.name || lookup?.staffName ||
+                              (typeof st === "string" ? st : null) ||
+                              "-"
+                            );
+                          })()}
+                        </td>
+                        <td className="py-2">
+                          {(() => {
+                            // If month and year are present as numbers, construct a date
+                            const m = Number(s.month);
+                            const y = Number(s.year);
+                            if (m && y && !Number.isNaN(m) && !Number.isNaN(y)) {
+                              return new Date(y, m - 1, 1).toLocaleDateString();
+                            }
+                            // fallback: if paymentDate is present, show it
+                            if (s.paymentDate) return new Date(s.paymentDate).toLocaleDateString();
+                            // fallback to "month/year" string if available
+                            if (s.month || s.year) return `${s.month || "-"}/${s.year || ""}`;
+                            return "-";
+                          })()}
+                        </td>
+                        <td className="py-2">
+                          ₹
+                          {(s.netSalary || s.basicSalary || 0).toLocaleString()}
+                        </td>
+                        <td className="py-2">{s.paymentStatus || "-"}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
-              <div className="mt-3 flex items-center justify-end space-x-2">
-                <button
-                  onClick={async () => {
-                    // build selected bookings list
-                    const selectedKeys = Object.keys(selectedTaskRows).filter(
-                      (k) => selectedTaskRows[k]
-                    );
-                    if (selectedKeys.length === 0)
-                      return addNotification({
-                        type: "info",
-                        title: "No selection",
-                        message: "Select bookings to pay",
-                      });
-                    const bookingIds: string[] = selectedKeys.map(
-                      (k) => k.split("::")[0]
-                    );
-                    try {
-                      setLoading(true);
-                      const payload = {
-                        bookings: Array.from(new Set(bookingIds)),
-                        month: new Date().getMonth() + 1,
-                        year: new Date().getFullYear(),
-                        paymentMethod: "cash",
-                      };
-                      const res: any = await staffAPI.payBookings(
-                        selectedStaffId,
-                        payload as any
+            </div>
+            <div className="bg-white p-4 rounded-lg shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium">Recent Advances</h4>
+              </div>
+              <div>
+                {advances.length === 0 ? (
+                  <div className="text-sm text-gray-500">No advances found</div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                    {advances.slice(0, 12).map((a: any, i: number) => {
+                      const staffName = a.staff
+                        ? a.staff.name || a.staff
+                        : staffList.find((st) => st._id === selectedStaffId)
+                            ?.name || "-";
+                      const title = `${staffName} • ${
+                        a.createdAt
+                          ? new Date(a.createdAt).toLocaleDateString()
+                          : a.date
+                          ? new Date(a.date).toLocaleDateString()
+                          : "-"
+                      }`;
+                      const value = `₹${(a.amount || 0).toLocaleString()}`;
+                      const change = `${
+                        a.applyToSalary ? "Applied" : "Not applied"
+                      }${a.notes ? ` • ${a.notes}` : ""}`;
+                      return (
+                        <StatCard
+                          key={`adv-${i}`}
+                          title={title}
+                          value={value}
+                          change={change}
+                          icon={Loader2}
+                        />
                       );
-                      addNotification({
-                        type: "success",
-                        title: "Paid",
-                        message: `Paid ${
-                          res.data?.salary ? "and updated advances" : ""
-                        }`,
-                      });
-                      // refresh advances, salary records and bookings
-                      const advRes: any = await advanceAPI.listAdvancesForStaff(
-                        selectedStaffId
-                      );
-                      const advs = Array.isArray(advRes)
-                        ? advRes
-                        : advRes.data || advRes.data?.data || [];
-                      setAdvances(advs);
-                      const refreshed: any = await staffAPI.getStaffSalary(
-                        selectedStaffId
-                      );
-                      let recs: any[] = [];
-                      if (Array.isArray(refreshed)) recs = refreshed;
-                      else if (Array.isArray(refreshed.data))
-                        recs = refreshed.data;
-                      else if (Array.isArray(refreshed.data?.data))
-                        recs = refreshed.data.data;
-                      else recs = refreshed.data || refreshed.data?.data || [];
-                      setSalaryRecords(recs);
-                      await fetchAssignedBookings(selectedStaffId);
-                      setSelectedTaskRows({});
-                    } catch (e: any) {
-                      addNotification({
-                        type: "error",
-                        title: "Error",
-                        message:
-                          e?.response?.data?.message ||
-                          e?.message ||
-                          "Failed to pay bookings",
-                      });
-                    } finally {
-                      setLoading(false);
-                    }
-                  }}
-                  className="px-3 py-1 bg-green-600 text-white rounded"
-                >
-                  Pay Selected
-                </button>
+                    })}
+                  </div>
+                )}
               </div>
             </div>
-          );
-        }
-        return null;
-      })()}
+          </div>
+        </div>
+      }
 
       <div className="bg-white p-4 rounded-lg shadow-sm">
         <h3 className="font-medium mb-3">Advance History</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm divide-y divide-gray-100">
             <thead>
               <tr className="text-left text-xs text-gray-600">
                 <th>Date</th>
@@ -1292,7 +1308,7 @@ const SalaryManagement = () => {
             </thead>
             <tbody>
               {advances.map((a: any) => (
-                <tr key={a._id} className="border-t">
+                <tr key={a._id} className="border-t hover:bg-gray-50">
                   <td>
                     {new Date(a.date || a.createdAt).toLocaleDateString()}
                   </td>
@@ -1348,49 +1364,93 @@ const SalaryManagement = () => {
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-40">
-          <div className="bg-white rounded-lg w-full max-w-2xl p-6">
+        <div className="fixed inset-0 flex items-center justify-center z-40">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-5xl p-6">
             <h3 className="text-lg font-medium mb-4">
               Record Salary Payment / Advance
             </h3>
             <form onSubmit={submitPayment} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm text-gray-600">Month</label>
-                  <select
-                    value={paymentForm.month}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        month: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  >
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                      <option key={m} value={m}>
-                        {new Date(2020, m - 1).toLocaleString("default", {
-                          month: "long",
-                        })}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm text-gray-600">Year</label>
-                  <input
-                    type="number"
-                    value={paymentForm.year}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        year: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  />
-                </div>
+              <div>
+                <label className="text-sm text-gray-600">Select Staff</label>
+                <select
+                  value={modalPaymentStaffId}
+                  onChange={(e) => handleStaffSelectForPayment(e.target.value)}
+                  className="w-full px-3 py-2 border rounded"
+                >
+                  <option value="">-- Select staff --</option>
+                  {staffList.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.name} ({s.designation})
+                    </option>
+                  ))}
+                </select>
               </div>
+              {(() => {
+                const ms = modalSelectedStaff;
+                const sType = (ms?.staffType || "").toString().toLowerCase();
+                const isDaily =
+                  /daily|per_day|per-day|day/.test(sType) || !!ms?.dailyRate;
+                // For daily staff, show date selector
+                if (isDaily) {
+                  return (
+                    <div>
+                      <label className="text-sm text-gray-600">Date</label>
+                      <input
+                        type="date"
+                        value={paymentForm.date || ""}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            date: e.target.value,
+                          })
+                        }
+                        className="w-full px-2 py-1 border rounded"
+                      />
+                    </div>
+                  );
+                }
+                // Hide Month/Year selectors for per_task staff
+                if (sType === "per_task") return null;
+                return (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-sm text-gray-600">Month</label>
+                      <select
+                        value={paymentForm.month}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            month: Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-2 py-1 border rounded"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                          <option key={m} value={m}>
+                            {new Date(2020, m - 1).toLocaleString("default", {
+                              month: "long",
+                            })}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-sm text-gray-600">Year</label>
+                      <input
+                        type="number"
+                        value={paymentForm.year}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            year: Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-2 py-1 border rounded"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
@@ -1422,23 +1482,66 @@ const SalaryManagement = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-sm text-gray-600">
-                    Advance Deduction
-                  </label>
-                  <input
-                    type="number"
-                    value={paymentForm.deductions.advance}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        deductions: {
-                          ...paymentForm.deductions,
-                          advance: Number(e.target.value),
-                        },
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  />
+                  <label className="text-sm text-gray-600">Advance</label>
+                  {availableAdvance > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <label className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={paymentForm.applyAdvance}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setPaymentForm({
+                              ...paymentForm,
+                              applyAdvance: checked,
+                              deductions: {
+                                ...paymentForm.deductions,
+                                advance: checked ? availableAdvance : 0,
+                              },
+                            });
+                          }}
+                        />
+                        <span className="text-sm">Include advances</span>
+                      </label>
+                      {paymentForm.applyAdvance && (
+                        <div className="text-sm text-green-600">
+                          Available advances to include: ₹{availableAdvance.toLocaleString()}
+                        </div>
+                      )}
+                      {paymentForm.applyAdvance && (
+                        <div className="flex items-center gap-2">
+                          <label className="flex items-center space-x-2">
+                            <input
+                              type="checkbox"
+                              checked={paymentForm.useCustomAdvance}
+                              onChange={(e) =>
+                                setPaymentForm({
+                                  ...paymentForm,
+                                  useCustomAdvance: e.target.checked,
+                                })
+                              }
+                            />
+                            <span className="text-sm">
+                              Use custom advance amount
+                            </span>
+                          </label>
+                          {paymentForm.useCustomAdvance && (
+                            <input
+                              type="number"
+                              value={paymentForm.customAdvanceAmount}
+                              onChange={(e) =>
+                                setPaymentForm({
+                                  ...paymentForm,
+                                  customAdvanceAmount: Number(e.target.value),
+                                })
+                              }
+                              className="w-28 px-2 py-1 border rounded"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1530,9 +1633,16 @@ const SalaryManagement = () => {
                 ) {
                   return (
                     <div className="mt-4">
-                      <h4 className="font-medium mb-2">Select Tasks to pay</h4>
+                      <div className="flex items-center justify-between">
+                        <h4 className="font-medium mb-2">
+                          Select Tasks to pay
+                        </h4>
+                        {loadingAssigned && (
+                          <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
+                        )}
+                      </div>
                       <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="w-full text-sm divide-y divide-gray-100">
                           <thead>
                             <tr className="text-left text-xs text-gray-600">
                               <th className="w-12">
@@ -1594,7 +1704,10 @@ const SalaryManagement = () => {
                                   (sr.notes || "").includes(r.bookingNumber)
                               );
                               return (
-                                <tr key={key} className="border-t">
+                                <tr
+                                  key={key}
+                                  className="border-t hover:bg-gray-50"
+                                >
                                   <td className="p-2">
                                     <input
                                       type="checkbox"
@@ -1626,7 +1739,46 @@ const SalaryManagement = () => {
                                   </td>
                                   <td>{r.count}</td>
                                   <td>₹{(r.rate || 0).toLocaleString()}</td>
-                                  <td>₹{(r.amount || 0).toLocaleString()}</td>
+                                  <td>
+                                    <div className="flex items-center gap-2">
+                                      <label className="flex items-center space-x-2">
+                                        <input
+                                          type="checkbox"
+                                          checked={!!perTaskCustomEnabled[key]}
+                                          onChange={(e) => {
+                                            const enabled = e.target.checked;
+                                            setPerTaskCustomEnabled((p) => ({
+                                              ...p,
+                                              [key]: enabled,
+                                            }));
+                                            if (enabled) {
+                                              setPerTaskCustomAmount((p) => ({
+                                                ...p,
+                                                [key]: Number(r.amount || 0),
+                                              }));
+                                            }
+                                          }}
+                                        />
+                                        <span className="text-sm">Custom</span>
+                                      </label>
+                                      <input
+                                        type="number"
+                                        className="w-28 px-2 py-1 border rounded text-sm"
+                                        value={
+                                          perTaskCustomEnabled[key]
+                                            ? perTaskCustomAmount[key] ?? 0
+                                            : r.amount ?? 0
+                                        }
+                                        disabled={!perTaskCustomEnabled[key]}
+                                        onChange={(e) =>
+                                          setPerTaskCustomAmount((p) => ({
+                                            ...p,
+                                            [key]: Number(e.target.value),
+                                          }))
+                                        }
+                                      />
+                                    </div>
+                                  </td>
                                   <td className="text-sm">
                                     {alreadyPaid ? "Paid" : "Not"}
                                   </td>
@@ -1710,6 +1862,7 @@ const SalaryManagement = () => {
                 <button
                   type="submit"
                   className="px-4 py-2 bg-blue-600 text-white rounded"
+                  disabled={!modalPaymentStaffId}
                 >
                   Save
                 </button>

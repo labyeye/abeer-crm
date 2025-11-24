@@ -408,7 +408,7 @@ const LoanManagement: React.FC = () => {
         </h3>
         <form
           onSubmit={submit}
-          className="grid grid-cols-1 md:grid-cols-3 gap-4"
+          className="grid grid-cols-1 md:grid-cols-8 gap-4"
         >
           <div>
             <label className="text-sm">Type</label>

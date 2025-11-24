@@ -1845,8 +1845,8 @@ const BookingManagement = () => {
       {/* Add/Edit Modal */}
       {(showAddModal || showEditModal) && (
         /* align overlay to start so dialog appears slightly lower; add top padding for consistent offset */
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center z-50 p-6 sm:p-8">
-          <div className="bg-white rounded-xl w-full max-w max-h-[80vh] overflow-y-auto shadow-2xl mx-8 my-12">
+        <div className="fixed inset-0 flex items-start justify-center z-50 p-6 sm:p-8">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w max-h-[80vh] overflow-y-auto shadow-2xl mx-8 my-12">
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">
                 {selectedBooking ? "Edit Booking" : "Add New Booking"}
@@ -1996,23 +1996,23 @@ const BookingManagement = () => {
                                       cat.types.length > 0
                                     ) {
                                       return (
-                                        <select
-                                          value={
-                                            Array.isArray(entry.serviceType)
-                                              ? entry.serviceType[0] || ""
-                                              : entry.serviceType || ""
-                                          }
-                                          onChange={(e) =>
-                                            updateScheduleEntry(
-                                              idx,
-                                              "serviceType",
-                                              e.target.value
-                                                ? [e.target.value]
-                                                : []
-                                            )
-                                          }
-                                          className="w-full h-10 px-3 mr-10 py-2 border rounded"
-                                        >
+                                          <select
+                                            value={
+                                              Array.isArray(entry.serviceType)
+                                                ? entry.serviceType[0] || ""
+                                                : entry.serviceType || ""
+                                            }
+                                            onChange={(e) =>
+                                              updateScheduleEntry(
+                                                idx,
+                                                "serviceType",
+                                                e.target.value
+                                                  ? [e.target.value]
+                                                  : []
+                                              )
+                                            }
+                                            className="w-full h-10 px-3 mr-2 py-2 border rounded"
+                                          >
                                           <option value="">Select type</option>
                                           {cat.types.map(
                                             (t: string, i: number) => (
@@ -2041,7 +2041,7 @@ const BookingManagement = () => {
                                               : []
                                           )
                                         }
-                                        placeholder="Type (optional)"
+                                        placeholder="Type"
                                         className="w-full h-10 px-3 py-2 border rounded"
                                       />
                                     );
@@ -2132,7 +2132,7 @@ const BookingManagement = () => {
                                     e.target.value
                                   )
                                 }
-                                placeholder="Enter venue name (optional)"
+                                placeholder="Enter venue name"
                                 className="w-full px-3 py-2 border rounded"
                               />
                             </div>
@@ -2149,7 +2149,7 @@ const BookingManagement = () => {
                                     e.target.value
                                   )
                                 }
-                                placeholder="Enter venue address (optional)"
+                                placeholder="Enter venue address"
                                 className="w-full px-3 py-2 border rounded"
                               />
                             </div>
@@ -2168,7 +2168,7 @@ const BookingManagement = () => {
                                     Number(e.target.value)
                                   )
                                 }
-                                className="w-full h-11 px-2 py-1 border rounded text-sm"
+                                className="w-24 h-11 px-2 py-1 border rounded text-sm"
                               />
                             </div>
                             <div className="flex flex-col mt-1">
@@ -2192,7 +2192,7 @@ const BookingManagement = () => {
                                       : Number(e.target.value)
                                   )
                                 }
-                                className="w-full h-11 px-2 py-1 border rounded text-sm"
+                                className="w-28 h-11 px-2 py-1 border rounded text-sm"
                               />
                             </div>
                             <div className="flex flex-col mt-1">
@@ -2216,7 +2216,7 @@ const BookingManagement = () => {
                                       : Number(e.target.value)
                                   )
                                 }
-                                className="w-full h-11 px-2 py-1 border rounded text-sm"
+                                className="w-32 h-11 px-2 py-1 border rounded text-sm"
                               />
                             </div>
                           </div>
@@ -3752,8 +3752,8 @@ const BookingManagement = () => {
 
       {/* PDF Modal */}
       {showPDFModal && pdfBookingData && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-auto">
+        <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">
                 {pdfBookingData.status === "enquiry" ? "Quotation" : "Invoice"}{" "}
@@ -3784,8 +3784,8 @@ const BookingManagement = () => {
       )}
       {/* Staff Outsource Modal */}
       {showStaffOutsourceModal && staffModalClient && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full">
+        <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Professional</h3>
               <button onClick={handleStaffModalCancel} className="text-gray-500"><X className="w-5 h-5"/></button>
@@ -3818,8 +3818,8 @@ const BookingManagement = () => {
 
       {/* Equipment Outsource Modal */}
       {showEquipOutsourceModal && equipModalData && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
+        <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Equipment</h3>
               <button onClick={handleEquipModalCancel} className="text-gray-500"><X className="w-5 h-5"/></button>

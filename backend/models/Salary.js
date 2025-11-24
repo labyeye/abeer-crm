@@ -20,11 +20,15 @@ const salarySchema = new mongoose.Schema({
   },
   month: {
     type: Number,
-    required: true
+    required: function() { return !this.date; } // required if not daily
   },
   year: {
     type: Number,
-    required: true
+    required: function() { return !this.date; } // required if not daily
+  },
+  date: {
+    type: Date, // for daily salaries
+    required: false
   },
   basicSalary: {
     type: Number,
@@ -147,6 +151,7 @@ salarySchema.index({ month: 1, year: 1 });
 salarySchema.index({ paymentStatus: 1 });
 
 
-salarySchema.index({ staff: 1, month: 1, year: 1 }, { unique: true });
+salarySchema.index({ staff: 1, month: 1, year: 1 }, { unique: true, sparse: true });
+salarySchema.index({ staff: 1, date: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('Salary', salarySchema); 

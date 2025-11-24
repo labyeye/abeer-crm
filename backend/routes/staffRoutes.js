@@ -9,11 +9,13 @@ const {
   getStaffAttendance,
   getStaffPerformance,
   updateStaffPerformance,
+  getAllSalaries,
   getStaffSalary,
   createStaffSalary
   ,
   getUnpaidBookingsForStaff,
-  getStaffPaymentSummary
+  getStaffPaymentSummary,
+  getStaffDailySalaries
 } = require('../controller/staffController');
 const { markBookingsPaid } = require('../controller/staffController');
 const { protect, authorize } = require('../middleware/auth');
@@ -43,6 +45,9 @@ router.route('/:id/performance')
 router.route('/:id/salary')
   .get(authorize('chairman', 'admin', 'manager'), getStaffSalary)
   .post(authorize('chairman', 'admin', 'manager'), createStaffSalary);
+
+router.route('/:id/daily-salaries')
+  .get(authorize('chairman', 'admin', 'manager'), getStaffDailySalaries);
 
 router.route('/:id/pay-bookings')
   .post(authorize('chairman','admin','manager'), markBookingsPaid);
