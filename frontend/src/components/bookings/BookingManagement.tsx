@@ -2000,11 +2000,13 @@ const BookingManagement = () => {
                               </button>
                             </div>
                           </div>
-                          <div className="grid grid-cols-[minmax(120px,1fr)_minmax(100px,0.8fr)_minmax(150px,1fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(150px,1.2fr)_minmax(180px,1.3fr)_minmax(70px,0.5fr)_minmax(90px,0.7fr)_minmax(90px,0.7fr)] gap-3">
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Service
-                              </label>
+                          {/* Responsive grid: stacked on mobile, scrollable on tablet, full grid on desktop */}
+                          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                            <div className="min-w-[1000px] xl:min-w-0 grid grid-cols-6 gap-3">
+                              <div>
+                                <label className="text-sm text-gray-600">
+                                  Service
+                                </label>
                               <select
                                 value={entry.serviceCategoryId || ""}
                                 onChange={(e) =>
@@ -2263,8 +2265,9 @@ const BookingManagement = () => {
                               />
                             </div>
                           </div>
+                        </div>
 
-                          <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <div className="mt-3">
                               <div className="flex items-center justify-between mb-2">
                                 <label className="text-sm font-medium text-gray-700">
@@ -3168,13 +3171,13 @@ const BookingManagement = () => {
                                     {c}
                                   </button>
                                 ))}
-                                <div className=" flex justify-end flex-1">
+                                <div className="w-full sm:w-auto flex justify-end flex-1">
                                   <button
                                     type="button"
                                     onClick={() =>
                                       insertScheduleEntryAfter(idx)
                                     }
-                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    className="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
                                   >
                                     + Add
                                   </button>
@@ -3434,7 +3437,7 @@ const BookingManagement = () => {
                 <h3 className="text-lg font-medium text-gray-900 mb-4">
                   Output Specifications
                 </h3>
-                <div className="grid grid-cols-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="flex items-start space-x-3">
                     <input
                       type="checkbox"
@@ -3598,7 +3601,7 @@ const BookingManagement = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 mt-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Notes
@@ -3613,13 +3616,13 @@ const BookingManagement = () => {
                     placeholder="Any additional notes..."
                   />
                 </div>
-                <div className="flex justify-end space-x-3 pt-6 border-t border-gray-200">
+                <div className="flex flex-col sm:flex-row justify-end items-start sm:items-center space-y-3 sm:space-y-0 sm:space-x-3 pt-0 sm:pt-6 border-t border-gray-200 sm:border-t-0">
                   <select
                     value={formData.status}
                     onChange={(e) =>
                       setFormData({ ...formData, status: e.target.value })
                     }
-                    className="w-50 h-10 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className="w-full sm:w-50 h-10 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="enquiry">Enquiry</option>
                     <option value="pending">Pending</option>
@@ -3707,7 +3710,7 @@ const BookingManagement = () => {
                             setSubmitting(false);
                           }
                         }}
-                        className="h-10 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors mr-2"
+                        className="h-10 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors w-full sm:w-auto"
                       >
                         Mark as Paid
                       </button>
@@ -3762,7 +3765,7 @@ const BookingManagement = () => {
                             setSubmitting(false);
                           }
                         }}
-                        className="h-10 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors mr-2"
+                        className="h-10 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors w-full sm:w-auto"
                       >
                         Mark as Complete
                       </button>
@@ -3775,14 +3778,14 @@ const BookingManagement = () => {
                       setSelectedBooking(null);
                       resetForm();
                     }}
-                    className="h-10 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                    className="h-10 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors w-full sm:w-auto"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center"
+                    className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center justify-center w-full sm:w-auto"
                   >
                     {submitting && (
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />

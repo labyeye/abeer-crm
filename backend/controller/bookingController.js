@@ -281,13 +281,30 @@ const createBooking = asyncHandler(async (req, res) => {
       new Date().toISOString();
     const fy = computeFinancialYear(functionDate);
     const counterKey = `booking_${fy}`;
-    // Atomically increment counter for this financial year
-    const counter = await Counter.findOneAndUpdate(
-      { _id: counterKey },
-      { $inc: { seq: 1 } },
-      { new: true, upsert: true }
-    );
-    const seq = counter.seq || 1;
+    
+    // Check if there are any deleted numbers to reuse
+    let counter = await Counter.findOne({ _id: counterKey });
+    let seq;
+    
+    if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
+      // Reuse the smallest deleted number
+      counter.deletedNumbers.sort((a, b) => a - b);
+      seq = counter.deletedNumbers[0];
+      // Remove the reused number from deletedNumbers array
+      await Counter.findOneAndUpdate(
+        { _id: counterKey },
+        { $pull: { deletedNumbers: seq } }
+      );
+    } else {
+      // No deleted numbers available, increment the sequence
+      counter = await Counter.findOneAndUpdate(
+        { _id: counterKey },
+        { $inc: { seq: 1 } },
+        { new: true, upsert: true }
+      );
+      seq = counter.seq || 1;
+    }
+    
     const padded = String(seq).padStart(5, "0");
     req.body.bookingNumber = `AMP/${fy}/${padded}`;
   } catch (err) {
@@ -636,6 +653,30 @@ const deleteBooking = asyncHandler(async (req, res) => {
     console.warn(
       "Failed processing equipmentAssignment on booking delete",
       err
+    );
+  }
+
+  // Extract booking number to add to deletedNumbers for reuse
+  try {
+    // Parse the booking number to extract the sequence number and financial year
+    // Format: AMP/<FY>/<5-digit seq> e.g., AMP/2024-2025/00004
+    const bookingNumberMatch = booking.bookingNumber.match(/AMP\/(\d{4}-\d{4})\/(\d{5})/);
+    if (bookingNumberMatch) {
+      const fy = bookingNumberMatch[1];
+      const seq = parseInt(bookingNumberMatch[2], 10);
+      const counterKey = `booking_${fy}`;
+      
+      // Add the sequence number to deletedNumbers array for reuse
+      await Counter.findOneAndUpdate(
+        { _id: counterKey },
+        { $addToSet: { deletedNumbers: seq } }, // $addToSet prevents duplicates
+        { upsert: true }
+      );
+    }
+  } catch (err) {
+    console.warn(
+      "Failed to track deleted booking number for reuse:",
+      err && err.message
     );
   }
 
