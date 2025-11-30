@@ -13,7 +13,7 @@ type Props = {
 
 const DateInputDDMMYYYY: React.FC<Props> = ({ value, onChange, className, id, name, min, max, disabled }) => {
   return (
-    <div className={`flex items-center gap-3 ${className || ''}`}>
+    <div className={`w-full items-center gap-3 ${className || ''}`}>
       <input
         id={id}
         name={name}

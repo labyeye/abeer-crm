@@ -1009,4 +1009,37 @@ export const integrationAPI = {
   }
 };
 
+// Reimbursement API
+export const reimbursementAPI = {
+  getReimbursements: async (params?: QueryParams) => {
+    const response = await api.get('/reimbursements', { params });
+    return response.data;
+  },
+
+  getReimbursementById: async (id: string) => {
+    const response = await api.get(`/reimbursements/${id}`);
+    return response.data;
+  },
+
+  createReimbursement: async (data: APIData) => {
+    const response = await api.post('/reimbursements', data);
+    return response.data;
+  },
+
+  updateReimbursement: async (id: string, data: APIData) => {
+    const response = await api.put(`/reimbursements/${id}`, data);
+    return response.data;
+  },
+
+  deleteReimbursement: async (id: string) => {
+    const response = await api.delete(`/reimbursements/${id}`);
+    return response.data;
+  },
+
+  updateItemStatus: async (id: string, itemId: string, status: string) => {
+    const response = await api.patch(`/reimbursements/${id}/item/${itemId}/status`, { status });
+    return response.data;
+  },
+};
+
 export default api;

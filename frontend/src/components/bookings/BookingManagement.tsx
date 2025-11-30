@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
 import {
   Calendar,
   Plus,
@@ -894,7 +893,7 @@ const BookingManagement = () => {
         quantity: s.quantity ?? 1,
         rate: s.price ?? s.rate ?? 0,
         amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
-        // Add outsource data (optional)
+        // Add outsource data
         outsourceStaff: (outsourceStaff[idx] || []).map((o: any) => ({
           personId: o.clientId || o.personId || o._id || o.client || null,
           name: o.name || o.displayName || "",
@@ -1484,893 +1483,1160 @@ const BookingManagement = () => {
   }
 
   return (
-    <div className="space-y-6 page-animate w-full">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard
-          title="Total Bookings"
-          value={stats.total}
-          icon={Calendar}
-          iconColor="text-white"
-          color={"bg-primary"}
-          gradient
-        />
+    <>
+      <div className="space-y-6 page-animate w-full">
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <StatCard
+            title="Total Bookings"
+            value={stats.total}
+            icon={Calendar}
+            iconColor="text-white"
+            color={"bg-primary"}
+            gradient
+          />
 
-        <StatCard
-          title="Pending"
-          value={stats.pending}
-          icon={Clock}
-          iconColor="text-white"
-          color={"bg-secondary"}
-          gradient
-        />
+          <StatCard
+            title="Pending"
+            value={stats.pending}
+            icon={Clock}
+            iconColor="text-white"
+            color={"bg-secondary"}
+            gradient
+          />
 
-        <StatCard
-          title="Confirmed"
-          value={stats.confirmed}
-          icon={CheckCircle}
-          iconColor="text-white"
-          color={"bg-primary"}
-          gradient
-        />
+          <StatCard
+            title="Confirmed"
+            value={stats.confirmed}
+            icon={CheckCircle}
+            iconColor="text-white"
+            color={"bg-primary"}
+            gradient
+          />
 
-        <StatCard
-          title="Completed"
-          value={stats.completed}
-          icon={Camera}
-          iconColor="text-white"
-          color={"bg-secondary"}
-          gradient
-        />
-      </div>
-
-      {/* Financial Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatCard
-          title="Total Booking Amount"
-          value={`₹${financialStats.totalBookingAmount.toLocaleString(
-            "en-IN"
-          )}`}
-          icon={IndianRupee}
-          iconColor="text-white"
-          color={"bg-primary"}
-          
-        />
-
-        <StatCard
-          title="Amount Received"
-          value={`₹${financialStats.totalReceived.toLocaleString("en-IN")}`}
-          icon={ReceiptIndianRupee}
-          iconColor="text-white"
-          color={"bg-secondary"}
-        />
-
-        <StatCard
-          title="Remaining Amount"
-          value={`₹${financialStats.totalRemaining.toLocaleString("en-IN")}`}
-          icon={AlertCircle}
-          iconColor="text-white"
-          color={"bg-primary"}
-        />
-      </div>
-
-      {/* Search and Filter */}
-      <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-            <input
-              type="text"
-              placeholder="Search bookings..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-          <select
-            value={filterBranch}
-            onChange={(e) => setFilterBranch(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="all">All Branches</option>
-            {branches &&
-              branches.map((br: any) => (
-                <option key={br._id} value={br._id}>
-                  {br.name}
-                </option>
-              ))}
-          </select>
-
-          <select
-            value={filterClient}
-            onChange={(e) => setFilterClient(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="all">All Clients</option>
-            {clients &&
-              clients.map((cl: any) => (
-                <option key={cl._id} value={cl._id}>
-                  {cl.name}
-                </option>
-              ))}
-          </select>
-
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="all">All Status</option>
-            <option value="enquiry">Enquiry</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-            <option value="cancelled">Cancelled</option>
-          </select>
+          <StatCard
+            title="Completed"
+            value={stats.completed}
+            icon={Camera}
+            iconColor="text-white"
+            color={"bg-secondary"}
+            gradient
+          />
         </div>
-      </div>
 
-      {user?.role !== "staff" && (
-        <button
-          onClick={handleAddBooking}
-          className="inline-flex items-center px-4 py-2 bg-primary-300 text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
-        >
-          <Plus className="w-5 h-5 mr-2" />
-          Add Booking
-        </button>
-      )}
+        {/* Financial Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <StatCard
+            title="Total Booking Amount"
+            value={`₹${financialStats.totalBookingAmount.toLocaleString(
+              "en-IN"
+            )}`}
+            icon={IndianRupee}
+            iconColor="text-white"
+            color={"bg-primary"}
+          />
 
-      {/* Bookings List */}
-      <div className="overflow-x-auto">
-        <table className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                Booking Details
-              </th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                Client
-              </th>
-              {user?.role === "chairman" && (
+          <StatCard
+            title="Amount Received"
+            value={`₹${financialStats.totalReceived.toLocaleString("en-IN")}`}
+            icon={ReceiptIndianRupee}
+            iconColor="text-white"
+            color={"bg-secondary"}
+          />
+
+          <StatCard
+            title="Remaining Amount"
+            value={`₹${financialStats.totalRemaining.toLocaleString("en-IN")}`}
+            icon={AlertCircle}
+            iconColor="text-white"
+            color={"bg-primary"}
+          />
+        </div>
+
+        {/* Search and Filter */}
+        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <input
+                type="text"
+                placeholder="Search bookings..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <select
+              value={filterBranch}
+              onChange={(e) => setFilterBranch(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Branches</option>
+              {branches &&
+                branches.map((br: any) => (
+                  <option key={br._id} value={br._id}>
+                    {br.name}
+                  </option>
+                ))}
+            </select>
+
+            <select
+              value={filterClient}
+              onChange={(e) => setFilterClient(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Clients</option>
+              {clients &&
+                clients.map((cl: any) => (
+                  <option key={cl._id} value={cl._id}>
+                    {cl.name}
+                  </option>
+                ))}
+            </select>
+
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            >
+              <option value="all">All Status</option>
+              <option value="enquiry">Enquiry</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="in_progress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+
+        {user?.role !== "staff" && (
+          <button
+            onClick={handleAddBooking}
+            className="inline-flex items-center px-4 py-2 bg-primary-300 text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
+          >
+            <Plus className="w-5 h-5 mr-2" />
+            Add Booking
+          </button>
+        )}
+
+        {/* Bookings List - Desktop Table */}
+        <div className="hidden lg:block overflow-x-auto">
+          <table className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
                 <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                  Branch
+                  Booking Details
                 </th>
-              )}
-              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                Status
-              </th>
-              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                Total
-              </th>
-              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                Received
-              </th>
-              <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
-                Balance Due
-              </th>
-              <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {filteredBookings.map((booking) => (
-              <tr key={booking._id || booking.bookingNumber}>
-                <td className="px-4 py-2 whitespace-nowrap">
-                  <div>
-                    <div className="text-sm font-medium text-gray-900">
-                      {booking.bookingNumber}
-                    </div>
-
-                    {(booking.pricing as any)?.gstAmount ? (
-                      <div className="text-xs text-gray-400">
-                        + GST ({(booking.pricing as any).gstRate}%): ₹
-                        {(
-                          (booking.pricing as any).gstAmount || 0
-                        ).toLocaleString()}
-                      </div>
-                    ) : null}
-                  </div>
-                </td>
-
-                <td className="px-4 py-2 whitespace-nowrap">
-                  <div>
-                    <div className="text-sm font-medium text-gray-900">
-                      {booking.client.name}
-                    </div>
-                    <div className="text-sm text-gray-500">
-                      {booking.client.phone}
-                    </div>
-                  </div>
-                </td>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Client
+                </th>
                 {user?.role === "chairman" && (
+                  <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                    Branch
+                  </th>
+                )}
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Status
+                </th>
+                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                  Total
+                </th>
+                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                  Received
+                </th>
+                <th className="px-4 py-2 text-right text-sm font-semibold text-gray-700">
+                  Balance Due
+                </th>
+                <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredBookings.map((booking) => (
+                <tr key={booking._id || booking.bookingNumber}>
                   <td className="px-4 py-2 whitespace-nowrap">
                     <div>
                       <div className="text-sm font-medium text-gray-900">
-                        {(booking as any).branch?.name ||
-                          booking.bookingBranch?.name ||
-                          "—"}
+                        {booking.bookingNumber}
+                      </div>
+
+                      {(booking.pricing as any)?.gstAmount ? (
+                        <div className="text-xs text-gray-400">
+                          + GST ({(booking.pricing as any).gstRate}%): ₹
+                          {(
+                            (booking.pricing as any).gstAmount || 0
+                          ).toLocaleString()}
+                        </div>
+                      ) : null}
+                    </div>
+                  </td>
+
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    <div>
+                      <div className="text-sm font-medium text-gray-900">
+                        {booking.client.name}
                       </div>
                       <div className="text-sm text-gray-500">
-                        {(booking as any).branch?._id ||
-                          booking.bookingBranch?._id ||
-                          ""}
+                        {booking.client.phone}
                       </div>
                     </div>
                   </td>
-                )}
-                <td className="px-4 py-2 whitespace-nowrap">
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                        booking.status === "completed"
-                          ? "bg-emerald-500 text-white"
-                          : booking.status === "confirmed"
-                          ? "bg-primary text-white"
-                          : booking.status === "pending"
-                          ? "bg-secondary text-white"
-                          : booking.status === "in_progress"
-                          ? "bg-orange-500 text-white"
-                          : booking.status === "cancelled"
-                          ? "bg-red-500 text-white"
-                          : booking.status === "enquiry"
-                          ? "bg-purple-500 text-white"
-                          : "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      {booking.status}
-                    </span>
-
-                    {/* Payment status / remaining amount */}
-                    {(booking as any).paymentStatus === "completed" ? (
-                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
-                        Paid
-                      </span>
-                    ) : (booking as any).paymentStatus === "partial" ? (
-                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
-                        Partial
-                      </span>
-                    ) : (booking as any).pricing?.remainingAmount ? (
-                      <span className="text-sm text-gray-600">
-                        Remaining: ₹
-                        {Number(
-                          (booking as any).pricing.remainingAmount
-                        ).toLocaleString()}
-                      </span>
-                    ) : null}
-                  </div>
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-right">
-                  {typeof booking.pricing?.totalAmount === "number" &&
-                  booking.pricing.totalAmount > 0
-                    ? `₹${booking.pricing.totalAmount.toLocaleString()}`
-                    : "-"}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-right">
-                  {typeof booking.pricing?.advanceAmount === "number" &&
-                  booking.pricing.advanceAmount > 0
-                    ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
-                    : "-"}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-right">
-                  {typeof booking.pricing?.remainingAmount === "number" &&
-                  booking.pricing.remainingAmount > 0
-                    ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
-                    : "-"}
-                </td>
-                <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
-                  <div className="flex space-x-2">
-                    {user?.role === "staff" ? (
-                      // Staff users can only update status — show clear action buttons for allowed next states
-                      <div className="flex items-center space-x-2">
-                        {
-                          // Determine allowed next action based on current status
-                          (() => {
-                            const status = booking.status;
-                            // No actions for cancelled or completed bookings
-                            if (
-                              status === "completed" ||
-                              status === "cancelled"
-                            ) {
-                              return (
-                                <button
-                                  disabled
-                                  className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                >
-                                  No actions
-                                </button>
-                              );
-                            }
-
-                            // Map current status to the next logical action(s)
-                            const transitions: {
-                              [key: string]: { key: string; label: string }[];
-                            } = {
-                              pending: [{ key: "confirmed", label: "Confirm" }],
-                              confirmed: [
-                                {
-                                  key: "in_progress",
-                                  label: "Mark In Progress",
-                                },
-                              ],
-                              in_progress: [
-                                { key: "completed", label: "Complete" },
-                              ],
-                            };
-
-                            const allowed = transitions[status] || [];
-                            // If no allowed transitions, show disabled
-                            if (allowed.length === 0)
-                              return (
-                                <button
-                                  disabled
-                                  className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                >
-                                  No actions
-                                </button>
-                              );
-
-                            return allowed.map((t) => (
-                              <button
-                                key={t.key}
-                                onClick={() => {
-                                  if (
-                                    !window.confirm(
-                                      `Are you sure you want to ${t.label.toLowerCase()} this booking?`
-                                    )
-                                  )
-                                    return;
-                                  handleStatusUpdate(booking._id, t.key);
-                                }}
-                                className="px-3 py-1 bg-primary text-white rounded hover:bg-blue-700"
-                              >
-                                {t.label}
-                              </button>
-                            ));
-                          })()
-                        }
+                  {user?.role === "chairman" && (
+                    <td className="px-4 py-2 whitespace-nowrap">
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">
+                          {(booking as any).branch?.name ||
+                            booking.bookingBranch?.name ||
+                            "—"}
+                        </div>
+                        <div className="text-sm text-gray-500">
+                          {(booking as any).branch?._id ||
+                            booking.bookingBranch?._id ||
+                            ""}
+                        </div>
                       </div>
-                    ) : (
-                      // Admin/Manager users can edit and delete
-                      <>
-                        <button
-                          onClick={() => handleEditBooking(booking)}
-                          className="text-blue-600 hover:text-blue-900 mr-2"
-                          title="Edit Booking"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => generatePDF(booking)}
-                          className="text-green-600 hover:text-green-900 mr-2"
-                          title="Generate PDF"
-                        >
-                          <FileText className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() =>
-                            handleDeleteBooking(
-                              booking._id,
-                              booking.bookingNumber
-                            )
-                          }
-                          className="text-red-600 hover:text-red-900"
-                          title="Delete Booking"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                    </td>
+                  )}
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
+                          booking.status === "completed"
+                            ? "bg-emerald-500 text-white"
+                            : booking.status === "confirmed"
+                            ? "bg-primary text-white"
+                            : booking.status === "pending"
+                            ? "bg-secondary text-white"
+                            : booking.status === "in_progress"
+                            ? "bg-orange-500 text-white"
+                            : booking.status === "cancelled"
+                            ? "bg-red-500 text-white"
+                            : booking.status === "enquiry"
+                            ? "bg-purple-500 text-white"
+                            : "bg-gray-100 text-gray-800"
+                        }`}
+                      >
+                        {booking.status}
+                      </span>
 
-      {filteredBookings.length === 0 && (
-        <div className="text-center py-12">
-          <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-          <h3 className="text-lg font-medium text-gray-900 mb-2">
-            No bookings found
-          </h3>
-          <p className="text-gray-600">
-            Get started by creating your first booking.
-          </p>
+                      {/* Payment status / remaining amount */}
+                      {(booking as any).paymentStatus === "completed" ? (
+                        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                          Paid
+                        </span>
+                      ) : (booking as any).paymentStatus === "partial" ? (
+                        <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                          Partial
+                        </span>
+                      ) : (booking as any).pricing?.remainingAmount ? (
+                        <span className="text-sm text-gray-600">
+                          Remaining: ₹
+                          {Number(
+                            (booking as any).pricing.remainingAmount
+                          ).toLocaleString()}
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-right">
+                    {typeof booking.pricing?.totalAmount === "number" &&
+                    booking.pricing.totalAmount > 0
+                      ? `₹${booking.pricing.totalAmount.toLocaleString()}`
+                      : "-"}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-right">
+                    {typeof booking.pricing?.advanceAmount === "number" &&
+                    booking.pricing.advanceAmount > 0
+                      ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
+                      : "-"}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-right">
+                    {typeof booking.pricing?.remainingAmount === "number" &&
+                    booking.pricing.remainingAmount > 0
+                      ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
+                      : "-"}
+                  </td>
+                  <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
+                    <div className="flex space-x-2">
+                      {user?.role === "staff" ? (
+                        // Staff users can only update status — show clear action buttons for allowed next states
+                        <div className="flex items-center space-x-2">
+                          {
+                            // Determine allowed next action based on current status
+                            (() => {
+                              const status = booking.status;
+                              // No actions for cancelled or completed bookings
+                              if (
+                                status === "completed" ||
+                                status === "cancelled"
+                              ) {
+                                return (
+                                  <button
+                                    disabled
+                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
+                                  >
+                                    No actions
+                                  </button>
+                                );
+                              }
+
+                              // Map current status to the next logical action(s)
+                              const transitions: {
+                                [key: string]: { key: string; label: string }[];
+                              } = {
+                                pending: [
+                                  { key: "confirmed", label: "Confirm" },
+                                ],
+                                confirmed: [
+                                  {
+                                    key: "in_progress",
+                                    label: "Mark In Progress",
+                                  },
+                                ],
+                                in_progress: [
+                                  { key: "completed", label: "Complete" },
+                                ],
+                              };
+
+                              const allowed = transitions[status] || [];
+                              // If no allowed transitions, show disabled
+                              if (allowed.length === 0)
+                                return (
+                                  <button
+                                    disabled
+                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
+                                  >
+                                    No actions
+                                  </button>
+                                );
+
+                              return allowed.map((t) => (
+                                <button
+                                  key={t.key}
+                                  onClick={() => {
+                                    if (
+                                      !window.confirm(
+                                        `Are you sure you want to ${t.label.toLowerCase()} this booking?`
+                                      )
+                                    )
+                                      return;
+                                    handleStatusUpdate(booking._id, t.key);
+                                  }}
+                                  className="px-3 py-1 bg-primary text-white rounded hover:bg-blue-700"
+                                >
+                                  {t.label}
+                                </button>
+                              ));
+                            })()
+                          }
+                        </div>
+                      ) : (
+                        // Admin/Manager users can edit and delete
+                        <>
+                          <button
+                            onClick={() => handleEditBooking(booking)}
+                            className="text-blue-600 hover:text-blue-900 mr-2"
+                            title="Edit Booking"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => generatePDF(booking)}
+                            className="text-green-600 hover:text-green-900 mr-2"
+                            title="Generate PDF"
+                          >
+                            <FileText className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() =>
+                              handleDeleteBooking(
+                                booking._id,
+                                booking.bookingNumber
+                              )
+                            }
+                            className="text-red-600 hover:text-red-900"
+                            title="Delete Booking"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
 
-      {/* Add/Edit Modal */}
-      {(showAddModal || showEditModal) && (
-        /* align overlay to start so dialog appears slightly lower; add top padding for consistent offset */
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center p-6 border-b border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900">
-                {selectedBooking ? "Edit Booking" : "Add New Booking"}
-              </h2>
-              <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setShowEditModal(false);
-                  setSelectedBooking(null);
-                  resetForm();
-                }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-6 h-6" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
-              {/* Client Selection */}
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                  Client Information
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Client *
-                    </label>
-                    <select
-                      required
-                      value={formData.clientId}
-                      onChange={(e) =>
-                        setFormData({ ...formData, clientId: e.target.value })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    >
-                      <option value="">Select a client</option>
-                      {(() => {
-                        const bookingBranchToUse =
-                          formData.bookingBranch || user?.branchId || "";
-                        const visible = (clients || []).filter(
-                          (client: any) => {
-                            if (!bookingBranchToUse) return true;
-                            const cb =
-                              client.branch?._id ||
-                              client.branch ||
-                              client.branchId ||
-                              "";
-                            return String(cb) === String(bookingBranchToUse);
-                          }
-                        );
-                        return visible.map((client: any) => (
-                          <option key={client._id} value={client._id}>
-                            {client.name} - {client.phone}
-                          </option>
-                        ));
-                      })()}
-                    </select>
+        {/* Bookings List - Mobile Cards */}
+        <div className="lg:hidden space-y-4">
+          {filteredBookings.map((booking) => (
+            <div
+              key={booking._id || booking.bookingNumber}
+              className="bg-white rounded-xl shadow-sm border border-gray-200 p-4"
+            >
+              {/* Booking Header */}
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex-1">
+                  <div className="text-sm font-bold text-gray-900 mb-1">
+                    {booking.bookingNumber}
                   </div>
+                  <div className="text-sm text-gray-600">
+                    {booking.client.name}
+                  </div>
+                  <div className="text-xs text-gray-500">
+                    {booking.client.phone}
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <span
+                    className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full whitespace-nowrap ${
+                      booking.status === "completed"
+                        ? "bg-emerald-500 text-white"
+                        : booking.status === "confirmed"
+                        ? "bg-primary text-white"
+                        : booking.status === "pending"
+                        ? "bg-secondary text-white"
+                        : booking.status === "in_progress"
+                        ? "bg-orange-500 text-white"
+                        : booking.status === "cancelled"
+                        ? "bg-red-500 text-white"
+                        : booking.status === "enquiry"
+                        ? "bg-purple-500 text-white"
+                        : "bg-gray-100 text-gray-800"
+                    }`}
+                  >
+                    {booking.status}
+                  </span>
+                  {(booking as any).paymentStatus === "completed" ? (
+                    <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                      Paid
+                    </span>
+                  ) : (booking as any).paymentStatus === "partial" ? (
+                    <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                      Partial
+                    </span>
+                  ) : null}
+                </div>
+              </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Booking Branch *
-                    </label>
-                    <select
-                      required
-                      value={formData.bookingBranch}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          bookingBranch: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      disabled={!!user?.branchId}
-                    >
-                      <option value="">Select branch</option>
-                      {branches.map((branch) => (
-                        <option key={branch._id} value={branch._id}>
-                          {branch.name} ({branch.code})
-                        </option>
-                      ))}
-                    </select>
+              {/* Branch Info - Only for Chairman */}
+              {user?.role === "chairman" && (
+                <div className="mb-3 pb-3 border-b border-gray-100">
+                  <div className="text-xs text-gray-500">Branch</div>
+                  <div className="text-sm font-medium text-gray-900">
+                    {(booking as any).branch?.name ||
+                      booking.bookingBranch?.name ||
+                      "—"}
+                  </div>
+                </div>
+              )}
+
+              {/* Financial Info */}
+              <div className="grid grid-cols-3 gap-3 mb-3 pb-3 border-b border-gray-100">
+                <div>
+                  <div className="text-xs text-gray-500 mb-1">Total</div>
+                  <div className="text-sm font-semibold text-gray-900">
+                    {typeof booking.pricing?.totalAmount === "number" &&
+                    booking.pricing.totalAmount > 0
+                      ? `₹${booking.pricing.totalAmount.toLocaleString()}`
+                      : "-"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 mb-1">Received</div>
+                  <div className="text-sm font-semibold text-green-600">
+                    {typeof booking.pricing?.advanceAmount === "number" &&
+                    booking.pricing.advanceAmount > 0
+                      ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
+                      : "-"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 mb-1">Balance</div>
+                  <div className="text-sm font-semibold text-orange-600">
+                    {typeof booking.pricing?.remainingAmount === "number" &&
+                    booking.pricing.remainingAmount > 0
+                      ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
+                      : "-"}
                   </div>
                 </div>
               </div>
 
-              {/* Function Details - multiple schedule entries */}
-              <div>
-                <div className="flex justify-between items-center">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Function Details
-                  </h3>
+              {/* GST Info */}
+              {(booking.pricing as any)?.gstAmount ? (
+                <div className="mb-3 text-xs text-gray-500">
+                  GST ({(booking.pricing as any).gstRate}%): ₹
+                  {((booking.pricing as any).gstAmount || 0).toLocaleString()}
                 </div>
-                <div className="space-y-4">
-                  {(formData.servicesSchedule || []).map(
-                    (entry: any, idx: number) => (
-                      <div key={idx}>
-                        <div className="p-4 border rounded-lg bg-gray-50">
-                          <div className="flex justify-between items-center mb-2">
-                            <div className="font-medium">
-                              Service #{idx + 1}
-                            </div>
-                            <div>
+              ) : null}
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2">
+                {user?.role === "staff" ? (
+                  <div className="flex flex-wrap gap-2 w-full">
+                    {(() => {
+                      const status = booking.status;
+                      if (status === "completed" || status === "cancelled") {
+                        return (
+                          <button
+                            disabled
+                            className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
+                          >
+                            No actions
+                          </button>
+                        );
+                      }
+                      const transitions: {
+                        [key: string]: { key: string; label: string }[];
+                      } = {
+                        pending: [{ key: "confirmed", label: "Confirm" }],
+                        confirmed: [{ key: "in_progress", label: "Start" }],
+                        in_progress: [{ key: "completed", label: "Complete" }],
+                      };
+                      const allowed = transitions[status] || [];
+                      if (allowed.length === 0)
+                        return (
+                          <button
+                            disabled
+                            className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
+                          >
+                            No actions
+                          </button>
+                        );
+                      return allowed.map((t) => (
+                        <button
+                          key={t.key}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                `Are you sure you want to ${t.label.toLowerCase()} this booking?`
+                              )
+                            )
+                              return;
+                            handleStatusUpdate(booking._id, t.key);
+                          }}
+                          className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                        >
+                          {t.label}
+                        </button>
+                      ));
+                    })()}
+                  </div>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleEditBooking(booking)}
+                      className="flex-1 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 text-sm font-medium flex items-center justify-center gap-2"
+                    >
+                      <Edit className="w-4 h-4" />
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => generatePDF(booking)}
+                      className="flex-1 px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 text-sm font-medium flex items-center justify-center gap-2"
+                    >
+                      <FileText className="w-4 h-4" />
+                      PDF
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleDeleteBooking(booking._id, booking.bookingNumber)
+                      }
+                      className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 text-sm font-medium flex items-center justify-center"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {filteredBookings.length === 0 && (
+          <div className="text-center py-12">
+            <Calendar className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-gray-900 mb-2">
+              No bookings found
+            </h3>
+            <p className="text-gray-600">
+              Get started by creating your first booking.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Add/Edit Modal */}
+      {(showAddModal || showEditModal) && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-semibold">
+                  {selectedBooking ? "Edit Booking" : "Add New Booking"}
+                </h2>
+                <button
+                  onClick={() => {
+                    setShowAddModal(false);
+                    setShowEditModal(false);
+                    setSelectedBooking(null);
+                    resetForm();
+                  }}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Client Selection */}
+                <div>
+                  <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                    Client Information
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Client *
+                      </label>
+                      <select
+                        required
+                        value={formData.clientId}
+                        onChange={(e) =>
+                          setFormData({ ...formData, clientId: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      >
+                        <option value="">Select a client</option>
+                        {(() => {
+                          const bookingBranchToUse =
+                            formData.bookingBranch || user?.branchId || "";
+                          const visible = (clients || []).filter(
+                            (client: any) => {
+                              if (!bookingBranchToUse) return true;
+                              const cb =
+                                client.branch?._id ||
+                                client.branch ||
+                                client.branchId ||
+                                "";
+                              return String(cb) === String(bookingBranchToUse);
+                            }
+                          );
+                          return visible.map((client: any) => (
+                            <option key={client._id} value={client._id}>
+                              {client.name} - {client.phone}
+                            </option>
+                          ));
+                        })()}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Booking Branch *
+                      </label>
+                      <select
+                        required
+                        value={formData.bookingBranch}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            bookingBranch: e.target.value,
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        disabled={!!user?.branchId}
+                      >
+                        <option value="">Select branch</option>
+                        {branches.map((branch) => (
+                          <option key={branch._id} value={branch._id}>
+                            {branch.name} ({branch.code})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Function Details - multiple schedule entries */}
+                <div>
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
+                      Function Details
+                    </h3>
+                  </div>
+                  <div className="space-y-3 sm:space-y-4">
+                    {(formData.servicesSchedule || []).map(
+                      (entry: any, idx: number) => (
+                        <div key={idx}>
+                          <div className="p-3 sm:p-4 border rounded-lg bg-gray-50">
+                            <div className="flex justify-between items-center mb-3">
+                              <div className="font-medium text-sm sm:text-base">
+                                Service #{idx + 1}
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => removeScheduleEntry(idx)}
-                                className="text-red-600"
+                                className="text-red-600 text-sm px-2 py-1 hover:bg-red-50 rounded"
                               >
                                 Remove
                               </button>
                             </div>
-                          </div>
-                          {/* Responsive grid: stacked on mobile, scrollable on tablet, full grid on desktop */}
-                          <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                            <div className="min-w-[1000px] xl:min-w-0 grid grid-cols-6 gap-3">
-                              <div>
-                                <label className="text-sm text-gray-600">
-                                  Service
-                                </label>
-                              <select
-                                value={entry.serviceCategoryId || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "serviceCategoryId",
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-3 py-2 border rounded"
-                              >
-                                <option value="">Select</option>
-                                {(categories || []).map((c: any) => (
-                                  <option key={c._id} value={c._id}>
-                                    {c.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
+                            {/* Responsive grid: 2 cols on mobile, 3 cols on tablet, 6 cols on desktop */}
                             <div>
-                              <label className="text-sm text-gray-600">
-                                Type
-                              </label>
-                              {entry.serviceCategoryId ? (
-                                (() => {
-                                  const cat = (categories || []).find(
-                                    (c: any) =>
-                                      c._id === entry.serviceCategoryId
-                                  );
-                                  if (
-                                    cat &&
-                                    Array.isArray(cat.types) &&
-                                    cat.types.length > 0
-                                  ) {
-                                    return (
-                                      <select
-                                        value={
-                                          Array.isArray(entry.serviceType)
-                                            ? entry.serviceType[0] || ""
-                                            : entry.serviceType || ""
-                                        }
-                                        onChange={(e) =>
-                                          updateScheduleEntry(
-                                            idx,
-                                            "serviceType",
-                                            e.target.value
-                                              ? [e.target.value]
-                                              : []
-                                          )
-                                        }
-                                        className="w-full px-3 py-2 border rounded"
-                                      >
-                                        <option value="">Select type</option>
-                                        {cat.types.map(
-                                          (t: string, i: number) => (
-                                            <option key={i} value={t}>
-                                              {t}
-                                            </option>
-                                          )
-                                        )}
-                                      </select>
-                                    );
-                                  }
-                                  return (
-                                    <input
-                                      type="text"
-                                      value={
-                                        Array.isArray(entry.serviceType)
-                                          ? entry.serviceType[0] || ""
-                                          : entry.serviceType || ""
-                                      }
-                                      onChange={(e) =>
-                                        updateScheduleEntry(
-                                          idx,
-                                          "serviceType",
-                                          e.target.value
-                                            ? [e.target.value]
-                                            : []
-                                        )
-                                      }
-                                      placeholder="Type"
-                                      className="w-full px-3 py-2 border rounded"
-                                    />
-                                  );
-                                })()
-                              ) : (
-                                <div className="w-full px-3 py-2 border rounded text-sm text-gray-500">
-                                  Select
-                                </div>
-                              )}
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Event
-                              </label>
-                              <input
-                                type="text"
-                                value={entry.event || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "event",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="e.g. Wedding, Birthday, Corporate Event"
-                                className="w-full px-3 py-2 border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Date
-                              </label>
-                              <div className="flex items-center gap-3">
-                                <DateInputDDMMYYYY
-                                  value={entry.date || ""}
-                                  onChange={(v: string) =>
-                                    updateScheduleEntry(idx, "date", v)
-                                  }
-                                  className="w-full"
-                                />
-                              </div>
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Start Time (Optional)
-                              </label>
-                              <input
-                                type="time"
-                                value={entry.startTime || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "startTime",
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-3 py-2 border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                End Time (Optional)
-                              </label>
-                              <input
-                                type="time"
-                                value={entry.endTime || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "endTime",
-                                    e.target.value
-                                  )
-                                }
-                                className="w-full px-3 py-2 border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Venue Name (Optional)
-                              </label>
-                              <input
-                                value={entry.venueName || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "venueName",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Enter venue name"
-                                className="w-full px-3 py-2 border rounded"
-                              />
-                            </div>
-                            <div>
-                              <label className="text-sm text-gray-600">
-                                Venue Address (Optional)
-                              </label>
-                              <input
-                                value={entry.venueAddress || ""}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "venueAddress",
-                                    e.target.value
-                                  )
-                                }
-                                placeholder="Enter venue address"
-                                className="w-full px-3 py-2 border rounded"
-                              />
-                            </div>
-                            <div className="flex flex-col mt-1">
-                              <label className="text-sm text-gray-600">
-                                Qty
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                value={entry.quantity ?? 0}
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "quantity",
-                                    Number(e.target.value)
-                                  )
-                                }
-                                className="w-24 h-11 px-2 py-1 border rounded text-sm"
-                              />
-                            </div>
-                            <div className="flex flex-col mt-1">
-                              <label className="text-sm text-gray-600">
-                                Price
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                value={
-                                  typeof entry.price === "number"
-                                    ? entry.price
-                                    : ""
-                                }
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "price",
-                                    e.target.value === ""
-                                      ? undefined
-                                      : Number(e.target.value)
-                                  )
-                                }
-                                className="w-28 h-11 px-2 py-1 border rounded text-sm"
-                              />
-                            </div>
-                            <div className="flex flex-col mt-1">
-                              <label className="text-sm text-gray-600">
-                                Amount
-                              </label>
-                              <input
-                                type="number"
-                                min={0}
-                                value={
-                                  typeof entry.amount === "number"
-                                    ? entry.amount
-                                    : ""
-                                }
-                                onChange={(e) =>
-                                  updateScheduleEntry(
-                                    idx,
-                                    "amount",
-                                    e.target.value === ""
-                                      ? undefined
-                                      : Number(e.target.value)
-                                  )
-                                }
-                                className="w-32 h-11 px-2 py-1 border rounded text-sm"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                            <div className="mt-3">
-                              <div className="flex items-center justify-between mb-2">
-                                <label className="text-sm font-medium text-gray-700">
-                                  Assign Staff (Optional)
-                                </label>
-                                <div className="flex items-center space-x-2">
-                                  <span className="text-sm text-gray-600">
-                                    Internal
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setStaffOutsourceStates((prev) => ({
-                                        ...prev,
-                                        [idx]: !staffOutsourceStates[idx],
-                                      }))
+                              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Service
+                                  </label>
+                                  <select
+                                    value={entry.serviceCategoryId || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "serviceCategoryId",
+                                        e.target.value
+                                      )
                                     }
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                      staffOutsourceStates[idx]
-                                        ? "bg-primary"
-                                        : "bg-gray-200"
-                                    }`}
+                                    className="w-full px-3 py-2 border rounded"
                                   >
-                                    <span
-                                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                        staffOutsourceStates[idx]
-                                          ? "translate-x-6"
-                                          : "translate-x-1"
-                                      }`}
-                                    />
-                                  </button>
-                                  <span className="text-sm text-gray-600">
-                                    Outsource
-                                  </span>
+                                    <option value="">Select</option>
+                                    {(categories || []).map((c: any) => (
+                                      <option key={c._id} value={c._id}>
+                                        {c.name}
+                                      </option>
+                                    ))}
+                                  </select>
                                 </div>
-                              </div>
-                              <div className="mt-2">
-                                {(() => {
-                                  // compute conflicts: find other entries with same date and overlapping time
-                                  const conflicts = new Set<string>();
-                                  const curStart =
-                                    entry.date && entry.startTime
-                                      ? new Date(
-                                          `${entry.date}T${entry.startTime}`
-                                        )
-                                      : null;
-                                  const curEnd =
-                                    entry.date && entry.endTime
-                                      ? new Date(
-                                          `${entry.date}T${entry.endTime}`
-                                        )
-                                      : null;
-                                  (formData.servicesSchedule || []).forEach(
-                                    (other: any, j: number) => {
-                                      if (j === idx) return;
-                                      if (!other.date) return;
-                                      if (other.date !== entry.date) return; // only consider same-date entries
-                                      const oStart =
-                                        other.date && other.startTime
-                                          ? new Date(
-                                              `${other.date}T${other.startTime}`
-                                            )
-                                          : null;
-                                      const oEnd =
-                                        other.date && other.endTime
-                                          ? new Date(
-                                              `${other.date}T${other.endTime}`
-                                            )
-                                          : null;
-                                      // if times overlap or no precise times given, treat as conflict
-                                      const overlap = (() => {
-                                        if (
-                                          !curStart ||
-                                          !curEnd ||
-                                          !oStart ||
-                                          !oEnd
-                                        )
-                                          return true;
-                                        return (
-                                          curStart <= oEnd && oStart <= curEnd
-                                        );
-                                      })();
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Type
+                                  </label>
+                                  {entry.serviceCategoryId ? (
+                                    (() => {
+                                      const cat = (categories || []).find(
+                                        (c: any) =>
+                                          c._id === entry.serviceCategoryId
+                                      );
                                       if (
-                                        overlap &&
-                                        Array.isArray(other.assignedStaff)
+                                        cat &&
+                                        Array.isArray(cat.types) &&
+                                        cat.types.length > 0
                                       ) {
-                                        other.assignedStaff.forEach(
-                                          (id: string) => conflicts.add(id)
+                                        return (
+                                          <select
+                                            value={
+                                              Array.isArray(entry.serviceType)
+                                                ? entry.serviceType[0] || ""
+                                                : entry.serviceType || ""
+                                            }
+                                            onChange={(e) =>
+                                              updateScheduleEntry(
+                                                idx,
+                                                "serviceType",
+                                                e.target.value
+                                                  ? [e.target.value]
+                                                  : []
+                                              )
+                                            }
+                                            className="w-full px-3 py-2 border rounded"
+                                          >
+                                            <option value="">
+                                              Select type
+                                            </option>
+                                            {cat.types.map(
+                                              (t: string, i: number) => (
+                                                <option key={i} value={t}>
+                                                  {t}
+                                                </option>
+                                              )
+                                            )}
+                                          </select>
                                         );
                                       }
+                                      return (
+                                        <input
+                                          type="text"
+                                          value={
+                                            Array.isArray(entry.serviceType)
+                                              ? entry.serviceType[0] || ""
+                                              : entry.serviceType || ""
+                                          }
+                                          onChange={(e) =>
+                                            updateScheduleEntry(
+                                              idx,
+                                              "serviceType",
+                                              e.target.value
+                                                ? [e.target.value]
+                                                : []
+                                            )
+                                          }
+                                          placeholder="Type"
+                                          className="w-full px-3 py-2 border rounded"
+                                        />
+                                      );
+                                    })()
+                                  ) : (
+                                    <div className="w-full px-3 py-2 border rounded text-sm text-gray-500">
+                                      Select
+                                    </div>
+                                  )}
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Event
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={entry.event || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "event",
+                                        e.target.value
+                                      )
                                     }
-                                  );
+                                    placeholder="e.g. Wedding, Birthday, Corporate Event"
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Date
+                                  </label>
+                                  <input
+                                    type="date"
+                                    value={entry.date || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(idx, "date", e.target.value)
+                                    }
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Start Time
+                                  </label>
+                                  <input
+                                    type="time"
+                                    value={entry.startTime || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "startTime",
+                                        e.target.value
+                                      )
+                                    }
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    End Time
+                                  </label>
+                                  <input
+                                    type="time"
+                                    value={entry.endTime || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "endTime",
+                                        e.target.value
+                                      )
+                                    }
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Venue Name
+                                  </label>
+                                  <input
+                                    value={entry.venueName || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "venueName",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="Enter venue name"
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-sm text-gray-600">
+                                    Venue Address
+                                  </label>
+                                  <input
+                                    value={entry.venueAddress || ""}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "venueAddress",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="Enter venue address"
+                                    className="w-full px-3 py-2 border rounded"
+                                  />
+                                </div>
+                                <div className="flex flex-col mt-1">
+                                  <label className="text-sm text-gray-600">
+                                    Qty
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={entry.quantity ?? 0}
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "quantity",
+                                        Number(e.target.value)
+                                      )
+                                    }
+                                    className="w-24 h-11 px-2 py-1 border rounded text-sm"
+                                  />
+                                </div>
+                                <div className="flex flex-col mt-1">
+                                  <label className="text-sm text-gray-600">
+                                    Price
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={
+                                      typeof entry.price === "number"
+                                        ? entry.price
+                                        : ""
+                                    }
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "price",
+                                        e.target.value === ""
+                                          ? undefined
+                                          : Number(e.target.value)
+                                      )
+                                    }
+                                    className="w-28 h-11 px-2 py-1 border rounded text-sm"
+                                  />
+                                </div>
+                                <div className="flex flex-col mt-1">
+                                  <label className="text-sm text-gray-600">
+                                    Amount
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={
+                                      typeof entry.amount === "number"
+                                        ? entry.amount
+                                        : ""
+                                    }
+                                    onChange={(e) =>
+                                      updateScheduleEntry(
+                                        idx,
+                                        "amount",
+                                        e.target.value === ""
+                                          ? undefined
+                                          : Number(e.target.value)
+                                      )
+                                    }
+                                    className="w-32 h-11 px-2 py-1 border rounded text-sm"
+                                  />
+                                </div>
+                              </div>
+                            </div>
 
-                                  const selectedStaff =
-                                    entry.assignedStaff || [];
-                                  const staffDropdownOpen =
-                                    staffDropdownStates[idx] || false;
-                                  const isOutsourceMode =
-                                    staffOutsourceStates[idx] || false;
-                                  const selectedOutsourceStaff =
-                                    outsourceStaff[idx] || [];
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                              <div className="mt-3">
+                                <div className="flex items-center justify-between mb-2">
+                                  <label className="text-sm font-medium text-gray-700">
+                                    Assign Staff
+                                  </label>
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-sm text-gray-600">
+                                      Internal
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setStaffOutsourceStates((prev) => ({
+                                          ...prev,
+                                          [idx]: !staffOutsourceStates[idx],
+                                        }))
+                                      }
+                                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                                        staffOutsourceStates[idx]
+                                          ? "bg-primary"
+                                          : "bg-gray-200"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                          staffOutsourceStates[idx]
+                                            ? "translate-x-6"
+                                            : "translate-x-1"
+                                        }`}
+                                      />
+                                    </button>
+                                    <span className="text-sm text-gray-600">
+                                      Outsource
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="mt-2">
+                                  {(() => {
+                                    // compute conflicts: find other entries with same date and overlapping time
+                                    const conflicts = new Set<string>();
+                                    const curStart =
+                                      entry.date && entry.startTime
+                                        ? new Date(
+                                            `${entry.date}T${entry.startTime}`
+                                          )
+                                        : null;
+                                    const curEnd =
+                                      entry.date && entry.endTime
+                                        ? new Date(
+                                            `${entry.date}T${entry.endTime}`
+                                          )
+                                        : null;
+                                    (formData.servicesSchedule || []).forEach(
+                                      (other: any, j: number) => {
+                                        if (j === idx) return;
+                                        if (!other.date) return;
+                                        if (other.date !== entry.date) return; // only consider same-date entries
+                                        const oStart =
+                                          other.date && other.startTime
+                                            ? new Date(
+                                                `${other.date}T${other.startTime}`
+                                              )
+                                            : null;
+                                        const oEnd =
+                                          other.date && other.endTime
+                                            ? new Date(
+                                                `${other.date}T${other.endTime}`
+                                              )
+                                            : null;
+                                        // if times overlap or no precise times given, treat as conflict
+                                        const overlap = (() => {
+                                          if (
+                                            !curStart ||
+                                            !curEnd ||
+                                            !oStart ||
+                                            !oEnd
+                                          )
+                                            return true;
+                                          return (
+                                            curStart <= oEnd && oStart <= curEnd
+                                          );
+                                        })();
+                                        if (
+                                          overlap &&
+                                          Array.isArray(other.assignedStaff)
+                                        ) {
+                                          other.assignedStaff.forEach(
+                                            (id: string) => conflicts.add(id)
+                                          );
+                                        }
+                                      }
+                                    );
 
-                                  if (isOutsourceMode) {
+                                    const selectedStaff =
+                                      entry.assignedStaff || [];
+                                    const staffDropdownOpen =
+                                      staffDropdownStates[idx] || false;
+                                    const isOutsourceMode =
+                                      staffOutsourceStates[idx] || false;
+                                    const selectedOutsourceStaff =
+                                      outsourceStaff[idx] || [];
+
+                                    if (isOutsourceMode) {
+                                      return (
+                                        <div className="relative">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setStaffDropdownStates(
+                                                (prev) => ({
+                                                  ...prev,
+                                                  [idx]: !staffDropdownOpen,
+                                                })
+                                              )
+                                            }
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
+                                          >
+                                            <span className="text-gray-500">
+                                              {selectedOutsourceStaff.length ===
+                                              0
+                                                ? "Select professional clients..."
+                                                : `${selectedOutsourceStaff.length} professionals selected`}
+                                            </span>
+                                            <svg
+                                              className="w-5 h-5 text-gray-400"
+                                              fill="none"
+                                              stroke="currentColor"
+                                              viewBox="0 0 24 24"
+                                            >
+                                              <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth={2}
+                                                d="M19 9l-7 7-7-7"
+                                              />
+                                            </svg>
+                                          </button>
+
+                                          {staffDropdownOpen && (
+                                            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                              {professionalClients.map(
+                                                (client) => {
+                                                  const isSelected = (
+                                                    selectedOutsourceStaff || []
+                                                  ).some(
+                                                    (o: any) =>
+                                                      (o.clientId ||
+                                                        o._id ||
+                                                        o.personId) ===
+                                                      client._id
+                                                  );
+                                                  return (
+                                                    <label
+                                                      key={client._id}
+                                                      className="flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                                                    >
+                                                      <input
+                                                        type="checkbox"
+                                                        checked={isSelected}
+                                                        onChange={(e) =>
+                                                          handleStaffCheckboxChange(
+                                                            idx,
+                                                            client,
+                                                            e.target.checked
+                                                          )
+                                                        }
+                                                        className="mr-2"
+                                                      />
+                                                      <span className="text-sm">
+                                                        {client.name} -{" "}
+                                                        {client.phone}
+                                                      </span>
+                                                    </label>
+                                                  );
+                                                }
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    }
+
                                     return (
                                       <div className="relative">
                                         <button
@@ -2384,9 +2650,9 @@ const BookingManagement = () => {
                                           className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
                                         >
                                           <span className="text-gray-500">
-                                            {selectedOutsourceStaff.length === 0
-                                              ? "Select professional clients..."
-                                              : `${selectedOutsourceStaff.length} professionals selected`}
+                                            {selectedStaff.length === 0
+                                              ? "Select staff members..."
+                                              : `${selectedStaff.length} staff selected`}
                                           </span>
                                           <svg
                                             className="w-5 h-5 text-gray-400"
@@ -2405,1436 +2671,1387 @@ const BookingManagement = () => {
 
                                         {staffDropdownOpen && (
                                           <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                            {professionalClients.map(
-                                              (client) => {
-                                                const isSelected = (
-                                                  selectedOutsourceStaff || []
-                                                ).some(
-                                                  (o: any) =>
-                                                    (o.clientId ||
-                                                      o._id ||
-                                                      o.personId) === client._id
-                                                );
-                                                return (
-                                                  <label
-                                                    key={client._id}
-                                                    className="flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                                            {staff.map((s) => {
+                                              const disabled = conflicts.has(
+                                                s._id
+                                              );
+                                              const isSelected =
+                                                selectedStaff.includes(s._id);
+                                              return (
+                                                <label
+                                                  key={s._id}
+                                                  className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
+                                                    disabled
+                                                      ? "opacity-50 cursor-not-allowed"
+                                                      : ""
+                                                  }`}
+                                                >
+                                                  <input
+                                                    type="checkbox"
+                                                    disabled={disabled}
+                                                    checked={isSelected}
+                                                    onChange={(e) => {
+                                                      if (disabled) return;
+                                                      const checked =
+                                                        e.target.checked;
+                                                      const list = new Set(
+                                                        selectedStaff
+                                                      );
+                                                      if (checked)
+                                                        list.add(s._id);
+                                                      else list.delete(s._id);
+                                                      updateScheduleEntry(
+                                                        idx,
+                                                        "assignedStaff",
+                                                        Array.from(list)
+                                                      );
+                                                    }}
+                                                    className="mr-2"
+                                                  />
+                                                  <span
+                                                    className={`text-sm ${
+                                                      disabled
+                                                        ? "line-through text-gray-400"
+                                                        : ""
+                                                    }`}
                                                   >
-                                                    <input
-                                                      type="checkbox"
-                                                      checked={isSelected}
-                                                      onChange={(e) =>
-                                                        handleStaffCheckboxChange(
-                                                          idx,
-                                                          client,
-                                                          e.target.checked
-                                                        )
-                                                      }
-                                                      className="mr-2"
-                                                    />
-                                                    <span className="text-sm">
-                                                      {client.name} -{" "}
-                                                      {client.phone}
-                                                    </span>
-                                                  </label>
-                                                );
-                                              }
-                                            )}
+                                                    {s.name}
+                                                  </span>
+                                                </label>
+                                              );
+                                            })}
                                           </div>
                                         )}
                                       </div>
                                     );
-                                  }
-
-                                  return (
-                                    <div className="relative">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setStaffDropdownStates((prev) => ({
-                                            ...prev,
-                                            [idx]: !staffDropdownOpen,
-                                          }))
-                                        }
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
-                                      >
-                                        <span className="text-gray-500">
-                                          {selectedStaff.length === 0
-                                            ? "Select staff members..."
-                                            : `${selectedStaff.length} staff selected`}
-                                        </span>
-                                        <svg
-                                          className="w-5 h-5 text-gray-400"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          viewBox="0 0 24 24"
-                                        >
-                                          <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            strokeWidth={2}
-                                            d="M19 9l-7 7-7-7"
-                                          />
-                                        </svg>
-                                      </button>
-
-                                      {staffDropdownOpen && (
-                                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                          {staff.map((s) => {
-                                            const disabled = conflicts.has(
-                                              s._id
-                                            );
-                                            const isSelected =
-                                              selectedStaff.includes(s._id);
-                                            return (
-                                              <label
-                                                key={s._id}
-                                                className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
-                                                  disabled
-                                                    ? "opacity-50 cursor-not-allowed"
-                                                    : ""
-                                                }`}
-                                              >
-                                                <input
-                                                  type="checkbox"
-                                                  disabled={disabled}
-                                                  checked={isSelected}
-                                                  onChange={(e) => {
-                                                    if (disabled) return;
-                                                    const checked =
-                                                      e.target.checked;
-                                                    const list = new Set(
-                                                      selectedStaff
-                                                    );
-                                                    if (checked)
-                                                      list.add(s._id);
-                                                    else list.delete(s._id);
-                                                    updateScheduleEntry(
-                                                      idx,
-                                                      "assignedStaff",
-                                                      Array.from(list)
-                                                    );
-                                                  }}
-                                                  className="mr-2"
-                                                />
-                                                <span
-                                                  className={`text-sm ${
-                                                    disabled
-                                                      ? "line-through text-gray-400"
-                                                      : ""
-                                                  }`}
-                                                >
-                                                  {s.name}
-                                                </span>
-                                              </label>
-                                            );
-                                          })}
-                                        </div>
-                                      )}
-                                    </div>
-                                  );
-                                })()}
-                              </div>
-                            </div>
-
-                            <div className="mt-3">
-                              <div className="flex items-center justify-between mb-2">
-                                <label className="text-sm font-medium text-gray-700">
-                                  Select Equipment (Optional)
-                                </label>
-                                <div className="flex items-center space-x-2">
-                                  <span className="text-sm text-gray-600">
-                                    Internal
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setEquipOutsourceStates((prev) => ({
-                                        ...prev,
-                                        [idx]: !equipOutsourceStates[idx],
-                                      }))
-                                    }
-                                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                      equipOutsourceStates[idx]
-                                        ? "bg-primary"
-                                        : "bg-gray-200"
-                                    }`}
-                                  >
-                                    <span
-                                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                        equipOutsourceStates[idx]
-                                          ? "translate-x-6"
-                                          : "translate-x-1"
-                                      }`}
-                                    />
-                                  </button>
-                                  <span className="text-sm text-gray-600">
-                                    Outsource
-                                  </span>
+                                  })()}
                                 </div>
                               </div>
 
-                              <div className="mt-2">
-                                {(() => {
-                                  let inventoryList: any[] = [];
-                                  if (
-                                    inventory &&
-                                    typeof inventory === "object" &&
-                                    "docs" in (inventory as any) &&
-                                    Array.isArray((inventory as any).docs)
-                                  )
-                                    inventoryList = (inventory as any).docs;
-                                  else if (Array.isArray(inventory))
-                                    inventoryList = inventory;
-                                  const selectedCategory =
-                                    inventoryCategoryFilters[idx];
-                                  const baseList = selectedCategory
-                                    ? (
-                                        cachedInventoryByCategory[
-                                          selectedCategory
-                                        ] || []
-                                      )
-                                        .concat()
-                                        .filter(Boolean)
-                                    : inventoryList;
-                                  // Only include items marked for booking (forBooking !== false). Treat undefined as true for backward compatibility.
-                                  const filtered = baseList.filter(
-                                    (it: any) => it.forBooking !== false
-                                  );
-                                  // compute equipment conflicts similar to staff
-                                  const equipConflicts = new Set<string>();
-                                  const curStartE =
-                                    entry.date && entry.startTime
-                                      ? new Date(
-                                          `${entry.date}T${entry.startTime}`
-                                        )
-                                      : null;
-                                  const curEndE =
-                                    entry.date && entry.endTime
-                                      ? new Date(
-                                          `${entry.date}T${entry.endTime}`
-                                        )
-                                      : null;
-                                  (formData.servicesSchedule || []).forEach(
-                                    (other: any, j: number) => {
-                                      if (j === idx) return;
-                                      if (!other.date) return;
-                                      if (other.date !== entry.date) return;
-                                      const oStart =
-                                        other.date && other.startTime
-                                          ? new Date(
-                                              `${other.date}T${other.startTime}`
-                                            )
-                                          : null;
-                                      const oEnd =
-                                        other.date && other.endTime
-                                          ? new Date(
-                                              `${other.date}T${other.endTime}`
-                                            )
-                                          : null;
-                                      const overlap = (() => {
-                                        if (
-                                          !curStartE ||
-                                          !curEndE ||
-                                          !oStart ||
-                                          !oEnd
-                                        )
-                                          return true;
-                                        return (
-                                          curStartE <= oEnd && oStart <= curEndE
-                                        );
-                                      })();
-                                      if (
-                                        overlap &&
-                                        Array.isArray(other.inventorySelection)
-                                      ) {
-                                        other.inventorySelection.forEach(
-                                          (id: string) => equipConflicts.add(id)
-                                        );
+                              <div className="mt-3">
+                                <div className="flex items-center justify-between mb-2">
+                                  <label className="text-sm font-medium text-gray-700">
+                                    Select Equipment
+                                  </label>
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-sm text-gray-600">
+                                      Internal
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setEquipOutsourceStates((prev) => ({
+                                          ...prev,
+                                          [idx]: !equipOutsourceStates[idx],
+                                        }))
                                       }
-                                    }
-                                  );
+                                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                                        equipOutsourceStates[idx]
+                                          ? "bg-primary"
+                                          : "bg-gray-200"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                                          equipOutsourceStates[idx]
+                                            ? "translate-x-6"
+                                            : "translate-x-1"
+                                        }`}
+                                      />
+                                    </button>
+                                    <span className="text-sm text-gray-600">
+                                      Outsource
+                                    </span>
+                                  </div>
+                                </div>
 
-                                  const selectedEquipment =
-                                    entry.inventorySelection || [];
-                                  const equipDropdownOpen =
-                                    equipDropdownStates[idx] || false;
-                                  const isEquipOutsourceMode =
-                                    equipOutsourceStates[idx] || false;
-                                  const selectedOutsourceEquipment =
-                                    outsourceEquipment[idx] || [];
-
-                                  if (isEquipOutsourceMode) {
-                                    return (
-                                      <div className="space-y-4">
-                                        <div className="flex justify-between items-center">
-                                          <span className="text-sm font-medium">
-                                            Outsource Equipment
-                                          </span>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              openEquipModalForAdd(idx)
-                                            }
-                                            className="px-3 py-1 bg-primary text-white rounded text-sm"
-                                          >
-                                            Add Equipment
-                                          </button>
-                                        </div>
-
-                                        {selectedOutsourceEquipment.map(
-                                          (equip: any, equipIdx: number) => (
-                                            <div
-                                              key={equipIdx}
-                                              className="border rounded-lg p-4 bg-gray-50"
-                                            >
-                                              <div className="flex justify-between items-center mb-3">
-                                                <span className="font-medium text-sm">
-                                                  Equipment #{equipIdx + 1}
-                                                </span>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    const next = (
-                                                      outsourceEquipment[idx] ||
-                                                      []
-                                                    ).filter(
-                                                      (_: any, i: number) =>
-                                                        i !== equipIdx
-                                                    );
-                                                    setOutsourceEquipmentAndForm(
-                                                      idx,
-                                                      next
-                                                    );
-                                                  }}
-                                                  className="text-red-600 text-sm"
-                                                >
-                                                  Remove
-                                                </button>
-                                              </div>
-
-                                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    SKU
-                                                  </label>
-                                                  <input
-                                                    type="text"
-                                                    value={equip.sku || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        sku: e.target.value,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Model No
-                                                  </label>
-                                                  <input
-                                                    type="text"
-                                                    value={equip.modelNo || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        modelNo: e.target.value,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Equipment Name
-                                                  </label>
-                                                  <input
-                                                    type="text"
-                                                    value={equip.name || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        name: e.target.value,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Brand
-                                                  </label>
-                                                  <input
-                                                    type="text"
-                                                    value={equip.brand || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        brand: e.target.value,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Quantity
-                                                  </label>
-                                                  <input
-                                                    type="number"
-                                                    min="1"
-                                                    value={equip.qty || 1}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        qty:
-                                                          parseInt(
-                                                            e.target.value
-                                                          ) || 1,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Renting Amount
-                                                  </label>
-                                                  <input
-                                                    type="number"
-                                                    min="0"
-                                                    value={
-                                                      equip.rentingAmount || 0
-                                                    }
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        rentingAmount:
-                                                          parseFloat(
-                                                            e.target.value
-                                                          ) || 0,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Renting From (Professional)
-                                                  </label>
-                                                  <select
-                                                    value={
-                                                      equip.rentingFromPersonId ||
-                                                      ""
-                                                    }
-                                                    onChange={(e) => {
-                                                      const selectedId =
-                                                        e.target.value;
-                                                      const selectedClient =
-                                                        professionalClients.find(
-                                                          (c) =>
-                                                            c._id === selectedId
-                                                        );
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        rentingFromPersonId:
-                                                          selectedId,
-                                                        rentingFromPersonName:
-                                                          selectedClient?.name ||
-                                                          "",
-                                                        rentingFromPersonPhone:
-                                                          selectedClient?.phone ||
-                                                          "",
-                                                        rentingFromPersonEmail:
-                                                          selectedClient?.email ||
-                                                          "",
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  >
-                                                    <option value="">
-                                                      Select professional...
-                                                    </option>
-                                                    {(
-                                                      professionalClients || []
-                                                    ).map((pc) => (
-                                                      <option
-                                                        key={pc._id}
-                                                        value={pc._id}
-                                                      >
-                                                        {pc.name}{" "}
-                                                        {pc.phone
-                                                          ? `- ${pc.phone}`
-                                                          : ""}
-                                                      </option>
-                                                    ))}
-                                                  </select>
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Email
-                                                  </label>
-                                                  <input
-                                                    type="email"
-                                                    value={equip.email || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        email: e.target.value,
-                                                      };
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        updated
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div>
-                                                  <label className="text-xs text-gray-600">
-                                                    Phone
-                                                  </label>
-                                                  <input
-                                                    type="tel"
-                                                    value={equip.phone || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        phone: e.target.value,
-                                                      };
-                                                      setOutsourceEquipment(
-                                                        (prev) => ({
-                                                          ...prev,
-                                                          [idx]: updated,
-                                                        })
-                                                      );
-                                                    }}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                                <div className="md:col-span-2">
-                                                  <label className="text-xs text-gray-600">
-                                                    Address
-                                                  </label>
-                                                  <textarea
-                                                    value={equip.address || ""}
-                                                    onChange={(e) => {
-                                                      const updated = [
-                                                        ...selectedOutsourceEquipment,
-                                                      ];
-                                                      updated[equipIdx] = {
-                                                        ...updated[equipIdx],
-                                                        address: e.target.value,
-                                                      };
-                                                      setOutsourceEquipment(
-                                                        (prev) => ({
-                                                          ...prev,
-                                                          [idx]: updated,
-                                                        })
-                                                      );
-                                                    }}
-                                                    rows={2}
-                                                    className="w-full px-2 py-1 border rounded text-sm"
-                                                  />
-                                                </div>
-                                              </div>
-                                            </div>
-                                          )
-                                        )}
-                                      </div>
+                                <div className="mt-2">
+                                  {(() => {
+                                    let inventoryList: any[] = [];
+                                    if (
+                                      inventory &&
+                                      typeof inventory === "object" &&
+                                      "docs" in (inventory as any) &&
+                                      Array.isArray((inventory as any).docs)
+                                    )
+                                      inventoryList = (inventory as any).docs;
+                                    else if (Array.isArray(inventory))
+                                      inventoryList = inventory;
+                                    const selectedCategory =
+                                      inventoryCategoryFilters[idx];
+                                    const baseList = selectedCategory
+                                      ? (
+                                          cachedInventoryByCategory[
+                                            selectedCategory
+                                          ] || []
+                                        )
+                                          .concat()
+                                          .filter(Boolean)
+                                      : inventoryList;
+                                    // Only include items marked for booking (forBooking !== false). Treat undefined as true for backward compatibility.
+                                    const filtered = baseList.filter(
+                                      (it: any) => it.forBooking !== false
                                     );
-                                  }
-
-                                  return (
-                                    <div className="relative">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setEquipDropdownStates((prev) => ({
-                                            ...prev,
-                                            [idx]: !equipDropdownOpen,
-                                          }))
+                                    // compute equipment conflicts similar to staff
+                                    const equipConflicts = new Set<string>();
+                                    const curStartE =
+                                      entry.date && entry.startTime
+                                        ? new Date(
+                                            `${entry.date}T${entry.startTime}`
+                                          )
+                                        : null;
+                                    const curEndE =
+                                      entry.date && entry.endTime
+                                        ? new Date(
+                                            `${entry.date}T${entry.endTime}`
+                                          )
+                                        : null;
+                                    (formData.servicesSchedule || []).forEach(
+                                      (other: any, j: number) => {
+                                        if (j === idx) return;
+                                        if (!other.date) return;
+                                        if (other.date !== entry.date) return;
+                                        const oStart =
+                                          other.date && other.startTime
+                                            ? new Date(
+                                                `${other.date}T${other.startTime}`
+                                              )
+                                            : null;
+                                        const oEnd =
+                                          other.date && other.endTime
+                                            ? new Date(
+                                                `${other.date}T${other.endTime}`
+                                              )
+                                            : null;
+                                        const overlap = (() => {
+                                          if (
+                                            !curStartE ||
+                                            !curEndE ||
+                                            !oStart ||
+                                            !oEnd
+                                          )
+                                            return true;
+                                          return (
+                                            curStartE <= oEnd &&
+                                            oStart <= curEndE
+                                          );
+                                        })();
+                                        if (
+                                          overlap &&
+                                          Array.isArray(
+                                            other.inventorySelection
+                                          )
+                                        ) {
+                                          other.inventorySelection.forEach(
+                                            (id: string) =>
+                                              equipConflicts.add(id)
+                                          );
                                         }
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
-                                      >
-                                        <span className="text-gray-500">
-                                          {selectedEquipment.length === 0
-                                            ? "Select equipment..."
-                                            : `${selectedEquipment.length} items selected`}
-                                        </span>
-                                        <svg
-                                          className="w-5 h-5 text-gray-400"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          viewBox="0 0 24 24"
-                                        >
-                                          <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            strokeWidth={2}
-                                            d="M19 9l-7 7-7-7"
-                                          />
-                                        </svg>
-                                      </button>
+                                      }
+                                    );
 
-                                      {equipDropdownOpen && (
-                                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                          {filtered.map((it: any) => {
-                                            const disabled = equipConflicts.has(
-                                              it._id
-                                            );
-                                            const isSelected =
-                                              selectedEquipment.includes(
-                                                it._id
-                                              );
-                                            return (
-                                              <label
-                                                key={it._id}
-                                                className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
-                                                  disabled
-                                                    ? "opacity-50 cursor-not-allowed"
-                                                    : ""
-                                                }`}
+                                    const selectedEquipment =
+                                      entry.inventorySelection || [];
+                                    const equipDropdownOpen =
+                                      equipDropdownStates[idx] || false;
+                                    const isEquipOutsourceMode =
+                                      equipOutsourceStates[idx] || false;
+                                    const selectedOutsourceEquipment =
+                                      outsourceEquipment[idx] || [];
+
+                                    if (isEquipOutsourceMode) {
+                                      return (
+                                        <div className="space-y-4">
+                                          <div className="flex justify-between items-center">
+                                            <span className="text-sm font-medium">
+                                              Outsource Equipment
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openEquipModalForAdd(idx)
+                                              }
+                                              className="px-3 py-1 bg-primary text-white rounded text-sm"
+                                            >
+                                              Add Equipment
+                                            </button>
+                                          </div>
+
+                                          {selectedOutsourceEquipment.map(
+                                            (equip: any, equipIdx: number) => (
+                                              <div
+                                                key={equipIdx}
+                                                className="border rounded-lg p-4 bg-gray-50"
                                               >
-                                                <input
-                                                  type="checkbox"
-                                                  disabled={disabled}
-                                                  checked={isSelected}
-                                                  onChange={(e) => {
-                                                    if (disabled) return;
-                                                    const checked =
-                                                      e.target.checked;
-                                                    const list = new Set(
-                                                      selectedEquipment
-                                                    );
-                                                    if (checked)
-                                                      list.add(it._id);
-                                                    else list.delete(it._id);
-                                                    updateScheduleEntry(
-                                                      idx,
-                                                      "inventorySelection",
-                                                      Array.from(list)
-                                                    );
-                                                  }}
-                                                  className="mr-2"
-                                                />
-                                                <span
-                                                  className={`text-sm ${
+                                                <div className="flex justify-between items-center mb-3">
+                                                  <span className="font-medium text-sm">
+                                                    Equipment #{equipIdx + 1}
+                                                  </span>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      const next = (
+                                                        outsourceEquipment[
+                                                          idx
+                                                        ] || []
+                                                      ).filter(
+                                                        (_: any, i: number) =>
+                                                          i !== equipIdx
+                                                      );
+                                                      setOutsourceEquipmentAndForm(
+                                                        idx,
+                                                        next
+                                                      );
+                                                    }}
+                                                    className="text-red-600 text-sm"
+                                                  >
+                                                    Remove
+                                                  </button>
+                                                </div>
+
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      SKU
+                                                    </label>
+                                                    <input
+                                                      type="text"
+                                                      value={equip.sku || ""}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          sku: e.target.value,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Model No
+                                                    </label>
+                                                    <input
+                                                      type="text"
+                                                      value={
+                                                        equip.modelNo || ""
+                                                      }
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          modelNo:
+                                                            e.target.value,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Equipment Name
+                                                    </label>
+                                                    <input
+                                                      type="text"
+                                                      value={equip.name || ""}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          name: e.target.value,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Brand
+                                                    </label>
+                                                    <input
+                                                      type="text"
+                                                      value={equip.brand || ""}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          brand: e.target.value,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Quantity
+                                                    </label>
+                                                    <input
+                                                      type="number"
+                                                      min="1"
+                                                      value={equip.qty || 1}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          qty:
+                                                            parseInt(
+                                                              e.target.value
+                                                            ) || 1,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Renting Amount
+                                                    </label>
+                                                    <input
+                                                      type="number"
+                                                      min="0"
+                                                      value={
+                                                        equip.rentingAmount || 0
+                                                      }
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          rentingAmount:
+                                                            parseFloat(
+                                                              e.target.value
+                                                            ) || 0,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Renting From
+                                                      (Professional)
+                                                    </label>
+                                                    <select
+                                                      value={
+                                                        equip.rentingFromPersonId ||
+                                                        ""
+                                                      }
+                                                      onChange={(e) => {
+                                                        const selectedId =
+                                                          e.target.value;
+                                                        const selectedClient =
+                                                          professionalClients.find(
+                                                            (c) =>
+                                                              c._id ===
+                                                              selectedId
+                                                          );
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          rentingFromPersonId:
+                                                            selectedId,
+                                                          rentingFromPersonName:
+                                                            selectedClient?.name ||
+                                                            "",
+                                                          rentingFromPersonPhone:
+                                                            selectedClient?.phone ||
+                                                            "",
+                                                          rentingFromPersonEmail:
+                                                            selectedClient?.email ||
+                                                            "",
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    >
+                                                      <option value="">
+                                                        Select professional...
+                                                      </option>
+                                                      {(
+                                                        professionalClients ||
+                                                        []
+                                                      ).map((pc) => (
+                                                        <option
+                                                          key={pc._id}
+                                                          value={pc._id}
+                                                        >
+                                                          {pc.name}{" "}
+                                                          {pc.phone
+                                                            ? `- ${pc.phone}`
+                                                            : ""}
+                                                        </option>
+                                                      ))}
+                                                    </select>
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Email
+                                                    </label>
+                                                    <input
+                                                      type="email"
+                                                      value={equip.email || ""}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          email: e.target.value,
+                                                        };
+                                                        setOutsourceEquipmentAndForm(
+                                                          idx,
+                                                          updated
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div>
+                                                    <label className="text-xs text-gray-600">
+                                                      Phone
+                                                    </label>
+                                                    <input
+                                                      type="tel"
+                                                      value={equip.phone || ""}
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          phone: e.target.value,
+                                                        };
+                                                        setOutsourceEquipment(
+                                                          (prev) => ({
+                                                            ...prev,
+                                                            [idx]: updated,
+                                                          })
+                                                        );
+                                                      }}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                  <div className="md:col-span-2">
+                                                    <label className="text-xs text-gray-600">
+                                                      Address
+                                                    </label>
+                                                    <textarea
+                                                      value={
+                                                        equip.address || ""
+                                                      }
+                                                      onChange={(e) => {
+                                                        const updated = [
+                                                          ...selectedOutsourceEquipment,
+                                                        ];
+                                                        updated[equipIdx] = {
+                                                          ...updated[equipIdx],
+                                                          address:
+                                                            e.target.value,
+                                                        };
+                                                        setOutsourceEquipment(
+                                                          (prev) => ({
+                                                            ...prev,
+                                                            [idx]: updated,
+                                                          })
+                                                        );
+                                                      }}
+                                                      rows={2}
+                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                    />
+                                                  </div>
+                                                </div>
+                                              </div>
+                                            )
+                                          )}
+                                        </div>
+                                      );
+                                    }
+
+                                    return (
+                                      <div className="relative">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEquipDropdownStates((prev) => ({
+                                              ...prev,
+                                              [idx]: !equipDropdownOpen,
+                                            }))
+                                          }
+                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
+                                        >
+                                          <span className="text-gray-500">
+                                            {selectedEquipment.length === 0
+                                              ? "Select equipment..."
+                                              : `${selectedEquipment.length} items selected`}
+                                          </span>
+                                          <svg
+                                            className="w-5 h-5 text-gray-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                          >
+                                            <path
+                                              strokeLinecap="round"
+                                              strokeLinejoin="round"
+                                              strokeWidth={2}
+                                              d="M19 9l-7 7-7-7"
+                                            />
+                                          </svg>
+                                        </button>
+
+                                        {equipDropdownOpen && (
+                                          <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                            {filtered.map((it: any) => {
+                                              const disabled =
+                                                equipConflicts.has(it._id);
+                                              const isSelected =
+                                                selectedEquipment.includes(
+                                                  it._id
+                                                );
+                                              return (
+                                                <label
+                                                  key={it._id}
+                                                  className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
                                                     disabled
-                                                      ? "line-through text-gray-400"
+                                                      ? "opacity-50 cursor-not-allowed"
                                                       : ""
                                                   }`}
                                                 >
-                                                  {it.name} ({it.category})
-                                                </span>
-                                              </label>
-                                            );
-                                          })}
-                                        </div>
-                                      )}
-                                    </div>
-                                  );
-                                })()}
-                              </div>
-                              <div className="mt-2 flex flex-wrap gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    // Clear filter and show all
-                                    setInventoryCategoryFilters((prev) => ({
-                                      ...prev,
-                                      [idx]: "",
-                                    }));
-                                  }}
-                                  className={`px-2 py-1 text-xs rounded ${
-                                    !inventoryCategoryFilters[idx]
-                                      ? "bg-primary text-white"
-                                      : "bg-gray-100 text-gray-700"
-                                  }`}
-                                >
-                                  All
-                                </button>
-                                {(Array.isArray(inventoryCategories)
-                                  ? inventoryCategories
-                                  : []
-                                ).map((c: any) => (
+                                                  <input
+                                                    type="checkbox"
+                                                    disabled={disabled}
+                                                    checked={isSelected}
+                                                    onChange={(e) => {
+                                                      if (disabled) return;
+                                                      const checked =
+                                                        e.target.checked;
+                                                      const list = new Set(
+                                                        selectedEquipment
+                                                      );
+                                                      if (checked)
+                                                        list.add(it._id);
+                                                      else list.delete(it._id);
+                                                      updateScheduleEntry(
+                                                        idx,
+                                                        "inventorySelection",
+                                                        Array.from(list)
+                                                      );
+                                                    }}
+                                                    className="mr-2"
+                                                  />
+                                                  <span
+                                                    className={`text-sm ${
+                                                      disabled
+                                                        ? "line-through text-gray-400"
+                                                        : ""
+                                                    }`}
+                                                  >
+                                                    {it.name} ({it.category})
+                                                  </span>
+                                                </label>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })()}
+                                </div>
+                                <div className="mt-2 flex flex-wrap gap-2">
                                   <button
-                                    key={c}
                                     type="button"
-                                    onClick={async () => {
-                                      // when selecting a category, fetch inventory for that category (cached)
-                                      try {
-                                        setInventoryCategoryFilters((prev) => ({
-                                          ...prev,
-                                          [idx]: c,
-                                        }));
-                                        if (!cachedInventoryByCategory[c]) {
-                                          const params: any = { category: c };
-                                          // respect selected branch when fetching
-                                          if (formData.bookingBranch)
-                                            params.branch =
-                                              formData.bookingBranch;
-                                          else if (user && user.branchId)
-                                            params.branch = user.branchId;
-                                          const res: any =
-                                            await inventoryAPI.getInventory(
-                                              params
-                                            );
-                                          const invData = res.data || res;
-                                          const docs =
-                                            invData.docs ||
-                                            invData.data ||
-                                            invData.items ||
-                                            invData ||
-                                            [];
-                                          const list = Array.isArray(docs)
-                                            ? docs
-                                            : [];
-                                          setCachedInventoryByCategory(
-                                            (prev) => ({
-                                              ...prev,
-                                              [c]: list,
-                                            })
-                                          );
-                                        }
-                                      } catch (err) {
-                                        console.warn(
-                                          "Failed to fetch inventory for category",
-                                          c,
-                                          err
-                                        );
-                                      }
+                                    onClick={() => {
+                                      // Clear filter and show all
+                                      setInventoryCategoryFilters((prev) => ({
+                                        ...prev,
+                                        [idx]: "",
+                                      }));
                                     }}
                                     className={`px-2 py-1 text-xs rounded ${
-                                      inventoryCategoryFilters[idx] === c
+                                      !inventoryCategoryFilters[idx]
                                         ? "bg-primary text-white"
                                         : "bg-gray-100 text-gray-700"
                                     }`}
                                   >
-                                    {c}
+                                    All
                                   </button>
-                                ))}
-                                <div className="w-full sm:w-auto flex justify-end flex-1">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      insertScheduleEntryAfter(idx)
-                                    }
-                                    className="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
-                                  >
-                                    + Add
-                                  </button>
+                                  {(Array.isArray(inventoryCategories)
+                                    ? inventoryCategories
+                                    : []
+                                  ).map((c: any) => (
+                                    <button
+                                      key={c}
+                                      type="button"
+                                      onClick={async () => {
+                                        // when selecting a category, fetch inventory for that category (cached)
+                                        try {
+                                          setInventoryCategoryFilters(
+                                            (prev) => ({
+                                              ...prev,
+                                              [idx]: c,
+                                            })
+                                          );
+                                          if (!cachedInventoryByCategory[c]) {
+                                            const params: any = { category: c };
+                                            // respect selected branch when fetching
+                                            if (formData.bookingBranch)
+                                              params.branch =
+                                                formData.bookingBranch;
+                                            else if (user && user.branchId)
+                                              params.branch = user.branchId;
+                                            const res: any =
+                                              await inventoryAPI.getInventory(
+                                                params
+                                              );
+                                            const invData = res.data || res;
+                                            const docs =
+                                              invData.docs ||
+                                              invData.data ||
+                                              invData.items ||
+                                              invData ||
+                                              [];
+                                            const list = Array.isArray(docs)
+                                              ? docs
+                                              : [];
+                                            setCachedInventoryByCategory(
+                                              (prev) => ({
+                                                ...prev,
+                                                [c]: list,
+                                              })
+                                            );
+                                          }
+                                        } catch (err) {
+                                          console.warn(
+                                            "Failed to fetch inventory for category",
+                                            c,
+                                            err
+                                          );
+                                        }
+                                      }}
+                                      className={`px-2 py-1 text-xs rounded ${
+                                        inventoryCategoryFilters[idx] === c
+                                          ? "bg-primary text-white"
+                                          : "bg-gray-100 text-gray-700"
+                                      }`}
+                                    >
+                                      {c}
+                                    </button>
+                                  ))}
+                                  <div className="w-full sm:w-auto flex justify-end flex-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        insertScheduleEntryAfter(idx)
+                                      }
+                                      className="w-full sm:w-auto px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    >
+                                      + Add
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )
-                  )}
+                      )
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div className="mt-4 p-3 bg-white rounded-lg border border-gray-200">
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-                    <div>
-                      <div className="text-xs text-gray-500">GST</div>
-                      <div className="flex items-center space-x-3 mt-2">
-                        <label className="text-sm">Apply GST</label>
-                        <input
-                          type="checkbox"
-                          checked={formData.applyGST}
-                          onChange={(e) => {
-                            const apply = e.target.checked;
-                            const subtotal = computeSubtotalFromForm();
-                            const gstRate = formData.gstRate || 18;
-                            const computedGst = apply
-                              ? Number((subtotal * (gstRate / 100)).toFixed(2))
-                              : 0;
-                            setFormData((prev) => {
-                              const baseTotal =
-                                Number(prev.totalAmount) > 0
-                                  ? Number(prev.totalAmount)
-                                  : subtotal;
-                              const finalDefault = Number(
-                                (
-                                  baseTotal +
-                                  (apply && !prev.gstIncluded
-                                    ? computedGst
-                                    : prev.gstIncluded
-                                    ? 0
-                                    : computedGst) -
-                                  (prev.discountAmount || 0)
-                                ).toFixed(2)
-                              );
-                              return {
+                <div>
+                  <div className="mt-4 p-3 sm:p-4 bg-white rounded-lg border border-gray-200">
+                    <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                      <div>
+                        <div className="text-xs text-gray-500">GST</div>
+                        <div className="flex items-center space-x-3 mt-2">
+                          <label className="text-sm">Apply GST</label>
+                          <input
+                            type="checkbox"
+                            checked={formData.applyGST}
+                            onChange={(e) => {
+                              const apply = e.target.checked;
+                              const subtotal = computeSubtotalFromForm();
+                              const gstRate = formData.gstRate || 18;
+                              const computedGst = apply
+                                ? Number(
+                                    (subtotal * (gstRate / 100)).toFixed(2)
+                                  )
+                                : 0;
+                              setFormData((prev) => {
+                                const baseTotal =
+                                  Number(prev.totalAmount) > 0
+                                    ? Number(prev.totalAmount)
+                                    : subtotal;
+                                const finalDefault = Number(
+                                  (
+                                    baseTotal +
+                                    (apply && !prev.gstIncluded
+                                      ? computedGst
+                                      : prev.gstIncluded
+                                      ? 0
+                                      : computedGst) -
+                                    (prev.discountAmount || 0)
+                                  ).toFixed(2)
+                                );
+                                return {
+                                  ...prev,
+                                  applyGST: apply,
+                                  gstAmount: computedGst,
+                                  finalAmount: prev.manualFinal
+                                    ? prev.finalAmount
+                                    : finalDefault,
+                                };
+                              });
+                            }}
+                          />
+                        </div>
+                        {formData.applyGST && (
+                          <div className="mt-2">
+                            <div className="flex items-center space-x-2">
+                              <label className="text-sm">Included</label>
+                              <input
+                                type="radio"
+                                name={`gstIncluded_${Math.random()}`}
+                                checked={formData.gstIncluded}
+                                onChange={() => {
+                                  const subtotal = computeSubtotalFromForm();
+                                  const gstRate = formData.gstRate || 18;
+                                  // treat current totalAmount as GST-included value when user picks Included
+                                  const includedTotal =
+                                    Number(formData.totalAmount) > 0
+                                      ? Number(formData.totalAmount)
+                                      : subtotal;
+                                  const gstAmount = Number(
+                                    (
+                                      includedTotal *
+                                      (gstRate / (100 + gstRate))
+                                    ).toFixed(2)
+                                  );
+                                  const finalDefault = Number(
+                                    (
+                                      includedTotal -
+                                      (formData.discountAmount || 0)
+                                    ).toFixed(2)
+                                  );
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    applyGST: true,
+                                    gstIncluded: true,
+                                    gstAmount,
+                                    finalAmount: prev.manualFinal
+                                      ? prev.finalAmount
+                                      : finalDefault,
+                                  }));
+                                }}
+                              />
+                              <label className="text-sm cursor-pointer">
+                                Not Included (+{formData.gstRate || 18}%)
+                              </label>
+                              <input
+                                type="radio"
+                                name={`gstIncluded_${Math.random()}`}
+                                checked={!formData.gstIncluded}
+                                onChange={() => {
+                                  const subtotal = computeSubtotalFromForm();
+                                  const gstRate = formData.gstRate || 18;
+                                  const gstAmount = Number(
+                                    (subtotal * (gstRate / 100)).toFixed(2)
+                                  );
+                                  const total = Number(
+                                    (
+                                      (Number(formData.totalAmount) > 0
+                                        ? Number(formData.totalAmount)
+                                        : subtotal) + gstAmount
+                                    ).toFixed(2)
+                                  );
+                                  const finalDefault = Number(
+                                    (
+                                      total - (formData.discountAmount || 0)
+                                    ).toFixed(2)
+                                  );
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    applyGST: true,
+                                    gstIncluded: false,
+                                    gstAmount,
+                                    finalAmount: prev.manualFinal
+                                      ? prev.finalAmount
+                                      : finalDefault,
+                                  }));
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="text-xs text-gray-500">Discount</div>
+                        <div className="mt-2">
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.discountAmount || 0}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
                                 ...prev,
-                                applyGST: apply,
-                                gstAmount: computedGst,
+                                discountAmount: Number(e.target.value) || 0,
+                                // finalAmount should represent invoice total AFTER GST & discount
+                                // but MUST NOT subtract advance here. Remaining is finalAmount - advance.
                                 finalAmount: prev.manualFinal
                                   ? prev.finalAmount
-                                  : finalDefault,
-                              };
-                            });
-                          }}
-                        />
-                      </div>
-                      {formData.applyGST && (
-                        <div className="mt-2">
-                          <div className="flex items-center space-x-2">
-                            <label className="text-sm">Included</label>
-                            <input
-                              type="radio"
-                              name={`gstIncluded_${Math.random()}`}
-                              checked={formData.gstIncluded}
-                              onChange={() => {
-                                const subtotal = computeSubtotalFromForm();
-                                const gstRate = formData.gstRate || 18;
-                                // treat current totalAmount as GST-included value when user picks Included
-                                const includedTotal =
-                                  Number(formData.totalAmount) > 0
-                                    ? Number(formData.totalAmount)
-                                    : subtotal;
-                                const gstAmount = Number(
-                                  (
-                                    includedTotal *
-                                    (gstRate / (100 + gstRate))
-                                  ).toFixed(2)
-                                );
-                                const finalDefault = Number(
-                                  (
-                                    includedTotal -
-                                    (formData.discountAmount || 0)
-                                  ).toFixed(2)
-                                );
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  applyGST: true,
-                                  gstIncluded: true,
-                                  gstAmount,
-                                  finalAmount: prev.manualFinal
-                                    ? prev.finalAmount
-                                    : finalDefault,
-                                }));
-                              }}
-                            />
-                            <label className="text-sm cursor-pointer">
-                              Not Included (+{formData.gstRate || 18}%)
-                            </label>
-                            <input
-                              type="radio"
-                              name={`gstIncluded_${Math.random()}`}
-                              checked={!formData.gstIncluded}
-                              onChange={() => {
-                                const subtotal = computeSubtotalFromForm();
-                                const gstRate = formData.gstRate || 18;
-                                const gstAmount = Number(
-                                  (subtotal * (gstRate / 100)).toFixed(2)
-                                );
-                                const total = Number(
-                                  (
-                                    (Number(formData.totalAmount) > 0
-                                      ? Number(formData.totalAmount)
-                                      : subtotal) + gstAmount
-                                  ).toFixed(2)
-                                );
-                                const finalDefault = Number(
-                                  (
-                                    total - (formData.discountAmount || 0)
-                                  ).toFixed(2)
-                                );
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  applyGST: true,
-                                  gstIncluded: false,
-                                  gstAmount,
-                                  finalAmount: prev.manualFinal
-                                    ? prev.finalAmount
-                                    : finalDefault,
-                                }));
-                              }}
-                            />
+                                  : Number(
+                                      (
+                                        (Number(prev.totalAmount) > 0
+                                          ? Number(prev.totalAmount)
+                                          : computeSubtotalFromForm(prev)) +
+                                        (prev.applyGST && !prev.gstIncluded
+                                          ? Number(
+                                              (
+                                                computeSubtotalFromForm(prev) *
+                                                (prev.gstRate / 100)
+                                              ).toFixed(2)
+                                            )
+                                          : 0) -
+                                        Number(e.target.value || 0)
+                                      ).toFixed(2)
+                                    ),
+                              }))
+                            }
+                            className="w-full px-2 py-1 border rounded"
+                          />
+                          <div className="text-sm text-gray-500 mt-1">
+                            Discount will be subtracted from final total
                           </div>
                         </div>
-                      )}
-                    </div>
+                      </div>
 
-                    <div>
-                      <div className="text-xs text-gray-500">Discount</div>
-                      <div className="mt-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={formData.discountAmount || 0}
-                          onChange={(e) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              discountAmount: Number(e.target.value) || 0,
-                              // finalAmount should represent invoice total AFTER GST & discount
-                              // but MUST NOT subtract advance here. Remaining is finalAmount - advance.
-                              finalAmount: prev.manualFinal
-                                ? prev.finalAmount
-                                : Number(
-                                    (
-                                      (Number(prev.totalAmount) > 0
-                                        ? Number(prev.totalAmount)
-                                        : computeSubtotalFromForm(prev)) +
-                                      (prev.applyGST && !prev.gstIncluded
-                                        ? Number(
-                                            (
-                                              computeSubtotalFromForm(prev) *
-                                              (prev.gstRate / 100)
-                                            ).toFixed(2)
-                                          )
-                                        : 0) -
-                                      Number(e.target.value || 0)
-                                    ).toFixed(2)
-                                  ),
-                            }))
-                          }
-                          className="w-full px-2 py-1 border rounded"
-                        />
-                        <div className="text-sm text-gray-500 mt-1">
-                          Discount will be subtracted from final total
+                      <div>
+                        <div className="text-xs text-gray-500">
+                          Advance Amount
+                        </div>
+                        <div className="mt-2">
+                          <input
+                            type="number"
+                            min={0}
+                            value={formData.advanceAmount || 0}
+                            onChange={(e) => {
+                              const val = Number(e.target.value || 0);
+                              setFormData((prev) => {
+                                const subtotal = computeSubtotalFromForm(prev);
+                                const baseTotal =
+                                  Number(prev.totalAmount) > 0
+                                    ? Number(prev.totalAmount)
+                                    : subtotal;
+                                const gstRate = prev.gstRate || 18;
+                                const gst =
+                                  prev.applyGST && !prev.gstIncluded
+                                    ? Number(
+                                        (subtotal * (gstRate / 100)).toFixed(2)
+                                      )
+                                    : 0;
+                                // Do NOT subtract advance from finalAmount here. finalAmount is the invoice total
+                                // after GST & discount. The remaining amount = finalAmount - advanceAmount.
+                                const recomputedFinal = Number(
+                                  (
+                                    baseTotal +
+                                    gst -
+                                    (prev.discountAmount || 0)
+                                  ).toFixed(2)
+                                );
+                                return {
+                                  ...prev,
+                                  advanceAmount: val,
+                                  finalAmount: prev.manualFinal
+                                    ? prev.finalAmount
+                                    : recomputedFinal,
+                                };
+                              });
+                            }}
+                            className="w-full px-2 py-1 border rounded"
+                          />
                         </div>
                       </div>
-                    </div>
 
-                    <div>
-                      <div className="text-xs text-gray-500">
-                        Advance Amount
+                      <div>
+                        <div className="text-xs text-gray-500">GST Amount</div>
+                        <div className="mt-2 text-sm text-gray-900 font-medium">
+                          ₹{(formData.gstAmount || 0).toLocaleString()}
+                        </div>
                       </div>
-                      <div className="mt-2">
-                        <input
-                          type="number"
-                          min={0}
-                          value={formData.advanceAmount || 0}
-                          onChange={(e) => {
-                            const val = Number(e.target.value || 0);
-                            setFormData((prev) => {
-                              const subtotal = computeSubtotalFromForm(prev);
-                              const baseTotal =
-                                Number(prev.totalAmount) > 0
-                                  ? Number(prev.totalAmount)
-                                  : subtotal;
-                              const gstRate = prev.gstRate || 18;
-                              const gst =
-                                prev.applyGST && !prev.gstIncluded
-                                  ? Number(
-                                      (subtotal * (gstRate / 100)).toFixed(2)
-                                    )
-                                  : 0;
-                              // Do NOT subtract advance from finalAmount here. finalAmount is the invoice total
-                              // after GST & discount. The remaining amount = finalAmount - advanceAmount.
-                              const recomputedFinal = Number(
-                                (
-                                  baseTotal +
-                                  gst -
-                                  (prev.discountAmount || 0)
-                                ).toFixed(2)
-                              );
-                              return {
+                      <div>
+                        <div className="text-xs text-gray-500">
+                          Final Amount
+                        </div>
+                        <div className="mt-2">
+                          <input
+                            type="number"
+                            value={formData.finalAmount}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
                                 ...prev,
-                                advanceAmount: val,
-                                finalAmount: prev.manualFinal
-                                  ? prev.finalAmount
-                                  : recomputedFinal,
-                              };
-                            });
-                          }}
-                          className="w-full px-2 py-1 border rounded"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="text-xs text-gray-500">GST Amount</div>
-                      <div className="mt-2 text-sm text-gray-900 font-medium">
-                        ₹{(formData.gstAmount || 0).toLocaleString()}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-gray-500">Final Amount</div>
-                      <div className="mt-2">
-                        <input
-                          type="number"
-                          value={formData.finalAmount}
-                          onChange={(e) =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              finalAmount: Number(e.target.value || 0),
-                              manualFinal: true,
-                            }))
-                          }
-                          className="w-full px-3 py-2 border rounded"
-                        />
-                        <div className="text-sm text-gray-500 mt-1">
-                          Editable final total after GST & discount
+                                finalAmount: Number(e.target.value || 0),
+                                manualFinal: true,
+                              }))
+                            }
+                            className="w-full px-3 py-2 border rounded"
+                          />
+                          <div className="text-sm text-gray-500 mt-1">
+                            Editable final total after GST & discount
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-              <div className="mt-8">
-                <h3 className="text-lg font-medium text-gray-900 mb-4">
-                  Output Specifications
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="videoOutputEnabled"
-                      checked={formData.videoOutputEnabled}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          videoOutputEnabled: e.target.checked,
-                          videoOutput: e.target.checked
-                            ? formData.videoOutput
-                            : "",
-                        })
-                      }
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <div className="flex-1">
-                      <label
-                        htmlFor="videoOutputEnabled"
-                        className="text-sm font-medium text-gray-700 cursor-pointer"
-                      >
-                        Video Output
-                      </label>
-                      {formData.videoOutputEnabled && (
-                        <input
-                          type="text"
-                          value={formData.videoOutput}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              videoOutput: e.target.value,
-                            })
-                          }
-                          className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          placeholder="e.g. Full HD, 4K, etc."
-                        />
-                      )}
+                <div className="mt-6 sm:mt-8">
+                  <h3 className="text-base sm:text-lg font-medium text-gray-900 mb-3 sm:mb-4">
+                    Output Specifications
+                  </h3>
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="flex items-start space-x-3">
+                      <input
+                        type="checkbox"
+                        id="videoOutputEnabled"
+                        checked={formData.videoOutputEnabled}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            videoOutputEnabled: e.target.checked,
+                            videoOutput: e.target.checked
+                              ? formData.videoOutput
+                              : "",
+                          })
+                        }
+                        className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <div className="flex-1">
+                        <label
+                          htmlFor="videoOutputEnabled"
+                          className="text-sm font-medium text-gray-700 cursor-pointer"
+                        >
+                          Video Output
+                        </label>
+                        {formData.videoOutputEnabled && (
+                          <input
+                            type="text"
+                            value={formData.videoOutput}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                videoOutput: e.target.value,
+                              })
+                            }
+                            className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="e.g. Full HD, 4K, etc."
+                          />
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Photo Output */}
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="photoOutputEnabled"
-                      checked={formData.photoOutputEnabled}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          photoOutputEnabled: e.target.checked,
-                          photoOutput: e.target.checked
-                            ? formData.photoOutput
-                            : "",
-                        })
-                      }
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <div className="flex-1">
-                      <label
-                        htmlFor="photoOutputEnabled"
-                        className="text-sm font-medium text-gray-700 cursor-pointer"
-                      >
-                        Photo Output
-                      </label>
-                      {formData.photoOutputEnabled && (
-                        <input
-                          type="text"
-                          value={formData.photoOutput}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              photoOutput: e.target.value,
-                            })
-                          }
-                          className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          placeholder="e.g. JPEG, RAW, etc."
-                        />
-                      )}
+                    {/* Photo Output */}
+                    <div className="flex items-start space-x-3">
+                      <input
+                        type="checkbox"
+                        id="photoOutputEnabled"
+                        checked={formData.photoOutputEnabled}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            photoOutputEnabled: e.target.checked,
+                            photoOutput: e.target.checked
+                              ? formData.photoOutput
+                              : "",
+                          })
+                        }
+                        className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <div className="flex-1">
+                        <label
+                          htmlFor="photoOutputEnabled"
+                          className="text-sm font-medium text-gray-700 cursor-pointer"
+                        >
+                          Photo Output
+                        </label>
+                        {formData.photoOutputEnabled && (
+                          <input
+                            type="text"
+                            value={formData.photoOutput}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                photoOutput: e.target.value,
+                              })
+                            }
+                            className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="e.g. JPEG, RAW, etc."
+                          />
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Raw Output */}
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="rawOutputEnabled"
-                      checked={formData.rawOutputEnabled}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          rawOutputEnabled: e.target.checked,
-                          rawOutput: e.target.checked ? formData.rawOutput : "",
-                        })
-                      }
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <div className="flex-1">
-                      <label
-                        htmlFor="rawOutputEnabled"
-                        className="text-sm font-medium text-gray-700 cursor-pointer"
-                      >
-                        Raw Output
-                      </label>
-                      {formData.rawOutputEnabled && (
-                        <input
-                          type="text"
-                          value={formData.rawOutput}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              rawOutput: e.target.value,
-                            })
-                          }
-                          className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          placeholder="e.g. RAW files, unedited footage, etc."
-                        />
-                      )}
+                    {/* Raw Output */}
+                    <div className="flex items-start space-x-3">
+                      <input
+                        type="checkbox"
+                        id="rawOutputEnabled"
+                        checked={formData.rawOutputEnabled}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            rawOutputEnabled: e.target.checked,
+                            rawOutput: e.target.checked
+                              ? formData.rawOutput
+                              : "",
+                          })
+                        }
+                        className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <div className="flex-1">
+                        <label
+                          htmlFor="rawOutputEnabled"
+                          className="text-sm font-medium text-gray-700 cursor-pointer"
+                        >
+                          Raw Output
+                        </label>
+                        {formData.rawOutputEnabled && (
+                          <input
+                            type="text"
+                            value={formData.rawOutput}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                rawOutput: e.target.value,
+                              })
+                            }
+                            className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="e.g. RAW files, unedited footage, etc."
+                          />
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Audio Output */}
-                  <div className="flex items-start space-x-3">
-                    <input
-                      type="checkbox"
-                      id="audioOutputEnabled"
-                      checked={formData.audioOutputEnabled}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          audioOutputEnabled: e.target.checked,
-                          audioOutput: e.target.checked
-                            ? formData.audioOutput
-                            : "",
-                        })
-                      }
-                      className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                    />
-                    <div className="flex-1">
-                      <label
-                        htmlFor="audioOutputEnabled"
-                        className="text-sm font-medium text-gray-700 cursor-pointer"
-                      >
-                        Audio Output
-                      </label>
-                      {formData.audioOutputEnabled && (
-                        <input
-                          type="text"
-                          value={formData.audioOutput}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              audioOutput: e.target.value,
-                            })
-                          }
-                          className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          placeholder="e.g. WAV, MP3, etc."
-                        />
-                      )}
+                    {/* Audio Output */}
+                    <div className="flex items-start space-x-3">
+                      <input
+                        type="checkbox"
+                        id="audioOutputEnabled"
+                        checked={formData.audioOutputEnabled}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            audioOutputEnabled: e.target.checked,
+                            audioOutput: e.target.checked
+                              ? formData.audioOutput
+                              : "",
+                          })
+                        }
+                        className="mt-1 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      />
+                      <div className="flex-1">
+                        <label
+                          htmlFor="audioOutputEnabled"
+                          className="text-sm font-medium text-gray-700 cursor-pointer"
+                        >
+                          Audio Output
+                        </label>
+                        {formData.audioOutputEnabled && (
+                          <input
+                            type="text"
+                            value={formData.audioOutput}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                audioOutput: e.target.value,
+                              })
+                            }
+                            className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="e.g. WAV, MP3, etc."
+                          />
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Notes
-                  </label>
-                  <textarea
-                    value={formData.notes}
-                    onChange={(e) =>
-                      setFormData({ ...formData, notes: e.target.value })
-                    }
-                    className="w-full h-12 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    rows={3}
-                    placeholder="Any additional notes..."
-                  />
-                </div>
-                <div className="flex flex-col sm:flex-row justify-end items-start sm:items-center space-y-3 sm:space-y-0 sm:space-x-3 pt-0 sm:pt-6 border-t border-gray-200 sm:border-t-0">
-                  <select
-                    value={formData.status}
-                    onChange={(e) =>
-                      setFormData({ ...formData, status: e.target.value })
-                    }
-                    className="w-full sm:w-50 h-10 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  >
-                    <option value="enquiry">Enquiry</option>
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="completed">Completed</option>
-                    <option value="cancelled">Cancelled</option>
-                  </select>
-                  {selectedBooking &&
-                    getRemainingAmount(selectedBooking) > 0 && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!selectedBooking) return;
-                          if (
-                            !window.confirm(
-                              "Mark this booking as paid? This will set remaining amount to 0 and mark payment as completed."
+                <div className="grid grid-cols-2 lg:grid-cols-2 gap-4 sm:gap-6 mt-4 sm:mt-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Notes
+                    </label>
+                    <textarea
+                      value={formData.notes}
+                      onChange={(e) =>
+                        setFormData({ ...formData, notes: e.target.value })
+                      }
+                      className="w-full h-20 sm:h-12 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                      rows={3}
+                      placeholder="Any additional notes..."
+                    />
+                  </div>
+                  <div className="flex flex-col sm:flex-row justify-end items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-3 pt-0 sm:pt-6 border-t border-gray-200 sm:border-t-0">
+                    <select
+                      value={formData.status}
+                      onChange={(e) =>
+                        setFormData({ ...formData, status: e.target.value })
+                      }
+                      className="w-full sm:w-auto h-10 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                    >
+                      <option value="enquiry">Enquiry</option>
+                      <option value="pending">Pending</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                    {selectedBooking &&
+                      getRemainingAmount(selectedBooking) > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!selectedBooking) return;
+                            if (
+                              !window.confirm(
+                                "Mark this booking as paid? This will set remaining amount to 0 and mark payment as completed."
+                              )
                             )
-                          )
-                            return;
-                          try {
-                            setSubmitting(true);
-                            const currentTotal =
-                              selectedBooking.pricing?.totalAmount ??
-                              formData.totalAmount;
-                            const currentAdvance =
-                              selectedBooking.pricing?.advanceAmount ??
-                              formData.advanceAmount ??
-                              0;
-                            const updatedPricing = {
-                              subtotal:
-                                selectedBooking.pricing?.subtotal ??
-                                currentTotal,
-                              totalAmount: currentTotal,
-                              gstRate:
-                                (selectedBooking.pricing as any)?.gstRate ?? 0,
-                              gstIncluded:
-                                (selectedBooking.pricing as any)?.gstIncluded ??
-                                false,
-                              gstAmount:
-                                (selectedBooking.pricing as any)?.gstAmount ??
-                                0,
-                              advanceAmount: Math.max(
-                                currentAdvance,
-                                currentTotal
-                              ),
-                              remainingAmount: 0,
-                            };
-                            // Only update payment fields here; status remains separate
-                            const res: any = await bookingAPI.updateBooking(
-                              selectedBooking._id,
-                              {
-                                paymentStatus: "completed",
-                                pricing: updatedPricing,
+                              return;
+                            try {
+                              setSubmitting(true);
+                              const currentTotal =
+                                selectedBooking.pricing?.totalAmount ??
+                                formData.totalAmount;
+                              const currentAdvance =
+                                selectedBooking.pricing?.advanceAmount ??
+                                formData.advanceAmount ??
+                                0;
+                              const updatedPricing = {
+                                subtotal:
+                                  selectedBooking.pricing?.subtotal ??
+                                  currentTotal,
+                                totalAmount: currentTotal,
+                                gstRate:
+                                  (selectedBooking.pricing as any)?.gstRate ??
+                                  0,
+                                gstIncluded:
+                                  (selectedBooking.pricing as any)
+                                    ?.gstIncluded ?? false,
+                                gstAmount:
+                                  (selectedBooking.pricing as any)?.gstAmount ??
+                                  0,
+                                advanceAmount: Math.max(
+                                  currentAdvance,
+                                  currentTotal
+                                ),
+                                remainingAmount: 0,
+                              };
+                              // Only update payment fields here; status remains separate
+                              const res: any = await bookingAPI.updateBooking(
+                                selectedBooking._id,
+                                {
+                                  paymentStatus: "completed",
+                                  pricing: updatedPricing,
+                                }
+                              );
+                              const updated = res?.data;
+                              addNotification({
+                                type: "success",
+                                title: "Payment",
+                                message: "Marked booking as paid",
+                              });
+                              if (updated) {
+                                setBookings((prev) =>
+                                  (prev || []).map((b) =>
+                                    b._id === updated._id ? updated : b
+                                  )
+                                );
+                              } else {
+                                await fetchData();
                               }
-                            );
-                            const updated = res?.data;
-                            addNotification({
-                              type: "success",
-                              title: "Payment",
-                              message: "Marked booking as paid",
-                            });
-                            if (updated) {
-                              setBookings((prev) =>
-                                (prev || []).map((b) =>
-                                  b._id === updated._id ? updated : b
-                                )
-                              );
-                            } else {
-                              await fetchData();
+                              setShowEditModal(false);
+                              setSelectedBooking(null);
+                              resetForm();
+                            } catch (error: unknown) {
+                              addNotification({
+                                type: "error",
+                                title: "Error",
+                                message:
+                                  error instanceof Error
+                                    ? error.message
+                                    : "Failed to mark as paid",
+                              });
+                            } finally {
+                              setSubmitting(false);
                             }
-                            setShowEditModal(false);
-                            setSelectedBooking(null);
-                            resetForm();
-                          } catch (error: unknown) {
-                            addNotification({
-                              type: "error",
-                              title: "Error",
-                              message:
-                                error instanceof Error
-                                  ? error.message
-                                  : "Failed to mark as paid",
-                            });
-                          } finally {
-                            setSubmitting(false);
-                          }
-                        }}
-                        className="h-10 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors w-full sm:w-auto"
-                      >
-                        Mark as Paid
-                      </button>
-                    )}
+                          }}
+                          className="h-10 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors w-full sm:w-auto"
+                        >
+                          Mark as Paid
+                        </button>
+                      )}
 
-                  {selectedBooking &&
-                    selectedBooking.status !== "completed" && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!selectedBooking) return;
-                          if (
-                            !window.confirm(
-                              "Mark this booking as complete? This will set booking status to completed."
+                    {selectedBooking &&
+                      selectedBooking.status !== "completed" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!selectedBooking) return;
+                            if (
+                              !window.confirm(
+                                "Mark this booking as complete? This will set booking status to completed."
+                              )
                             )
-                          )
-                            return;
-                          try {
-                            setSubmitting(true);
-                            const res: any = await bookingAPI.updateBooking(
-                              selectedBooking._id,
-                              { status: "completed" }
-                            );
-                            const updated = res?.data;
-                            addNotification({
-                              type: "success",
-                              title: "Status",
-                              message: "Marked booking as completed",
-                            });
-                            if (updated) {
-                              setBookings((prev) =>
-                                (prev || []).map((b) =>
-                                  b._id === updated._id ? updated : b
-                                )
+                              return;
+                            try {
+                              setSubmitting(true);
+                              const res: any = await bookingAPI.updateBooking(
+                                selectedBooking._id,
+                                { status: "completed" }
                               );
-                            } else {
-                              await fetchData();
+                              const updated = res?.data;
+                              addNotification({
+                                type: "success",
+                                title: "Status",
+                                message: "Marked booking as completed",
+                              });
+                              if (updated) {
+                                setBookings((prev) =>
+                                  (prev || []).map((b) =>
+                                    b._id === updated._id ? updated : b
+                                  )
+                                );
+                              } else {
+                                await fetchData();
+                              }
+                              setShowEditModal(false);
+                              setSelectedBooking(null);
+                              resetForm();
+                            } catch (error: unknown) {
+                              addNotification({
+                                type: "error",
+                                title: "Error",
+                                message:
+                                  error instanceof Error
+                                    ? error.message
+                                    : "Failed to mark as completed",
+                              });
+                            } finally {
+                              setSubmitting(false);
                             }
-                            setShowEditModal(false);
-                            setSelectedBooking(null);
-                            resetForm();
-                          } catch (error: unknown) {
-                            addNotification({
-                              type: "error",
-                              title: "Error",
-                              message:
-                                error instanceof Error
-                                  ? error.message
-                                  : "Failed to mark as completed",
-                            });
-                          } finally {
-                            setSubmitting(false);
-                          }
-                        }}
-                        className="h-10 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors w-full sm:w-auto"
-                      >
-                        Mark as Complete
-                      </button>
-                    )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddModal(false);
-                      setShowEditModal(false);
-                      setSelectedBooking(null);
-                      resetForm();
-                    }}
-                    className="h-10 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors w-full sm:w-auto"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center justify-center w-full sm:w-auto"
-                  >
-                    {submitting && (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    )}
-                    {selectedBooking ? "Update Booking" : "Create Booking"}
-                  </button>
+                          }}
+                          className="h-10 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors w-full sm:w-auto"
+                        >
+                          Mark as Complete
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddModal(false);
+                        setShowEditModal(false);
+                        setSelectedBooking(null);
+                        resetForm();
+                      }}
+                      className="h-10 px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors w-full sm:w-auto"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center justify-center w-full sm:w-auto"
+                    >
+                      {submitting && (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      )}
+                      {selectedBooking ? "Update Booking" : "Create Booking"}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              {/* Submit Buttons */}
-            </form>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       {/* PDF Modal */}
       {showPDFModal && pdfBookingData && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-auto">
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-semibold">
-                {pdfBookingData.status === "enquiry" ? "Quotation" : "Invoice"}{" "}
-                Preview
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl rounded-xl w-full max-w-5xl max-h-[95vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200">
+              <h2 className="text-xl font-bold text-gray-800">
+                {pdfBookingData.status === "enquiry" ? "Quotation Preview" : "Invoice Preview"}
               </h2>
-              <div className="flex space-x-2">
+              <div className="flex items-center space-x-3">
                 <button
                   onClick={handlePrint}
-                  className="px-4 py-2 bg-primary text-white rounded hover:bg-blue-700 flex items-center space-x-2"
+                  className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Print/Download</span>
+                  <Download className="w-4 h-4 mr-2" />
+                  Print/Download
                 </button>
                 <button
                   onClick={() => setShowPDFModal(false)}
-                  className="text-gray-500 hover:text-gray-700"
+                  className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-lg hover:bg-gray-100"
+                  title="Close"
                 >
                   <X className="w-6 h-6" />
                 </button>
               </div>
             </div>
 
-            <div className="border border-gray-200 rounded-lg">
-              <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
+            {/* Modal Content - Scrollable PDF Preview */}
+            <div className="flex-1 overflow-auto bg-gray-50 p-6">
+              <div className="bg-white shadow-lg rounded-lg mx-auto" style={{ maxWidth: "210mm" }}>
+                <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
+              </div>
             </div>
           </div>
         </div>
       )}
       {/* Staff Outsource Modal */}
       {showStaffOutsourceModal && staffModalClient && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+        <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Professional</h3>
@@ -3907,7 +4124,7 @@ const BookingManagement = () => {
 
       {/* Equipment Outsource Modal */}
       {showEquipOutsourceModal && equipModalData && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+        <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Equipment</h3>
@@ -4059,7 +4276,7 @@ const BookingManagement = () => {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

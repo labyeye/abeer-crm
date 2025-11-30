@@ -1,0 +1,1439 @@
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Plus,
+  Trash2,
+  Edit,
+  Eye,
+  X,
+  Loader2,
+  Wallet,
+  DollarSign,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Building2,
+  CreditCard,
+  Printer,
+} from "lucide-react";
+import { reimbursementAPI, staffAPI, bookingAPI } from "../../services/api";
+import { useNotification } from "../../contexts/NotificationContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { useReactToPrint } from "react-to-print";
+import ReimbursementPDFTemplate from "./ReimbursementPDFTemplate";
+
+interface BankAccountDetails {
+  holderName: string;
+  bankName: string;
+  accountNumber: string;
+  ifscCode: string;
+}
+
+interface ReimbursementItem {
+  _id?: string;
+  purpose: string;
+  qty: number;
+  amount: number;
+  reimbursementType: "bank transfer" | "upi" | "cash";
+  status: "pending" | "approved" | "rejected";
+  bankAccountDetails?: BankAccountDetails;
+  upiId?: string;
+  date: string;
+}
+
+interface Reimbursement {
+  _id: string;
+  staff: {
+    _id: string;
+    name: string;
+    employeeId?: string;
+    designation?: string;
+  };
+  booking?: {
+    _id: string;
+    bookingNumber: string;
+  };
+  items: ReimbursementItem[];
+  totalQty: number;
+  totalAmount: number;
+  notes?: string;
+  branch?: {
+    _id: string;
+    name: string;
+    code: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+const ReimbursementManagement: React.FC = () => {
+  const { addNotification } = useNotification();
+  const { user } = useAuth();
+
+  const [reimbursements, setReimbursements] = useState<Reimbursement[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showModal, setShowModal] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [selectedReimbursement, setSelectedReimbursement] =
+    useState<Reimbursement | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterType, setFilterType] = useState<string>("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showPDFModal, setShowPDFModal] = useState(false);
+  const [pdfReimbursementData, setPdfReimbursementData] =
+    useState<Reimbursement | null>(null);
+  const pdfRef = useRef<HTMLDivElement>(null);
+
+  const handlePrint = useReactToPrint({
+    contentRef: pdfRef,
+    documentTitle: `Reimbursement_${
+      pdfReimbursementData?._id?.slice(-8) || "Voucher"
+    }`,
+  });
+
+  const [formData, setFormData] = useState<{
+    staff: string;
+    booking: string;
+    notes: string;
+    items: Array<{
+      purpose: string;
+      qty: number;
+      amount: number;
+      reimbursementType: "bank transfer" | "upi" | "cash";
+      status: "pending" | "approved" | "rejected";
+      bankAccountDetails: {
+        holderName: string;
+        bankName: string;
+        accountNumber: string;
+        ifscCode: string;
+      };
+      upiId: string;
+      date: string;
+    }>;
+  }>({
+    staff: "",
+    booking: "",
+    notes: "",
+    items: [
+      {
+        purpose: "",
+        qty: 1,
+        amount: 0,
+        reimbursementType: "cash",
+        status: "pending",
+        bankAccountDetails: {
+          holderName: "",
+          bankName: "",
+          accountNumber: "",
+          ifscCode: "",
+        },
+        upiId: "",
+        date: new Date().toISOString().slice(0, 16),
+      },
+    ],
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [reimbursementsRes, staffRes, bookingsRes] = await Promise.all([
+        reimbursementAPI.getReimbursements({ limit: 1000 }),
+        staffAPI.getStaff(),
+        bookingAPI.getBookings(),
+      ]);
+
+      setReimbursements(
+        Array.isArray(reimbursementsRes.data)
+          ? reimbursementsRes.data
+          : reimbursementsRes.data?.data || []
+      );
+      setStaff(
+        Array.isArray(staffRes.data) ? staffRes.data : staffRes.data?.data || []
+      );
+      setBookings(
+        Array.isArray(bookingsRes.data)
+          ? bookingsRes.data
+          : bookingsRes.data?.data || []
+      );
+    } catch (error: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: error.response?.data?.message || "Failed to fetch data",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      staff: "",
+      booking: "",
+      notes: "",
+      items: [
+        {
+          purpose: "",
+          qty: 1,
+          amount: 0,
+          reimbursementType: "cash",
+          status: "pending",
+          bankAccountDetails: {
+            holderName: "",
+            bankName: "",
+            accountNumber: "",
+            ifscCode: "",
+          },
+          upiId: "",
+          date: new Date().toISOString().slice(0, 16),
+        },
+      ],
+    });
+    setSelectedReimbursement(null);
+  };
+
+  const handleAddRow = () => {
+    setFormData({
+      ...formData,
+      items: [
+        ...formData.items,
+        {
+          purpose: "",
+          qty: 1,
+          amount: 0,
+          reimbursementType: "cash",
+          status: "pending",
+          bankAccountDetails: {
+            holderName: "",
+            bankName: "",
+            accountNumber: "",
+            ifscCode: "",
+          },
+          upiId: "",
+          date: new Date().toISOString().slice(0, 16),
+        },
+      ],
+    });
+  };
+
+  const handleRemoveRow = (index: number) => {
+    if (formData.items.length === 1) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "At least one item is required",
+      });
+      return;
+    }
+    setFormData({
+      ...formData,
+      items: formData.items.filter((_, i) => i !== index),
+    });
+  };
+
+  const handleItemChange = (
+    index: number,
+    field: string,
+    value: any,
+    nested?: string
+  ) => {
+    const newItems = [...formData.items];
+    if (nested) {
+      newItems[index] = {
+        ...newItems[index],
+        [nested]: {
+          ...(newItems[index][nested as keyof (typeof newItems)[0]] as any),
+          [field]: value,
+        },
+      };
+    } else {
+      newItems[index] = { ...newItems[index], [field]: value };
+    }
+    setFormData({ ...formData, items: newItems });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!formData.staff) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Please select a staff member",
+      });
+      return;
+    }
+
+    if (!formData.items || formData.items.length === 0) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "At least one reimbursement item is required",
+      });
+      return;
+    }
+
+    // Validate each item
+    for (let i = 0; i < formData.items.length; i++) {
+      const item = formData.items[i];
+      if (!item.purpose || !item.amount) {
+        addNotification({
+          type: "error",
+          title: "Error",
+          message: `Item ${i + 1}: Purpose and amount are required`,
+        });
+        return;
+      }
+
+      if (
+        item.reimbursementType === "bank transfer" &&
+        (!item.bankAccountDetails?.holderName ||
+          !item.bankAccountDetails?.bankName ||
+          !item.bankAccountDetails?.accountNumber ||
+          !item.bankAccountDetails?.ifscCode)
+      ) {
+        addNotification({
+          type: "error",
+          title: "Error",
+          message: `Item ${
+            i + 1
+          }: Complete bank account details are required for bank transfer`,
+        });
+        return;
+      }
+
+      if (item.reimbursementType === "upi" && !item.upiId) {
+        addNotification({
+          type: "error",
+          title: "Error",
+          message: `Item ${i + 1}: UPI ID is required for UPI payment`,
+        });
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        staff: formData.staff,
+        booking: formData.booking || undefined,
+        notes: formData.notes,
+        items: formData.items.map((item) => ({
+          purpose: item.purpose,
+          qty: Number(item.qty),
+          amount: Number(item.amount),
+          reimbursementType: item.reimbursementType,
+          status: item.status,
+          bankAccountDetails:
+            item.reimbursementType === "bank transfer"
+              ? item.bankAccountDetails
+              : undefined,
+          upiId: item.reimbursementType === "upi" ? item.upiId : undefined,
+          date: item.date,
+        })),
+        branch: user?.branchId || undefined,
+      };
+
+      if (selectedReimbursement) {
+        await reimbursementAPI.updateReimbursement(
+          selectedReimbursement._id,
+          payload
+        );
+        addNotification({
+          type: "success",
+          title: "Success",
+          message: "Reimbursement updated successfully",
+        });
+      } else {
+        await reimbursementAPI.createReimbursement(payload);
+        addNotification({
+          type: "success",
+          title: "Success",
+          message: "Reimbursement created successfully",
+        });
+      }
+
+      setShowModal(false);
+      resetForm();
+      fetchData();
+    } catch (error: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message:
+          error.response?.data?.message || "Failed to save reimbursement",
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleEdit = (reimbursement: Reimbursement) => {
+    setSelectedReimbursement(reimbursement);
+    setFormData({
+      staff: reimbursement.staff._id,
+      booking: reimbursement.booking?._id || "",
+      notes: reimbursement.notes || "",
+      items: reimbursement.items.map((item) => ({
+        purpose: item.purpose,
+        qty: item.qty,
+        amount: item.amount,
+        reimbursementType: item.reimbursementType,
+        status: item.status,
+        bankAccountDetails: item.bankAccountDetails || {
+          holderName: "",
+          bankName: "",
+          accountNumber: "",
+          ifscCode: "",
+        },
+        upiId: item.upiId || "",
+        date: item.date
+          ? new Date(item.date).toISOString().slice(0, 16)
+          : new Date().toISOString().slice(0, 16),
+      })),
+    });
+    setShowModal(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (
+      !window.confirm("Are you sure you want to delete this reimbursement?")
+    ) {
+      return;
+    }
+
+    try {
+      await reimbursementAPI.deleteReimbursement(id);
+      addNotification({
+        type: "success",
+        title: "Success",
+        message: "Reimbursement deleted successfully",
+      });
+      fetchData();
+    } catch (error: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message:
+          error.response?.data?.message || "Failed to delete reimbursement",
+      });
+    }
+  };
+
+  const handleView = (reimbursement: Reimbursement) => {
+    setSelectedReimbursement(reimbursement);
+    setShowViewModal(true);
+  };
+
+  const handlePrintVoucher = (reimbursement: Reimbursement) => {
+    setPdfReimbursementData(reimbursement);
+    setShowPDFModal(true);
+  };
+
+  const handleStatusChange = async (
+    reimbursementId: string,
+    itemId: string,
+    status: string
+  ) => {
+    try {
+      await reimbursementAPI.updateItemStatus(reimbursementId, itemId, status);
+      addNotification({
+        type: "success",
+        title: "Success",
+        message: "Status updated successfully",
+      });
+      fetchData();
+      // Refresh view modal if open
+      if (showViewModal && selectedReimbursement) {
+        const updated = await reimbursementAPI.getReimbursementById(
+          reimbursementId
+        );
+        setSelectedReimbursement(updated.data);
+      }
+    } catch (error: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: error.response?.data?.message || "Failed to update status",
+      });
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "approved":
+        return "bg-green-100 text-green-800";
+      case "rejected":
+        return "bg-red-100 text-red-800";
+      case "pending":
+      default:
+        return "bg-yellow-100 text-yellow-800";
+    }
+  };
+
+  const getTypeIcon = (type: string) => {
+    switch (type) {
+      case "bank transfer":
+        return <Building2 className="w-4 h-4" />;
+      case "upi":
+        return <CreditCard className="w-4 h-4" />;
+      case "cash":
+      default:
+        return <Wallet className="w-4 h-4" />;
+    }
+  };
+
+  const filteredReimbursements = reimbursements.filter((r) => {
+    const matchesSearch =
+      r.staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      r.booking?.bookingNumber
+        .toLowerCase()
+        .includes(searchTerm.toLowerCase()) ||
+      r.items.some((item) =>
+        item.purpose.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+
+    const matchesStatus =
+      filterStatus === "all" ||
+      r.items.some((item) => item.status === filterStatus);
+
+    const matchesType =
+      filterType === "all" ||
+      r.items.some((item) => item.reimbursementType === filterType);
+
+    return matchesSearch && matchesStatus && matchesType;
+  });
+
+  const stats = {
+    total: reimbursements.length,
+    pending: reimbursements.filter((r) =>
+      r.items.some((item) => item.status === "pending")
+    ).length,
+    approved: reimbursements.filter((r) =>
+      r.items.every((item) => item.status === "approved")
+    ).length,
+    totalAmount: reimbursements.reduce((sum, r) => sum + r.totalAmount, 0),
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+    <div className="p-4 page-animate">
+      <div className="mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex justify-between items-center">
+          <h2 className="text-2xl font-bold text-gray-900">
+            Reimbursement Management
+          </h2>
+          <button
+            onClick={() => {
+              resetForm();
+              setShowModal(true);
+            }}
+            className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
+          >
+            <Plus className="w-5 h-5" />
+            <span className="font-semibold">Add Reimbursement</span>
+          </button>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Total</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  {stats.total}
+                </p>
+              </div>
+              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                <Wallet className="w-6 h-6 text-blue-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Pending</p>
+                <p className="text-2xl font-bold text-yellow-600">
+                  {stats.pending}
+                </p>
+              </div>
+              <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                <Clock className="w-6 h-6 text-yellow-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Approved</p>
+                <p className="text-2xl font-bold text-green-600">
+                  {stats.approved}
+                </p>
+              </div>
+              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                <CheckCircle className="w-6 h-6 text-green-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Total Amount</p>
+                <p className="text-2xl font-bold text-gray-900">
+                  ₹{stats.totalAmount.toLocaleString("en-IN")}
+                </p>
+              </div>
+              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                <DollarSign className="w-6 h-6 text-purple-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <input
+              type="text"
+              placeholder="Search by staff, booking, or purpose..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">All Status</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            >
+              <option value="all">All Types</option>
+              <option value="cash">Cash</option>
+              <option value="upi">UPI</option>
+              <option value="bank transfer">Bank Transfer</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Table */}
+        <div className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Staff
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Booking
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Items
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Total Qty
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Total Amount
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredReimbursements.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={8}
+                      className="px-6 py-12 text-center text-gray-500"
+                    >
+                      <Wallet className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                      <p className="text-lg font-medium">
+                        No reimbursements found
+                      </p>
+                      <p className="text-sm">
+                        Click "Add Reimbursement" to create one
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredReimbursements.map((reimbursement) => (
+                    <tr
+                      key={reimbursement._id}
+                      className="hover:bg-gray-50 transition-colors"
+                    >
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex flex-col">
+                          <div className="text-sm font-medium text-gray-900">
+                            {reimbursement.staff.name}
+                          </div>
+                          {reimbursement.staff.employeeId && (
+                            <div className="text-xs text-gray-500">
+                              {reimbursement.staff.employeeId}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">
+                          {reimbursement.booking?.bookingNumber || "-"}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm text-gray-900">
+                          {reimbursement.items.length} item
+                          {reimbursement.items.length !== 1 ? "s" : ""}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {reimbursement.items[0]?.purpose}
+                          {reimbursement.items.length > 1 && "..."}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">
+                          {reimbursement.totalQty}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm font-medium text-gray-900">
+                          ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex flex-wrap gap-1">
+                          {Array.from(
+                            new Set(reimbursement.items.map((i) => i.status))
+                          ).map((status) => (
+                            <span
+                              key={status}
+                              className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                                status
+                              )}`}
+                            >
+                              {status}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">
+                          {new Date(
+                            reimbursement.createdAt
+                          ).toLocaleDateString()}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {new Date(
+                            reimbursement.createdAt
+                          ).toLocaleTimeString()}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleView(reimbursement)}
+                            className="text-blue-600 hover:text-blue-900"
+                            title="View"
+                          >
+                            <Eye className="w-5 h-5" />
+                          </button>
+                          <button
+                            onClick={() => handlePrintVoucher(reimbursement)}
+                            className="text-purple-600 hover:text-purple-900"
+                            title="Print Voucher"
+                          >
+                            <Printer className="w-5 h-5" />
+                          </button>
+                          <button
+                            onClick={() => handleEdit(reimbursement)}
+                            className="text-green-600 hover:text-green-900"
+                            title="Edit"
+                          >
+                            <Edit className="w-5 h-5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(reimbursement._id)}
+                            className="text-red-600 hover:text-red-900"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Add/Edit Modal */}
+      
+
+      {/* View Modal */}
+      {showViewModal && selectedReimbursement && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-semibold">Reimbursement Details</h2>
+                <button
+                  onClick={() => setShowViewModal(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="space-y-6">
+                {/* Basic Info */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 bg-gray-50 rounded-lg">
+                    <p className="text-sm text-gray-600 mb-1">Staff</p>
+                    <p className="font-semibold text-gray-900">
+                      {selectedReimbursement.staff.name}
+                    </p>
+                    {selectedReimbursement.staff.employeeId && (
+                      <p className="text-sm text-gray-600">
+                        {selectedReimbursement.staff.employeeId}
+                      </p>
+                    )}
+                  </div>
+
+                  {selectedReimbursement.booking && (
+                    <div className="p-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-1">Booking</p>
+                      <p className="font-semibold text-gray-900">
+                        {selectedReimbursement.booking.bookingNumber}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="p-4 bg-gray-50 rounded-lg">
+                    <p className="text-sm text-gray-600 mb-1">Total Quantity</p>
+                    <p className="font-semibold text-gray-900">
+                      {selectedReimbursement.totalQty}
+                    </p>
+                  </div>
+
+                  <div className="p-4 bg-gray-50 rounded-lg">
+                    <p className="text-sm text-gray-600 mb-1">Total Amount</p>
+                    <p className="font-semibold text-gray-900">
+                      ₹
+                      {selectedReimbursement.totalAmount.toLocaleString(
+                        "en-IN"
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Items */}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Items ({selectedReimbursement.items.length})
+                  </h3>
+                  <div className="space-y-4">
+                    {selectedReimbursement.items.map((item, index) => (
+                      <div
+                        key={item._id || index}
+                        className="p-4 border border-gray-200 rounded-lg bg-white"
+                      >
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <h4 className="font-medium text-gray-900 mb-1">
+                              {item.purpose}
+                            </h4>
+                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                              <span>Qty: {item.qty}</span>
+                              <span>•</span>
+                              <span>
+                                ₹{item.amount.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="flex items-center gap-1 px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
+                              {getTypeIcon(item.reimbursementType)}
+                              {item.reimbursementType}
+                            </span>
+                            {user?.role === "chairman" ||
+                            user?.role === "admin" ? (
+                              <select
+                                value={item.status}
+                                onChange={(e) =>
+                                  handleStatusChange(
+                                    selectedReimbursement._id,
+                                    item._id!,
+                                    e.target.value
+                                  )
+                                }
+                                className={`px-3 py-1 rounded-full text-sm font-medium border-none ${getStatusColor(
+                                  item.status
+                                )}`}
+                              >
+                                <option value="pending">Pending</option>
+                                <option value="approved">Approved</option>
+                                <option value="rejected">Rejected</option>
+                              </select>
+                            ) : (
+                              <span
+                                className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(
+                                  item.status
+                                )}`}
+                              >
+                                {item.status}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {item.reimbursementType === "bank transfer" &&
+                          item.bankAccountDetails && (
+                            <div className="p-3 bg-blue-50 rounded-lg text-sm">
+                              <p className="font-medium text-blue-900 mb-2">
+                                Bank Details
+                              </p>
+                              <div className="grid grid-cols-2 gap-2 text-gray-700">
+                                <div>
+                                  <span className="text-gray-600">
+                                    Holder:{" "}
+                                  </span>
+                                  {item.bankAccountDetails.holderName}
+                                </div>
+                                <div>
+                                  <span className="text-gray-600">Bank: </span>
+                                  {item.bankAccountDetails.bankName}
+                                </div>
+                                <div>
+                                  <span className="text-gray-600">A/C: </span>
+                                  {item.bankAccountDetails.accountNumber}
+                                </div>
+                                <div>
+                                  <span className="text-gray-600">IFSC: </span>
+                                  {item.bankAccountDetails.ifscCode}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                        {item.reimbursementType === "upi" && item.upiId && (
+                          <div className="p-3 bg-purple-50 rounded-lg text-sm">
+                            <p className="font-medium text-purple-900 mb-1">
+                              UPI ID
+                            </p>
+                            <p className="text-gray-700">{item.upiId}</p>
+                          </div>
+                        )}
+
+                        <div className="mt-3 pt-3 border-t border-gray-200">
+                          <div className="flex items-center gap-2 text-sm text-gray-600">
+                            <Calendar className="w-4 h-4" />
+                            {new Date(item.date).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Notes */}
+                {selectedReimbursement.notes && (
+                  <div className="p-4 bg-gray-50 rounded-lg">
+                    <p className="text-sm text-gray-600 mb-1">Notes</p>
+                    <p className="text-gray-900">
+                      {selectedReimbursement.notes}
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex justify-end pt-6 border-t">
+                  <button
+                    onClick={() => setShowViewModal(false)}
+                    className="px-6 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PDF Modal */}
+      {showPDFModal && pdfReimbursementData && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-semibold">
+                  Reimbursement Voucher Preview
+                </h2>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handlePrint}
+                    className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+                  >
+                    <Printer className="w-5 h-5" />
+                    <span className="font-semibold">Print</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowPDFModal(false);
+                      setPdfReimbursementData(null);
+                    }}
+                    className="text-gray-500 hover:text-gray-700"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="border border-gray-300 rounded-lg overflow-hidden">
+                <ReimbursementPDFTemplate
+                  ref={pdfRef}
+                  data={pdfReimbursementData}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+    {showModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-semibold">
+                  {selectedReimbursement
+                    ? "Edit Reimbursement"
+                    : "Add New Reimbursement"}
+                </h2>
+                <button
+                  onClick={() => {
+                    setShowModal(false);
+                    resetForm();
+                  }}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-6">
+                {/* Basic Info */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Staff *
+                    </label>
+                    <select
+                      required
+                      value={formData.staff}
+                      onChange={(e) =>
+                        setFormData({ ...formData, staff: e.target.value })
+                      }
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    >
+                      <option value="">Select Staff</option>
+                      {staff.map((s) => (
+                        <option key={s._id} value={s._id}>
+                          {s.name} - {s.employeeId}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Booking (Optional)
+                    </label>
+                    <select
+                      value={formData.booking}
+                      onChange={(e) =>
+                        setFormData({ ...formData, booking: e.target.value })
+                      }
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    >
+                      <option value="">Select Booking (Optional)</option>
+                      {bookings.map((b) => (
+                        <option key={b._id} value={b._id}>
+                          {b.bookingNumber}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Items */}
+                <div>
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-lg font-semibold text-gray-900">
+                      Reimbursement Items
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleAddRow}
+                      className="flex items-center gap-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      Add Row
+                    </button>
+                  </div>
+
+                  <div className="space-y-4">
+                    {formData.items.map((item, index) => (
+                      <div
+                        key={index}
+                        className="p-4 border border-gray-200 rounded-lg bg-gray-50 space-y-4"
+                      >
+                        <div className="flex justify-between items-center">
+                          <h4 className="font-medium text-gray-900">
+                            Item {index + 1}
+                          </h4>
+                          {formData.items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveRow(index)}
+                              className="text-red-600 hover:text-red-900"
+                            >
+                              <Trash2 className="w-5 h-5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Purpose *
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={item.purpose}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "purpose",
+                                  e.target.value
+                                )
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                              placeholder="e.g., Travel, Food, Equipment"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Quantity *
+                            </label>
+                            <input
+                              type="number"
+                              required
+                              min="1"
+                              value={item.qty}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "qty",
+                                  Number(e.target.value)
+                                )
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Amount *
+                            </label>
+                            <input
+                              type="number"
+                              required
+                              min="0"
+                              step="0.01"
+                              value={item.amount}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "amount",
+                                  Number(e.target.value)
+                                )
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Reimbursement Type *
+                            </label>
+                            <select
+                              required
+                              value={item.reimbursementType}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "reimbursementType",
+                                  e.target.value
+                                )
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                            >
+                              <option value="cash">Cash</option>
+                              <option value="upi">UPI</option>
+                              <option value="bank transfer">
+                                Bank Transfer
+                              </option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Status *
+                            </label>
+                            <select
+                              required
+                              value={item.status}
+                              onChange={(e) =>
+                                handleItemChange(
+                                  index,
+                                  "status",
+                                  e.target.value
+                                )
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="approved">Approved</option>
+                              <option value="rejected">Rejected</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Date & Time *
+                            </label>
+                            <input
+                              type="datetime-local"
+                              required
+                              value={item.date}
+                              onChange={(e) =>
+                                handleItemChange(index, "date", e.target.value)
+                              }
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Bank Transfer Fields */}
+                        {item.reimbursementType === "bank transfer" && (
+                          <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                            <h5 className="text-sm font-semibold text-blue-900 mb-3">
+                              Bank Account Details
+                            </h5>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                  Account Holder Name *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={item.bankAccountDetails?.holderName}
+                                  onChange={(e) =>
+                                    handleItemChange(
+                                      index,
+                                      "holderName",
+                                      e.target.value,
+                                      "bankAccountDetails"
+                                    )
+                                  }
+                                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                  Bank Name *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={item.bankAccountDetails?.bankName}
+                                  onChange={(e) =>
+                                    handleItemChange(
+                                      index,
+                                      "bankName",
+                                      e.target.value,
+                                      "bankAccountDetails"
+                                    )
+                                  }
+                                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                  Account Number *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={item.bankAccountDetails?.accountNumber}
+                                  onChange={(e) =>
+                                    handleItemChange(
+                                      index,
+                                      "accountNumber",
+                                      e.target.value,
+                                      "bankAccountDetails"
+                                    )
+                                  }
+                                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                  IFSC Code *
+                                </label>
+                                <input
+                                  type="text"
+                                  required
+                                  value={item.bankAccountDetails?.ifscCode}
+                                  onChange={(e) =>
+                                    handleItemChange(
+                                      index,
+                                      "ifscCode",
+                                      e.target.value.toUpperCase(),
+                                      "bankAccountDetails"
+                                    )
+                                  }
+                                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                  placeholder="e.g., HDFC0001234"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* UPI Field */}
+                        {item.reimbursementType === "upi" && (
+                          <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                            <h5 className="text-sm font-semibold text-purple-900 mb-3">
+                              UPI Details
+                            </h5>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">
+                                UPI ID *
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={item.upiId}
+                                onChange={(e) =>
+                                  handleItemChange(
+                                    index,
+                                    "upiId",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                placeholder="e.g., username@paytm"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Notes
+                  </label>
+                  <textarea
+                    value={formData.notes}
+                    onChange={(e) =>
+                      setFormData({ ...formData, notes: e.target.value })
+                    }
+                    rows={3}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    placeholder="Any additional notes..."
+                  />
+                </div>
+
+                {/* Submit Buttons */}
+                <div className="flex justify-end gap-3 pt-6 border-t">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowModal(false);
+                      resetForm();
+                    }}
+                    className="px-6 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-8 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-60 disabled:cursor-not-allowed transition-all flex items-center gap-2"
+                  >
+                    {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span className="font-semibold">
+                      {submitting
+                        ? "Saving..."
+                        : selectedReimbursement
+                        ? "Update Reimbursement"
+                        : "Create Reimbursement"}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default ReimbursementManagement;

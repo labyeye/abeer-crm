@@ -15,13 +15,14 @@ const SalaryManagement = () => {
 
   // Helper function for status badge styling
   const getStatusBadgeClasses = (status: string) => {
-    const baseClasses = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
+    const baseClasses =
+      "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
     switch (status?.toLowerCase()) {
-      case 'paid':
+      case "paid":
         return `${baseClasses} bg-primary text-white`;
-      case 'partial':
+      case "partial":
         return `${baseClasses} bg-amber-100 text-amber-700`;
-      case 'pending':
+      case "pending":
         return `${baseClasses} bg-secondary text-white`;
       default:
         return `${baseClasses} bg-gray-100 text-gray-700`;
@@ -152,7 +153,9 @@ const SalaryManagement = () => {
         const advancePromises = staffList.map(async (s: any) => {
           try {
             const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
-            const advs = Array.isArray(ar) ? ar : ar.data || ar.data?.data || [];
+            const advs = Array.isArray(ar)
+              ? ar
+              : ar.data || ar.data?.data || [];
             // Attach staff reference to each advance
             return advs.map((a: any) => ({ ...a, staff: a.staff || s }));
           } catch (e) {
@@ -165,8 +168,16 @@ const SalaryManagement = () => {
 
         // Sort salary records by payment date descending
         allSalaryRecords.sort((a: any, b: any) => {
-          const ad = a.paymentDate ? new Date(a.paymentDate).getTime() : (a.year && a.month ? new Date(a.year, a.month - 1).getTime() : 0);
-          const bd = b.paymentDate ? new Date(b.paymentDate).getTime() : (b.year && b.month ? new Date(b.year, b.month - 1).getTime() : 0);
+          const ad = a.paymentDate
+            ? new Date(a.paymentDate).getTime()
+            : a.year && a.month
+            ? new Date(a.year, a.month - 1).getTime()
+            : 0;
+          const bd = b.paymentDate
+            ? new Date(b.paymentDate).getTime()
+            : b.year && b.month
+            ? new Date(b.year, b.month - 1).getTime()
+            : 0;
           return bd - ad;
         });
 
@@ -249,14 +260,19 @@ const SalaryManagement = () => {
                 const month = dt.getMonth() + 1;
                 const year = dt.getFullYear();
                 const existsIdx = allSalaryRecords.findIndex(
-                  (r: any) => Number(r.month) === month && Number(r.year) === year && r.staff._id === selectedStaffId
+                  (r: any) =>
+                    Number(r.month) === month &&
+                    Number(r.year) === year &&
+                    r.staff._id === selectedStaffId
                 );
                 const merged = {
                   month,
                   year,
                   basicSalary: Number(p.amount || fx.amount || 0),
                   allowances: 0,
-                  deductions: { ...(allSalaryRecords[existsIdx]?.deductions || {}) },
+                  deductions: {
+                    ...(allSalaryRecords[existsIdx]?.deductions || {}),
+                  },
                   netSalary: Number(p.amount || fx.amount || 0),
                   paymentStatus: p.paid ? "paid" : "pending",
                   paymentDate:
@@ -269,7 +285,10 @@ const SalaryManagement = () => {
                 };
                 if (existsIdx >= 0) {
                   // overlay paid status
-                  allSalaryRecords[existsIdx] = { ...allSalaryRecords[existsIdx], ...merged };
+                  allSalaryRecords[existsIdx] = {
+                    ...allSalaryRecords[existsIdx],
+                    ...merged,
+                  };
                 } else {
                   allSalaryRecords.push(merged as any);
                 }
@@ -281,7 +300,9 @@ const SalaryManagement = () => {
 
           // compute a quick summary (latest record or staff default salary)
           if (allSalaryRecords.length > 0) {
-            const latest = allSalaryRecords.find(r => r.staff._id === selectedStaffId);
+            const latest = allSalaryRecords.find(
+              (r) => r.staff._id === selectedStaffId
+            );
             if (latest) {
               setCurrentSalarySummary({
                 basic: latest.basicSalary,
@@ -341,7 +362,9 @@ const SalaryManagement = () => {
               ).getTime();
               const payment = (fx.payments || []).find(
                 (p: any) =>
-                  p.month && new Date(p.month).setDate(1) === monthStart && p.paid
+                  p.month &&
+                  new Date(p.month).setDate(1) === monthStart &&
+                  p.paid
               );
               if (payment) setMonthlyFixedPaid(true);
             }
@@ -633,7 +656,10 @@ const SalaryManagement = () => {
       const advs = Array.isArray(advRes)
         ? advRes
         : advRes.data || advRes.data?.data || [];
-      availableAdv = advs.reduce((s: number, a: any) => s + (a.remaining || 0), 0);
+      availableAdv = advs.reduce(
+        (s: number, a: any) => s + (a.remaining || 0),
+        0
+      );
     } catch (e) {
       availableAdv = 0;
     }
@@ -657,13 +683,23 @@ const SalaryManagement = () => {
     // For per_task keep 0; otherwise prefill with remaining amount (so if already paid, shows 0)
     const prefillBasic = sType === "per_task" ? 0 : remaining;
 
-    const isPartial = paidThisMonth > 0 || (prefillBasic > 0 && prefillBasic < expectedForMonth);
-    setPaymentForm((pf) => ({ ...pf, basicSalary: prefillBasic, allowances, paymentStatus: isPartial ? 'partial' : 'paid', applyAdvance: false, deductions: { ...pf.deductions, advance: 0 } }));
+    const isPartial =
+      paidThisMonth > 0 ||
+      (prefillBasic > 0 && prefillBasic < expectedForMonth);
+    setPaymentForm((pf) => ({
+      ...pf,
+      basicSalary: prefillBasic,
+      allowances,
+      paymentStatus: isPartial ? "partial" : "paid",
+      applyAdvance: false,
+      deductions: { ...pf.deductions, advance: 0 },
+    }));
   };
 
   // Compute company-level aggregates from loaded salaryRecords and advances
   useEffect(() => {
-    if (!staffList || staffList.length === 0 || !salaryRecords || !advances) return;
+    if (!staffList || staffList.length === 0 || !salaryRecords || !advances)
+      return;
     let mounted = true;
     (async () => {
       try {
@@ -864,9 +900,15 @@ const SalaryManagement = () => {
         };
       } else {
         const sType = (staff?.staffType || "").toString().toLowerCase();
-        const isDaily = /daily|per_day|per-day|day/.test(sType) || !!staff?.dailyRate;
+        const isDaily =
+          /daily|per_day|per-day|day/.test(sType) || !!staff?.dailyRate;
         payload = {
-          ...(isDaily ? { date: paymentForm.date } : { month: Number(paymentForm.month), year: Number(paymentForm.year) }),
+          ...(isDaily
+            ? { date: paymentForm.date }
+            : {
+                month: Number(paymentForm.month),
+                year: Number(paymentForm.year),
+              }),
           basicSalary: Number(paymentForm.basicSalary),
           allowances: Number(paymentForm.allowances),
           deductions: { ...paymentForm.deductions, advance: 0 }, // advance auto-deducted in backend
@@ -953,8 +995,15 @@ const SalaryManagement = () => {
           if (confirmAdvance) {
             // resend request instructing backend to create advance instead
             const advancePayload = { ...payload, forceAdvance: true } as any;
-            await staffAPI.createStaffSalary(modalPaymentStaffId || selectedStaffId, advancePayload);
-            addNotification({ type: "success", title: "Advance", message: "Amount recorded as advance" });
+            await staffAPI.createStaffSalary(
+              modalPaymentStaffId || selectedStaffId,
+              advancePayload
+            );
+            addNotification({
+              type: "success",
+              title: "Advance",
+              message: "Amount recorded as advance",
+            });
             setShowPaymentModal(false);
           }
         } else if (status === 409 && data.code === "ALREADY_EXISTS") {
@@ -1030,164 +1079,173 @@ const SalaryManagement = () => {
   // (Selected-staff remaining calculation intentionally omitted; use salary history and companyTotals where needed.)
 
   return (
-    <div className="space-y-6 page-animate">
-      {/* Payroll prompt visible on days 1-5 */}
-      {(() => {
-        const day = new Date().getDate();
-        if (day >= 1 && day <= 5) {
-          return (
-            <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-700">
-                  <strong className="text-amber-900">Payroll reminder:</strong>{" "}
-                  It's the start of the month. Mark salaries as given for staff
-                  if you have paid them.
+    <>
+      <div className="space-y-6 page-animate w-full">
+        {/* Payroll prompt visible on days 1-5 */}
+        {(() => {
+          const day = new Date().getDate();
+          if (day >= 1 && day <= 5) {
+            return (
+              <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="text-sm text-gray-700">
+                    <strong className="text-amber-900">
+                      Payroll reminder:
+                    </strong>{" "}
+                    It's the start of the month. Mark salaries as given for
+                    staff if you have paid them.
+                  </div>
+                  <div>
+                    {!(
+                      monthlyFixedPaid &&
+                      (
+                        staffList.find((s) => s._id === selectedStaffId)
+                          ?.staffType || ""
+                      ).toString() === "monthly"
+                    ) && (
+                      <button
+                        onClick={() => {
+                          if (!selectedStaffId) {
+                            addNotification({
+                              type: "error",
+                              title: "Select staff",
+                              message:
+                                "Select a staff member to mark salary given.",
+                            });
+                            return;
+                          }
+                          setPaymentForm((pf) => ({
+                            ...pf,
+                            month: new Date().getMonth() + 1,
+                            year: new Date().getFullYear(),
+                          }));
+                          setShowPaymentModal(true);
+                        }}
+                        className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md"
+                      >
+                        Mark Salary Given
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  {!(
-                    monthlyFixedPaid &&
-                    (
-                      staffList.find((s) => s._id === selectedStaffId)
-                        ?.staffType || ""
-                    ).toString() === "monthly"
-                  ) && (
-                    <button
-                      onClick={() => {
-                        if (!selectedStaffId) {
-                          addNotification({
-                            type: "error",
-                            title: "Select staff",
-                            message:
-                              "Select a staff member to mark salary given.",
-                          });
-                          return;
-                        }
-                        setPaymentForm((pf) => ({
-                          ...pf,
-                          month: new Date().getMonth() + 1,
-                          year: new Date().getFullYear(),
-                        }));
-                        setShowPaymentModal(true);
-                      }}
-                      className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md"
-                    >
-                      Mark Salary Given
-                    </button>
-                  )}
-                </div>
+
+                {modalPaymentStaffId && modalAdvancePreview > 0 && (
+                  <div className="p-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">
+                    This payment includes ₹
+                    {modalAdvancePreview.toLocaleString()} advance — it will be
+                    recorded automatically.
+                  </div>
+                )}
               </div>
+            );
+          }
+          return null;
+        })()}
 
-              {modalPaymentStaffId && modalAdvancePreview > 0 && (
-                <div className="p-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">
-                  This payment includes ₹{modalAdvancePreview.toLocaleString()}{" "}
-                  advance — it will be recorded automatically.
-                </div>
-              )}
+        {/* Header */}
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex flex-row items-center justify-between">
+            <div className="flex flex-row items-center justify-between">
+              <h1 className="text-2xl font-semibold text-gray-900">
+                Salary Manage
+                {loading && (
+                  <Loader2 className="w-5 h-5 inline-block ml-3 text-gray-500 animate-spin" />
+                )}
+              </h1>
+              <div className="flex gap-2">
+                <button
+                  onClick={openPaymentModal}
+                  className="px-2 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg mt-1"
+                >
+                  Record Salary
+                </button>
+              </div>
             </div>
-          );
-        }
-        return null;
-      })()}
-
-      {/* Header */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              Salary Management
-              {loading && (
-                <Loader2 className="w-5 h-5 inline-block ml-3 text-gray-500 animate-spin" />
-              )}
-            </h1>
-            <p className="text-gray-500 mt-1 text-sm">
-              Manage staff salaries and payments
-            </p>
           </div>
         </div>
-      </div>
 
-      {/* Staff selection moved into modals; cards appear below */}
+        {/* Staff selection moved into modals; cards appear below */}
 
-      {/* Top stat cards: 6 summary cards */}
-      {
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
-            <StatCard
-              title="This Month Total"
-              value={`₹${(
-                (selectedStaffId
-                  ? Math.round(
-                      ((perTaskSummary.totalAmount || 0) +
-                        (currentSalarySummary?.net || 0) +
-                        (Array.isArray(dateBreakdown)
-                          ? dateBreakdown[0]?.totalAmount || 0
-                          : 0)) *
-                        100
-                    ) / 100
-                  : companyTotals.totalThisMonth) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-primary"
-            />
-            <StatCard
-              title="Total Per-task"
-              value={`₹${(
-                (selectedStaffId
-                  ? perTaskSummary.totalAmount
-                  : companyTotals.totalPerTask) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-secondary"
-            />
-            <StatCard
-              title="Total Per-day"
-              value={`₹${(
-                (selectedStaffId
-                  ? Array.isArray(dateBreakdown)
-                    ? dateBreakdown[0]?.totalAmount
-                    : 0
-                  : companyTotals.totalPerDay) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-primary"
-            />
-            <StatCard
-              title="Total Per-month"
-              value={`₹${(
-                (selectedStaffId
-                  ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
-                  : companyTotals.totalPerMonth) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-secondary"
-            />
-            <StatCard
-              title="Given Total"
-              value={`₹${(
-                (selectedStaffId
-                  ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
-                  : companyTotals.totalGiven) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-primary"
-            />
-            <StatCard
-              title="Advance Taken"
-              value={`₹${(
-                (selectedStaffId
-                  ? advances.reduce((s, a) => s + (a.amount || 0), 0)
-                  : companyTotals.totalAdvanceTaken) || 0
-              ).toLocaleString()}`}
-              icon={IndianRupee}
-              iconColor="text-white"
-              color="bg-secondary"
-            />
-            {/* <StatCard
+        {/* Top stat cards: 6 summary cards */}
+        {
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+              <StatCard
+                title="This Month Total"
+                value={`₹${(
+                  (selectedStaffId
+                    ? Math.round(
+                        ((perTaskSummary.totalAmount || 0) +
+                          (currentSalarySummary?.net || 0) +
+                          (Array.isArray(dateBreakdown)
+                            ? dateBreakdown[0]?.totalAmount || 0
+                            : 0)) *
+                          100
+                      ) / 100
+                    : companyTotals.totalThisMonth) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-primary"
+              />
+              <StatCard
+                title="Total Per-task"
+                value={`₹${(
+                  (selectedStaffId
+                    ? perTaskSummary.totalAmount
+                    : companyTotals.totalPerTask) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-secondary"
+              />
+              <StatCard
+                title="Total Per-day"
+                value={`₹${(
+                  (selectedStaffId
+                    ? Array.isArray(dateBreakdown)
+                      ? dateBreakdown[0]?.totalAmount
+                      : 0
+                    : companyTotals.totalPerDay) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-primary"
+              />
+              <StatCard
+                title="Total Per-month"
+                value={`₹${(
+                  (selectedStaffId
+                    ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
+                    : companyTotals.totalPerMonth) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-secondary"
+              />
+              <StatCard
+                title="Given Total"
+                value={`₹${(
+                  (selectedStaffId
+                    ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
+                    : companyTotals.totalGiven) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-primary"
+              />
+              <StatCard
+                title="Advance Taken"
+                value={`₹${(
+                  (selectedStaffId
+                    ? advances.reduce((s, a) => s + (a.amount || 0), 0)
+                    : companyTotals.totalAdvanceTaken) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-secondary"
+              />
+              {/* <StatCard
               title="Remaining To Pay"
               value={`₹${(
                 (selectedStaffId
@@ -1203,728 +1261,803 @@ const SalaryManagement = () => {
               ).toLocaleString()}`}
               icon={Loader2}
             /> */}
-          </div>
-          <div className="flex items-center justify-between mt-3">
-            <div className="flex gap-2">
-              <button
-                onClick={openPaymentModal}
-                className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg"
-              >
-                Record Salary
-              </button>
             </div>
-            <div className="text-sm text-gray-500">Showing recent entries</div>
-          </div>
+            <div className="flex items-center justify-between mt-3">
+              <div className="text-sm text-gray-500">
+                Showing recent entries
+              </div>
+            </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium">Recent Salary Given</h4>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm divide-y divide-gray-100">
-                  <thead>
-                    <tr className="text-left text-xs text-gray-500">
-                      <th className="py-2">Staff </th>
-                      <th className="py-2">Month</th>
-                      <th className="py-2">Amount</th>
-                      <th className="py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {salaryRecords.slice(0, 6).map((s: any, i: number) => (
-                      <tr key={i} className="hover:bg-gray-50">
-                        <td className="py-2">
-                          {(() => {
-                            const st = s.staff;
-                            // handle multiple possible shapes: object with `name` or `staffName`,
-                            // string id, or nested _id
-                            const nameFromObj =
-                              st && (st.name || st.staffName || st.staff_name);
-                            const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
-                            const lookup = idFromObj
-                              ? staffList.find((x) => x._id === idFromObj)
-                              : null;
-                            return (
-                              nameFromObj || lookup?.name || lookup?.staffName ||
-                              (typeof st === "string" ? st : null) ||
-                              "-"
-                            );
-                          })()}
-                        </td>
-                        <td className="py-2">
-                          {(() => {
-                            // If month and year are present as numbers, construct a date
-                            const m = Number(s.month);
-                            const y = Number(s.year);
-                            if (m && y && !Number.isNaN(m) && !Number.isNaN(y)) {
-                              return new Date(y, m - 1, 1).toLocaleDateString();
-                            }
-                            // fallback: if paymentDate is present, show it
-                            if (s.paymentDate) return new Date(s.paymentDate).toLocaleDateString();
-                            // fallback to "month/year" string if available
-                            if (s.month || s.year) return `${s.month || "-"}/${s.year || ""}`;
-                            return "-";
-                          })()}
-                        </td>
-                        <td className="py-2 font-medium">
-                          ₹
-                          {(s.netSalary || s.basicSalary || 0).toLocaleString()}
-                        </td>
-                        <td className="py-2">
-                          <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>
-                            {s.paymentStatus || "paid"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div className="bg-white p-4 rounded-lg shadow-sm">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium">Recent Advances</h4>
-              </div>
-              <div className="overflow-x-auto">
-                {advances.length === 0 ? (
-                  <div className="text-sm text-gray-500 py-4 text-center">No advances found</div>
-                ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+              <div className="bg-white p-4 rounded-lg shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Recent Salary Given</h4>
+                </div>
+                <div className="overflow-x-auto">
                   <table className="w-full text-sm divide-y divide-gray-100">
                     <thead>
                       <tr className="text-left text-xs text-gray-500">
-                        <th className="py-2">Staff</th>
-                        <th className="py-2">Date</th>
+                        <th className="py-2">Staff </th>
+                        <th className="py-2">Month</th>
                         <th className="py-2">Amount</th>
                         <th className="py-2">Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {advances.slice(0, 6).map((a: any, i: number) => {
-                        const staffName = a.staff
-                          ? a.staff.name || a.staff
-                          : staffList.find((st) => st._id === (a.staffId || selectedStaffId))
-                              ?.name || "-";
-                        const statusText = a.applyToSalary || a.repaymentStatus === "paid" ? "applied" : "pending";
-                        return (
-                          <tr key={i} className="hover:bg-gray-50">
-                            <td className="py-2">{staffName}</td>
-                            <td className="py-2">
-                              {a.createdAt
-                                ? new Date(a.createdAt).toLocaleDateString()
-                                : a.date
-                                ? new Date(a.date).toLocaleDateString()
-                                : "-"}
-                            </td>
-                            <td className="py-2 font-medium">₹{(a.amount || 0).toLocaleString()}</td>
-                            <td className="py-2">
-                              <span className={getStatusBadgeClasses(statusText)}>
-                                {statusText}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
+                      {salaryRecords.slice(0, 6).map((s: any, i: number) => (
+                        <tr key={i} className="hover:bg-gray-50">
+                          <td className="py-2">
+                            {(() => {
+                              const st = s.staff;
+                              // handle multiple possible shapes: object with `name` or `staffName`,
+                              // string id, or nested _id
+                              const nameFromObj =
+                                st &&
+                                (st.name || st.staffName || st.staff_name);
+                              const idFromObj =
+                                st &&
+                                (st._id ||
+                                  (typeof st === "string" ? st : null));
+                              const lookup = idFromObj
+                                ? staffList.find((x) => x._id === idFromObj)
+                                : null;
+                              return (
+                                nameFromObj ||
+                                lookup?.name ||
+                                lookup?.staffName ||
+                                (typeof st === "string" ? st : null) ||
+                                "-"
+                              );
+                            })()}
+                          </td>
+                          <td className="py-2">
+                            {(() => {
+                              // If month and year are present as numbers, construct a date
+                              const m = Number(s.month);
+                              const y = Number(s.year);
+                              if (
+                                m &&
+                                y &&
+                                !Number.isNaN(m) &&
+                                !Number.isNaN(y)
+                              ) {
+                                return new Date(
+                                  y,
+                                  m - 1,
+                                  1
+                                ).toLocaleDateString();
+                              }
+                              // fallback: if paymentDate is present, show it
+                              if (s.paymentDate)
+                                return new Date(
+                                  s.paymentDate
+                                ).toLocaleDateString();
+                              // fallback to "month/year" string if available
+                              if (s.month || s.year)
+                                return `${s.month || "-"}/${s.year || ""}`;
+                              return "-";
+                            })()}
+                          </td>
+                          <td className="py-2 font-medium">
+                            ₹
+                            {(
+                              s.netSalary ||
+                              s.basicSalary ||
+                              0
+                            ).toLocaleString()}
+                          </td>
+                          <td className="py-2">
+                            <span
+                              className={getStatusBadgeClasses(
+                                s.paymentStatus || "paid"
+                              )}
+                            >
+                              {s.paymentStatus || "paid"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
-                )}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-lg shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Recent Advances</h4>
+                </div>
+                <div className="overflow-x-auto">
+                  {advances.length === 0 ? (
+                    <div className="text-sm text-gray-500 py-4 text-center">
+                      No advances found
+                    </div>
+                  ) : (
+                    <table className="w-full text-sm divide-y divide-gray-100">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500">
+                          <th className="py-2">Staff</th>
+                          <th className="py-2">Date</th>
+                          <th className="py-2">Amount</th>
+                          <th className="py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {advances.slice(0, 6).map((a: any, i: number) => {
+                          const staffName = a.staff
+                            ? a.staff.name || a.staff
+                            : staffList.find(
+                                (st) =>
+                                  st._id === (a.staffId || selectedStaffId)
+                              )?.name || "-";
+                          const statusText =
+                            a.applyToSalary || a.repaymentStatus === "paid"
+                              ? "applied"
+                              : "pending";
+                          return (
+                            <tr key={i} className="hover:bg-gray-50">
+                              <td className="py-2">{staffName}</td>
+                              <td className="py-2">
+                                {a.createdAt
+                                  ? new Date(a.createdAt).toLocaleDateString()
+                                  : a.date
+                                  ? new Date(a.date).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="py-2 font-medium">
+                                ₹{(a.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={getStatusBadgeClasses(statusText)}
+                                >
+                                  {statusText}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      }
+        }
 
-      <div className="bg-white p-4 rounded-lg shadow-sm">
-        <h3 className="font-medium mb-3">Advance History</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm divide-y divide-gray-100">
-            <thead>
-              <tr className="text-left text-xs text-gray-600">
-                <th className="py-2">Staff Name</th>
-                <th className="py-2">Date</th>
-                <th className="py-2">Amount</th>
-                <th className="py-2">Notes</th>
-                <th className="py-2">Status</th>
-                <th className="py-2 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {advances.map((a: any) => {
-                const staffObj = a.staff
-                  ? (typeof a.staff === 'object' ? a.staff : staffList.find(st => st._id === a.staff))
-                  : staffList.find(st => st._id === (a.staffId || selectedStaffId));
-                const staffName = staffObj?.name || staffObj?.staffName || "-";
-                const statusText = a.repaymentStatus === "paid" ? "applied" : a.repaymentStatus === "partial" ? "partial" : "pending";
-                return (
-                  <tr key={a._id} className="border-t hover:bg-gray-50">
-                    <td className="py-2 font-medium">{staffName}</td>
-                    <td className="py-2">
-                      {new Date(a.date || a.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-2 font-medium">₹{(a.amount || 0).toLocaleString()}</td>
-                    <td className="py-2 text-gray-600">{a.notes || "-"}</td>
-                    <td className="py-2">
-                      <span className={getStatusBadgeClasses(statusText)}>
-                        {statusText}
-                      </span>
-                    </td>
-                    <td className="py-2 text-right">
-                      <select
-                        value={a.repaymentStatus || "not_repaid"}
-                        onChange={async (e) => {
-                          const status = e.target.value;
-                          try {
-                            setLoading(true);
-                            await advanceAPI.updateAdvance(a._id, {
-                              repaymentStatus: status,
-                            });
-                            // refresh
-                            const advRes: any =
-                              await advanceAPI.listAdvancesForStaff(
-                                selectedStaffId
-                              );
-                            const advs = Array.isArray(advRes)
-                              ? advRes
-                              : advRes.data || advRes.data?.data || [];
-                            setAdvances(advs);
-                          } catch (err: any) {
-                            addNotification({
-                              type: "error",
-                              title: "Error",
-                              message:
-                                err?.response?.data?.message ||
-                                err?.message ||
-                                "Failed to update advance",
-                            });
-                          } finally {
-                            setLoading(false);
-                          }
-                        }}
-                        className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
-                      >
-                        <option value="not_repaid">Not Done</option>
-                        <option value="partial">Partial</option>
-                        <option value="paid">Done</option>
-                      </select>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="bg-white p-4 rounded-lg shadow-sm">
+          <h3 className="font-medium mb-3">Advance History</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm divide-y divide-gray-100">
+              <thead>
+                <tr className="text-left text-xs text-gray-600">
+                  <th className="py-2">Staff Name</th>
+                  <th className="py-2">Date</th>
+                  <th className="py-2">Amount</th>
+                  <th className="py-2">Notes</th>
+                  <th className="py-2">Status</th>
+                  <th className="py-2 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {advances.map((a: any) => {
+                  const staffObj = a.staff
+                    ? typeof a.staff === "object"
+                      ? a.staff
+                      : staffList.find((st) => st._id === a.staff)
+                    : staffList.find(
+                        (st) => st._id === (a.staffId || selectedStaffId)
+                      );
+                  const staffName =
+                    staffObj?.name || staffObj?.staffName || "-";
+                  const statusText =
+                    a.repaymentStatus === "paid"
+                      ? "applied"
+                      : a.repaymentStatus === "partial"
+                      ? "partial"
+                      : "pending";
+                  return (
+                    <tr key={a._id} className="border-t hover:bg-gray-50">
+                      <td className="py-2 font-medium">{staffName}</td>
+                      <td className="py-2">
+                        {new Date(a.date || a.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-2 font-medium">
+                        ₹{(a.amount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-2 text-gray-600">{a.notes || "-"}</td>
+                      <td className="py-2">
+                        <span className={getStatusBadgeClasses(statusText)}>
+                          {statusText}
+                        </span>
+                      </td>
+                      <td className="py-2 text-right">
+                        <select
+                          value={a.repaymentStatus || "not_repaid"}
+                          onChange={async (e) => {
+                            const status = e.target.value;
+                            try {
+                              setLoading(true);
+                              await advanceAPI.updateAdvance(a._id, {
+                                repaymentStatus: status,
+                              });
+                              // refresh
+                              const advRes: any =
+                                await advanceAPI.listAdvancesForStaff(
+                                  selectedStaffId
+                                );
+                              const advs = Array.isArray(advRes)
+                                ? advRes
+                                : advRes.data || advRes.data?.data || [];
+                              setAdvances(advs);
+                            } catch (err: any) {
+                              addNotification({
+                                type: "error",
+                                title: "Error",
+                                message:
+                                  err?.response?.data?.message ||
+                                  err?.message ||
+                                  "Failed to update advance",
+                              });
+                            } finally {
+                              setLoading(false);
+                            }
+                          }}
+                          className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
+                        >
+                          <option value="not_repaid">Not Done</option>
+                          <option value="partial">Partial</option>
+                          <option value="paid">Done</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-7xl p-6">
-            <h3 className="text-lg font-medium mb-4">
-              Record Salary Payment / Advance
-            </h3>
-            <form onSubmit={submitPayment} className="space-y-4">
-              <div>
-                <label className="text-sm text-gray-600">Select Staff</label>
-                <select
-                  value={modalPaymentStaffId}
-                  onChange={(e) => handleStaffSelectForPayment(e.target.value)}
-                  className="w-full px-3 py-2 border rounded"
-                >
-                  <option value="">-- Select staff --</option>
-                  {staffList.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name} ({s.designation})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {(() => {
-                const ms = modalSelectedStaff;
-                const sType = (ms?.staffType || "").toString().toLowerCase();
-                const isDaily =
-                  /daily|per_day|per-day|day/.test(sType) || !!ms?.dailyRate;
-                // For daily staff, show date selector
-                if (isDaily) {
-                  return (
-                    <div>
-                      <label className="text-sm text-gray-600">Date</label>
-                      <input
-                        type="date"
-                        value={paymentForm.date || ""}
-                        onChange={(e) =>
-                          setPaymentForm({
-                            ...paymentForm,
-                            date: e.target.value,
-                          })
-                        }
-                        className="w-full px-2 py-1 border rounded"
-                      />
-                    </div>
-                  );
-                }
-                // Hide Month/Year selectors for per_task staff
-                if (sType === "per_task") return null;
-                return (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-sm text-gray-600">Month</label>
-                      <select
-                        value={paymentForm.month}
-                        onChange={(e) =>
-                          setPaymentForm({
-                            ...paymentForm,
-                            month: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2 py-1 border rounded"
-                      >
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                          <option key={m} value={m}>
-                            {new Date(2020, m - 1).toLocaleString("default", {
-                              month: "long",
-                            })}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-sm text-gray-600">Year</label>
-                      <input
-                        type="number"
-                        value={paymentForm.year}
-                        onChange={(e) =>
-                          setPaymentForm({
-                            ...paymentForm,
-                            year: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2 py-1 border rounded"
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <div className="grid grid-cols-3 gap-3">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto scrollbar-hide">
+            <div className="p-6">
+              <h3 className="text-lg font-medium mb-4">
+                Record Salary Payment / Advance
+              </h3>
+              <form onSubmit={submitPayment} className="space-y-4">
                 <div>
-                  <label className="text-sm text-gray-600">Basic Salary</label>
-                  <input
-                    type="number"
-                    value={paymentForm.basicSalary}
+                  <label className="text-sm text-gray-600">Select Staff</label>
+                  <select
+                    value={modalPaymentStaffId}
                     onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        basicSalary: Number(e.target.value),
-                      })
+                      handleStaffSelectForPayment(e.target.value)
                     }
-                    className="w-full px-2 py-1 border rounded"
-                  />
+                    className="w-full px-3 py-2 border rounded"
+                  >
+                    <option value="">-- Select staff --</option>
+                    {staffList.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} ({s.designation})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <div>
-                  <label className="text-sm text-gray-600">Allowances</label>
-                  <input
-                    type="number"
-                    value={paymentForm.allowances}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        allowances: Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-gray-600">Advance</label>
-                  {availableAdvance > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <label className="flex items-center space-x-2">
+                {(() => {
+                  const ms = modalSelectedStaff;
+                  const sType = (ms?.staffType || "").toString().toLowerCase();
+                  const isDaily =
+                    /daily|per_day|per-day|day/.test(sType) || !!ms?.dailyRate;
+                  // For daily staff, show date selector
+                  if (isDaily) {
+                    return (
+                      <div>
+                        <label className="text-sm text-gray-600">Date</label>
                         <input
-                          type="checkbox"
-                          checked={paymentForm.applyAdvance}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
+                          type="date"
+                          value={paymentForm.date || ""}
+                          onChange={(e) =>
                             setPaymentForm({
                               ...paymentForm,
-                              applyAdvance: checked,
-                              deductions: {
-                                ...paymentForm.deductions,
-                                advance: checked ? availableAdvance : 0,
-                              },
-                            });
-                          }}
+                              date: e.target.value,
+                            })
+                          }
+                          className="w-full px-2 py-1 border rounded"
                         />
-                        <span className="text-sm">Include advances</span>
-                      </label>
-                      {paymentForm.applyAdvance && (
-                        <div className="text-sm text-green-600">
-                          Available advances to include: ₹{availableAdvance.toLocaleString()}
-                        </div>
-                      )}
-                      {paymentForm.applyAdvance && (
-                        <div className="flex items-center gap-2">
-                          <label className="flex items-center space-x-2">
-                            <input
-                              type="checkbox"
-                              checked={paymentForm.useCustomAdvance}
-                              onChange={(e) =>
-                                setPaymentForm({
-                                  ...paymentForm,
-                                  useCustomAdvance: e.target.checked,
-                                })
-                              }
-                            />
-                            <span className="text-sm">
-                              Use custom advance amount
-                            </span>
-                          </label>
-                          {paymentForm.useCustomAdvance && (
-                            <input
-                              type="number"
-                              value={paymentForm.customAdvanceAmount}
-                              onChange={(e) =>
-                                setPaymentForm({
-                                  ...paymentForm,
-                                  customAdvanceAmount: Number(e.target.value),
-                                })
-                              }
-                              className="w-28 px-2 py-1 border rounded"
-                            />
-                          )}
-                        </div>
-                      )}
+                      </div>
+                    );
+                  }
+                  // Hide Month/Year selectors for per_task staff
+                  if (sType === "per_task") return null;
+                  return (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-sm text-gray-600">Month</label>
+                        <select
+                          value={paymentForm.month}
+                          onChange={(e) =>
+                            setPaymentForm({
+                              ...paymentForm,
+                              month: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-2 py-1 border rounded"
+                        >
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                            <option key={m} value={m}>
+                              {new Date(2020, m - 1).toLocaleString("default", {
+                                month: "long",
+                              })}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-sm text-gray-600">Year</label>
+                        <input
+                          type="number"
+                          value={paymentForm.year}
+                          onChange={(e) =>
+                            setPaymentForm({
+                              ...paymentForm,
+                              year: Number(e.target.value),
+                            })
+                          }
+                          className="w-full px-2 py-1 border rounded"
+                        />
+                      </div>
                     </div>
-                  )}
-                </div>
-              </div>
+                  );
+                })()}
 
-              <div className="mt-2 space-y-2">
-                <label className="text-sm font-medium">
-                  Advance Distribution
-                </label>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center space-x-2">
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-sm text-gray-600">
+                      Basic Salary
+                    </label>
                     <input
-                      type="checkbox"
-                      checked={paymentForm.distributeAdvance}
+                      type="number"
+                      value={paymentForm.basicSalary}
                       onChange={(e) =>
                         setPaymentForm({
                           ...paymentForm,
-                          distributeAdvance: e.target.checked,
+                          basicSalary: Number(e.target.value),
                         })
                       }
+                      className="w-full px-2 py-1 border rounded"
                     />
-                    <span className="text-sm">
-                      Distribute advance across months
-                    </span>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-600">Allowances</label>
+                    <input
+                      type="number"
+                      value={paymentForm.allowances}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          allowances: Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-2 py-1 border rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-600">Advance</label>
+                    {availableAdvance > 0 && (
+                      <div className="flex flex-col gap-2">
+                        <label className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            checked={paymentForm.applyAdvance}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setPaymentForm({
+                                ...paymentForm,
+                                applyAdvance: checked,
+                                deductions: {
+                                  ...paymentForm.deductions,
+                                  advance: checked ? availableAdvance : 0,
+                                },
+                              });
+                            }}
+                          />
+                          <span className="text-sm">Include advances</span>
+                        </label>
+                        {paymentForm.applyAdvance && (
+                          <div className="text-sm text-green-600">
+                            Available advances to include: ₹
+                            {availableAdvance.toLocaleString()}
+                          </div>
+                        )}
+                        {paymentForm.applyAdvance && (
+                          <div className="flex items-center gap-2">
+                            <label className="flex items-center space-x-2">
+                              <input
+                                type="checkbox"
+                                checked={paymentForm.useCustomAdvance}
+                                onChange={(e) =>
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    useCustomAdvance: e.target.checked,
+                                  })
+                                }
+                              />
+                              <span className="text-sm">
+                                Use custom advance amount
+                              </span>
+                            </label>
+                            {paymentForm.useCustomAdvance && (
+                              <input
+                                type="number"
+                                value={paymentForm.customAdvanceAmount}
+                                onChange={(e) =>
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    customAdvanceAmount: Number(e.target.value),
+                                  })
+                                }
+                                className="w-28 px-2 py-1 border rounded"
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-2 space-y-2">
+                  <label className="text-sm font-medium">
+                    Advance Distribution
                   </label>
-                  {paymentForm.distributeAdvance && (
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center space-x-2">
                       <input
-                        type="number"
-                        min={1}
-                        value={paymentForm.distributeMonths}
+                        type="checkbox"
+                        checked={paymentForm.distributeAdvance}
                         onChange={(e) =>
                           setPaymentForm({
                             ...paymentForm,
-                            distributeMonths: Number(e.target.value) || 1,
+                            distributeAdvance: e.target.checked,
                           })
                         }
-                        className="w-20 px-2 py-1 border rounded"
                       />
-                      <span className="text-sm">month(s)</span>
-                    </div>
-                  )}
+                      <span className="text-sm">
+                        Distribute advance across months
+                      </span>
+                    </label>
+                    {paymentForm.distributeAdvance && (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          value={paymentForm.distributeMonths}
+                          onChange={(e) =>
+                            setPaymentForm({
+                              ...paymentForm,
+                              distributeMonths: Number(e.target.value) || 1,
+                            })
+                          }
+                          className="w-20 px-2 py-1 border rounded"
+                        />
+                        <span className="text-sm">month(s)</span>
+                      </div>
+                    )}
 
-                  {/* show computed monthly deduction and resulting net for this month */}
-                  <div className="ml-auto text-sm">
-                    {Number(paymentForm.deductions?.advance || 0) > 0 &&
-                    paymentForm.distributeAdvance
-                      ? (() => {
-                          const adv = Number(
-                            paymentForm.deductions.advance || 0
-                          );
-                          const months =
-                            Number(paymentForm.distributeMonths) || 1;
-                          const monthly =
-                            Math.round((adv / months) * 100) / 100;
-                          const gross =
-                            Number(paymentForm.basicSalary || 0) +
-                            Number(paymentForm.allowances || 0);
-                          const otherDeductions =
-                            Number(paymentForm.deductions.loan || 0) +
-                            Number(paymentForm.deductions.emi || 0) +
-                            Number(paymentForm.deductions.other || 0);
-                          const netAfter =
-                            Math.round(
-                              (gross - monthly - otherDeductions) * 100
-                            ) / 100;
-                          return (
-                            <div>
+                    {/* show computed monthly deduction and resulting net for this month */}
+                    <div className="ml-auto text-sm">
+                      {Number(paymentForm.deductions?.advance || 0) > 0 &&
+                      paymentForm.distributeAdvance
+                        ? (() => {
+                            const adv = Number(
+                              paymentForm.deductions.advance || 0
+                            );
+                            const months =
+                              Number(paymentForm.distributeMonths) || 1;
+                            const monthly =
+                              Math.round((adv / months) * 100) / 100;
+                            const gross =
+                              Number(paymentForm.basicSalary || 0) +
+                              Number(paymentForm.allowances || 0);
+                            const otherDeductions =
+                              Number(paymentForm.deductions.loan || 0) +
+                              Number(paymentForm.deductions.emi || 0) +
+                              Number(paymentForm.deductions.other || 0);
+                            const netAfter =
+                              Math.round(
+                                (gross - monthly - otherDeductions) * 100
+                              ) / 100;
+                            return (
                               <div>
-                                Monthly advance deduction:{" "}
-                                <strong>₹{monthly.toLocaleString()}</strong>
+                                <div>
+                                  Monthly advance deduction:{" "}
+                                  <strong>₹{monthly.toLocaleString()}</strong>
+                                </div>
+                                <div>
+                                  Net this month after advance:{" "}
+                                  <strong>₹{netAfter.toLocaleString()}</strong>
+                                </div>
                               </div>
-                              <div>
-                                Net this month after advance:{" "}
-                                <strong>₹{netAfter.toLocaleString()}</strong>
-                              </div>
-                            </div>
-                          );
-                        })()
-                      : null}
+                            );
+                          })()
+                        : null}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Per-task selection (for per_task staff) */}
-              {(() => {
-                const staff = staffList.find((s) => s._id === selectedStaffId);
-                if (
-                  staff &&
-                  (staff.staffType || "").toString() === "per_task"
-                ) {
-                  return (
-                    <div className="mt-4">
-                      <div className="flex items-center justify-between">
-                        <h4 className="font-medium mb-2">
-                          Select Tasks to pay
-                        </h4>
-                        {loadingAssigned && (
-                          <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
-                        )}
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm divide-y divide-gray-100">
-                          <thead>
-                            <tr className="text-left text-xs text-gray-600">
-                              <th className="w-12">
-                                {/* Header checkbox: selects/deselects unpaid rows */}
-                                {(() => {
-                                  const unpaidKeys: string[] = [];
-                                  perTaskSummary.rows.forEach(
-                                    (r: any, idx: number) => {
-                                      const key = `${r.bookingNumber}::${idx}`;
-                                      const alreadyPaid = salaryRecords.some(
-                                        (sr: any) =>
-                                          (sr.notes || "").includes(
-                                            r.bookingNumber
-                                          )
-                                      );
-                                      if (!alreadyPaid) unpaidKeys.push(key);
-                                    }
-                                  );
-                                  const allSelected =
-                                    unpaidKeys.length > 0 &&
-                                    unpaidKeys.every(
-                                      (k) => !!selectedTaskRows[k]
-                                    );
-                                  return (
-                                    <input
-                                      type="checkbox"
-                                      checked={allSelected}
-                                      onChange={() => {
-                                        const newSel: Record<string, boolean> =
-                                          {};
-                                        unpaidKeys.forEach((k) => {
-                                          newSel[k] = !allSelected;
-                                        });
-                                        setSelectedTaskRows((prev) => ({
-                                          ...prev,
-                                          ...newSel,
-                                        }));
-                                      }}
-                                      title="Select/deselect unpaid rows"
-                                    />
-                                  );
-                                })()}
-                              </th>
-                              <th>Booking Number</th>
-                              <th>Booking Service</th>
-                              <th>Booking Type</th>
-                              <th>Date</th>
-                              <th>Assigned</th>
-                              <th>Rate</th>
-                              <th>Amount</th>
-                              <th>Paid</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {perTaskSummary.rows.map((r: any, idx: number) => {
-                              const key = `${r.bookingNumber}::${idx}`;
-                              const alreadyPaid = salaryRecords.some(
-                                (sr: any) =>
-                                  (sr.notes || "").includes(r.bookingNumber)
-                              );
-                              return (
-                                <tr
-                                  key={key}
-                                  className="border-t hover:bg-gray-50"
-                                >
-                                  <td className="p-2">
-                                    <input
-                                      type="checkbox"
-                                      checked={!!selectedTaskRows[key]}
-                                      onChange={(e) =>
-                                        setSelectedTaskRows((prev) => ({
-                                          ...prev,
-                                          [key]: e.target.checked,
-                                        }))
+                {/* Per-task selection (for per_task staff) */}
+                {(() => {
+                  const staff = staffList.find(
+                    (s) => s._id === selectedStaffId
+                  );
+                  if (
+                    staff &&
+                    (staff.staffType || "").toString() === "per_task"
+                  ) {
+                    return (
+                      <div className="mt-4">
+                        <div className="flex items-center justify-between">
+                          <h4 className="font-medium mb-2">
+                            Select Tasks to pay
+                          </h4>
+                          {loadingAssigned && (
+                            <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
+                          )}
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm divide-y divide-gray-100">
+                            <thead>
+                              <tr className="text-left text-xs text-gray-600">
+                                <th className="w-12">
+                                  {/* Header checkbox: selects/deselects unpaid rows */}
+                                  {(() => {
+                                    const unpaidKeys: string[] = [];
+                                    perTaskSummary.rows.forEach(
+                                      (r: any, idx: number) => {
+                                        const key = `${r.bookingNumber}::${idx}`;
+                                        const alreadyPaid = salaryRecords.some(
+                                          (sr: any) =>
+                                            (sr.notes || "").includes(
+                                              r.bookingNumber
+                                            )
+                                        );
+                                        if (!alreadyPaid) unpaidKeys.push(key);
                                       }
-                                    />
-                                  </td>
-                                  <td className="font-medium">
-                                    {r.bookingNumber}
-                                  </td>
-                                  <td>
-                                    {(r.services || []).join(", ") ||
-                                      (r.tasks || []).join(", ")}
-                                  </td>
-                                  <td>{(r.types || []).join(", ") || "-"}</td>
-                                  <td>
-                                    {r.dates && r.dates.length
-                                      ? r.dates[0]
-                                      : r.bookingDate
-                                      ? new Date(
-                                          r.bookingDate
-                                        ).toLocaleDateString()
-                                      : "-"}
-                                  </td>
-                                  <td>{r.count}</td>
-                                  <td>₹{(r.rate || 0).toLocaleString()}</td>
-                                  <td>
-                                    <div className="flex items-center gap-2">
-                                      <label className="flex items-center space-x-2">
+                                    );
+                                    const allSelected =
+                                      unpaidKeys.length > 0 &&
+                                      unpaidKeys.every(
+                                        (k) => !!selectedTaskRows[k]
+                                      );
+                                    return (
+                                      <input
+                                        type="checkbox"
+                                        checked={allSelected}
+                                        onChange={() => {
+                                          const newSel: Record<
+                                            string,
+                                            boolean
+                                          > = {};
+                                          unpaidKeys.forEach((k) => {
+                                            newSel[k] = !allSelected;
+                                          });
+                                          setSelectedTaskRows((prev) => ({
+                                            ...prev,
+                                            ...newSel,
+                                          }));
+                                        }}
+                                        title="Select/deselect unpaid rows"
+                                      />
+                                    );
+                                  })()}
+                                </th>
+                                <th>Booking Number</th>
+                                <th>Booking Service</th>
+                                <th>Booking Type</th>
+                                <th>Date</th>
+                                <th>Assigned</th>
+                                <th>Rate</th>
+                                <th>Amount</th>
+                                <th>Paid</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {perTaskSummary.rows.map(
+                                (r: any, idx: number) => {
+                                  const key = `${r.bookingNumber}::${idx}`;
+                                  const alreadyPaid = salaryRecords.some(
+                                    (sr: any) =>
+                                      (sr.notes || "").includes(r.bookingNumber)
+                                  );
+                                  return (
+                                    <tr
+                                      key={key}
+                                      className="border-t hover:bg-gray-50"
+                                    >
+                                      <td className="p-2">
                                         <input
                                           type="checkbox"
-                                          checked={!!perTaskCustomEnabled[key]}
-                                          onChange={(e) => {
-                                            const enabled = e.target.checked;
-                                            setPerTaskCustomEnabled((p) => ({
-                                              ...p,
-                                              [key]: enabled,
-                                            }));
-                                            if (enabled) {
+                                          checked={!!selectedTaskRows[key]}
+                                          onChange={(e) =>
+                                            setSelectedTaskRows((prev) => ({
+                                              ...prev,
+                                              [key]: e.target.checked,
+                                            }))
+                                          }
+                                        />
+                                      </td>
+                                      <td className="font-medium">
+                                        {r.bookingNumber}
+                                      </td>
+                                      <td>
+                                        {(r.services || []).join(", ") ||
+                                          (r.tasks || []).join(", ")}
+                                      </td>
+                                      <td>
+                                        {(r.types || []).join(", ") || "-"}
+                                      </td>
+                                      <td>
+                                        {r.dates && r.dates.length
+                                          ? r.dates[0]
+                                          : r.bookingDate
+                                          ? new Date(
+                                              r.bookingDate
+                                            ).toLocaleDateString()
+                                          : "-"}
+                                      </td>
+                                      <td>{r.count}</td>
+                                      <td>₹{(r.rate || 0).toLocaleString()}</td>
+                                      <td>
+                                        <div className="flex items-center gap-2">
+                                          <label className="flex items-center space-x-2">
+                                            <input
+                                              type="checkbox"
+                                              checked={
+                                                !!perTaskCustomEnabled[key]
+                                              }
+                                              onChange={(e) => {
+                                                const enabled =
+                                                  e.target.checked;
+                                                setPerTaskCustomEnabled(
+                                                  (p) => ({
+                                                    ...p,
+                                                    [key]: enabled,
+                                                  })
+                                                );
+                                                if (enabled) {
+                                                  setPerTaskCustomAmount(
+                                                    (p) => ({
+                                                      ...p,
+                                                      [key]: Number(
+                                                        r.amount || 0
+                                                      ),
+                                                    })
+                                                  );
+                                                }
+                                              }}
+                                            />
+                                            <span className="text-sm">
+                                              Custom
+                                            </span>
+                                          </label>
+                                          <input
+                                            type="number"
+                                            className="w-28 px-2 py-1 border rounded text-sm"
+                                            value={
+                                              perTaskCustomEnabled[key]
+                                                ? perTaskCustomAmount[key] ?? 0
+                                                : r.amount ?? 0
+                                            }
+                                            disabled={
+                                              !perTaskCustomEnabled[key]
+                                            }
+                                            onChange={(e) =>
                                               setPerTaskCustomAmount((p) => ({
                                                 ...p,
-                                                [key]: Number(r.amount || 0),
-                                              }));
+                                                [key]: Number(e.target.value),
+                                              }))
                                             }
-                                          }}
-                                        />
-                                        <span className="text-sm">Custom</span>
-                                      </label>
-                                      <input
-                                        type="number"
-                                        className="w-28 px-2 py-1 border rounded text-sm"
-                                        value={
-                                          perTaskCustomEnabled[key]
-                                            ? perTaskCustomAmount[key] ?? 0
-                                            : r.amount ?? 0
-                                        }
-                                        disabled={!perTaskCustomEnabled[key]}
-                                        onChange={(e) =>
-                                          setPerTaskCustomAmount((p) => ({
-                                            ...p,
-                                            [key]: Number(e.target.value),
-                                          }))
-                                        }
-                                      />
-                                    </div>
-                                  </td>
-                                  <td className="text-sm">
-                                    {alreadyPaid ? "Paid" : "Not"}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                                          />
+                                        </div>
+                                      </td>
+                                      <td className="text-sm">
+                                        {alreadyPaid ? "Paid" : "Not"}
+                                      </td>
+                                    </tr>
+                                  );
+                                }
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                        {/* Toggle moved to table header */}
                       </div>
-                      {/* Toggle moved to table header */}
-                    </div>
-                  );
-                }
-                return null;
-              })()}
+                    );
+                  }
+                  return null;
+                })()}
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="text-sm text-gray-600">
-                    Payment Status
-                  </label>
-                  <select
-                    value={paymentForm.paymentStatus}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        paymentStatus: e.target.value,
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="partial">Partial</option>
-                    <option value="paid">Paid</option>
-                  </select>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-sm text-gray-600">
+                      Payment Status
+                    </label>
+                    <select
+                      value={paymentForm.paymentStatus}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          paymentStatus: e.target.value,
+                        })
+                      }
+                      className="w-full px-2 py-1 border rounded"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="partial">Partial</option>
+                      <option value="paid">Paid</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-600">
+                      Payment Date
+                    </label>
+                    <input
+                      type="date"
+                      value={paymentForm.paymentDate}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          paymentDate: e.target.value,
+                        })
+                      }
+                      className="w-full px-2 py-1 border rounded"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-600">
+                      Payment Method
+                    </label>
+                    <select
+                      value={paymentForm.paymentMethod}
+                      onChange={(e) =>
+                        setPaymentForm({
+                          ...paymentForm,
+                          paymentMethod: e.target.value,
+                        })
+                      }
+                      className="w-full px-2 py-1 border rounded"
+                    >
+                      <option value="bank_transfer">Bank Transfer</option>
+                      <option value="cash">Cash</option>
+                      <option value="cheque">Cheque</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="text-sm text-gray-600">Payment Date</label>
-                  <input
-                    type="date"
-                    value={paymentForm.paymentDate}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        paymentDate: e.target.value,
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm text-gray-600">
-                    Payment Method
-                  </label>
-                  <select
-                    value={paymentForm.paymentMethod}
-                    onChange={(e) =>
-                      setPaymentForm({
-                        ...paymentForm,
-                        paymentMethod: e.target.value,
-                      })
-                    }
-                    className="w-full px-2 py-1 border rounded"
-                  >
-                    <option value="bank_transfer">Bank Transfer</option>
-                    <option value="cash">Cash</option>
-                    <option value="cheque">Cheque</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-              </div>
 
-              <div className="flex items-center justify-end space-x-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowPaymentModal(false)}
-                  className="px-4 py-2 bg-gray-100 rounded"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded"
-                  disabled={!modalPaymentStaffId}
-                >
-                  Save
-                </button>
-              </div>
-            </form>
+                <div className="flex items-center justify-end space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentModal(false)}
+                    className="px-4 py-2 bg-gray-100 rounded"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 bg-blue-600 text-white rounded"
+                    disabled={!modalPaymentStaffId}
+                  >
+                    Save
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

@@ -1,6 +1,7 @@
 const Expense = require('../models/Expense');
 const DailyExpense = require('../models/DailyExpense');
 const Booking = require('../models/Booking');
+const Reimbursement = require('../models/Reimbursement');
 const asyncHandler = require('../utils/asyncHandler');
 
 
@@ -44,11 +45,24 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     { $group: { _id: '$branch', totalDailyExpenses: { $sum: '$amount' } } }
   ]);
 
-  // Merge expensesAgg and dailyAgg into a single per-branch total
+  // Aggregate approved reimbursements (only approved items count as expenses)
+  const reimbursementMatch = {};
+  if (startDate && endDate) {
+    reimbursementMatch.createdAt = { $gte: new Date(startDate), $lte: new Date(endDate) };
+  }
+
+  const reimbursementAgg = await Reimbursement.aggregate([
+    { $match: reimbursementMatch },
+    { $unwind: '$items' },
+    { $match: { 'items.status': 'approved' } },
+    { $group: { _id: '$branch', totalReimbursements: { $sum: '$items.amount' } } }
+  ]);
+
+  // Merge expensesAgg, dailyAgg, and reimbursementAgg into a single per-branch total
   const mergedMap = new Map();
   (expensesAgg || []).forEach((e) => {
     const key = e._id ? String(e._id) : 'null';
-    mergedMap.set(key, { _id: e._id, totalExpenses: Number(e.totalExpenses || 0), totalDailyExpenses: 0 });
+    mergedMap.set(key, { _id: e._id, totalExpenses: Number(e.totalExpenses || 0), totalDailyExpenses: 0, totalReimbursements: 0 });
   });
   (dailyAgg || []).forEach((d) => {
     const key = d._id ? String(d._id) : 'null';
@@ -56,14 +70,27 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     if (existing) {
       existing.totalDailyExpenses = Number(d.totalDailyExpenses || 0);
     } else {
-      mergedMap.set(key, { _id: d._id, totalExpenses: 0, totalDailyExpenses: Number(d.totalDailyExpenses || 0) });
+      mergedMap.set(key, { _id: d._id, totalExpenses: 0, totalDailyExpenses: Number(d.totalDailyExpenses || 0), totalReimbursements: 0 });
+    }
+  });
+  (reimbursementAgg || []).forEach((r) => {
+    const key = r._id ? String(r._id) : 'null';
+    const existing = mergedMap.get(key);
+    if (existing) {
+      existing.totalReimbursements = Number(r.totalReimbursements || 0);
+    } else {
+      mergedMap.set(key, { _id: r._id, totalExpenses: 0, totalDailyExpenses: 0, totalReimbursements: Number(r.totalReimbursements || 0) });
     }
   });
 
   const combinedExpensesAgg = Array.from(mergedMap.values()).map((v) => ({
     _id: v._id,
-    totalExpenses: Number(v.totalExpenses || 0) + Number(v.totalDailyExpenses || 0),
-    breakdown: { expenses: Number(v.totalExpenses || 0), dailyExpenses: Number(v.totalDailyExpenses || 0) }
+    totalExpenses: Number(v.totalExpenses || 0) + Number(v.totalDailyExpenses || 0) + Number(v.totalReimbursements || 0),
+    breakdown: { 
+      expenses: Number(v.totalExpenses || 0), 
+      dailyExpenses: Number(v.totalDailyExpenses || 0),
+      reimbursements: Number(v.totalReimbursements || 0)
+    }
   }));
 
   

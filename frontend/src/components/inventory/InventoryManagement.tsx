@@ -498,7 +498,8 @@ const InventoryManagement = () => {
   }
 
   return (
-    <div className="space-y-6 page-animate">
+    <>
+    <div className="space-y-6 page-animate w-full">
       {/* Header */}
 
       {/* Viewing badge: shows which branch is being viewed */}
@@ -891,10 +892,13 @@ const InventoryManagement = () => {
         </div>
       )}
 
+    </div>
+
       {/* Create/Edit Modal */}
       {(showCreateModal || showEditModal) && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto scrollbar-hide">
+            <div className="p-6">
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">
                 {selectedItem
@@ -1564,10 +1568,11 @@ const InventoryManagement = () => {
                 </button>
               </div>
             </form>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 };
 

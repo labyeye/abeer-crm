@@ -22,6 +22,7 @@ import { EnhancedAutomation } from '../automation/EnhancedAutomation';
 import { SystemIntegration } from '../integration/SystemIntegration';
 import DailyExpenses from '../dailyExpenses/DailyExpenses';
 import LoanManagement from '../loans/LoanManagement';
+import ReimbursementManagement from '../reimbursement/ReimbursementManagement';
 
 const DashboardLayout = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -58,6 +59,8 @@ const DashboardLayout = () => {
         return <AdvancedAnalytics />;
       case 'loans':
         return <LoanManagement />;
+      case 'reimbursements':
+        return <ReimbursementManagement />;
       case 'categories':
         return <CategoryManagement />;
       case 'ai-insights':
@@ -98,6 +101,7 @@ const DashboardLayout = () => {
       '/daily-expenses': 'daily-expenses',
       '/analytics': 'analytics',
       '/loans': 'loans',
+      '/reimbursements': 'reimbursements',
       '/categories': 'categories',
       '/special-reports': 'special-reports',
       '/profile': 'profile',
@@ -123,6 +127,7 @@ const DashboardLayout = () => {
       'daily-expenses': '/daily-expenses',
       analytics: '/analytics',
       loans: '/loans',
+      reimbursements: '/reimbursements',
       categories: '/categories',
       'special-reports': '/special-reports',
       profile: '/profile',

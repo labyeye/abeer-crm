@@ -32,6 +32,7 @@ import {
   dailyExpensesAPI,
   fixedExpenseAPI,
   attendanceAPI,
+  reimbursementAPI,
 } from "../../services/api";
 import StatCard from "../ui/StatCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
@@ -67,6 +68,7 @@ const Dashboard = () => {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [expensesAnalytics, setExpensesAnalytics] = useState<any>(null);
   const [dailyExpenses, setDailyExpenses] = useState<any[]>([]);
+  const [reimbursements, setReimbursements] = useState<any[]>([]);
   const [fixedExpenseTotal, setFixedExpenseTotal] = useState<number>(0);
   const [fixedPaidTotal, setFixedPaidTotal] = useState<number>(0);
   const [fixedUnpaidTotal, setFixedUnpaidTotal] = useState<number>(0);
@@ -271,6 +273,7 @@ const Dashboard = () => {
         dailyExpensesRes,
         fixedExpenseRes,
         fixedExpenseStatusRes,
+        reimbursementsRes,
       ] = await Promise.all([
         inventoryAPI.getInventoryStats(),
         bookingAPI.getBookings({ limit: 100 }),
@@ -292,6 +295,8 @@ const Dashboard = () => {
         fixedExpenseAPI.getMonthlyTotal(),
         // fetch this month's paid/unpaid status totals
         fixedExpenseAPI.getMonthlyStatus(),
+        // fetch approved reimbursements for current month
+        reimbursementAPI.getReimbursements(),
       ]);
       // If current user is staff, fetch their attendance records so we can display working hours
       if (user?.role === "staff") {
@@ -332,6 +337,11 @@ const Dashboard = () => {
       setExpensesAnalytics(analyticsData);
       const dailyData = dailyExpensesRes?.data ?? dailyExpensesRes ?? [];
       setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
+      
+      // set reimbursements data
+      const reimbursementsData = reimbursementsRes?.data ?? reimbursementsRes ?? [];
+      setReimbursements(Array.isArray(reimbursementsData) ? reimbursementsData : []);
+      
       // set fixed expense total (normalize response shape)
       try {
         const fixedData = fixedExpenseRes?.data ??
@@ -548,8 +558,18 @@ const Dashboard = () => {
     );
     // include only paid fixed expenses for the month (unpaid obligations shouldn't count as realized expense)
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
-    return expSum + dailySum + fixedTotal;
-  }, [expenses, dailyExpenses, fixedPaidTotal, fixedUnpaidTotal]);
+    
+    // include approved reimbursements
+    const reimbursementSum = (Array.isArray(reimbursements) ? reimbursements : []).reduce(
+      (sum: number, reimb: any) => {
+        const approvedItems = (reimb.items || []).filter((item: any) => item.status === 'approved');
+        return sum + approvedItems.reduce((itemSum: number, item: any) => itemSum + (Number(item.amount) || 0), 0);
+      },
+      0
+    );
+    
+    return expSum + dailySum + fixedTotal + reimbursementSum;
+  }, [expenses, dailyExpenses, fixedPaidTotal, reimbursements]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
     if (!expenses || expenses.length === 0) return 0;

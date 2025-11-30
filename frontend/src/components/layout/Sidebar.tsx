@@ -14,6 +14,7 @@ import {
   CheckSquare,
   Star,
   HandCoins,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import logo from "../../images/logo.png";
@@ -105,6 +106,14 @@ const Sidebar: React.FC<SidebarProps> = ({
       permission: "loans",
       roles: ["chairman", "admin", "manager"],
       color: "indigo",
+    },
+    {
+      id: "reimbursements",
+      name: "Reimbursements",
+      icon: Wallet,
+      permission: "reimbursements",
+      roles: ["chairman", "admin", "manager", "staff"],
+      color: "emerald",
     },
     {
       id: "receive-payments",

@@ -5,6 +5,7 @@ import {
   bookingAPI,
   dailyExpensesAPI,
   inventoryAPI,
+  reimbursementAPI,
 } from "../../services/api";
 import {
   IndianRupee,
@@ -64,6 +65,9 @@ const FinanceManagement = () => {
   const [inventoryByBranch, setInventoryByBranch] = useState<
     Record<string, number>
   >({});
+  const [reimbursementsByBranch, setReimbursementsByBranch] = useState<
+    Record<string, number>
+  >({});
   const [showFixedExpenses, setShowFixedExpenses] = useState(false);
 
   const financialStats = {
@@ -118,6 +122,26 @@ const FinanceManagement = () => {
           expData = [...(expData || []), ...taggedDaily];
         } catch (err) {
           console.warn("Failed to fetch daily expenses for finance view", err);
+        }
+
+        // Fetch approved reimbursements and add to expense data
+        const reimbursementsByBranch: Record<string, number> = {};
+        try {
+          const reimbursementsRes = await reimbursementAPI.getReimbursements();
+          const reimbursementsData = reimbursementsRes.data || reimbursementsRes || [];
+          reimbursementsData.forEach((reimb: any) => {
+            const branchId = typeof reimb.branch === 'string' ? reimb.branch : reimb.branch?._id;
+            if (branchId && reimb.items) {
+              reimb.items.forEach((item: any) => {
+                if (item.status === 'approved') {
+                  reimbursementsByBranch[branchId] = (reimbursementsByBranch[branchId] || 0) + (item.amount || 0);
+                }
+              });
+            }
+          });
+          setReimbursementsByBranch(reimbursementsByBranch);
+        } catch (err) {
+          console.warn("Failed to fetch reimbursements for finance view", err);
         }
 
         const ensureBranchCached = async (branchId: string) => {
@@ -302,10 +326,14 @@ const FinanceManagement = () => {
           (s: number, ex: any) => s + (ex.amount || 0),
           0
         );
+        const totalReimbursements = Object.values(reimbursementsByBranch).reduce(
+          (sum: number, val: number) => sum + val,
+          0
+        );
         setTotals({
           revenue: totalRevenue,
-          expenses: computedTotalExpenses + inventoryValue,
-          net: totalRevenue - (computedTotalExpenses + inventoryValue),
+          expenses: computedTotalExpenses + inventoryValue + totalReimbursements,
+          net: totalRevenue - (computedTotalExpenses + inventoryValue + totalReimbursements),
         });
       } catch (err) {
         console.error(err);
@@ -350,6 +378,26 @@ const FinanceManagement = () => {
           "Failed to fetch daily expenses for filtered finance view",
           err
         );
+      }
+
+      // Fetch approved reimbursements for the selected branch
+      const reimbursementsByBranchFiltered: Record<string, number> = {};
+      try {
+        const reimbursementsRes = await reimbursementAPI.getReimbursements(params);
+        const reimbursementsData = reimbursementsRes.data || reimbursementsRes || [];
+        reimbursementsData.forEach((reimb: any) => {
+          const branchId = typeof reimb.branch === 'string' ? reimb.branch : reimb.branch?._id;
+          if (branchId && reimb.items) {
+            reimb.items.forEach((item: any) => {
+              if (item.status === 'approved') {
+                reimbursementsByBranchFiltered[branchId] = (reimbursementsByBranchFiltered[branchId] || 0) + (item.amount || 0);
+              }
+            });
+          }
+        });
+        setReimbursementsByBranch(reimbursementsByBranchFiltered);
+      } catch (err) {
+        console.warn("Failed to fetch reimbursements for filtered finance view", err);
       }
 
       const resolveBranchName = (branch: any) => {
@@ -464,10 +512,14 @@ const FinanceManagement = () => {
         (s: number, ex: any) => s + (ex.amount || 0),
         0
       );
+      const totalReimbursementsFiltered = Object.values(reimbursementsByBranchFiltered).reduce(
+        (sum: number, val: number) => sum + val,
+        0
+      );
       setTotals({
         revenue: totalRevenue,
-        expenses: computedTotalExpenses,
-        net: totalRevenue - computedTotalExpenses,
+        expenses: computedTotalExpenses + totalReimbursementsFiltered,
+        net: totalRevenue - (computedTotalExpenses + totalReimbursementsFiltered),
       });
     } catch (err) {
       addNotification({
@@ -678,7 +730,8 @@ const FinanceManagement = () => {
     const expVal = expObj ? expObj.totalExpenses || expObj.expenses || 0 : 0;
     const dailyVal = dailyByBranchState[key] || 0;
     const inventoryValForBranch = inventoryByBranch[key] || 0;
-    const totalExpForBranch = expVal + dailyVal + inventoryValForBranch;
+    const reimbursementVal = reimbursementsByBranch[key] || 0;
+    const totalExpForBranch = expVal + dailyVal + inventoryValForBranch + reimbursementVal;
     const revenue = rb.totalRevenue || rb.revenue || 0;
     const profit = revenue - totalExpForBranch;
 
@@ -1062,8 +1115,9 @@ const FinanceManagement = () => {
                     : 0;
                   const dailyVal = dailyByBranchState[key] || 0;
                   const inventoryValForBranch = inventoryByBranch[key] || 0;
+                  const reimbursementVal = reimbursementsByBranch[key] || 0;
                   const totalExpForBranch =
-                    expVal + dailyVal + inventoryValForBranch;
+                    expVal + dailyVal + inventoryValForBranch + reimbursementVal;
                   const revenue = rb.totalRevenue || rb.revenue || 0;
                   const profit = revenue - totalExpForBranch;
                   const profitMargin =
