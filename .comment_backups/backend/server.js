@@ -44,7 +44,7 @@ const corsOptions = {
     'http://localhost:3000', // Local development
     'http://localhost:5173', // Vite dev server
     'https://abeer-crm.vercel.app', // Production frontend
-    'http://localhost:3500' // Production backend (for API calls)
+    'https://abeer-crm-44fd.vercel.app' // Production backend (for API calls)
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
