@@ -274,6 +274,12 @@ const createStaff = asyncHandler(async (req, res, next) => {
     experience,
   };
 
+  // Handle additional roles (e.g., chairman, company_admin)
+  if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
+    const validRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
+    staffData.additionalRoles = req.body.additionalRoles.filter(role => validRoles.includes(role));
+  }
+
   // allow avatarUrl (base64 or remote url) to be set from the frontend
   if (req.body.avatarUrl) {
     staffData.avatarUrl = req.body.avatarUrl;
@@ -417,6 +423,12 @@ const updateStaff = asyncHandler(async (req, res) => {
     if (v === "" || v === undefined) return;
     safePayload[k] = v;
   });
+
+  // Handle additional roles update
+  if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
+    const validRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
+    safePayload.additionalRoles = req.body.additionalRoles.filter(role => validRoles.includes(role));
+  }
 
   const updatedStaff = await Staff.findByIdAndUpdate(
     req.params.id,

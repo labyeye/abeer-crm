@@ -57,6 +57,7 @@ interface StaffMember {
     companyName: string;
   };
   isActive: boolean;
+  additionalRoles?: string[];
   maritalStatus?: "married" | "unmarried";
   children?: {
     boys: {
@@ -158,6 +159,7 @@ interface StaffFormData {
     endDate?: string;
     description?: string;
   }>;
+  additionalRoles?: string[];
   isActive?: boolean;
   [key: string]: unknown;
 }
@@ -227,6 +229,7 @@ const StaffManagement = () => {
     ],
     educationClassSubject: "",
     experience: [],
+    additionalRoles: [],
     isActive: true,
   });
   const [submitting, setSubmitting] = useState(false);
@@ -499,6 +502,7 @@ const StaffManagement = () => {
               description: e.description || "",
             }))
           : [],
+      additionalRoles: staff.additionalRoles || [],
       isActive: staff.isActive !== undefined ? staff.isActive : true,
     });
     setShowEditModal(true);
@@ -1182,7 +1186,21 @@ const StaffManagement = () => {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="text-gray-700">{staff.designation}</span>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-gray-700">{staff.designation}</span>
+                      {staff.additionalRoles && staff.additionalRoles.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {staff.additionalRoles.map((role) => (
+                            <span
+                              key={role}
+                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700"
+                            >
+                              {role.replace(/_/g, ' ')}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className="text-gray-700">{staff.department}</span>
@@ -1525,6 +1543,43 @@ const StaffManagement = () => {
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Additional Roles (Optional)
+                    </label>
+                    <div className="space-y-2">
+                      {['chairman', 'company_admin', 'branch_head', 'admin'].map((role) => (
+                        <label key={role} className="flex items-center space-x-2">
+                          <input
+                            type="checkbox"
+                            checked={formData.additionalRoles?.includes(role)}
+                            onChange={(e) => {
+                              const currentRoles = formData.additionalRoles || [];
+                              if (e.target.checked) {
+                                setFormData({
+                                  ...formData,
+                                  additionalRoles: [...currentRoles, role]
+                                });
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  additionalRoles: currentRoles.filter(r => r !== role)
+                                });
+                              }
+                            }}
+                            className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          />
+                          <span className="text-sm text-gray-700 capitalize">
+                            {role.replace(/_/g, ' ')}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Grant additional access roles to this staff member
+                    </p>
                   </div>
 
                   <div>

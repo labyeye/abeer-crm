@@ -161,6 +161,11 @@ const staffSchema = new mongoose.Schema({
     endDate: { type: Date },
     description: { type: String, trim: true }
   }],
+  additionalRoles: [{
+    type: String,
+    enum: ['chairman', 'company_admin', 'branch_head', 'admin'],
+    trim: true
+  }],
   isActive: {
     type: Boolean,
     default: true

@@ -111,6 +111,11 @@ export const authAPI = {
     const response = await api.get('/auth/me');
     return response.data;
   },
+
+  switchRole: async (newRole: string) => {
+    const response = await api.post('/auth/switch-role', { newRole });
+    return response.data;
+  },
 };
 
 export const branchAPI = {

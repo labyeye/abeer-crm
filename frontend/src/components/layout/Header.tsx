@@ -53,7 +53,6 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen }) => {
 
         {/* Right side */}
         <div className="flex items-center space-x-4">
-
           {/* User Menu */}
           <div className="relative">
             <button

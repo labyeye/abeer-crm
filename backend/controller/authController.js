@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const Client = require('../models/Client');
+const Staff = require('../models/Staff');
 const bcrypt = require('bcryptjs');
 const { generateToken } = require('../config/jwt');
 const asyncHandler = require('../utils/asyncHandler');
@@ -63,8 +64,18 @@ exports.login = asyncHandler(async (req, res, next) => {
     user.lastLogin = Date.now();
     await user.save();
 
+    // Check if user is staff and has additional roles
+    let availableRoles = [user.role];
+    let staffRecord = null;
+    if (user.role === 'staff') {
+      staffRecord = await Staff.findOne({ user: user._id });
+      if (staffRecord && staffRecord.additionalRoles && staffRecord.additionalRoles.length > 0) {
+        availableRoles = ['staff', ...staffRecord.additionalRoles];
+      }
+    }
+
     const token = generateToken(user._id, user.role);
-    console.log('🎫 Token generated for user:', user.name, 'Role:', user.role);
+    console.log('🎫 Token generated for user:', user.name, 'Role:', user.role, 'Available roles:', availableRoles);
 
     return res.status(200).json({
       success: true,
@@ -75,7 +86,9 @@ exports.login = asyncHandler(async (req, res, next) => {
         email: user.email,
         role: user.role,
         phone: user.phone,
-        branchId: user.branch
+        branchId: user.branch,
+        availableRoles: availableRoles,
+        staffId: staffRecord ? staffRecord._id : null
       }
     });
   }
@@ -118,6 +131,16 @@ exports.login = asyncHandler(async (req, res, next) => {
 exports.getMe = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user.id);
   
+  // Check if user is staff and has additional roles
+  let availableRoles = [user.role];
+  let staffRecord = null;
+  if (user.role === 'staff') {
+    staffRecord = await Staff.findOne({ user: user._id });
+    if (staffRecord && staffRecord.additionalRoles && staffRecord.additionalRoles.length > 0) {
+      availableRoles = ['staff', ...staffRecord.additionalRoles];
+    }
+  }
+  
   res.status(200).json({
     success: true,
     user: {
@@ -126,7 +149,57 @@ exports.getMe = asyncHandler(async (req, res, next) => {
       email: user.email,
       role: user.role,
       phone: user.phone,
-      branchId: user.branch
+      branchId: user.branch,
+      availableRoles: availableRoles,
+      staffId: staffRecord ? staffRecord._id : null
+    }
+  });
+});
+
+// Switch role for staff with additional roles
+exports.switchRole = asyncHandler(async (req, res, next) => {
+  const { newRole } = req.body;
+  
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'User not found' });
+  }
+
+  // Check if user is staff
+  const staffRecord = await Staff.findOne({ user: user._id });
+  if (!staffRecord) {
+    return res.status(403).json({ success: false, message: 'Only staff can switch roles' });
+  }
+
+  // Validate newRole
+  const availableRoles = ['staff', ...(staffRecord.additionalRoles || [])];
+  if (!availableRoles.includes(newRole)) {
+    return res.status(403).json({ 
+      success: false, 
+      message: 'You do not have access to this role',
+      availableRoles 
+    });
+  }
+
+  // Update user role
+  user.role = newRole;
+  await user.save();
+
+  // Generate new token with updated role
+  const token = generateToken(user._id, newRole);
+
+  res.status(200).json({
+    success: true,
+    token,
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: newRole,
+      phone: user.phone,
+      branchId: user.branch,
+      availableRoles: availableRoles,
+      staffId: staffRecord._id
     }
   });
 });

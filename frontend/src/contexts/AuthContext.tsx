@@ -11,6 +11,8 @@ interface User {
   companyId?: string;
   branchId?: string;
   avatar?: string;
+  availableRoles?: string[];
+  staffId?: string;
 }
 
 interface AuthContextType {
@@ -19,6 +21,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   hasPermission: (permission: string) => boolean;
+  switchRole: (newRole: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -107,6 +110,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   };
 
+  const switchRole = async (newRole: string) => {
+    if (!user) {
+      throw new Error("No user logged in");
+    }
+
+    try {
+      setLoading(true);
+      const response = await authAPI.switchRole(newRole);
+      
+      localStorage.setItem("token", response.token);
+      const mappedUser = {
+        ...response.user,
+        role: mapBackendRoleToFrontend(response.user.role),
+      };
+      localStorage.setItem("user", JSON.stringify(mappedUser));
+      
+      setUser(mappedUser);
+    } catch (error: unknown) {
+      console.error("❌ AuthContext: Role switch failed:", error);
+      const message = extractErrorMessage(error) || "Role switch failed";
+      throw new Error(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -115,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         login,
         logout,
         hasPermission,
+        switchRole,
       }}
     >
       {children}
