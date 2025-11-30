@@ -66,7 +66,8 @@ const corsOptions = {
     'http://localhost:3000', 
     'http://localhost:5173', 
     'https://abeer-crm.vercel.app', 
-    'https://abeer-crm-44fd.vercel.app' 
+    'https://abeerindia.com',
+    'http://localhost:3500' 
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
