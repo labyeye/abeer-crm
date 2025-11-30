@@ -15,13 +15,30 @@ import {
   PieChart,
   Download,
   Receipt,
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
 } from "lucide-react";
-import ReceivePayment from './ReceivePayment';
-import FixedExpenses from './FixedExpenses';
+import {
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from "recharts";
+import FixedExpenses from "./FixedExpenses";
 import { useNotification } from "../../contexts/NotificationContext";
+import StatCard from "../ui/StatCard";
 
 const FinanceManagement = () => {
-  const [activeTab, setActiveTab] = useState("overview");
   const [filterPeriod, setFilterPeriod] = useState("month");
   const { addNotification } = useNotification();
 
@@ -44,8 +61,9 @@ const FinanceManagement = () => {
   const [dailyByBranchState, setDailyByBranchState] = useState<
     Record<string, number>
   >({});
-  const [inventoryByBranch, setInventoryByBranch] = useState<Record<string, number>>({});
-  const [showReceivePayment, setShowReceivePayment] = useState(false);
+  const [inventoryByBranch, setInventoryByBranch] = useState<
+    Record<string, number>
+  >({});
   const [showFixedExpenses, setShowFixedExpenses] = useState(false);
 
   const financialStats = {
@@ -264,7 +282,8 @@ const FinanceManagement = () => {
           if (invData?.docs) invData = invData.docs;
           if (!Array.isArray(invData)) invData = [];
           (invData || []).forEach((it: any) => {
-            const price = Number(it.purchasePrice ?? it.price ?? it.sellingPrice ?? 0) || 0;
+            const price =
+              Number(it.purchasePrice ?? it.price ?? it.sellingPrice ?? 0) || 0;
             const qty = Number(it.quantity ?? 1) || 0;
             const val = price * qty;
             inventoryValue += val;
@@ -272,7 +291,10 @@ const FinanceManagement = () => {
             invByBranch[bid] = (invByBranch[bid] || 0) + val;
           });
         } catch (err) {
-          console.warn("Failed to fetch inventory for finance calculation", err);
+          console.warn(
+            "Failed to fetch inventory for finance calculation",
+            err
+          );
         }
         setInventoryByBranch(invByBranch);
 
@@ -467,10 +489,7 @@ const FinanceManagement = () => {
   };
 
   // Ensure maxAmount is at least 1 to avoid division by zero and NaN widths
-  const maxAmount = Math.max(
-    1,
-    ...monthlyData.map((d) => Math.max(d.income, d.expenses))
-  );
+  // Removed as it's no longer used with Recharts
 
   const branchKeysSet = new Set<string>();
   (revenueByBranch || []).forEach((r: any) =>
@@ -483,45 +502,229 @@ const FinanceManagement = () => {
   (branches || []).forEach((b: any) => branchKeysSet.add(b._id));
   const branchKeys = Array.from(branchKeysSet);
 
+  // Prepare data for charts
+  const COLORS = [
+    "#2C599D",
+    "#5B84C4",
+    "#F98125",
+    "#FB9B50",
+    "#193A6F",
+    "#1E224D",
+  ];
+
+  // Filter data based on selected period with actual date filtering
+  const getFilteredData = () => {
+    const now = new Date();
+
+    switch (filterPeriod) {
+      case "week": {
+        // Last 7 days
+        const weekData: Array<{
+          month: string;
+          income: number;
+          expenses: number;
+        }> = [];
+        for (let i = 6; i >= 0; i--) {
+          const date = new Date(now);
+          date.setDate(date.getDate() - i);
+          const dateStr = date.toDateString();
+
+          const dayIncome = mergedTransactions
+            .filter(
+              (tx: any) =>
+                tx.type === "income" &&
+                new Date(tx.date).toDateString() === dateStr
+            )
+            .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
+
+          const dayExpenses = mergedTransactions
+            .filter(
+              (tx: any) =>
+                tx.type === "expense" &&
+                new Date(tx.date).toDateString() === dateStr
+            )
+            .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
+
+          weekData.push({
+            month: date.toLocaleDateString("en-US", {
+              weekday: "short",
+              day: "numeric",
+            }),
+            income: dayIncome,
+            expenses: dayExpenses,
+          });
+        }
+        return weekData;
+      }
+
+      case "month": {
+        // Current month - show weekly breakdown or just the current month
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        const currentMonthData = monthlyData.filter((d) => {
+          const monthNames = [
+            "Jan",
+            "Feb",
+            "Mar",
+            "Apr",
+            "May",
+            "Jun",
+            "Jul",
+            "Aug",
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec",
+          ];
+          const monthIndex = monthNames.indexOf(d.month);
+          // Check if this month's data matches current month
+          const dataDate = new Date(currentYear, monthIndex, 1);
+          return (
+            dataDate.getMonth() === currentMonth &&
+            dataDate.getFullYear() === currentYear
+          );
+        });
+
+        // If no data for current month, calculate it from transactions
+        if (currentMonthData.length === 0) {
+          const monthStart = new Date(currentYear, currentMonth, 1);
+          const monthEnd = new Date(currentYear, currentMonth + 1, 0);
+
+          const monthIncome = mergedTransactions
+            .filter((tx: any) => {
+              const txDate = new Date(tx.date);
+              return (
+                tx.type === "income" &&
+                txDate >= monthStart &&
+                txDate <= monthEnd
+              );
+            })
+            .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
+
+          const monthExpenses = mergedTransactions
+            .filter((tx: any) => {
+              const txDate = new Date(tx.date);
+              return (
+                tx.type === "expense" &&
+                txDate >= monthStart &&
+                txDate <= monthEnd
+              );
+            })
+            .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
+
+          return [
+            {
+              month: [
+                "Jan",
+                "Feb",
+                "Mar",
+                "Apr",
+                "May",
+                "Jun",
+                "Jul",
+                "Aug",
+                "Sep",
+                "Oct",
+                "Nov",
+                "Dec",
+              ][currentMonth],
+              income: monthIncome,
+              expenses: monthExpenses,
+            },
+          ];
+        }
+
+        return currentMonthData;
+      }
+
+      case "quarter":
+        // Last 3 months
+        return monthlyData.slice(-3);
+
+      case "year":
+        // Last 12 months
+        return monthlyData.slice(-12);
+
+      default:
+        // Default 6 months
+        return monthlyData.slice(-6);
+    }
+  };
+
+  const filteredMonthlyData = getFilteredData();
+
+  // Expense categories data for pie chart
+  const expensePieData = expenseCategories.map((cat, idx) => ({
+    name: cat.category,
+    value: cat.amount,
+    percentage: cat.percentage,
+    color: COLORS[idx % COLORS.length],
+  }));
+
+  // Income vs Expense pie data
+  const incomeExpensePieData = [
+    { name: "Revenue", value: totals.revenue, color: "#5B84C4" },
+    { name: "Expenses", value: totals.expenses, color: "#fb923c" },
+  ];
+
+  // Branch performance data for bar chart
+  const branchPerformanceData = branchKeys.map((key: any) => {
+    const rb =
+      (revenueByBranch || []).find((r: any) => (r._id || r.branch) === key) ||
+      {};
+    const expObj =
+      (expensesByBranch || []).find((e: any) => (e._id || e.branch) === key) ||
+      {};
+    const expVal = expObj ? expObj.totalExpenses || expObj.expenses || 0 : 0;
+    const dailyVal = dailyByBranchState[key] || 0;
+    const inventoryValForBranch = inventoryByBranch[key] || 0;
+    const totalExpForBranch = expVal + dailyVal + inventoryValForBranch;
+    const revenue = rb.totalRevenue || rb.revenue || 0;
+    const profit = revenue - totalExpForBranch;
+
+    return {
+      name:
+        branches.find((b) => b._id === key)?.name ||
+        rb.name ||
+        key.substring(0, 8),
+      revenue,
+      expenses: totalExpForBranch,
+      profit,
+    };
+  });
+
   return (
     <div className="space-y-6 page-animate">
-      {/* Receive Payment Section */}
-      {showReceivePayment && (
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <ReceivePayment onDone={() => setShowReceivePayment(false)} />
-        </div>
-      )}
-      
       {/* Header */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+      <div className="bg-gradient-to-r from-primary-dark to-primary p-6 rounded-xl shadow-sm">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
-              Finance Management
-            </h1>
-            <p className="text-gray-500 mt-1 text-sm">
-              Track revenue, expenses, and financial performance
+            <h1 className="text-3xl font-bold text-black">Finance Dashboard</h1>
+            <p className="text-primary-lightest mt-1">
+              Comprehensive financial overview and analytics
             </p>
-            <div className="text-sm text-gray-500 mt-2">
-              Total Bookings:{" "}
-              <span className="font-medium text-gray-700">{bookings.length}</span>
-            </div>
-            <div className="mt-3">
-              <button onClick={() => setShowReceivePayment(s => !s)} className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md">
-                {showReceivePayment ? 'Close Receive Payment' : 'Receive Payment'}
-              </button>
-            </div>
           </div>
           <div className="flex space-x-3">
+            <select
+              value={selectedBranch}
+              onChange={(e) => onBranchChange(e.target.value)}
+              className="px-4 py-2 border border-white/20 bg-white/10 text-white rounded-lg backdrop-blur-sm focus:ring-2 focus:ring-white/50"
+            >
+              <option value="" className="text-gray-900">
+                All Branches
+              </option>
+              {branches.map((b) => (
+                <option key={b._id} value={b._id} className="text-gray-900">
+                  {b.name} ({b.code})
+                </option>
+              ))}
+            </select>
             <button
               onClick={handleGenerateReport}
-              className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-all font-medium shadow-sm hover:shadow-md flex items-center"
+              className="bg-white text-primary px-4 py-2 rounded-lg hover:bg-gray-50 transition-all font-medium shadow-sm hover:shadow-md flex items-center"
             >
               <Download className="w-4 h-4 mr-2" />
               Export Report
-            </button>
-            <button onClick={() => setShowFixedExpenses(s => !s)} className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-all font-medium shadow-sm hover:shadow-md flex items-center">
-              <Receipt className="w-4 h-4 mr-2" /> Fixed Expenses
             </button>
           </div>
         </div>
@@ -529,263 +732,105 @@ const FinanceManagement = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 card-hover card-animate">
-          <div className="flex items-center">
-            <div className="bg-emerald-50 p-3 rounded-full">
-              <TrendingUp className="w-6 h-6 text-emerald-600" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Total Revenue</p>
-              <p className="text-2xl font-bold text-gray-900">
-                ₹{financialStats.totalRevenue.toLocaleString()}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Revenue"
+          value={`₹${financialStats.totalRevenue.toLocaleString()}`}
+          icon={TrendingUp}
+          iconColor="text-white"
+          color="bg-primary"
+          change="Income"
+          changeType="increase"
+        />
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 card-hover card-animate">
-          <div className="flex items-center">
-            <div className="bg-red-50 p-3 rounded-full">
-              <TrendingDown className="w-6 h-6 text-red-600" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
-                Total Expenses
-              </p>
-              <p className="text-2xl font-bold text-gray-900">
-                ₹{financialStats.totalExpenses.toLocaleString()}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Expenses"
+          value={`₹${financialStats.totalExpenses.toLocaleString()}`}
+          icon={TrendingDown}
+          iconColor="text-white"
+          color="bg-secondary"
+          change="Outgoing"
+          changeType="decrease"
+        />
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 card-hover card-animate">
-          <div className="flex items-center">
-            <div className="bg-blue-50 p-3 rounded-full">
-              <IndianRupee className="w-6 h-6 text-white" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Net Profit</p>
-              <p className="text-2xl font-bold text-gray-900">
-                ₹{financialStats.netProfit.toLocaleString()}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Net Profit"
+          value={`₹${financialStats.netProfit.toLocaleString()}`}
+          icon={IndianRupee}
+          iconColor="text-white"
+          color="bg-primary"
+          change={`Margin: ${
+            totals.revenue > 0
+              ? ((totals.net / totals.revenue) * 100).toFixed(1)
+              : 0
+          }%`}
+          changeType="neutral"
+        />
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center">
-            <div className="bg-amber-500 p-3 rounded-lg">
-              <Wallet className="w-6 h-6 text-white" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">
-                Pending Payments
-              </p>
-              <p className="text-2xl font-bold text-gray-900">
-                ₹{financialStats.pendingPayments.toLocaleString()}
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Pending Payments"
+          value={`₹${financialStats.pendingPayments.toLocaleString()}`}
+          icon={Wallet}
+          iconColor="text-white"
+          color="bg-secondary"
+          change={`${pendingInvoices.length} invoices`}
+          changeType="neutral"
+        />
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <div className="flex items-center">
-            <div className="bg-purple-500 p-3 rounded-lg">
-              <TrendingUp className="w-6 h-6 text-white" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-600">Growth Rate</p>
-              <p className="text-2xl font-bold text-gray-900">
-                +{financialStats.monthlyGrowth}%
-              </p>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Bookings"
+          value={bookings.length}
+          icon={Calendar}
+          iconColor="text-white"
+          color="bg-primary"
+          change={`Completed: ${
+            bookings.filter((b) => b.status === "completed").length
+          }`}
+          changeType="increase"
+        />
       </div>
+
       {showFixedExpenses && (
-        <div className="bg-white p-4 rounded mt-4">
-          <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-6 max-w-6xl w-full max-h-[90vh] overflow-y-auto">
+            <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
+          </div>
         </div>
       )}
 
-      {}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200">
-        <div className="border-b border-gray-200">
-          <nav className="flex space-x-8 px-6">
-            {[
-              { id: "overview", name: "Overview", icon: PieChart },
-              { id: "transactions", name: "Transactions", icon: Receipt },
-              { id: "invoices", name: "Pending Invoices", icon: CreditCard },
-              { id: "expenses", name: "Expense Analysis", icon: TrendingDown },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center py-4 px-1 border-b-2 font-medium text-sm ${
-                    activeTab === tab.id
-                      ? "border-blue-500 text-blue-600"
-                      : "border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300"
-                  }`}
-                >
-                  <Icon className="w-4 h-4 mr-2" />
-                  {tab.name}
-                </button>
-              );
-            })}
-          </nav>
+      {loadingFinance && (
+        <div className="bg-white rounded-xl p-12 text-center shadow-sm">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading financial data...</p>
         </div>
+      )}
 
-        <div className="p-6">
-          {loadingFinance && (
-            <div className="py-4 text-center text-sm text-gray-500">
-              Loading finance data...
-            </div>
-          )}
-          {activeTab === "overview" && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {}
-              <div>
-                <div className="flex justify-between items-center">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Revenue vs Expenses
-                  </h3>
-                  <select
-                    value={selectedBranch}
-                    onChange={(e) => onBranchChange(e.target.value)}
-                    className="px-3 py-2 border border-gray-300 rounded-lg"
-                  >
-                    <option value="">All Branches</option>
-                    {branches.map((b) => (
-                      <option key={b._id} value={b._id}>
-                        {b.name} ({b.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-4">
-                  <div className="mb-4">
-                    <div className="flex items-center space-x-6">
-                      <div className="text-sm text-gray-600">Total Revenue</div>
-                      <div className="text-xl font-bold">
-                        ₹{totals.revenue.toLocaleString()}
-                      </div>
-                      <div className="text-sm text-gray-600">
-                        Total Expenses
-                      </div>
-                      <div className="text-xl font-bold text-red-600">
-                        ₹{totals.expenses.toLocaleString()}
-                      </div>
-                      <div className="text-sm text-gray-600">Net</div>
-                      <div className="text-xl font-bold text-blue-600">
-                        ₹{totals.net.toLocaleString()}
-                      </div>
-                    </div>
-                  </div>
-                  {monthlyData.map((data) => (
-                    <div key={data.month} className="space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-600">{data.month}</span>
-                        <div className="flex space-x-4">
-                          <span className="text-emerald-600">
-                            ₹{(data.income / 1000).toFixed(0)}k
-                          </span>
-                          <span className="text-red-600">
-                            ₹{(data.expenses / 1000).toFixed(0)}k
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex space-x-2">
-                        <div className="flex-1 bg-gray-200 rounded-full h-3">
-                          <div
-                            className="bg-emerald-500 h-3 rounded-full"
-                            style={{
-                              width: `${
-                                maxAmount > 0
-                                  ? (data.income / maxAmount) * 100
-                                  : 0
-                              }%`,
-                            }}
-                          ></div>
-                        </div>
-                        <div className="flex-1 bg-gray-200 rounded-full h-3">
-                          <div
-                            className="bg-red-500 h-3 rounded-full"
-                            style={{
-                              width: `${
-                                maxAmount > 0
-                                  ? (data.expenses / maxAmount) * 100
-                                  : 0
-                              }%`,
-                            }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {}
-              <div>
-                {}
-                <div className="mt-6">
-                  <h4 className="font-medium text-gray-900 mb-2">
-                    Branch Breakdown
-                  </h4>
-                  <div className="space-y-2 text-sm text-gray-700">
-                    {branchKeys.map((key: any) => {
-                      const rb =
-                        (revenueByBranch || []).find(
-                          (r: any) => (r._id || r.branch) === key
-                        ) || {};
-                      const expObj =
-                        (expensesByBranch || []).find(
-                          (e: any) => (e._id || e.branch) === key
-                        ) || {};
-                      const expVal = expObj
-                        ? expObj.totalExpenses || expObj.expenses || 0
-                        : 0;
-                      const dailyVal = dailyByBranchState[key] || 0;
-                      const inventoryValForBranch = inventoryByBranch[key] || 0;
-                      const totalExpForBranch = expVal + dailyVal + inventoryValForBranch;
-                      return (
-                        <div key={key} className="flex justify-between">
-                          <div>
-                            {branches.find((b) => b._id === key)?.name ||
-                              rb.name ||
-                              key}
-                          </div>
-                          <div>
-                            Revenue: ₹
-                            {(
-                              rb.totalRevenue ||
-                              rb.revenue ||
-                              0
-                            ).toLocaleString()} {" "}
-                            • Expenses: ₹{totalExpForBranch.toLocaleString()}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "transactions" && (
-            <div>
+      {!loadingFinance && (
+        <>
+          {/* Financial Trends Chart */}
+          <div className="grid grid-cols-2 gap-5">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">
-                  Recent Transactions
-                </h3>
+                <div>
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Revenue & Expense Trends
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {filterPeriod === "week"
+                      ? "This week"
+                      : filterPeriod === "month"
+                      ? "This month"
+                      : filterPeriod === "quarter"
+                      ? "Last 3 months"
+                      : filterPeriod === "year"
+                      ? "Last 12 months"
+                      : "6-month"}{" "}
+                    financial performance overview
+                  </p>
+                </div>
                 <select
                   value={filterPeriod}
                   onChange={(e) => setFilterPeriod(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                 >
                   <option value="week">This Week</option>
                   <option value="month">This Month</option>
@@ -793,53 +838,327 @@ const FinanceManagement = () => {
                   <option value="year">This Year</option>
                 </select>
               </div>
+              <ResponsiveContainer width="100%" height={350}>
+                <AreaChart data={filteredMonthlyData}>
+                  <defs>
+                    <linearGradient
+                      id="colorIncome"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="5%" stopColor="#5B84C4" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#5B84C4" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient
+                      id="colorExpense"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="5%" stopColor="#F98125" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#F98125" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="month"
+                    stroke="#6b7280"
+                    style={{ fontSize: "12px" }}
+                  />
+                  <YAxis stroke="#6b7280" style={{ fontSize: "12px" }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "white",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "8px",
+                      boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                    }}
+                    formatter={(value: any) => `₹${value.toLocaleString()}`}
+                  />
+                  <Legend
+                    wrapperStyle={{ paddingTop: "20px" }}
+                    iconType="circle"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="income"
+                    stroke="#5B84C4"
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorIncome)"
+                    name="Revenue"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="expenses"
+                    stroke="#F98125"
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorExpense)"
+                    name="Expenses"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Branch Performance
+              </h2>
+              <ResponsiveContainer width="100%" height={350}>
+                <BarChart data={branchPerformanceData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                  <XAxis
+                    dataKey="name"
+                    stroke="#6b7280"
+                    style={{ fontSize: "11px" }}
+                    angle={-45}
+                    textAnchor="end"
+                    height={80}
+                  />
+                  <YAxis stroke="#6b7280" style={{ fontSize: "12px" }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "white",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "8px",
+                      boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                    }}
+                    formatter={(value: any) => `₹${value.toLocaleString()}`}
+                  />
+                  <Legend iconType="circle" />
+                  <Bar
+                    dataKey="revenue"
+                    fill="#5B84C4"
+                    radius={[8, 8, 0, 0]}
+                    name="Revenue"
+                  />
+                  <Bar
+                    dataKey="expenses"
+                    fill="#fb923c"
+                    radius={[8, 8, 0, 0]}
+                    name="Expenses"
+                  />
+                  <Bar
+                    dataKey="profit"
+                    fill="#2C599D"
+                    radius={[8, 8, 0, 0]}
+                    name="Profit"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
 
-              <div className="space-y-4">
-                {}
+          {/* Branch Performance & Expense Distribution */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Branch Performance Bar Chart */}
+
+            {/* Expense Categories Pie Chart */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Expense Distribution
+              </h2>
+              {expensePieData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={350}>
+                  <RechartsPieChart>
+                    <Pie
+                      data={expensePieData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percentage }) => `${name} ${percentage}%`}
+                      outerRadius={120}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {expensePieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "white",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "8px",
+                        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                      }}
+                      formatter={(value: any) => `₹${value.toLocaleString()}`}
+                    />
+                    <Legend
+                      verticalAlign="bottom"
+                      height={36}
+                      iconType="circle"
+                    />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-[350px] text-gray-400">
+                  <div className="text-center">
+                    <PieChart className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                    <p>No expense data available</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Income vs Expense
+              </h2>
+              <ResponsiveContainer width="100%" height={300}>
+                <RechartsPieChart>
+                  <Pie
+                    data={incomeExpensePieData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={100}
+                    fill="#8884d8"
+                    paddingAngle={5}
+                    dataKey="value"
+                    label={({ name, value }) =>
+                      `${name}: ₹${(value / 1000).toFixed(0)}k`
+                    }
+                  >
+                    {incomeExpensePieData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "white",
+                      border: "1px solid #e5e7eb",
+                      borderRadius: "8px",
+                      boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1)",
+                    }}
+                    formatter={(value: any) => `₹${value.toLocaleString()}`}
+                  />
+                </RechartsPieChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Income vs Expense Overview */}
+          <div>
+            {/* Branch Statistics Detail */}
+            <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Detailed Branch Statistics
+              </h2>
+              <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                {branchKeys.map((key: any) => {
+                  const rb =
+                    (revenueByBranch || []).find(
+                      (r: any) => (r._id || r.branch) === key
+                    ) || {};
+                  const expObj =
+                    (expensesByBranch || []).find(
+                      (e: any) => (e._id || e.branch) === key
+                    ) || {};
+                  const expVal = expObj
+                    ? expObj.totalExpenses || expObj.expenses || 0
+                    : 0;
+                  const dailyVal = dailyByBranchState[key] || 0;
+                  const inventoryValForBranch = inventoryByBranch[key] || 0;
+                  const totalExpForBranch =
+                    expVal + dailyVal + inventoryValForBranch;
+                  const revenue = rb.totalRevenue || rb.revenue || 0;
+                  const profit = revenue - totalExpForBranch;
+                  const profitMargin =
+                    revenue > 0 ? ((profit / revenue) * 100).toFixed(1) : 0;
+
+                  return (
+                    <div
+                      key={key}
+                      className="p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <h3 className="font-semibold text-gray-900">
+                          {branches.find((b) => b._id === key)?.name ||
+                            rb.name ||
+                            key}
+                        </h3>
+                        <span
+                          className={`px-2 py-1 rounded text-xs font-medium ${
+                            profit >= 0
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {profit >= 0 ? "+" : ""}
+                          {profitMargin}% margin
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-3 text-sm">
+                        <div>
+                          <p className="text-gray-500 text-xs">Revenue</p>
+                          <p className="font-semibold text-emerald-600">
+                            ₹{revenue.toLocaleString()}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-gray-500 text-xs">Expenses</p>
+                          <p className="font-semibold text-red-600">
+                            ₹{totalExpForBranch.toLocaleString()}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-gray-500 text-xs">Profit</p>
+                          <p
+                            className={`font-semibold ${
+                              profit >= 0 ? "text-primary" : "text-red-600"
+                            }`}
+                          >
+                            ₹{profit.toLocaleString()}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Transactions */}
+          <div className="grid grid-cols-3 gap-5">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Recent Transactions
+              </h2>
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
                 {mergedTransactions.length === 0 ? (
-                  <div className="text-center text-gray-500 py-8">
-                    No transactions found
+                  <div className="text-center py-12 text-gray-400">
+                    <Receipt className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                    <p>No transactions found</p>
                   </div>
                 ) : (
-                  mergedTransactions.map((tx) => (
+                  mergedTransactions.slice(0, 15).map((tx) => (
                     <div
                       key={tx._id}
                       className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
                     >
-                      <div className="flex items-center">
+                      <div className="flex items-center space-x-4">
                         <div
-                          className={`p-2 rounded-lg mr-4 ${
-                            tx.type === "income"
-                              ? "bg-emerald-100"
-                              : "bg-red-100"
+                          className={`p-2 rounded-lg ${
+                            tx.type === "income" ? "bg-emerald-50" : "bg-red-50"
                           }`}
                         >
-                          {(tx.type === "income" ? TrendingUp : TrendingDown)({
-                            className: `w-5 h-5 ${
-                              tx.type === "income"
-                                ? "text-emerald-600"
-                                : "text-red-600"
-                            }`,
-                          })}
+                          {tx.type === "income" ? (
+                            <ArrowUpRight className="w-5 h-5 text-emerald-600" />
+                          ) : (
+                            <ArrowDownRight className="w-5 h-5 text-red-600" />
+                          )}
                         </div>
                         <div>
-                          <h4 className="font-medium text-gray-900">
-                            {tx.title || tx.description || tx.category}
-                          </h4>
-                          <p className="text-sm text-gray-600">
-                            {tx.vendor || tx.client || ""} •{" "}
-                            {tx.paymentMethod || tx.method || ""}
+                          <p className="font-medium text-gray-900">
+                            {tx.title}
                           </p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(
-                              tx.date || tx.expenseDate || tx.createdAt
-                            ).toLocaleDateString()}
+                          <p className="text-sm text-gray-500">
+                            {tx.client || tx.vendor || tx.branchName || "N/A"}
                           </p>
-                          {tx.branchName && (
-                            <p className="text-xs text-gray-400">
-                              Branch: {tx.branchName}
-                            </p>
-                          )}
                         </div>
                       </div>
                       <div className="text-right">
@@ -851,14 +1170,68 @@ const FinanceManagement = () => {
                           }`}
                         >
                           {tx.type === "income" ? "+" : "-"}₹
-                          {Math.abs(tx.amount).toLocaleString()}
+                          {tx.amount.toLocaleString()}
                         </p>
-                        <span
-                          className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${getStatusColor(
-                            tx.status || "completed"
-                          )}`}
-                        >
-                          {tx.status || "completed"}
+                        <div className="flex items-center space-x-2">
+                          <p className="text-sm text-gray-500">
+                            {new Date(tx.date).toLocaleDateString()}
+                          </p>
+                          <span
+                            className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(
+                              tx.status
+                            )}`}
+                          >
+                            {tx.status}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Pending Invoices */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Pending Invoices
+                </h2>
+              </div>
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {pendingInvoices.length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">
+                    <CreditCard className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                    <p>No pending invoices</p>
+                  </div>
+                ) : (
+                  pendingInvoices.map((invoice) => (
+                    <div
+                      key={invoice.id}
+                      className="flex items-center justify-between p-4 bg-amber-50 rounded-lg border border-amber-200"
+                    >
+                      <div className="flex items-center space-x-4">
+                        <div className="bg-amber-100 p-2 rounded-lg">
+                          <CreditCard className="w-5 h-5 text-amber-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">
+                            {invoice.client}
+                          </p>
+                          <p className="text-sm text-gray-500">
+                            Due:{" "}
+                            {invoice.dueDate
+                              ? new Date(invoice.dueDate).toLocaleDateString()
+                              : "N/A"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-amber-600">
+                          ₹{invoice.amount.toLocaleString()}
+                        </p>
+                        <span className="text-xs text-amber-600 font-medium">
+                          Pending
                         </span>
                       </div>
                     </div>
@@ -866,111 +1239,53 @@ const FinanceManagement = () => {
                 )}
               </div>
             </div>
-          )}
-
-          {activeTab === "invoices" && (
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-6">
-                Pending Invoices
-              </h3>
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+              <h2 className="text-xl font-semibold text-gray-900 mb-6">
+                Expense Category Breakdown
+              </h2>
               <div className="space-y-4">
-                {pendingInvoices.map((invoice) => (
-                  <div
-                    key={invoice.id}
-                    className="flex items-center justify-between p-4 bg-gray-50 rounded-lg"
-                  >
-                    <div className="flex items-center">
-                      <div className="bg-blue-100 p-2 rounded-lg mr-4">
-                        <Receipt className="w-5 h-5 text-blue-600" />
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-gray-900">
-                          {invoice.id}
-                        </h4>
-                        <p className="text-sm text-gray-600">
-                          {invoice.client}
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          {invoice.service}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-gray-900">
-                        ₹{invoice.amount.toLocaleString()}
-                      </p>
-                      <p
-                        className={`text-sm ${
-                          invoice.overdue ? "text-red-600" : "text-gray-600"
-                        }`}
-                      >
-                        Due: {invoice.dueDate}
-                      </p>
-                      {invoice.overdue && (
-                        <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-red-50 text-red-700">
-                          Overdue
-                        </span>
-                      )}
-                    </div>
+                {expenseCategories.length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">
+                    <PieChart className="w-16 h-16 mx-auto mb-4 opacity-30" />
+                    <p>No expense categories available</p>
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "expenses" && (
-            <div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-6">
-                Expense Analysis
-              </h3>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="space-y-4">
-                  <h4 className="font-medium text-gray-900">
-                    Monthly Breakdown
-                  </h4>
-                  {expenseCategories.map((category) => (
+                ) : (
+                  expenseCategories.map((category, idx) => (
                     <div key={category.category} className="space-y-2">
-                      <div className="flex justify-between">
-                        <span className="text-sm text-gray-600">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium text-gray-700 capitalize">
                           {category.category}
                         </span>
-                        <span className="text-sm font-medium text-gray-900">
-                          ₹{category.amount.toLocaleString()}
-                        </span>
+                        <div className="flex items-center space-x-3">
+                          <span className="text-gray-600">
+                            ₹{category.amount.toLocaleString()}
+                          </span>
+                          <span className="font-semibold text-primary">
+                            {category.percentage}%
+                          </span>
+                        </div>
                       </div>
-                      <div className="bg-gray-200 rounded-full h-2">
+                      <div className="w-full bg-gray-200 rounded-full h-2.5">
                         <div
-                          className={`${category.color} h-2 rounded-full transition-all duration-500`}
-                          style={{ width: `${category.percentage}%` }}
+                          className="h-2.5 rounded-full transition-all duration-500"
+                          style={{
+                            width: `${category.percentage}%`,
+                            backgroundColor: COLORS[idx % COLORS.length],
+                          }}
                         ></div>
                       </div>
                     </div>
-                  ))}
-                </div>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <h4 className="font-medium text-gray-900 mb-3">
-                    Expense Insights
-                  </h4>
-                  <div className="space-y-3 text-sm">
-                    <p className="text-gray-600">
-                      • Equipment purchases account for 35% of total expenses
-                    </p>
-                    <p className="text-gray-600">
-                      • Staff costs have increased by 12% this quarter
-                    </p>
-                    <p className="text-gray-600">
-                      • Marketing spend is below industry average
-                    </p>
-                    <p className="text-gray-600">
-                      • Consider bulk equipment purchases for better rates
-                    </p>
-                  </div>
-                </div>
+                  ))
+                )}
               </div>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+
+          {/* Expense Analysis */}
+
+          {/* Quick Actions */}
+        </>
+      )}
     </div>
   );
 };

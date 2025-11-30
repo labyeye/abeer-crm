@@ -81,12 +81,15 @@ const DailyExpenses = () => {
       const list = (res && (res.data || res)) || [];
       setExpenses(list);
     } catch (err) {
-      addNotification({ type: "error", title: "Error", message: "Failed to load expenses" });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to load expenses",
+      });
     } finally {
       setLoading(false);
     }
   };
-
 
   const fetchBranches = async () => {
     try {
@@ -167,26 +170,26 @@ const DailyExpenses = () => {
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg shadow-lg p-6 text-white">
+      <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-lg shadow-lg p-6 text-white">
         <div className="flex justify-between items-center">
           <div>
             <h2 className="text-2xl font-bold flex items-center">
               <IndianRupee className="w-8 h-8 mr-3" /> Daily Expenses
             </h2>
-            <p className="text-blue-100 mt-1 text-sm">
+            <p className="text-primary-100 mt-1 text-sm">
               Track and manage your daily business expenses
             </p>
           </div>
           <div className="flex items-center space-x-3">
             <button
               onClick={() => setShowForm(true)}
-              className="px-4 py-2.5 bg-white text-blue-600 rounded-lg font-semibold hover:bg-blue-50 transition flex items-center shadow-md"
+              className="px-4 py-2.5 bg-white text-primary-600 rounded-lg font-semibold hover:bg-primary transition flex items-center shadow-md"
             >
               <Plus className="w-5 h-5 mr-2" /> Add Expense
             </button>
             <button
               onClick={() => setShowFixedExpenses((s) => !s)}
-              className="px-4 py-2.5 bg-blue-800 text-white rounded-lg font-semibold hover:bg-blue-900 transition shadow-md"
+              className="px-4 py-2.5 bg-primary  text-white rounded-lg font-semibold hover:bg-primary  transition shadow-md"
               title="Fixed Expenses"
             >
               Fixed Expenses
@@ -197,9 +200,11 @@ const DailyExpenses = () => {
 
       {showForm && (
         <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold mb-4 text-gray-800">Add New Expense</h3>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <h3 className="text-lg font-semibold mb-4 text-gray-800">
+            Add New Expense
+          </h3>
+
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {/* Date */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -211,7 +216,7 @@ const DailyExpenses = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, date: e.target.value })
                 }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
               {formData.date && (
                 <p className="mt-1 text-xs text-gray-500">
@@ -232,7 +237,7 @@ const DailyExpenses = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, amount: e.target.value })
                 }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
             </div>
 
@@ -247,7 +252,7 @@ const DailyExpenses = () => {
                   onChange={(e) =>
                     setFormData({ ...formData, purpose: e.target.value })
                   }
-                  className="flex-1 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="flex-1 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 >
                   <option value="">-- Select purpose --</option>
                   {purposes.map((p) => (
@@ -290,7 +295,7 @@ const DailyExpenses = () => {
                 onChange={(e) =>
                   setFormData({ ...formData, client: e.target.value })
                 }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
                 <option value="">-- Select client --</option>
                 {clients.map((c) => (
@@ -304,14 +309,16 @@ const DailyExpenses = () => {
 
           {/* Add Purpose Modal */}
           {showAddPurpose && (
-            <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">Add New Purpose</h4>
+            <div className="mt-4 p-4 bg-white border border-primary-200 rounded-lg">
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                Add New Purpose
+              </h4>
               <div className="flex items-center space-x-2">
                 <input
                   placeholder="Enter purpose name"
                   value={newPurposeName}
                   onChange={(e) => setNewPurposeName(e.target.value)}
-                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
                 />
                 <button
                   onClick={async () => {
@@ -338,11 +345,12 @@ const DailyExpenses = () => {
                         type: "error",
                         title: "Error",
                         message:
-                          err?.response?.data?.message || "Failed to add purpose",
+                          err?.response?.data?.message ||
+                          "Failed to add purpose",
                       });
                     }
                   }}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+                  className="px-4 py-2 bg-primary  text-white rounded-lg hover:bg-primary  transition"
                 >
                   Save
                 </button>
@@ -361,18 +369,21 @@ const DailyExpenses = () => {
 
           {/* Edit Purpose Modal */}
           {editingPurposeId && (
-            <div className="mt-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">Edit Purpose</h4>
+            <div className="mt-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
+              <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                Edit Purpose
+              </h4>
               <div className="flex items-center space-x-2">
                 <input
                   placeholder="Edit purpose name"
                   value={editingPurposeName}
                   onChange={(e) => setEditingPurposeName(e.target.value)}
-                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-yellow-500"
+                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-500"
                 />
                 <button
                   onClick={async () => {
-                    if (!editingPurposeName || !editingPurposeName.trim()) return;
+                    if (!editingPurposeName || !editingPurposeName.trim())
+                      return;
                     try {
                       const res = await dailyExpensesAPI.updatePurpose(
                         editingPurposeId as string,
@@ -406,7 +417,7 @@ const DailyExpenses = () => {
                       });
                     }
                   }}
-                  className="px-4 py-2 bg-yellow-600 text-white rounded-lg hover:bg-yellow-700 transition"
+                  className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition"
                 >
                   Save
                 </button>
@@ -432,7 +443,7 @@ const DailyExpenses = () => {
               <select
                 value={selectedBranch || ""}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               >
                 <option value="">-- Select branch --</option>
                 {branches.map((b) => (
@@ -467,7 +478,7 @@ const DailyExpenses = () => {
                 setFormData({ ...formData, notes: e.target.value })
               }
               rows={3}
-              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
           </div>
 
@@ -476,7 +487,13 @@ const DailyExpenses = () => {
             <button
               onClick={() => {
                 setShowForm(false);
-                setFormData({ date: "", purpose: "", amount: "", notes: "", client: "" });
+                setFormData({
+                  date: "",
+                  purpose: "",
+                  amount: "",
+                  notes: "",
+                  client: "",
+                });
               }}
               className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition font-medium"
             >
@@ -484,7 +501,7 @@ const DailyExpenses = () => {
             </button>
             <button
               onClick={handleCreate}
-              className="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium flex items-center"
+              className="px-5 py-2.5 bg-primary  text-white rounded-lg hover:bg-primary  transition font-medium flex items-center"
             >
               <Plus className="w-4 h-4 mr-2" />
               Save Expense
@@ -503,13 +520,15 @@ const DailyExpenses = () => {
       <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
         {loading ? (
           <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600"></div>
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
           </div>
         ) : expenses.length === 0 ? (
           <div className="text-center py-12">
             <IndianRupee className="w-12 h-12 mx-auto text-gray-300 mb-3" />
             <p className="text-gray-500 text-lg">No expenses recorded yet</p>
-            <p className="text-gray-400 text-sm mt-1">Click "Add Expense" to get started</p>
+            <p className="text-gray-400 text-sm mt-1">
+              Click "Add Expense" to get started
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -551,19 +570,21 @@ const DailyExpenses = () => {
                       {formatDateDMY(exp.date || exp.createdAt)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary  text-white">
                         {exp.purpose}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-green-600">
-                      ₹{exp.amount?.toLocaleString('en-IN')}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-secondary-600">
+                      ₹{exp.amount?.toLocaleString("en-IN")}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                       {exp.client ? (
                         <div>
                           <div className="font-medium">{exp.client.name}</div>
                           {exp.client.email && (
-                            <div className="text-xs text-gray-500">{exp.client.email}</div>
+                            <div className="text-xs text-gray-500">
+                              {exp.client.email}
+                            </div>
                           )}
                         </div>
                       ) : (
@@ -583,8 +604,8 @@ const DailyExpenses = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center space-x-2">
-                        <button 
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        <button
+                          className="p-2 text-primary-600 hover:bg-primary rounded-lg transition"
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />

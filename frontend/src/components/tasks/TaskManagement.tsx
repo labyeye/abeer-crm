@@ -84,6 +84,8 @@ const TaskManagement = () => {
   const [workStartDate, setWorkStartDate] = useState<string>("");
   const [workEndDate, setWorkEndDate] = useState<string>("");
 
+  // Generate randomized colors for stat cards
+
   useEffect(() => {
     fetchTasks();
     fetchTaskStats();
@@ -465,15 +467,50 @@ const TaskManagement = () => {
       {}
       {taskStats && (
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-          <StatCard title="Total Tasks" value={taskStats.total} icon={Calendar} />
+          <StatCard
+            title="Total Tasks"
+            value={taskStats.total}
+            icon={Calendar}
+            iconColor="text-white"
+            color="bg-primary"
+            
+          />
 
-          <StatCard title="Pending" value={taskStats.pending} icon={Clock} />
+          <StatCard
+            title="Pending"
+            value={taskStats.pending}
+            icon={Clock}
+            iconColor="text-white"
+            color="bg-secondary"
+            
+          />
 
-          <StatCard title="In Progress" value={taskStats.inProgress} icon={Play} />
+          <StatCard
+            title="In Progress"
+            value={taskStats.inProgress}
+            icon={Play}
+            iconColor="text-white"
+            color="bg-primary"
+            
+          />
 
-          <StatCard title="Completed" value={taskStats.completed} icon={CheckCircle} />
+          <StatCard
+            title="Completed"
+            value={taskStats.completed}
+            icon={CheckCircle}
+            iconColor="text-white"
+            color="bg-secondary"
+            
+          />
 
-          <StatCard title="Skipped" value={taskStats.skipped} icon={XCircle} />
+          <StatCard
+            title="Skipped"
+            value={taskStats.skipped}
+            icon={XCircle}
+            iconColor="text-white"
+            color="bg-primary"
+            
+          />
         </div>
       )}
 

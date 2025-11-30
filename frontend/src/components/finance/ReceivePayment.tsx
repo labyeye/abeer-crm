@@ -535,24 +535,28 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             title="Total Received"
             value={`₹${totalReceived.toLocaleString("en-IN")}`}
             icon={ReceiptIndianRupee}
+            color={"bg-primary"}
           />
 
           <StatCard
             title="This Month"
             value={`₹${thisMonthReceived.toLocaleString("en-IN")}`}
             icon={Calendar}
+            color={"bg-secondary"}
           />
 
           <StatCard
             title="Today"
             value={`₹${todayReceived.toLocaleString("en-IN")}`}
             icon={Clock}
+            color={"bg-primary"}
           />
 
           <StatCard
             title="Total Advance"
             value={`₹${totalAdvance.toLocaleString("en-IN")}`}
             icon={AlertCircle}
+            color={"bg-secondary"}
           />
         </div>
 
@@ -563,40 +567,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               {/* Basic Info Section */}
               <div className=" pb-8">
                 <h3 className="text-lg font-semibold text-gray-900 mb-6 flex items-center gap-2">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-5 w-5 text-emerald-600"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 012-2h4a2 2 0 012 2v1m-6 0h8m-8 0H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-2"
-                    />
-                  </svg>
                   Payment Details
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="h-4 w-4 inline mr-2 text-gray-500"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 012-2h4a2 2 0 012 2v1m-6 0h8m-8 0H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-2"
-                        />
-                      </svg>
                       Date
                     </label>
                     <DateInputDDMMYYYY
@@ -1258,24 +1234,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   disabled={saving}
                   className="px-8 py-3 bg-primary-500 text-white rounded-lg hover:from-emerald-700 hover:to-emerald-800 disabled:opacity-60 disabled:cursor-not-allowed transition-all duration-200 flex items-center gap-3 shadow-lg"
                 >
-                  {saving ? (
-                    <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent" />
-                  ) : (
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-5 w-5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
-                  )}
+                  {saving }
                   <span className="font-semibold">
                     {saving ? "Processing Payment..." : "Save Payment"}
                   </span>
@@ -1286,7 +1245,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         </div>
       </div>
       {/* Payment History & Invoice Actions */}
-      <div className="max-w-4xl mx-auto mt-6">
+      <div className=" mx-auto mt-6">
         <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold">
@@ -1387,7 +1346,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-emerald-700"
                               title="Download Receipt"
                             >
-                              <File className="w-4 h-4" />
+                              <File className="w-4 h-4 text-white" />
                             </button>
                             <button
                               type="button"
@@ -1395,7 +1354,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               className="px-2 py-1 bg-primary-300 text-black rounded text-xs hover:bg-yellow-500"
                               title="Edit Payment"
                             >
-                              <Pencil className="w-4 h-4" />
+                              <Pencil className="w-4 h-4 text-white" />
                             </button>
                             <button
                               type="button"
@@ -1403,7 +1362,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-red-600"
                               title="Delete Payment"
                             >
-                              <Trash className="w-4 h-4" />
+                              <Trash className="w-4 h-4 text-white" />
                             </button>
                           </div>
                         </td>

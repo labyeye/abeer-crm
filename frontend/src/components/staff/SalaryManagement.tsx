@@ -6,17 +6,31 @@ import {
   bookingAPI,
   fixedExpenseAPI,
 } from "../../services/api";
-import { Loader2 } from "lucide-react";
+import { IndianRupee, Loader2 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 
 const SalaryManagement = () => {
   const { addNotification } = useNotification();
   const [staffList, setStaffList] = useState<any[]>([]);
+
+  // Helper function for status badge styling
+  const getStatusBadgeClasses = (status: string) => {
+    const baseClasses = "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
+    switch (status?.toLowerCase()) {
+      case 'paid':
+        return `${baseClasses} bg-primary text-white`;
+      case 'partial':
+        return `${baseClasses} bg-amber-100 text-amber-700`;
+      case 'pending':
+        return `${baseClasses} bg-secondary text-white`;
+      default:
+        return `${baseClasses} bg-gray-100 text-gray-700`;
+    }
+  };
   const [selectedStaffId, _setSelectedStaffId] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [loadingAssigned, setLoadingAssigned] = useState(false);
   const [salaryRecords, setSalaryRecords] = useState<any[]>([]);
-  const [dailySalaries, setDailySalaries] = useState<any[]>([]);
   const [advances, setAdvances] = useState<any[]>([]);
   const [unpaidBookings, setUnpaidBookings] = useState<any[]>([]);
   const [unpaidBookingDetails, setUnpaidBookingDetails] = useState<any[]>([]);
@@ -29,7 +43,7 @@ const SalaryManagement = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [modalPaymentStaffId, setModalPaymentStaffId] = useState<string>("");
   const [availableAdvance, setAvailableAdvance] = useState<number>(0);
-  const [includeAdvance, setIncludeAdvance] = useState<boolean>(false);
+  const [, setIncludeAdvance] = useState<boolean>(false);
 
   // helper: compute expected base amount for a staff (used for auto-advance detection)
   const getExpectedBasicForStaff = (staff: any) => {
@@ -1112,7 +1126,9 @@ const SalaryManagement = () => {
                     ) / 100
                   : companyTotals.totalThisMonth) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-primary"
             />
             <StatCard
               title="Total Per-task"
@@ -1121,7 +1137,9 @@ const SalaryManagement = () => {
                   ? perTaskSummary.totalAmount
                   : companyTotals.totalPerTask) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-secondary"
             />
             <StatCard
               title="Total Per-day"
@@ -1132,7 +1150,9 @@ const SalaryManagement = () => {
                     : 0
                   : companyTotals.totalPerDay) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-primary"
             />
             <StatCard
               title="Total Per-month"
@@ -1141,7 +1161,9 @@ const SalaryManagement = () => {
                   ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
                   : companyTotals.totalPerMonth) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-secondary"
             />
             <StatCard
               title="Given Total"
@@ -1150,7 +1172,9 @@ const SalaryManagement = () => {
                   ? salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0)
                   : companyTotals.totalGiven) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-primary"
             />
             <StatCard
               title="Advance Taken"
@@ -1159,7 +1183,9 @@ const SalaryManagement = () => {
                   ? advances.reduce((s, a) => s + (a.amount || 0), 0)
                   : companyTotals.totalAdvanceTaken) || 0
               ).toLocaleString()}`}
-              icon={Loader2}
+              icon={IndianRupee}
+              iconColor="text-white"
+              color="bg-secondary"
             />
             {/* <StatCard
               title="Remaining To Pay"
@@ -1182,7 +1208,7 @@ const SalaryManagement = () => {
             <div className="flex gap-2">
               <button
                 onClick={openPaymentModal}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                className="px-4 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg"
               >
                 Record Salary
               </button>
@@ -1241,11 +1267,15 @@ const SalaryManagement = () => {
                             return "-";
                           })()}
                         </td>
-                        <td className="py-2">
+                        <td className="py-2 font-medium">
                           ₹
                           {(s.netSalary || s.basicSalary || 0).toLocaleString()}
                         </td>
-                        <td className="py-2">{s.paymentStatus || "-"}</td>
+                        <td className="py-2">
+                          <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>
+                            {s.paymentStatus || "paid"}
+                          </span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1256,38 +1286,47 @@ const SalaryManagement = () => {
               <div className="flex items-center justify-between mb-2">
                 <h4 className="font-medium">Recent Advances</h4>
               </div>
-              <div>
+              <div className="overflow-x-auto">
                 {advances.length === 0 ? (
-                  <div className="text-sm text-gray-500">No advances found</div>
+                  <div className="text-sm text-gray-500 py-4 text-center">No advances found</div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                    {advances.slice(0, 12).map((a: any, i: number) => {
-                      const staffName = a.staff
-                        ? a.staff.name || a.staff
-                        : staffList.find((st) => st._id === selectedStaffId)
-                            ?.name || "-";
-                      const title = `${staffName} • ${
-                        a.createdAt
-                          ? new Date(a.createdAt).toLocaleDateString()
-                          : a.date
-                          ? new Date(a.date).toLocaleDateString()
-                          : "-"
-                      }`;
-                      const value = `₹${(a.amount || 0).toLocaleString()}`;
-                      const change = `${
-                        a.applyToSalary ? "Applied" : "Not applied"
-                      }${a.notes ? ` • ${a.notes}` : ""}`;
-                      return (
-                        <StatCard
-                          key={`adv-${i}`}
-                          title={title}
-                          value={value}
-                          change={change}
-                          icon={Loader2}
-                        />
-                      );
-                    })}
-                  </div>
+                  <table className="w-full text-sm divide-y divide-gray-100">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500">
+                        <th className="py-2">Staff</th>
+                        <th className="py-2">Date</th>
+                        <th className="py-2">Amount</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {advances.slice(0, 6).map((a: any, i: number) => {
+                        const staffName = a.staff
+                          ? a.staff.name || a.staff
+                          : staffList.find((st) => st._id === (a.staffId || selectedStaffId))
+                              ?.name || "-";
+                        const statusText = a.applyToSalary || a.repaymentStatus === "paid" ? "applied" : "pending";
+                        return (
+                          <tr key={i} className="hover:bg-gray-50">
+                            <td className="py-2">{staffName}</td>
+                            <td className="py-2">
+                              {a.createdAt
+                                ? new Date(a.createdAt).toLocaleDateString()
+                                : a.date
+                                ? new Date(a.date).toLocaleDateString()
+                                : "-"}
+                            </td>
+                            <td className="py-2 font-medium">₹{(a.amount || 0).toLocaleString()}</td>
+                            <td className="py-2">
+                              <span className={getStatusBadgeClasses(statusText)}>
+                                {statusText}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 )}
               </div>
             </div>
@@ -1301,21 +1340,35 @@ const SalaryManagement = () => {
           <table className="w-full text-sm divide-y divide-gray-100">
             <thead>
               <tr className="text-left text-xs text-gray-600">
-                <th>Date</th>
-                <th>Amount</th>
-                <th>Notes</th>
+                <th className="py-2">Staff Name</th>
+                <th className="py-2">Date</th>
+                <th className="py-2">Amount</th>
+                <th className="py-2">Notes</th>
+                <th className="py-2">Status</th>
+                <th className="py-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {advances.map((a: any) => (
-                <tr key={a._id} className="border-t hover:bg-gray-50">
-                  <td>
-                    {new Date(a.date || a.createdAt).toLocaleDateString()}
-                  </td>
-                  <td>₹{(a.amount || 0).toLocaleString()}</td>
-                  <td className="flex items-center justify-between">
-                    <div>{a.notes || "-"}</div>
-                    <div className="ml-4">
+              {advances.map((a: any) => {
+                const staffObj = a.staff
+                  ? (typeof a.staff === 'object' ? a.staff : staffList.find(st => st._id === a.staff))
+                  : staffList.find(st => st._id === (a.staffId || selectedStaffId));
+                const staffName = staffObj?.name || staffObj?.staffName || "-";
+                const statusText = a.repaymentStatus === "paid" ? "applied" : a.repaymentStatus === "partial" ? "partial" : "pending";
+                return (
+                  <tr key={a._id} className="border-t hover:bg-gray-50">
+                    <td className="py-2 font-medium">{staffName}</td>
+                    <td className="py-2">
+                      {new Date(a.date || a.createdAt).toLocaleDateString()}
+                    </td>
+                    <td className="py-2 font-medium">₹{(a.amount || 0).toLocaleString()}</td>
+                    <td className="py-2 text-gray-600">{a.notes || "-"}</td>
+                    <td className="py-2">
+                      <span className={getStatusBadgeClasses(statusText)}>
+                        {statusText}
+                      </span>
+                    </td>
+                    <td className="py-2 text-right">
                       <select
                         value={a.repaymentStatus || "not_repaid"}
                         onChange={async (e) => {
@@ -1347,16 +1400,16 @@ const SalaryManagement = () => {
                             setLoading(false);
                           }
                         }}
-                        className="px-2 py-1 border rounded text-sm"
+                        className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
                       >
                         <option value="not_repaid">Not Done</option>
                         <option value="partial">Partial</option>
                         <option value="paid">Done</option>
                       </select>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1364,8 +1417,8 @@ const SalaryManagement = () => {
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-40">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-5xl p-6">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-7xl p-6">
             <h3 className="text-lg font-medium mb-4">
               Record Salary Payment / Advance
             </h3>

@@ -156,16 +156,8 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
     {
-      id: "reports",
-      name: "Reports",
-      icon: FileText,
-      permission: "reports",
-      roles: ["chairman", "admin", "company_admin", "branch_head"],
-      color: "primary",
-    },
-    {
       id: "special-reports",
-      name: "Special Reports",
+      name: "Reports",
       icon: FileText,
       permission: "special_reports",
       roles: ["chairman", "admin", "company_admin", "branch_head"],
@@ -235,15 +227,15 @@ const Sidebar: React.FC<SidebarProps> = ({
                     w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
                     ${
                       isActive
-                        ? "bg-blue-500 text-white shadow-sm"
-                        : "text-gray-600 hover:bg-gray-50"
+                        ? "bg-[#243b81] text-white shadow-sm hover:bg-primary"
+                        : "text-gray-600"
                     }
                   `}
                 >
                   <div className="bg-[#E2EDF8] rounded-md w-8 h-8 flex items-center justify-center">
                     <Icon
                     className={`w-[18px] h-[18px] ${
-                      isActive ? "text-white" : "text-gray-500"
+                      isActive ? "text-primary" : "text-gray-500"
                     }`}
                   />
                   </div>

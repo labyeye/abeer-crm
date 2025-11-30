@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Users,
-  Plus,
   Search,
   Loader2,
   X,
@@ -94,6 +93,8 @@ const ClientManagement = () => {
     branch: "",
   });
   const [submitting, setSubmitting] = useState(false);
+
+  // Generate randomized colors for stat cards
 
   const { addNotification } = useNotification();
 
@@ -292,6 +293,30 @@ const ClientManagement = () => {
     professional: clients.filter((c) => c.category === "professional").length,
   };
 
+  const getStatusBadgeClasses = (status: string) => {
+    switch (status) {
+      case "active":
+        return "bg-emerald-500 text-white";
+      case "inactive":
+        return "bg-red-500 text-white";
+      case "lead":
+        return "bg-amber-100 text-amber-700";
+      default:
+        return "bg-gray-50 text-gray-700";
+    }
+  };
+
+  const getCategoryBadgeClasses = (category: string) => {
+    switch (category) {
+      case "individual":
+        return "bg-primary text-white";
+      case "professional":
+        return "bg-secondary text-white";
+      default:
+        return "bg-gray-50 text-gray-700";
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -315,9 +340,8 @@ const ClientManagement = () => {
           </div>
           <button
             onClick={handleAddClient}
-            className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
+            className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
           >
-            <Plus className="w-5 h-5 mr-2" />
             Add Client
           </button>
         </div>
@@ -325,25 +349,48 @@ const ClientManagement = () => {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <StatCard title="Total Clients" value={stats.total} icon={Users} />
+        <StatCard
+          title="Total Clients"
+          value={stats.total}
+          icon={Users}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
+        />
 
         <StatCard
           title="Active Clients"
           value={stats.active}
           icon={UserCheck}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
         />
 
-        <StatCard title="Leads" value={stats.leads} icon={TicketIcon} />
+        <StatCard
+          title="Leads"
+          value={stats.leads}
+          icon={TicketIcon}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
+        />
 
         <StatCard
           title="Individual Clients"
           value={stats.individual}
           icon={User}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
         />
         <StatCard
           title="Professional Clients"
           value={stats.professional}
           icon={User}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
         />
       </div>
 
@@ -430,8 +477,20 @@ const ClientManagement = () => {
                   <td className="px-4 py-2 text-sm">{client.name}</td>
                   <td className="px-4 py-2 text-sm">{client.phone}</td>
                   <td className="px-4 py-2 text-sm">{client.email}</td>
-                  <td className="px-4 py-2 text-sm">{client.category}</td>
-                  <td className="px-4 py-2 text-sm">{client.status}</td>
+                  <td className="px-4 py-2 text-sm">
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getCategoryBadgeClasses(
+                        client.category 
+                      )}`}>{client.category}</span>
+                  </td>
+                  <td className="px-4 py-2 text-sm">
+                    <span
+                      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(
+                        client.status
+                      )}`}
+                    >
+                      {client.status}
+                    </span>
+                  </td>
                   <td className="px-4 py-2 text-sm">
                     {client.branch?.name || "-"}
                   </td>
@@ -463,7 +522,7 @@ const ClientManagement = () => {
 
       {}
       {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[80vh] overflow-y-auto">
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">

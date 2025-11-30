@@ -13,6 +13,15 @@ import {
   Loader2,
   CheckSquare,
 } from "lucide-react";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from "recharts";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   inventoryAPI,
@@ -26,6 +35,7 @@ import {
 } from "../../services/api";
 import StatCard from "../ui/StatCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
+import { getRandomizedColors } from "../../utils/colorUtils";
 
 interface BookingStat {
   _id: string;
@@ -69,13 +79,10 @@ const Dashboard = () => {
   const [revenueTrend, setRevenueTrend] = useState<
     Array<{ month: string; value: number }>
   >([]);
-  const [chartTooltip, setChartTooltip] = useState<{
-    visible: boolean;
-    x: number;
-    y: number;
-    value: number | null;
-    label: string;
-  }>({ visible: false, x: 0, y: 0, value: null, label: "" });
+  const [timePeriod, setTimePeriod] = useState<"7d" | "30d" | "6m">("6m");
+
+  // Generate randomized colors for stat cards
+  const [statColors] = useState(() => getRandomizedColors(10));
 
   // today's date helpers: declare early so functions that run on mount can use them
   const today = new Date();
@@ -93,14 +100,17 @@ const Dashboard = () => {
   useEffect(() => {
     const handler = () => {
       try {
-        console.debug("[Dashboard] booking:updated event received, refreshing stats");
+        console.debug(
+          "[Dashboard] booking:updated event received, refreshing stats"
+        );
       } catch (err) {
         /* ignore */
       }
       fetchDashboardStats();
     };
     window.addEventListener("booking:updated", handler as EventListener);
-    return () => window.removeEventListener("booking:updated", handler as EventListener);
+    return () =>
+      window.removeEventListener("booking:updated", handler as EventListener);
   }, []);
 
   // derive top performers & revenue after data loads
@@ -140,34 +150,96 @@ const Dashboard = () => {
       .slice(0, 6);
     setTopPerformers(performers);
 
-    // revenue trend: compute monthly totals from payments (last 6 months)
-    const months: Array<{ month: string; value: number }> = [];
+    // revenue trend: compute based on selected time period
     const now = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const label = d.toLocaleString(undefined, { month: "short" });
-      months.push({ month: label, value: 0 });
-    }
-    payments.forEach((p: any) => {
-      const date = new Date(
-        p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
-      );
-      const idx = months.findIndex((m) => {
-        const mDate = new Date(
-          now.getFullYear(),
-          now.getMonth() - (5 - months.indexOf(m)),
-          1
+    let dataPoints: Array<{ month: string; value: number }> = [];
+
+    if (timePeriod === "7d") {
+      // Last 7 days
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        dataPoints.push({
+          month: d.toLocaleDateString(undefined, {
+            month: "short",
+            day: "numeric",
+          }),
+          value: 0,
+        });
+      }
+      payments.forEach((p: any) => {
+        const date = new Date(
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
         );
-        return (
-          mDate.getMonth() === date.getMonth() &&
-          mDate.getFullYear() === date.getFullYear()
+        const daysAgo = Math.floor(
+          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
         );
+        if (daysAgo >= 0 && daysAgo < 7) {
+          const idx = 6 - daysAgo;
+          if (idx >= 0 && idx < dataPoints.length) {
+            dataPoints[idx].value += Number(
+              p.amount || p.totalAmount || p.value || 0
+            );
+          }
+        }
       });
-      if (idx >= 0)
-        months[idx].value += Number(p.amount || p.totalAmount || p.value || 0);
-    });
-    setRevenueTrend(months);
-  }, [bookingStats, staffStats, payments]);
+    } else if (timePeriod === "30d") {
+      // Last 30 days (group by weeks)
+      for (let i = 3; i >= 0; i--) {
+        const weekStart = new Date(now);
+        weekStart.setDate(weekStart.getDate() - (i + 1) * 7);
+        dataPoints.push({
+          month: `Week ${4 - i}`,
+          value: 0,
+        });
+      }
+      payments.forEach((p: any) => {
+        const date = new Date(
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
+        );
+        const daysAgo = Math.floor(
+          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        if (daysAgo >= 0 && daysAgo < 30) {
+          const weekIdx = 3 - Math.floor(daysAgo / 7);
+          if (weekIdx >= 0 && weekIdx < dataPoints.length) {
+            dataPoints[weekIdx].value += Number(
+              p.amount || p.totalAmount || p.value || 0
+            );
+          }
+        }
+      });
+    } else {
+      // Last 6 months
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const label = d.toLocaleString(undefined, { month: "short" });
+        dataPoints.push({ month: label, value: 0 });
+      }
+      payments.forEach((p: any) => {
+        const date = new Date(
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
+        );
+        const idx = dataPoints.findIndex((m) => {
+          const mDate = new Date(
+            now.getFullYear(),
+            now.getMonth() - (5 - dataPoints.indexOf(m)),
+            1
+          );
+          return (
+            mDate.getMonth() === date.getMonth() &&
+            mDate.getFullYear() === date.getFullYear()
+          );
+        });
+        if (idx >= 0)
+          dataPoints[idx].value += Number(
+            p.amount || p.totalAmount || p.value || 0
+          );
+      });
+    }
+
+    setRevenueTrend(dataPoints);
+  }, [bookingStats, staffStats, payments, timePeriod]);
 
   // helper to format currency
   const fmtCurrency = (v: number) => `₹${v.toLocaleString()}`;
@@ -247,8 +319,8 @@ const Dashboard = () => {
         }
       }
       setInventoryStats(inventoryRes.data);
-  setBookingStats(bookingRes.data);
-  console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
+      setBookingStats(bookingRes.data);
+      console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
       setStaffStats(staffRes.data);
       // normalize payments response (some APIs return { data: [...] }, some return [...] )
       const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
@@ -354,7 +426,8 @@ const Dashboard = () => {
           change: "Bookings assigned to you",
           changeType: "neutral" as const,
           icon: Calendar,
-          color: "secondary" as const,
+          iconColor: "text-white",
+          color: statColors[0],
         },
         {
           title: "Attendance",
@@ -362,10 +435,11 @@ const Dashboard = () => {
           change: "Today's status",
           changeType: "increase" as const,
           icon: Clock,
+          iconColor: "text-white",
           color:
             todaysStatus === "Present" || todaysStatus === "Late"
-              ? ("success" as const)
-              : ("error" as const),
+              ? statColors[1]
+              : statColors[2],
         },
         {
           title: "Working Hours",
@@ -373,7 +447,8 @@ const Dashboard = () => {
           change: "Today's hours",
           changeType: "neutral" as const,
           icon: TrendingUp,
-          color: "secondary" as const,
+          iconColor: "text-white",
+          color: statColors[3],
         },
       ];
     }
@@ -383,7 +458,8 @@ const Dashboard = () => {
         title: "Total Bookings",
         value: bookingStats ? bookingStats.length.toString() : "0",
         icon: Calendar,
-        color: "secondary" as const,
+        iconColor: "text-white",
+        color: "bg-primary",
       },
       {
         title: "Active Projects",
@@ -396,7 +472,8 @@ const Dashboard = () => {
               .length.toString()
           : "0",
         icon: Camera,
-        color: "success" as const,
+        iconColor: "text-white",
+        color: "bg-secondary",
       },
       {
         title: "Monthly Revenue",
@@ -411,14 +488,16 @@ const Dashboard = () => {
           : "₹0",
         changeType: "increase" as const,
         icon: IndianRupee,
-        color: "warning" as const,
+        iconColor: "text-white",
+        color: "bg-secondary",
       },
       {
         title: "Team Members",
         value: staffStats ? staffStats.length.toString() : "0",
         changeType: "increase" as const,
         icon: Users,
-        color: "teal" as const,
+        iconColor: "text-white",
+        color: "bg-primary",
       },
     ];
   };
@@ -450,7 +529,8 @@ const Dashboard = () => {
         title: "Monthly Income",
         value: `₹${monthlyIncome.toLocaleString()}`,
         icon: IndianRupee,
-        color: "secondary" as const,
+        iconColor: "text-white",
+        color: "bg-primary",
       });
     }
     return base;
@@ -503,13 +583,15 @@ const Dashboard = () => {
           title: "Total Inventory Items",
           value: inventoryStats.overview.totalItems.toString(),
           icon: Package,
-          color: "indigo" as const,
+          iconColor: "text-white",
+          color: "bg-secondary",
         },
         {
           title: "Total Quantity",
           value: inventoryStats.overview.totalQuantity.toString(),
           icon: Package,
-          color: "purple" as const,
+          iconColor: "text-white",
+          color: "bg-primary",
         },
         {
           title: "Inventory Value",
@@ -519,13 +601,15 @@ const Dashboard = () => {
               : "0"
           }`,
           icon: IndianRupee,
-          color: "secondary" as const,
+          iconColor: "text-white",
+          color: "bg-secondary",
         },
         {
           title: "Low Stock Alert",
           value: inventoryStats.overview.lowStockItems.toString(),
           icon: AlertTriangle,
-          color: "error" as const,
+          iconColor: "text-white",
+          color: "bg-primary",
         },
       ]
     : [];
@@ -657,48 +741,64 @@ const Dashboard = () => {
 
   // Top performers card and revenue chart components
   const TopPerformersCard = () => (
-    <div className="bg-white rounded-2xl p-4 shadow-md transform transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg">
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-gray-700">Top Performance</h3>
-        <select className="text-xs text-gray-500 bg-transparent border-none outline-none">
+    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-gray-800">Top Performers</h3>
+        <select className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-primary-400 transition-colors">
           <option>This Month</option>
           <option>Last Month</option>
         </select>
       </div>
 
       <div className="overflow-x-auto -mx-2">
-        <div className="flex items-stretch gap-3 px-2">
+        <div className="flex w-max space-x-4 h-[320px] items-stretch gap-4 px-2 pb-2">
           {topPerformers.map((s) => (
             <div
               key={s._id}
-              className="w-50 flex-shrink-0 bg-white rounded-lg p-3 shadow-sm hover:shadow-md transform hover:-translate-y-1 transition-all"
+              className="w-[200px] h-full flex-shrink-0 bg-gradient-to-br from-gray-50 to-white rounded-xl p-4 shadow-sm hover:shadow-md transform hover:-translate-y-1 transition-all border border-gray-100"
             >
-              <div className="flex items-center justify-center">
-                <div className="w-14 h-14 rounded-full overflow-hidden bg-gray-100 flex items-center justify-center">
-                  <img
-                    src={s.avatarUrl}
-                    alt={s.name}
-                    className="w-full h-full object-cover"
-                  />
+              <div className="flex flex-col items-center h-full justify-between">
+                <div className="flex flex-col items-center w-full">
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-primary-100 to-primary-200 flex items-center justify-center shadow-md ring-2 ring-white">
+                    {s.avatarUrl ? (
+                      <img
+                        src={s.avatarUrl}
+                        alt={s.name}
+                        className="w-full h-full object-cover rounded-full"
+                      />
+                    ) : (
+                      <Users className="w-8 h-8 text-primary-600" />
+                    )}
+                  </div>
+                  <div className="mt-3 text-center w-full">
+                    <div className="text-sm font-semibold text-gray-900 truncate px-1">
+                      {s.name}
+                    </div>
+                    <div className="text-xs text-gray-500 mt-0.5 truncate px-1">
+                      {s.designation || s.role || "Staff"}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 w-full px-2 gap-3">
+                    <div className="text-sm text-gray-600 truncate">{s.phone || s.mobile || s.contact || "-"}</div>
+                    <div className="text-sm text-gray-600 truncate">{s.department || "-"}</div>
+                    <div className="text-sm text-gray-600 truncate">₹ {s.salary || "-"} / {s.staffType.replace('_', ' ') || "-"}</div>
+
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div className="flex-1 min-w-0 mt-2">
-                  <div className="text-sm text-center font-medium text-gray-900 truncate">
-                    {s.name}
+
+                <div className="mt-3 w-full">
+                  <div className="bg-primary rounded-lg py-2 px-3 text-center">
+                    <div className="text-lg font-bold text-white">
+                      <AnimatedNumber
+                        value={Number(s.assignedCount || 0)}
+                        duration={700}
+                      />
+                    </div>
+                    <div className="text-xs text-primary-50 mt-0.5">
+                      tasks completed
+                    </div>
                   </div>
-                  <div className="text-xs text-center text-gray-500 mt-1">
-                    {s.designation || s.role || "Staff"}
-                  </div>
-                </div>
-                <div className="text-center mt-2">
-                  <div className="text-sm font-semibold text-gray-900">
-                    <AnimatedNumber
-                      value={Number(s.assignedCount || 0)}
-                      duration={700}
-                    />
-                  </div>
-                  <div className="text-xs text-gray-500">tasks</div>
                 </div>
               </div>
             </div>
@@ -709,86 +809,114 @@ const Dashboard = () => {
   );
 
   const RevenueChart = () => {
-    const width = 520;
-    const height = 160;
-    const padding = 28;
-    const max = Math.max(...revenueTrend.map((r) => r.value), 1);
-    const [mounted, setMounted] = useState(false);
+    const CustomTooltip = ({ active, payload }: any) => {
+      if (active && payload && payload.length) {
+        return (
+          <div className="bg-white px-4 py-2 rounded-lg shadow-lg border border-gray-200">
+            <p className="text-sm font-semibold text-gray-800">
+              {payload[0].payload.month}
+            </p>
+            <p className="text-sm text-gray-600">
+              Revenue:{" "}
+              <span className="font-semibold text-secondary-600">
+                {fmtCurrency(payload[0].value)}
+              </span>
+            </p>
+          </div>
+        );
+      }
+      return null;
+    };
 
-    useEffect(() => {
-      // trigger mount animation
-      const t = setTimeout(() => setMounted(true), 80);
-      return () => clearTimeout(t);
-    }, []);
     return (
-      <div className="bg-white rounded-2xl p-4 shadow-md transform transition-transform duration-200 hover:-translate-y-1 hover:shadow-lg">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold text-gray-700">Revenue</h3>
-          <div className="text-xs text-gray-500">Month</div>
-        </div>
-        <div className="relative">
-          <svg width={width} height={height} className="block">
-            {revenueTrend.map((d, i) => {
-              const barSlot = (width - padding * 2) / revenueTrend.length;
-              const barWidth = barSlot * 0.6;
-              const gap = barSlot - barWidth;
-              const x = padding + i * (barWidth + gap) + gap / 2;
-              const fullH = (d.value / max) * (height - padding * 2);
-              const h = mounted ? fullH : 0;
-              const y = height - padding - h;
-              const fill =
-                i === revenueTrend.length - 1 ? "#2563EB" : "#DBEAFE";
-              return (
-                <g key={d.month}>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={barWidth}
-                    height={h}
-                    rx={8}
-                    fill={fill}
-                    style={{ transition: "all 600ms cubic-bezier(.2,.9,.2,1)" }}
-                    onMouseEnter={(e) =>
-                      setChartTooltip({
-                        visible: true,
-                        x: (e.nativeEvent as any).offsetX,
-                        y: (e.nativeEvent as any).offsetY,
-                        value: d.value,
-                        label: d.month,
-                      })
-                    }
-                    onMouseLeave={() =>
-                      setChartTooltip({
-                        visible: false,
-                        x: 0,
-                        y: 0,
-                        value: null,
-                        label: "",
-                      })
-                    }
-                  />
-                  <text
-                    x={x + barWidth / 2}
-                    y={height - padding + 14}
-                    textAnchor="middle"
-                    fill="#475569"
-                    fontSize={11}
-                  >
-                    {d.month}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-          {chartTooltip.visible && (
-            <div
-              className="absolute bg-white text-xs text-gray-700 px-2 py-1 rounded shadow"
-              style={{ left: chartTooltip.x + 12, top: chartTooltip.y - 28 }}
+      <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-800">
+              Revenue Analytics
+            </h3>
+            <p className="text-sm text-gray-500 mt-0.5">
+              Track your revenue over time
+            </p>
+          </div>
+          <div className="flex items-center gap-2 bg-gray-50 rounded-lg p-1 border border-gray-200">
+            <button
+              onClick={() => setTimePeriod("7d")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+                timePeriod === "7d"
+                  ? "bg-white text-primary-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
             >
-              <div className="font-semibold">{chartTooltip.label}</div>
-              <div>{fmtCurrency(chartTooltip.value || 0)}</div>
-            </div>
-          )}
+              7D
+            </button>
+            <button
+              onClick={() => setTimePeriod("30d")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+                timePeriod === "30d"
+                  ? "bg-white text-primary-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              30D
+            </button>
+            <button
+              onClick={() => setTimePeriod("6m")}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+                timePeriod === "6m"
+                  ? "bg-white text-primary-600 shadow-sm"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              6M
+            </button>
+          </div>
+        </div>
+        <div className="h-64">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={revenueTrend}
+              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#F98125" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#F98125" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#e5e7eb"
+                vertical={false}
+              />
+              <XAxis
+                dataKey="month"
+                stroke="#9ca3af"
+                tick={{ fill: "#6b7280", fontSize: 12 }}
+                tickLine={false}
+                axisLine={{ stroke: "#e5e7eb" }}
+              />
+              <YAxis
+                stroke="#9ca3af"
+                tick={{ fill: "#6b7280", fontSize: 12 }}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}k`}
+              />
+              <Tooltip
+                content={<CustomTooltip />}
+                cursor={{ stroke: "#F98125", strokeWidth: 2 }}
+              />
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke="#F98125"
+                strokeWidth={3}
+                fill="url(#colorRevenue)"
+                animationDuration={1000}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
       </div>
     );
@@ -804,7 +932,6 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6 page-animate">
-
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         {statsWithPayments.map((stat, index) => (
@@ -826,7 +953,8 @@ const Dashboard = () => {
                 : monthlyExpenseTotal) + Number(fixedPaidTotal || 0)
             ).toLocaleString()}`}
             icon={TrendingUp}
-            color="error"
+            color={"bg-secondary"}
+            iconColor="text-white"
             change={
               inventoryPurchasesThisMonth > 0
                 ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString()}`
@@ -843,7 +971,8 @@ const Dashboard = () => {
             title={"This Month Fixed"}
             value={`₹${fixedExpenseTotal.toLocaleString()}`}
             icon={IndianRupee}
-            color="warning"
+            color={"bg-primary"}
+            iconColor="text-white"
           />
         )}
       </div>
@@ -928,10 +1057,10 @@ const Dashboard = () => {
                     <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[360px]">
                       Services
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-center text-xs font-medium  uppercase tracking-wider">
                       Staff
                     </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-4 py-3 text-center text-xs font-medium  uppercase tracking-wider">
                       Inventory
                     </th>
                   </tr>
@@ -1046,63 +1175,58 @@ const Dashboard = () => {
                         const bookingInvOk = hasInventoryAssigned(b);
                         return (
                           <tr key={b._id}>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                            <td className="px-4 py-3 whitespace-nowrap text-sm">
                               {b.bookingNumber || b._id}
                             </td>
-                            <td className="px-4 py-3 text-sm text-gray-700">
+                            <td className="px-4 py-3 text-sm ">
                               {b.client?.name || "Unknown"}
                             </td>
-                            <td className="px-4 py-3 text-sm text-gray-700 min-w-[360px]">
-                              {services.map((s: string, i: number) => {
-                                const flags = perServiceFlags[i];
-                                // if no per-service flags, show booking-level icon instead
-                                const staffOkDisplay = flags
-                                  ? flags.hasStaff
-                                  : bookingStaffOk;
-                                const invOkDisplay = flags
-                                  ? flags.hasInv
-                                  : bookingInvOk;
-                                return (
+                            <td className="px-4 py-3 text-sm  min-w-[360px]">
+                              {services.map((s: string, i: number) => (
+                                <div key={i} className="leading-snug">
+                                  {s}
+                                </div>
+                              ))}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              {perServiceFlags.length > 0 ? (
+                                perServiceFlags.map((flag: any, i: number) => (
                                   <div
                                     key={i}
-                                    className="leading-snug flex items-center gap-3"
+                                    className="flex justify-center items-center py-1"
                                   >
-                                    <div className="flex-1">{s}</div>
-                                    <div className="flex items-center gap-2">
-                                      {staffOkDisplay ? (
-                                        <span
-                                          title="Staff assigned"
-                                          aria-label="Staff assigned"
-                                        >
-                                          <CheckCircle className="text-green-600" />
-                                        </span>
-                                      ) : (
-                                        <span
-                                          title="No staff assigned"
-                                          aria-label="No staff assigned"
-                                        >
-                                          <XCircle className="text-red-600" />
-                                        </span>
-                                      )}
-                                      {invOkDisplay ? (
-                                        <span
-                                          title="Inventory assigned"
-                                          aria-label="Inventory assigned"
-                                        >
-                                          <Package className="text-green-600" />
-                                        </span>
-                                      ) : (
-                                        <span
-                                          title="No inventory assigned"
-                                          aria-label="No inventory assigned"
-                                        >
-                                          <XCircle className="text-red-600" />
-                                        </span>
-                                      )}
-                                    </div>
+                                    {flag.hasStaff ? (
+                                      <CheckCircle className="w-4 h-4 text-green-500" />
+                                    ) : (
+                                      <XCircle className="w-4 h-4 text-red-500" />
+                                    )}
                                   </div>
-                                );
-                              })}
+                                ))
+                              ) : bookingStaffOk ? (
+                                <CheckCircle className="w-4 h-4 text-green-500" />
+                              ) : (
+                                <XCircle className="w-4 h-4 text-red-500" />
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              {perServiceFlags.length > 0 ? (
+                                perServiceFlags.map((flag: any, i: number) => (
+                                  <div
+                                    key={i}
+                                    className="flex justify-center items-center py-1"
+                                  >
+                                    {flag.hasInv ? (
+                                      <CheckCircle className="w-4 h-4 text-green-500" />
+                                    ) : (
+                                      <XCircle className="w-4 h-4 text-red-500" />
+                                    )}
+                                  </div>
+                                ))
+                              ) : bookingInvOk ? (
+                                <CheckCircle className="w-4 h-4 text-green-500" />
+                              ) : (
+                                <XCircle className="w-4 h-4 text-red-500" />
+                              )}
                             </td>
                           </tr>
                         );

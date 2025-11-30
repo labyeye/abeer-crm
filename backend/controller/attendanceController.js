@@ -368,15 +368,11 @@ const markAttendanceManually = asyncHandler(async (req, res, next) => {
   attendanceDate.setHours(0, 0, 0, 0);
 
   
-  const existingAttendance = await Attendance.findOne({
+  let existingAttendance = await Attendance.findOne({
     staff: staffId,
     date: attendanceDate,
     isDeleted: false
   });
-
-  if (existingAttendance) {
-    return next(new ErrorResponse('Attendance already marked for this date', 400));
-  }
 
   const attendanceData = {
     staff: staffId,
@@ -407,7 +403,18 @@ const markAttendanceManually = asyncHandler(async (req, res, next) => {
   if (workingHours) attendanceData.workingHours = workingHours;
   if (overtime) attendanceData.overtime = overtime;
 
-  const attendance = await Attendance.create(attendanceData);
+  let attendance;
+  if (existingAttendance) {
+    // Update existing attendance
+    attendance = await Attendance.findByIdAndUpdate(
+      existingAttendance._id,
+      attendanceData,
+      { new: true, runValidators: true }
+    );
+  } else {
+    // Create new attendance
+    attendance = await Attendance.create(attendanceData);
+  }
 
   res.status(201).json({
     success: true,

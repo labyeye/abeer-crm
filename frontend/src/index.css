@@ -7,29 +7,29 @@
 
 /* InsightHub-inspired Design System */
 :root {
-  /* Primary Brand Colors - Blue from screenshot */
-  --primary-50: #eff3ff;
-  --primary-100: #dce4ff;
-  --primary-200: #c1d0ff;
-  --primary-300: #96b0ff;
-  --primary-400: #6988ff;
-  --primary-500: #4461f2;
-  --primary-600: #3347e6;
-  --primary-700: #2936cb;
-  --primary-800: #2630a4;
-  --primary-900: #252e81;
+  /* Primary Brand Colors - Custom Navy Blue Palette */
+  --primary-50: #e8f0f9;
+  --primary-100: #d1e1f3;
+  --primary-200: #a3c4e7;
+  --primary-300: #75a6db;
+  --primary-400: #5B84C4;
+  --primary-500: #2C599D;
+  --primary-600: #193A6F;
+  --primary-700: #1I224D;
+  --primary-800: #0d1a3d;
+  --primary-900: #08122a;
 
-  /* Secondary Colors */
-  --secondary-50: #fefbeb;
-  --secondary-100: #fef3c7;
-  --secondary-200: #fde68a;
-  --secondary-300: #fcd34d;
-  --secondary-400: #fbbf24;
-  --secondary-500: #f59e0b;
-  --secondary-600: #d97706;
-  --secondary-700: #b45309;
-  --secondary-800: #92400e;
-  --secondary-900: #78350f;
+  /* Secondary Colors - Orange Accent */
+  --secondary-50: #fff5e8;
+  --secondary-100: #ffebd1;
+  --secondary-200: #ffd7a3;
+  --secondary-300: #ffc375;
+  --secondary-400: #FB9B50;
+  --secondary-500: #F98125;
+  --secondary-600: #e0731e;
+  --secondary-700: #c76518;
+  --secondary-800: #ae5812;
+  --secondary-900: #954a0c;
 
   /* Success Colors */
   --success-50: #ecfdf5;
@@ -86,8 +86,8 @@
   --crm-teal-light: #2dd4bf;
   --crm-pink: #ec4899;
   --crm-pink-light: #f472b6;
-  --crm-indigo: #4461f2;
-  --crm-indigo-light: #6988ff;
+  --crm-indigo: #2C599D;
+  --crm-indigo-light: #5B84C4;
 
   /* Shadows - Softer, more subtle */
   --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
@@ -113,21 +113,6 @@
   --spacing-2xl: 3rem;
 }
 
-/* Enhanced Icon Styling */
-.icon-brand, svg[class*="w-"] {
-  color: black;
-  transition: all 0.2s ease-in-out;
-}
-
-svg[class*="w-"] {
-  width: 20px;
-  height: 20px;
-  stroke-width: 1.5;
-  stroke: currentColor;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 
 /* Icon size variants */
 .icon-xs svg { width: 16px; height: 16px; }
@@ -929,6 +914,20 @@ svg[class*="w-"] {
     box-shadow: none !important;
     border: 1px solid var(--neutral-300) !important;
   }
+}
+
+/* Slide-in Animation for Side Panel */
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right 0.3s ease-out;
 }
 
 

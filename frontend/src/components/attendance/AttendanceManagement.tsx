@@ -93,6 +93,8 @@ const AttendanceManagement = () => {
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [showCheckOutModal, setShowCheckOutModal] = useState(false);
   const [showLeaveRequestModal, setShowLeaveRequestModal] = useState(false);
+  const [showRecordPanel, setShowRecordPanel] = useState(false);
+  const [isLeaveMode, setIsLeaveMode] = useState(false);
   const [leaveFromDate, setLeaveFromDate] = useState<string>("");
   const [leaveToDate, setLeaveToDate] = useState<string>("");
   const [leavePurposeText, setLeavePurposeText] = useState<string>("");
@@ -141,8 +143,10 @@ const AttendanceManagement = () => {
       const today = new Date().toISOString().slice(0, 10);
       const res = await attendanceAPI.getAttendance({ date: today });
       const list = res.data?.data || res.data || res || [];
+      console.log("Today Attendance:", list);
       setTodayAttendance(list);
     } catch (err) {
+      console.error("Error fetching attendance:", err);
       setTodayAttendance([]);
     }
   };
@@ -276,9 +280,12 @@ const AttendanceManagement = () => {
         title: "Check In",
         message: "Check-in marked successfully.",
       });
+      // Immediately refresh attendance data
+      await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
       }
+      // Don't close the panel so user can see check-out button
     } catch (error: unknown) {
       addNotification({
         type: "error",
@@ -302,6 +309,8 @@ const AttendanceManagement = () => {
         title: "Check Out",
         message: "Check-out marked successfully.",
       });
+      // Immediately refresh attendance data
+      await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
       }
@@ -438,6 +447,7 @@ const AttendanceManagement = () => {
     } finally {
       setEmergencyLoading(false);
       setShowEmergencyModal(false);
+      setShowRecordPanel(false);
       setEmergencyPurpose("");
       setEmergencyFrom("");
       setEmergencyTo("");
@@ -604,6 +614,8 @@ const AttendanceManagement = () => {
               myAttendanceHistory.filter((a) => a.status === "present").length
             }
             icon={CheckCircle}
+            iconColor="text-white"
+            color="bg-primary"
           />
 
           <StatCard
@@ -612,6 +624,8 @@ const AttendanceManagement = () => {
               myAttendanceHistory.filter((a) => a.status === "late").length
             }
             icon={AlertTriangle}
+            iconColor="text-white"
+            color="bg-secondary"
           />
 
           <StatCard
@@ -622,6 +636,8 @@ const AttendanceManagement = () => {
                 .toFixed(1)
             )}
             icon={Clock}
+            iconColor="text-white"
+            color="bg-primary"
           />
         </div>
 
@@ -762,7 +778,7 @@ const AttendanceManagement = () => {
 
         {}
         {showLeaveRequestModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-xl w-full max-w-md p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -883,22 +899,13 @@ const AttendanceManagement = () => {
           </div>
           <div className="flex gap-3">
             <button
-              className="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-blue-700 font-medium transition-all shadow-sm hover:shadow-md"
-              onClick={() => setShowCheckInModal(true)}
+              className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-600 font-medium transition-all shadow-md hover:shadow-lg flex items-center gap-2"
+              onClick={() => {
+                setShowRecordPanel(true);
+                setIsLeaveMode(false);
+              }}
             >
-              Mark Check In
-            </button>
-            <button
-              className="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-green-700 font-medium transition-all shadow-sm hover:shadow-md"
-              onClick={() => setShowCheckOutModal(true)}
-            >
-              Mark Check Out
-            </button>
-            <button
-              className="px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-amber-700 font-medium transition-all shadow-sm hover:shadow-md"
-              onClick={() => setShowEmergencyModal(true)}
-            >
-              Leave
+              Record
             </button>
           </div>
         </div>
@@ -910,6 +917,8 @@ const AttendanceManagement = () => {
           title="Present Today"
           value={todayAttendance.filter((a) => a.status === "present").length}
           icon={CheckCircle}
+          iconColor="text-white"
+          color="bg-primary"
         />
 
         <StatCard
@@ -920,12 +929,16 @@ const AttendanceManagement = () => {
             ).length
           }
           icon={AlertTriangle}
+          iconColor="text-white"
+          color="bg-secondary"
         />
 
         <StatCard
           title="Absent"
           value={todayAttendance.filter((a) => a.status === "absent").length}
           icon={XCircle}
+          iconColor="text-white"
+          color="bg-primary"
         />
       </div>
 
@@ -993,12 +1006,6 @@ const AttendanceManagement = () => {
                     {staff.branch?.name ?? "-"}
                   </td>
                   <td className="p-2 whitespace-nowrap flex items-center gap-3">
-                    <div className="text-sm text-gray-600">
-                      Score:{" "}
-                      <span className="font-semibold text-gray-900">
-                        {staff.performance?.score ?? "-"}
-                      </span>
-                    </div>
                     <button
                       className="px-3 py-1 bg-gray-600 text-white rounded hover:bg-gray-700"
                       onClick={() => handleViewAttendanceDetails(staff)}
@@ -1013,8 +1020,8 @@ const AttendanceManagement = () => {
         </div>
         {}
         {showCheckInModal && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl h-full overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Mark Check In
@@ -1091,7 +1098,7 @@ const AttendanceManagement = () => {
 
         {/* Edit Leave modal */}
         {editingGroup && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-xl w-full max-w-md p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -1156,7 +1163,7 @@ const AttendanceManagement = () => {
         )}
         {}
         {showCheckOutModal && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -1232,7 +1239,7 @@ const AttendanceManagement = () => {
           </div>
         )}
         {attendanceModalStaff && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -1371,7 +1378,7 @@ const AttendanceManagement = () => {
           </div>
         )}
         {attendanceDetailsModalStaff && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -1480,7 +1487,7 @@ const AttendanceManagement = () => {
 
         {/* Emergency Leave modal */}
         {showEmergencyModal && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-lg p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
@@ -1704,6 +1711,265 @@ const AttendanceManagement = () => {
           </div>
         </div>
       </div>
+
+      {/* Unified Record Side Panel */}
+      {showRecordPanel && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
+            onClick={() => setShowRecordPanel(false)}
+          />
+
+          {/* Side Panel */}
+          <div className="fixed right-0 top-0 h-screen w-full sm:w-[640px] lg:w-[780px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-out animate-slide-in-right overflow-hidden flex flex-col">
+            {/* Panel Header */}
+            <div className="bg-primary text-white p-6 shadow-md flex-shrink-0">
+              <div className="flex justify-between items-center">
+                <h2 className="text-2xl font-bold text-white">
+                  Record Attendance
+                </h2>
+                <button
+                  onClick={() => setShowRecordPanel(false)}
+                  className="text-white hover:bg-white/20 rounded-full p-2 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            {/* Panel Content */}
+            <div className="flex-1 px-8 py-4 overflow-y-auto">
+              {/* Leave Toggle */}
+              <div className="flex items-center justify-between p-4 bg-gray-50 border-b border-gray-200">
+                <div>
+                  <p className="font-semibold text-gray-900">Leave Mode</p>
+                  <p className="text-sm text-gray-600">
+                    Toggle to mark leave instead of attendance
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsLeaveMode(!isLeaveMode)}
+                  className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                    isLeaveMode ? "bg-primary" : "bg-gray-300"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                      isLeaveMode ? "translate-x-7" : "translate-x-1"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Conditional Content */}
+              {!isLeaveMode ? (
+                /* Check In/Check Out Interface */
+                <div className="p-4">
+                  <div className="flex items-center gap-2 text-primary font-semibold mb-4">
+                    <Clock className="w-5 h-5" />
+                    <span>Attendance Recording</span>
+                  </div>
+
+                  {/* Staff List for Check In/Out */}
+                  <div className="space-y-3">
+                    {staffList.map((staff: Staff) => {
+                      const hasCheckedIn = todayAttendance.some((att) => {
+                        const staffId = att.staff?._id || att.staff;
+                        return (
+                          staffId === staff._id &&
+                          att.checkIn?.time &&
+                          !att.checkOut?.time
+                        );
+                      });
+
+                      return (
+                        <div
+                          key={staff._id}
+                          className="w-full border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-primary-600 flex items-center justify-center text-white font-bold overflow-hidden">
+                                {staff.avatarUrl ? (
+                                  <img
+                                    src={staff.avatarUrl}
+                                    alt={staff.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  staff.name
+                                    .split(" ")
+                                    .map((s) => s[0])
+                                    .slice(0, 2)
+                                    .join("")
+                                    .toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <p className="font-semibold text-gray-900">
+                                  {staff.name}
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                  {staff.employeeId} • {staff.designation}
+                                </p>
+                                <p className="text-xs text-gray-500">
+                                  {staff.branch?.name || "No branch"}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              {!hasCheckedIn ? (
+                                <button
+                                  onClick={() => {
+                                    handleCheckIn(staff._id);
+                                  }}
+                                  disabled={attendanceLoading}
+                                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-600 disabled:opacity-50 transition-colors font-medium"
+                                >
+                                  Check In
+                                </button>
+                              ) : (
+                                <button
+                                  onClick={() => {
+                                    handleCheckOut(staff._id);
+                                  }}
+                                  disabled={attendanceLoading}
+                                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors font-medium"
+                                >
+                                  Check Out
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                /* Leave Interface */
+                <div className="p-4">
+                  <div className="flex items-center gap-2 text-amber-600 font-semibold mb-4">
+                    <AlertTriangle className="w-5 h-5" />
+                    <span>Leave Management</span>
+                  </div>
+
+                  <div className="space-y-4">
+                    {/* Leave Type */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Leave Type
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setLeaveType("normal")}
+                          className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
+                            leaveType === "normal"
+                              ? "bg-green-600 text-white"
+                              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                          }`}
+                        >
+                          Normal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLeaveType("emergency")}
+                          className={`flex-1 px-4 py-2 rounded-lg font-medium transition-colors ${
+                            leaveType === "emergency"
+                              ? "bg-red-600 text-white"
+                              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                          }`}
+                        >
+                          Emergency
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Staff Selection */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Select Staff
+                      </label>
+                      <select
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                        value={emergencyStaffId ?? ""}
+                        onChange={(e) =>
+                          setEmergencyStaffId(e.target.value || null)
+                        }
+                      >
+                        <option value="">Select staff member</option>
+                        {staffList.map((s) => (
+                          <option key={s._id} value={s._id}>
+                            {s.name} - {s.employeeId}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Purpose */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Purpose / Reason
+                      </label>
+                      <textarea
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                        rows={3}
+                        placeholder="Enter reason for leave..."
+                        value={emergencyPurpose}
+                        onChange={(e) => setEmergencyPurpose(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Date Range */}
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          From Date
+                        </label>
+                        <input
+                          type="date"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          value={emergencyFrom}
+                          onChange={(e) => setEmergencyFrom(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          To Date
+                        </label>
+                        <input
+                          type="date"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          value={emergencyTo}
+                          onChange={(e) => setEmergencyTo(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Submit Button */}
+                    <button
+                      onClick={handleSaveEmergencyLeave}
+                      disabled={emergencyLoading}
+                      className="w-full px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-600 disabled:opacity-50 transition-colors font-semibold shadow-md hover:shadow-lg"
+                    >
+                      {emergencyLoading ? (
+                        <span className="flex items-center justify-center gap-2">
+                          <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Processing...
+                        </span>
+                      ) : (
+                        "Submit Leave Request"
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

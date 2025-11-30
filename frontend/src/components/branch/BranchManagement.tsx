@@ -1,17 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Plus, 
   Search, 
-  MapPin,
-  Phone,
-  Mail,
   Edit,
   Trash2,
   X,
-  CheckCircle,
-  AlertTriangle,
-  Globe
+  Users,
+  DollarSign,
+  FileText,
+  User,
 } from 'lucide-react';
+import StatCard from '../ui/StatCard';
 import { useNotification } from '../../contexts/NotificationContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { branchAPI } from '../../services/api';
@@ -37,6 +35,7 @@ interface Branch {
   foundedYear?: number;
   employeeCount?: number;
   revenue?: number | { total: number; invoices?: number; bookings?: number; quotations?: number };
+  gstNumber?: string;
   status: 'active' | 'inactive' | 'suspended';
   description?: string;
   createdAt: string;
@@ -263,6 +262,20 @@ const BranchManagement = () => {
     });
   };
 
+  const getStatusBadgeClasses = (status: string) => {
+    const s = (status || "").toString().toLowerCase();
+    switch (s) {
+      case "active":
+        return "bg-emerald-500 text-white";
+      case "inactive":
+        return "bg-gray-50 text-gray-700";
+      case "suspended":
+        return "bg-red-500 text-white";
+      default:
+        return "bg-gray-50 text-gray-700";
+    }
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target as HTMLInputElement;
     if (name.startsWith('address.')) {
@@ -317,7 +330,7 @@ const BranchManagement = () => {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="w-full mx-auto px-4 py-8">
       <div className="flex flex-col gap-6">
         {/* Header section */}
         <div className="flex justify-between items-center"> 
@@ -325,7 +338,6 @@ const BranchManagement = () => {
             onClick={() => setShowCreateModal(true)}
             className="bg-primary text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-primary-dark"
           >
-            <Plus className="w-4 h-4" />
             Add Branch
           </button>
         </div>
@@ -333,15 +345,34 @@ const BranchManagement = () => {
         {/* Stats Cards */}
         {stats && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-4 rounded-lg shadow">
-              <h3 className="text-gray-500 text-sm">Total Branches</h3>
-              <p className="text-2xl font-semibold">{stats.overview.totalBranches}</p>
-            </div>
-            <div className="bg-white p-4 rounded-lg shadow">
-              <h3 className="text-gray-500 text-sm">Active Branches</h3>
-              <p className="text-2xl font-semibold text-green-600">{stats.overview.activeBranches}</p>
-            </div>
-            
+            <StatCard
+              title="Total Branches"
+              value={stats.overview.totalBranches}
+              icon={FileText}
+              iconColor="text-white"
+              iconBg="bg-primary"
+            />
+            <StatCard
+              title="Active Branches"
+              value={stats.overview.activeBranches}
+              icon={Users}
+              iconColor="text-white"
+              iconBg="bg-secondary"
+            />
+            <StatCard
+              title="Avg Employees"
+              value={stats.overview.avgEmployeeCount}
+              icon={User}
+              iconColor="text-white"
+              iconBg="bg-primary"
+            />
+            <StatCard
+              title="Total Revenue"
+              value={`₹${Number(stats.overview.totalRevenue || 0).toLocaleString()}`}
+              icon={DollarSign}
+              iconColor="text-white"
+              iconBg="bg-secondary"
+            />
           </div>
         )}
 
@@ -371,87 +402,96 @@ const BranchManagement = () => {
           </select>
         </div>
 
-        {/* Branch Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredBranches.map((branch) => (
-            <div key={branch._id} className="bg-white rounded-lg shadow-md overflow-hidden">
-              <div className="p-6">
-                <div className="flex justify-between items-start mb-4">
-                  <h3 className="text-lg font-semibold">{branch.name}</h3>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => openEditModal(branch)}
-                      className="text-blue-600 hover:text-blue-800"
-                    >
-                      <Edit className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteBranch(branch._id)}
-                      className="text-red-600 hover:text-red-800"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-                
-                <div className="space-y-2">
-                  <p className="text-sm flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-gray-400" />
-                    {typeof branch.address === 'string' ? branch.address : `${branch.address.city}, ${branch.address.state}`}
-                  </p>
-                  <p className="text-sm flex items-center gap-2">
-                    <Phone className="w-4 h-4 text-gray-400" />
-                    {branch.phone}
-                  </p>
-                  <p className="text-sm flex items-center gap-2">
-                    <Mail className="w-4 h-4 text-gray-400" />
-                    {branch.email}
-                  </p>
-                  {branch.website && (
-                    <p className="text-sm flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-gray-400" />
-                      {branch.website}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 pt-4 border-t">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-xs text-gray-500">Industry</p>
-                      <p className="text-sm font-medium">{branch.industry}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-gray-500">Founded</p>
-                      <p className="text-sm font-medium">{branch.foundedYear || 'N/A'}</p>
-                    </div>
-                    
-                    <div>
-                      <p className="text-xs text-gray-500">Status</p>
-                      <span className={`inline-flex items-center gap-1 text-sm ${
-                        branch.status === 'active' ? 'text-green-600' :
-                        branch.status === 'inactive' ? 'text-gray-600' :
-                        'text-orange-600'
-                      }`}>
-                        {branch.status === 'active' && <CheckCircle className="w-3 h-3" />}
-                        {branch.status === 'inactive' && <X className="w-3 h-3" />}
-                        {branch.status === 'suspended' && <AlertTriangle className="w-3 h-3" />}
+        {/* Branch Table (replaces card grid) */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm divide-y divide-gray-100">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contact</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Address</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Industry</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Founded</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">GST</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Employees</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Revenue</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created By</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created At</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredBranches.map((branch) => (
+                  <tr key={branch._id} className="hover:bg-gray-50 transition">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="font-semibold text-gray-900">{branch.name}</div>
+                      <div className="text-xs text-gray-500">{branch.code}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.phone}</div>
+                      <div className="text-xs text-gray-500">{branch.email}</div>
+                      {branch.website && <div className="text-xs text-gray-500">{branch.website}</div>}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{typeof branch.address === 'string' ? branch.address : `${branch.address.city || '-'}, ${branch.address.state || '-'}`}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.industry}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.foundedYear || 'N/A'}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.gstNumber || '-'}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.employeeCount ?? '-'}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{typeof branch.revenue === 'number' ? `₹${branch.revenue.toLocaleString()}` : (branch.revenue && typeof branch.revenue === 'object' ? `₹${branch.revenue.total?.toLocaleString() || 0}` : '-')}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.createdBy?.name || '-'}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-gray-700">{branch.createdAt ? new Date(branch.createdAt).toLocaleDateString() : '-'}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(branch.status)}`}>
                         {branch.status.charAt(0).toUpperCase() + branch.status.slice(1)}
                       </span>
-                    </div>
-                  </div>
-                </div>
-
-                
-              </div>
-            </div>
-          ))}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => openEditModal(branch)}
+                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                          title="Edit"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteBranch(branch._id)}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
 
         {/* Create Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0  flex items-center justify-center p-4 z-[9999]">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-lg w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Add New Branch</h2>
@@ -577,8 +617,8 @@ const BranchManagement = () => {
 
         {/* Edit Modal */}
         {showEditModal && selectedBranch && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[9999]">
-            <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Edit Branch</h2>

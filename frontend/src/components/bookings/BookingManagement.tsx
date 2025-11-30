@@ -73,11 +73,11 @@ interface Booking {
   };
   services: string[];
   pricing: {
-  subtotal?: number;
-  gstAmount?: number;
-  totalAmount: number;
-  advanceAmount: number;
-  remainingAmount?: number;
+    subtotal?: number;
+    gstAmount?: number;
+    totalAmount: number;
+    advanceAmount: number;
+    remainingAmount?: number;
   };
   status: "pending" | "confirmed" | "in_progress" | "completed" | "cancelled";
   createdAt: string;
@@ -154,13 +154,17 @@ const BookingManagement = () => {
     [key: number]: any[];
   }>({});
 
+  // Generate randomized colors for stat cards
+
   // Modals and temp state for collecting outsource details
   const [showStaffOutsourceModal, setShowStaffOutsourceModal] = useState(false);
   const [staffModalIndex, setStaffModalIndex] = useState<number | null>(null);
   const [staffModalClient, setStaffModalClient] = useState<any | null>(null);
   const [staffModalName, setStaffModalName] = useState("");
   const [staffModalPhone, setStaffModalPhone] = useState("");
-  const [staffModalAmount, setStaffModalAmount] = useState<number | undefined>(undefined);
+  const [staffModalAmount, setStaffModalAmount] = useState<number | undefined>(
+    undefined
+  );
 
   const [showEquipOutsourceModal, setShowEquipOutsourceModal] = useState(false);
   const [equipModalIndex, setEquipModalIndex] = useState<number | null>(null);
@@ -1185,7 +1189,8 @@ const BookingManagement = () => {
     const idx = staffModalIndex;
     const curr = outsourceStaff[idx] || [];
     const newEntry = {
-      clientId: staffModalClient._id || staffModalClient.clientId || staffModalClient,
+      clientId:
+        staffModalClient._id || staffModalClient.clientId || staffModalClient,
       name: staffModalName,
       phone: staffModalPhone,
       rentingAmount: Number(staffModalAmount) || 0,
@@ -1482,17 +1487,41 @@ const BookingManagement = () => {
     <div className="space-y-6 page-animate w-full">
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard title="Total Bookings" value={stats.total} icon={Calendar} />
+        <StatCard
+          title="Total Bookings"
+          value={stats.total}
+          icon={Calendar}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
+        />
 
-        <StatCard title="Pending" value={stats.pending} icon={Clock} />
+        <StatCard
+          title="Pending"
+          value={stats.pending}
+          icon={Clock}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
+        />
 
         <StatCard
           title="Confirmed"
           value={stats.confirmed}
           icon={CheckCircle}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
         />
 
-        <StatCard title="Completed" value={stats.completed} icon={Camera} />
+        <StatCard
+          title="Completed"
+          value={stats.completed}
+          icon={Camera}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
+        />
       </div>
 
       {/* Financial Stats Cards */}
@@ -1503,18 +1532,25 @@ const BookingManagement = () => {
             "en-IN"
           )}`}
           icon={IndianRupee}
+          iconColor="text-white"
+          color={"bg-primary"}
+          
         />
 
         <StatCard
           title="Amount Received"
           value={`₹${financialStats.totalReceived.toLocaleString("en-IN")}`}
           icon={ReceiptIndianRupee}
+          iconColor="text-white"
+          color={"bg-secondary"}
         />
 
         <StatCard
           title="Remaining Amount"
           value={`₹${financialStats.totalRemaining.toLocaleString("en-IN")}`}
           icon={AlertCircle}
+          iconColor="text-white"
+          color={"bg-primary"}
         />
       </div>
 
@@ -1578,7 +1614,7 @@ const BookingManagement = () => {
       {user?.role !== "staff" && (
         <button
           onClick={handleAddBooking}
-          className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
+          className="inline-flex items-center px-4 py-2 bg-primary-300 text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
         >
           <Plus className="w-5 h-5 mr-2" />
           Add Booking
@@ -1669,13 +1705,17 @@ const BookingManagement = () => {
                     <span
                       className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                         booking.status === "completed"
-                          ? "bg-green-100 text-green-800"
+                          ? "bg-emerald-500 text-white"
                           : booking.status === "confirmed"
-                          ? "bg-blue-100 text-blue-800"
+                          ? "bg-primary text-white"
+                          : booking.status === "pending"
+                          ? "bg-secondary text-white"
                           : booking.status === "in_progress"
-                          ? "bg-yellow-100 text-yellow-800"
+                          ? "bg-orange-500 text-white"
                           : booking.status === "cancelled"
-                          ? "bg-red-100 text-red-800"
+                          ? "bg-red-500 text-white"
+                          : booking.status === "enquiry"
+                          ? "bg-purple-500 text-white"
                           : "bg-gray-100 text-gray-800"
                       }`}
                     >
@@ -1783,7 +1823,7 @@ const BookingManagement = () => {
                                     return;
                                   handleStatusUpdate(booking._id, t.key);
                                 }}
-                                className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                                className="px-3 py-1 bg-primary text-white rounded hover:bg-blue-700"
                               >
                                 {t.label}
                               </button>
@@ -1845,8 +1885,8 @@ const BookingManagement = () => {
       {/* Add/Edit Modal */}
       {(showAddModal || showEditModal) && (
         /* align overlay to start so dialog appears slightly lower; add top padding for consistent offset */
-        <div className="fixed inset-0 flex items-start justify-center z-50 p-6 sm:p-8">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w max-h-[80vh] overflow-y-auto shadow-2xl mx-8 my-12">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start justify-center z-50 p-4">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center p-6 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-900">
                 {selectedBooking ? "Edit Booking" : "Add New Booking"}
@@ -1960,73 +2000,47 @@ const BookingManagement = () => {
                               </button>
                             </div>
                           </div>
-                          <div className=" grid grid-cols-1 md:grid-cols-10 gap-4">
+                          <div className="grid grid-cols-[minmax(120px,1fr)_minmax(100px,0.8fr)_minmax(150px,1fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(100px,0.8fr)_minmax(150px,1.2fr)_minmax(180px,1.3fr)_minmax(70px,0.5fr)_minmax(90px,0.7fr)_minmax(90px,0.7fr)] gap-3">
                             <div>
                               <label className="text-sm text-gray-600">
                                 Service
                               </label>
-                              <div className="flex">
-                                <select
-                                  value={entry.serviceCategoryId || ""}
-                                  onChange={(e) =>
-                                    updateScheduleEntry(
-                                      idx,
-                                      "serviceCategoryId",
-                                      e.target.value
-                                    )
-                                  }
-                                  className="w-full px-3 py-2 border rounded"
-                                >
-                                  <option value="">Select </option>
-                                  {(categories || []).map((c: any) => (
-                                    <option key={c._id} value={c._id}>
-                                      {c.name}
-                                    </option>
-                                  ))}
-                                </select>
-                                {entry.serviceCategoryId ? (
-                                  (() => {
-                                    const cat = (categories || []).find(
-                                      (c: any) =>
-                                        c._id === entry.serviceCategoryId
-                                    );
-                                    if (
-                                      cat &&
-                                      Array.isArray(cat.types) &&
-                                      cat.types.length > 0
-                                    ) {
-                                      return (
-                                          <select
-                                            value={
-                                              Array.isArray(entry.serviceType)
-                                                ? entry.serviceType[0] || ""
-                                                : entry.serviceType || ""
-                                            }
-                                            onChange={(e) =>
-                                              updateScheduleEntry(
-                                                idx,
-                                                "serviceType",
-                                                e.target.value
-                                                  ? [e.target.value]
-                                                  : []
-                                              )
-                                            }
-                                            className="w-full h-10 px-3 mr-2 py-2 border rounded"
-                                          >
-                                          <option value="">Select type</option>
-                                          {cat.types.map(
-                                            (t: string, i: number) => (
-                                              <option key={i} value={t}>
-                                                {t}
-                                              </option>
-                                            )
-                                          )}
-                                        </select>
-                                      );
-                                    }
+                              <select
+                                value={entry.serviceCategoryId || ""}
+                                onChange={(e) =>
+                                  updateScheduleEntry(
+                                    idx,
+                                    "serviceCategoryId",
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full px-3 py-2 border rounded"
+                              >
+                                <option value="">Select</option>
+                                {(categories || []).map((c: any) => (
+                                  <option key={c._id} value={c._id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="text-sm text-gray-600">
+                                Type
+                              </label>
+                              {entry.serviceCategoryId ? (
+                                (() => {
+                                  const cat = (categories || []).find(
+                                    (c: any) =>
+                                      c._id === entry.serviceCategoryId
+                                  );
+                                  if (
+                                    cat &&
+                                    Array.isArray(cat.types) &&
+                                    cat.types.length > 0
+                                  ) {
                                     return (
-                                      <input
-                                        type="text"
+                                      <select
                                         value={
                                           Array.isArray(entry.serviceType)
                                             ? entry.serviceType[0] || ""
@@ -2041,17 +2055,46 @@ const BookingManagement = () => {
                                               : []
                                           )
                                         }
-                                        placeholder="Type"
-                                        className="w-full h-10 px-3 py-2 border rounded"
-                                      />
+                                        className="w-full px-3 py-2 border rounded"
+                                      >
+                                        <option value="">Select type</option>
+                                        {cat.types.map(
+                                          (t: string, i: number) => (
+                                            <option key={i} value={t}>
+                                              {t}
+                                            </option>
+                                          )
+                                        )}
+                                      </select>
                                     );
-                                  })()
-                                ) : (
-                                  <div className="w-full h-10 px-3 py-2 border rounded text-sm text-gray-500">
-                                    Select
-                                  </div>
-                                )}
-                              </div>
+                                  }
+                                  return (
+                                    <input
+                                      type="text"
+                                      value={
+                                        Array.isArray(entry.serviceType)
+                                          ? entry.serviceType[0] || ""
+                                          : entry.serviceType || ""
+                                      }
+                                      onChange={(e) =>
+                                        updateScheduleEntry(
+                                          idx,
+                                          "serviceType",
+                                          e.target.value
+                                            ? [e.target.value]
+                                            : []
+                                        )
+                                      }
+                                      placeholder="Type"
+                                      className="w-full px-3 py-2 border rounded"
+                                    />
+                                  );
+                                })()
+                              ) : (
+                                <div className="w-full px-3 py-2 border rounded text-sm text-gray-500">
+                                  Select
+                                </div>
+                              )}
                             </div>
                             <div>
                               <label className="text-sm text-gray-600">
@@ -2241,7 +2284,7 @@ const BookingManagement = () => {
                                     }
                                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                                       staffOutsourceStates[idx]
-                                        ? "bg-blue-600"
+                                        ? "bg-primary"
                                         : "bg-gray-200"
                                     }`}
                                   >
@@ -2361,12 +2404,14 @@ const BookingManagement = () => {
                                           <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                                             {professionalClients.map(
                                               (client) => {
-                                                const isSelected =
-                                                  (selectedOutsourceStaff || []).some(
-                                                    (o: any) =>
-                                                      (o.clientId || o._id || o.personId) ===
-                                                      client._id
-                                                  );
+                                                const isSelected = (
+                                                  selectedOutsourceStaff || []
+                                                ).some(
+                                                  (o: any) =>
+                                                    (o.clientId ||
+                                                      o._id ||
+                                                      o.personId) === client._id
+                                                );
                                                 return (
                                                   <label
                                                     key={client._id}
@@ -2508,7 +2553,7 @@ const BookingManagement = () => {
                                     }
                                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                                       equipOutsourceStates[idx]
-                                        ? "bg-blue-600"
+                                        ? "bg-primary"
                                         : "bg-gray-200"
                                     }`}
                                   >
@@ -2625,8 +2670,10 @@ const BookingManagement = () => {
                                           </span>
                                           <button
                                             type="button"
-                                            onClick={() => openEquipModalForAdd(idx)}
-                                            className="px-3 py-1 bg-blue-600 text-white rounded text-sm"
+                                            onClick={() =>
+                                              openEquipModalForAdd(idx)
+                                            }
+                                            className="px-3 py-1 bg-primary text-white rounded text-sm"
                                           >
                                             Add Equipment
                                           </button>
@@ -3055,7 +3102,7 @@ const BookingManagement = () => {
                                   }}
                                   className={`px-2 py-1 text-xs rounded ${
                                     !inventoryCategoryFilters[idx]
-                                      ? "bg-blue-600 text-white"
+                                      ? "bg-primary text-white"
                                       : "bg-gray-100 text-gray-700"
                                   }`}
                                 >
@@ -3114,7 +3161,7 @@ const BookingManagement = () => {
                                     }}
                                     className={`px-2 py-1 text-xs rounded ${
                                       inventoryCategoryFilters[idx] === c
-                                        ? "bg-blue-600 text-white"
+                                        ? "bg-primary text-white"
                                         : "bg-gray-100 text-gray-700"
                                     }`}
                                   >
@@ -3127,7 +3174,7 @@ const BookingManagement = () => {
                                     onClick={() =>
                                       insertScheduleEntryAfter(idx)
                                     }
-                                    className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
                                   >
                                     + Add
                                   </button>
@@ -3735,7 +3782,7 @@ const BookingManagement = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="h-10 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 flex items-center"
+                    className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center"
                   >
                     {submitting && (
                       <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -3752,7 +3799,7 @@ const BookingManagement = () => {
 
       {/* PDF Modal */}
       {showPDFModal && pdfBookingData && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-semibold">
@@ -3762,7 +3809,7 @@ const BookingManagement = () => {
               <div className="flex space-x-2">
                 <button
                   onClick={handlePrint}
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 flex items-center space-x-2"
+                  className="px-4 py-2 bg-primary text-white rounded hover:bg-blue-700 flex items-center space-x-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Print/Download</span>
@@ -3784,32 +3831,71 @@ const BookingManagement = () => {
       )}
       {/* Staff Outsource Modal */}
       {showStaffOutsourceModal && staffModalClient && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Professional</h3>
-              <button onClick={handleStaffModalCancel} className="text-gray-500"><X className="w-5 h-5"/></button>
+              <button
+                onClick={handleStaffModalCancel}
+                className="text-gray-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-sm text-gray-600">Selected Professional</label>
-                <div className="mt-1 text-sm">{staffModalClient.name} - {staffModalClient.phone}</div>
+                <label className="text-sm text-gray-600">
+                  Selected Professional
+                </label>
+                <div className="mt-1 text-sm">
+                  {staffModalClient.name} - {staffModalClient.phone}
+                </div>
               </div>
               <div>
                 <label className="text-sm text-gray-600">Name (display)</label>
-                <input value={staffModalName} onChange={(e)=>setStaffModalName(e.target.value)} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={staffModalName}
+                  onChange={(e) => setStaffModalName(e.target.value)}
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Phone</label>
-                <input value={staffModalPhone} onChange={(e)=>setStaffModalPhone(e.target.value)} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={staffModalPhone}
+                  onChange={(e) => setStaffModalPhone(e.target.value)}
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
-                <label className="text-sm text-gray-600">Amount (Renting)</label>
-                <input type="number" min={0} value={staffModalAmount ?? ""} onChange={(e)=>setStaffModalAmount(e.target.value===""?undefined:Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                <label className="text-sm text-gray-600">
+                  Amount (Renting)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={staffModalAmount ?? ""}
+                  onChange={(e) =>
+                    setStaffModalAmount(
+                      e.target.value === "" ? undefined : Number(e.target.value)
+                    )
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div className="flex justify-end space-x-2 mt-4">
-                <button onClick={handleStaffModalCancel} className="px-3 py-2 bg-gray-100 rounded">Cancel</button>
-                <button onClick={handleStaffModalSave} className="px-3 py-2 bg-blue-600 text-white rounded">Add</button>
+                <button
+                  onClick={handleStaffModalCancel}
+                  className="px-3 py-2 bg-gray-100 rounded"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleStaffModalSave}
+                  className="px-3 py-2 bg-primary text-white rounded"
+                >
+                  Add
+                </button>
               </div>
             </div>
           </div>
@@ -3818,56 +3904,154 @@ const BookingManagement = () => {
 
       {/* Equipment Outsource Modal */}
       {showEquipOutsourceModal && equipModalData && (
-        <div className="fixed inset-0 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Equipment</h3>
-              <button onClick={handleEquipModalCancel} className="text-gray-500"><X className="w-5 h-5"/></button>
+              <button
+                onClick={handleEquipModalCancel}
+                className="text-gray-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm text-gray-600">SKU</label>
-                <input value={equipModalData.sku} onChange={(e)=>setEquipModalData({...equipModalData, sku: e.target.value})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={equipModalData.sku}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      sku: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Model No</label>
-                <input value={equipModalData.modelNo} onChange={(e)=>setEquipModalData({...equipModalData, modelNo: e.target.value})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={equipModalData.modelNo}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      modelNo: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Equipment Name</label>
-                <input value={equipModalData.name} onChange={(e)=>setEquipModalData({...equipModalData, name: e.target.value})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={equipModalData.name}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      name: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Brand</label>
-                <input value={equipModalData.brand} onChange={(e)=>setEquipModalData({...equipModalData, brand: e.target.value})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  value={equipModalData.brand}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      brand: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Quantity</label>
-                <input type="number" min={1} value={equipModalData.qty} onChange={(e)=>setEquipModalData({...equipModalData, qty: parseInt(e.target.value)||1})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  type="number"
+                  min={1}
+                  value={equipModalData.qty}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      qty: parseInt(e.target.value) || 1,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div>
                 <label className="text-sm text-gray-600">Renting Amount</label>
-                <input type="number" min={0} value={equipModalData.rentingAmount} onChange={(e)=>setEquipModalData({...equipModalData, rentingAmount: parseFloat(e.target.value)||0})} className="w-full px-3 py-2 border rounded" />
+                <input
+                  type="number"
+                  min={0}
+                  value={equipModalData.rentingAmount}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      rentingAmount: parseFloat(e.target.value) || 0,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                />
               </div>
               <div className="md:col-span-2">
-                <label className="text-sm text-gray-600">Renting From (Professional)</label>
-                <select value={equipModalData.rentingFromPersonId||""} onChange={(e)=>{
-                  const id = e.target.value;
-                  const pc = professionalClients.find(p=>p._id===id);
-                  setEquipModalData({...equipModalData, rentingFromPersonId: id, rentingFromPersonName: pc?.name||"", rentingFromPersonPhone: pc?.phone||""});
-                }} className="w-full px-3 py-2 border rounded">
+                <label className="text-sm text-gray-600">
+                  Renting From (Professional)
+                </label>
+                <select
+                  value={equipModalData.rentingFromPersonId || ""}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    const pc = professionalClients.find((p) => p._id === id);
+                    setEquipModalData({
+                      ...equipModalData,
+                      rentingFromPersonId: id,
+                      rentingFromPersonName: pc?.name || "",
+                      rentingFromPersonPhone: pc?.phone || "",
+                    });
+                  }}
+                  className="w-full px-3 py-2 border rounded"
+                >
                   <option value="">Select professional...</option>
-                  {(professionalClients||[]).map(pc=> (<option key={pc._id} value={pc._id}>{pc.name} {pc.phone?`- ${pc.phone}`:""}</option>))}
+                  {(professionalClients || []).map((pc) => (
+                    <option key={pc._id} value={pc._id}>
+                      {pc.name} {pc.phone ? `- ${pc.phone}` : ""}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div className="md:col-span-2">
                 <label className="text-sm text-gray-600">Notes / Address</label>
-                <textarea value={equipModalData.address} onChange={(e)=>setEquipModalData({...equipModalData, address: e.target.value})} className="w-full px-3 py-2 border rounded" rows={3} />
+                <textarea
+                  value={equipModalData.address}
+                  onChange={(e) =>
+                    setEquipModalData({
+                      ...equipModalData,
+                      address: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded"
+                  rows={3}
+                />
               </div>
             </div>
             <div className="flex justify-end space-x-2 mt-4">
-              <button onClick={handleEquipModalCancel} className="px-3 py-2 bg-gray-100 rounded">Cancel</button>
-              <button onClick={handleEquipModalSave} className="px-3 py-2 bg-blue-600 text-white rounded">Add Equipment</button>
+              <button
+                onClick={handleEquipModalCancel}
+                className="px-3 py-2 bg-gray-100 rounded"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleEquipModalSave}
+                className="px-3 py-2 bg-primary text-white rounded"
+              >
+                Add Equipment
+              </button>
             </div>
           </div>
         </div>

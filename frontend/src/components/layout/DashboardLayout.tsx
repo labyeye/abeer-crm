@@ -11,7 +11,6 @@ import ReceivePayment from '../finance/ReceivePayment';
 import InventoryManagement from '../inventory/InventoryManagement';
 import AttendanceManagement from '../attendance/AttendanceManagement';
 import BranchManagement from '../branch/BranchManagement';
-import EntityReport from '../reports/EntityReport';
 import SpecialReports from '../../pages/SpecialReports';
 import ProfilePage from '../profile/ProfilePage';
 import TaskManagement from '../tasks/TaskManagement';
@@ -69,8 +68,6 @@ const DashboardLayout = () => {
         return <SystemIntegration />;
       case 'company':
         return <BranchManagement />;
-      case 'reports':
-        return <EntityReport />;
       case 'special-reports':
         return <SpecialReports />;
       case 'profile':
@@ -102,7 +99,6 @@ const DashboardLayout = () => {
       '/analytics': 'analytics',
       '/loans': 'loans',
       '/categories': 'categories',
-      '/reports': 'reports',
       '/special-reports': 'special-reports',
       '/profile': 'profile',
     };
@@ -128,7 +124,6 @@ const DashboardLayout = () => {
       analytics: '/analytics',
       loans: '/loans',
       categories: '/categories',
-      reports: '/reports',
       'special-reports': '/special-reports',
       profile: '/profile',
     };

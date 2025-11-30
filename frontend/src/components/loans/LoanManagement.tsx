@@ -8,6 +8,40 @@ import { useNotification } from "../../contexts/NotificationContext";
 const LoanManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
+
+  // Helper function for status badge styling
+  const getStatusBadgeClasses = (status: string) => {
+    const baseClasses =
+      "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
+    switch (status?.toLowerCase()) {
+      case "active":
+        return `${baseClasses} bg-emerald-500 text-white`;
+      case "paid":
+      case "closed":
+        return `${baseClasses} bg-red-100 text-white`;
+      case "overdue":
+        return `${baseClasses} bg-secondary text-white`;
+      case "pending":
+        return `${baseClasses} bg-amber-100 text-amber-700`;
+      default:
+        return `${baseClasses} bg-gray-100 text-gray-700`;
+    }
+  };
+
+  const getLoanStatus = (loan: any) => {
+    const remaining = Number(loan.remainingAmount || 0);
+    if (remaining <= 0) return "paid";
+    // Check if overdue based on tenure
+    const dateReceived = new Date(loan.dateReceived);
+    const now = new Date();
+    let tenureInMonths = Number(loan.tenure || 0);
+    if (loan.tenureUnit === "years") tenureInMonths *= 12;
+    const dueDate = new Date(dateReceived);
+    dueDate.setMonth(dueDate.getMonth() + tenureInMonths);
+    if (now > dueDate && remaining > 0) return "overdue";
+    return "active";
+  };
+
   const [branches, setBranches] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [loans, setLoans] = useState<any[]>([]);
@@ -40,7 +74,9 @@ const LoanManagement: React.FC = () => {
         const allBranches = b.data || b || [];
         // If user belongs to a branch and is not chairman, limit visible branches
         if (user?.branchId && user?.role !== "chairman") {
-          const only = allBranches.filter((br: any) => String(br._id) === String(user.branchId));
+          const only = allBranches.filter(
+            (br: any) => String(br._id) === String(user.branchId)
+          );
           setBranches(only);
           // ensure form default branch is set
           setForm((f: any) => ({ ...f, branch: f.branch || user.branchId }));
@@ -71,12 +107,20 @@ const LoanManagement: React.FC = () => {
       const res: any = await loanAPI.listLoans();
       const loansList = res.data || res || [];
       // If user belongs to a branch (and is not chairman), restrict visible loans to that branch
-      const visibleLoans = user?.branchId && user?.role !== "chairman"
-        ? (Array.isArray(loansList) ? loansList : []).filter((ln: any) => {
-            const bid = ln.branch?._id || ln.branch || ln.branchId || ln.loanBranch || "";
-            return String(bid) === String(user.branchId);
-          })
-        : Array.isArray(loansList) ? loansList : [];
+      const visibleLoans =
+        user?.branchId && user?.role !== "chairman"
+          ? (Array.isArray(loansList) ? loansList : []).filter((ln: any) => {
+              const bid =
+                ln.branch?._id ||
+                ln.branch ||
+                ln.branchId ||
+                ln.loanBranch ||
+                "";
+              return String(bid) === String(user.branchId);
+            })
+          : Array.isArray(loansList)
+          ? loansList
+          : [];
       setLoans(visibleLoans);
       // compute richer summary client-side: totalTaken, totalPaid (sum repayments), totalRemaining (principal), totalRemainingWithInterest (principal + accrued interest)
       try {
@@ -382,24 +426,39 @@ const LoanManagement: React.FC = () => {
   return (
     <div className="space-y-6 page-animate">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        <StatCard title="Loans" value={summary.count || 0} icon={Calendar} />
+        <StatCard
+          title="Loans"
+          value={summary.count || 0}
+          icon={Calendar}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
+        />
 
         <StatCard
           title="Total Taken"
           value={`₹${(summary.totalTaken || 0).toLocaleString()}`}
           icon={CreditCard}
+          iconColor="text-white"
+          color={"bg-primary"}
+          gradient
         />
 
         <StatCard
           title="This Month EMI"
           value={`₹${(summary.thisMonthEMI || 0).toLocaleString()}`}
           icon={Calendar}
+          iconColor="text-white"
+          color={"bg-secondary"}
+          gradient
         />
 
         <StatCard
           title="Total Paid"
           value={`₹${(summary.totalPaid || 0).toLocaleString()}`}
           icon={CheckCircle}
+          color={"bg-primary"}
+          gradient
         />
       </div>
       <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 card-hover card-animate">
@@ -427,7 +486,7 @@ const LoanManagement: React.FC = () => {
               value={form.branch}
               onChange={(e) => setForm({ ...form, branch: e.target.value })}
               className="w-full border px-2 py-1 rounded-md"
-              disabled={!!user?.branchId && user?.role !== 'chairman'}
+              disabled={!!user?.branchId && user?.role !== "chairman"}
             >
               <option value="">-- Select --</option>
               {branches.map((b) => (
@@ -574,7 +633,7 @@ const LoanManagement: React.FC = () => {
           <div className="md:col-span-3 text-right">
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded"
+              className="px-4 py-2 bg-primary text-white rounded"
             >
               Save Loan
             </button>
@@ -582,54 +641,83 @@ const LoanManagement: React.FC = () => {
         </form>
       </div>
 
-      <div className="bg-white p-4 rounded shadow-sm mt-3">
-        <h3 className="font-medium mb-2">Loans</h3>
+      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 mt-3">
+        <h3 className="font-medium mb-3">Loans</h3>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm divide-y divide-gray-100">
             <thead>
-              <tr className="text-left text-xs text-gray-600">
-                <th>Date</th>
-                <th>Branch</th>
-                <th>Type</th>
-                <th>Counterparty</th>
-                <th>Amount</th>
-                <th>Remaining</th>
-                <th>Action</th>
+              <tr className="text-left text-xs text-gray-500">
+                <th className="py-3 px-3">Date</th>
+                <th className="py-3 px-3">Branch</th>
+                <th className="py-3 px-3">Type</th>
+                <th className="py-3 px-3">Counterparty</th>
+                <th className="py-3 px-3">Amount</th>
+                <th className="py-3 px-3">Remaining</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody>
-              {loans.map((l) => (
-                <tr key={l._id} className="border-t">
-                  <td>{new Date(l.dateReceived).toLocaleDateString()}</td>
-                  <td>{getBranchName(l)}</td>
-                  <td>{l.type}</td>
-                  <td>{l.type === "bank" ? l.bankName : l.client?.name}</td>
-                  <td>₹{(l.amount || 0).toLocaleString()}</td>
-                  <td>₹{(l.remainingAmount || 0).toLocaleString()}</td>
-                  <td>
-                    <div className="flex items-center gap-2 mt-1">
-                      <button
-                        onClick={() => openRepayModal(l)}
-                        className="px-3 py-1 bg-primary-500 text-white rounded text-sm"
-                      >
-                        Repay
-                      </button>
-                      <button
-                        onClick={() => openEditModal(l)}
-                        className="px-3 py-1 bg-primary-500 text-white rounded text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(l)}
-                        className="px-3 py-1 bg-primary-500 text-white rounded text-sm"
-                      >
-                        Delete
-                      </button>
-                    </div>
+              {loans.map((l) => {
+                const status = getLoanStatus(l);
+                return (
+                  <tr key={l._id} className="border-t hover:bg-gray-50">
+                    <td className="py-3 px-3">
+                      {new Date(l.dateReceived).toLocaleDateString()}
+                    </td>
+                    <td className="py-3 px-3">{getBranchName(l)}</td>
+                    <td className="py-3 px-3 capitalize">
+                      {l.type.replace("_", " ")}
+                    </td>
+                    <td className="py-3 px-3">
+                      {l.type === "bank" ? l.bankName : l.client?.name}
+                    </td>
+                    <td className="py-3 px-3 font-medium">
+                      ₹{(l.amount || 0).toLocaleString()}
+                    </td>
+                    <td className="py-3 px-3 font-medium">
+                      ₹{(l.remainingAmount || 0).toLocaleString()}
+                    </td>
+                    <td className="py-3 px-3">
+                      <span className={getStatusBadgeClasses(status)}>
+                        {status}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => openRepayModal(l)}
+                          className="px-3 py-1 bg-primary hover:bg-primary-dark text-white rounded text-xs transition-colors"
+                        >
+                          Repay
+                        </button>
+                        <button
+                          onClick={() => openEditModal(l)}
+                          className="px-3 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-xs transition-colors"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(l)}
+                          className="px-3 py-1 bg-secondary hover:bg-secondary-dark text-white rounded text-xs transition-colors"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {loans.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="py-8 text-center text-gray-500 text-sm"
+                  >
+                    No loans found
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>
@@ -876,7 +964,7 @@ const LoanManagement: React.FC = () => {
                 <div className="mb-4">
                   <button
                     onClick={() => handleFullPay(modalLoan)}
-                    className="px-4 py-2 bg-blue-600 text-white rounded mr-2"
+                    className="px-4 py-2 bg-primary text-white rounded mr-2"
                   >
                     Pay Full
                   </button>
@@ -918,44 +1006,59 @@ const LoanManagement: React.FC = () => {
               </label>
               {showSchedule && schedule.length > 0 && (
                 <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full text-sm divide-y divide-gray-100">
                     <thead>
-                      <tr className="text-left text-xs text-gray-600">
-                        <th>#</th>
-                        <th>Date</th>
-                        <th>Principal</th>
-                        <th>Interest</th>
-                        <th>Amount</th>
-                        <th>Outstanding</th>
+                      <tr className="text-left text-xs text-gray-500 bg-gray-50">
+                        <th className="py-2 px-3">#</th>
+                        <th className="py-2 px-3">Date</th>
+                        <th className="py-2 px-3">Principal</th>
+                        <th className="py-2 px-3">Interest</th>
+                        <th className="py-2 px-3">Amount</th>
+                        <th className="py-2 px-3">Outstanding</th>
                       </tr>
                     </thead>
                     <tbody>
                       {schedule.map((s) => (
-                        <tr key={s.instalment} className="border-t">
-                          <td>{s.instalment}</td>
-                          <td>{new Date(s.date).toLocaleDateString()}</td>
-                          <td>₹{(s.principalPart || 0).toLocaleString()}</td>
-                          <td>₹{(s.interest || 0).toLocaleString()}</td>
-                          <td>₹{(s.amount || 0).toLocaleString()}</td>
-                          <td>₹{(s.outstanding || 0).toLocaleString()}</td>
+                        <tr
+                          key={s.instalment}
+                          className="border-t hover:bg-gray-50"
+                        >
+                          <td className="py-2 px-3">{s.instalment}</td>
+                          <td className="py-2 px-3">
+                            {new Date(s.date).toLocaleDateString()}
+                          </td>
+                          <td className="py-2 px-3 font-medium">
+                            ₹{(s.principalPart || 0).toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3 font-medium">
+                            ₹{(s.interest || 0).toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3 font-medium">
+                            ₹{(s.amount || 0).toLocaleString()}
+                          </td>
+                          <td className="py-2 px-3 font-medium">
+                            ₹{(s.outstanding || 0).toLocaleString()}
+                          </td>
                         </tr>
                       ))}
                       {/* schedule totals row */}
                       {(() => {
                         const totals = computeScheduleTotals(schedule);
                         return (
-                          <tr className="border-t font-semibold">
-                            <td colSpan={2}>Totals</td>
-                            <td>
+                          <tr className="border-t font-semibold bg-blue-50">
+                            <td colSpan={2} className="py-2 px-3">
+                              Totals
+                            </td>
+                            <td className="py-2 px-3">
                               ₹{(totals.totalPrincipal || 0).toLocaleString()}
                             </td>
-                            <td>
+                            <td className="py-2 px-3">
                               ₹{(totals.totalInterest || 0).toLocaleString()}
                             </td>
-                            <td>
+                            <td className="py-2 px-3">
                               ₹{(totals.totalPayable || 0).toLocaleString()}
                             </td>
-                            <td></td>
+                            <td className="py-2 px-3"></td>
                           </tr>
                         );
                       })()}
@@ -970,20 +1073,30 @@ const LoanManagement: React.FC = () => {
               modalLoan.repayments &&
               modalLoan.repayments.length > 0 && (
                 <div className="mb-4">
-                  <h4 className="font-medium">Repayment History</h4>
+                  <h4 className="font-medium mb-2">Repayment History</h4>
                   <div className="mt-2 overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="w-full text-sm divide-y divide-gray-100">
                       <thead>
-                        <tr className="text-left text-xs text-gray-600">
-                          <th>Date</th>
-                          <th>Amount</th>
+                        <tr className="text-left text-xs text-gray-500 bg-gray-50">
+                          <th className="py-2 px-3">Date</th>
+                          <th className="py-2 px-3">Amount</th>
+                          <th className="py-2 px-3">Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {modalLoan.repayments.map((r: any, idx: number) => (
-                          <tr key={idx} className="border-t">
-                            <td>{new Date(r.date).toLocaleDateString()}</td>
-                            <td>₹{(r.amount || 0).toLocaleString()}</td>
+                          <tr key={idx} className="border-t hover:bg-gray-50">
+                            <td className="py-2 px-3">
+                              {new Date(r.date).toLocaleDateString()}
+                            </td>
+                            <td className="py-2 px-3 font-medium">
+                              ₹{(r.amount || 0).toLocaleString()}
+                            </td>
+                            <td className="py-2 px-3">
+                              <span className={getStatusBadgeClasses("paid")}>
+                                paid
+                              </span>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -997,7 +1110,7 @@ const LoanManagement: React.FC = () => {
                 <>
                   <button
                     onClick={handleSaveEdit}
-                    className="px-4 py-2 bg-blue-600 text-white rounded"
+                    className="px-4 py-2 bg-primary text-white rounded"
                   >
                     Save
                   </button>

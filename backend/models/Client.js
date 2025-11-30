@@ -39,7 +39,7 @@ const clientSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ['active', 'inactive', 'blacklisted'],
+    enum: ['active', 'inactive', 'blacklisted', 'lead'],
     default: 'active'
   },
   totalBookings: {
