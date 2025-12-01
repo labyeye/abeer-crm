@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Package,
   Search,
@@ -24,6 +24,8 @@ import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { inventoryAPI, branchAPI } from "../../services/api";
+import { useReactToPrint } from "react-to-print";
+import InventoryPDFTemplate from "./InventoryPDFTemplate";
 
 interface InventoryItem {
   _id: string;
@@ -133,12 +135,26 @@ const InventoryManagement = () => {
     forBooking: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allInventory, setAllInventory] = useState<InventoryItem[]>([]);
+  const printRef = useRef<HTMLDivElement | null>(null);
+  const [selectedInventoryForPDF, setSelectedInventoryForPDF] =
+    useState<InventoryItem[] | null>(null);
 
   const { addNotification } = useNotification();
   const { user } = useAuth();
 
   const hasAccess =
     user && ["chairman", "admin", "manager"].includes(user.role);
+
+  const viewingBranchId =
+    user && user.role !== "chairman"
+      ? user.branchId
+      : filterBranch && filterBranch !== "all"
+      ? filterBranch
+      : null;
+  const printBranch = viewingBranchId
+    ? branches.find((b) => b._id === viewingBranchId) || null
+    : null;
 
   const fetchData = async () => {
     try {
@@ -262,6 +278,85 @@ const InventoryManagement = () => {
     setShowCreateModal(true);
   };
 
+  const handleExportData = async () => {
+    try {
+      // fetch all items (large limit) — restrict by branch for non-chairman users
+      const params: any = { page: 1, limit: 100000 };
+      if (user && user.role !== "chairman") {
+        if (user.branchId) params.branch = user.branchId;
+      } else if (filterBranch && filterBranch !== "all") {
+        params.branch = filterBranch;
+      }
+
+      const res = await inventoryAPI.getInventory(params);
+      const invData = res.data || res;
+      const docs = invData.docs || invData.data || invData.items || invData || [];
+      const items = Array.isArray(docs) ? docs : [];
+      setAllInventory(items);
+      setSelectedInventoryForPDF(items);
+      // Trigger printing by setting the PDF data and letting the
+      // mounted hidden template trigger `handlePrint` via a useEffect
+      // (print will start once the DOM node `printRef.current` is available).
+      console.log("[Inventory Export] items fetched:", items.length);
+    } catch (err) {
+      addNotification({
+        type: "error",
+        title: "Export Failed",
+        message: err instanceof Error ? err.message : "Failed to fetch inventory",
+      });
+    }
+  };
+  
+  const handlePrint = useReactToPrint({
+    content: () => printRef.current,
+    documentTitle: `Inventory_Export_${new Date().toISOString()}`,
+    onAfterPrint: () => {
+      setSelectedInventoryForPDF(null);
+      addNotification({
+        type: "success",
+        title: "Print Dialog Closed",
+        message: "Inventory export finished (check printer or Save as PDF).",
+      });
+    },
+  });
+  // When `selectedInventoryForPDF` is set we need to wait until the
+  // hidden template DOM node is mounted (printRef.current) before
+  // calling `handlePrint`. Doing this in a useEffect ensures React has
+  // applied the DOM updates first.
+  useEffect(() => {
+    if (!selectedInventoryForPDF) return;
+    const start = Date.now();
+    const check = () => {
+      if (printRef && printRef.current) {
+        console.log("[Inventory Export] calling handlePrint, printRef:", printRef.current);
+        try {
+          handlePrint && handlePrint();
+        } catch (err: any) {
+          console.error("[Inventory Export] handlePrint error:", err);
+          addNotification({
+            type: "error",
+            title: "Export Failed",
+            message: err instanceof Error ? err.message : "Failed to open print dialog",
+          });
+          setSelectedInventoryForPDF(null);
+        }
+        return;
+      }
+      if (Date.now() - start > 5000) {
+        console.error("[Inventory Export] printRef never mounted");
+        addNotification({
+          type: "error",
+          title: "Export Failed",
+          message: "Printable template failed to render. Try again or refresh the page.",
+        });
+        setSelectedInventoryForPDF(null);
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedInventoryForPDF]);
   const handleEditItem = (item: InventoryItem) => {
     setSelectedItem(item);
     setFormData({
@@ -605,12 +700,20 @@ const InventoryManagement = () => {
           color="bg-primary"
         />
       </div>
-      <button
-            onClick={handleCreateItem}
-            className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
-          >
-            Add Item
-          </button>
+      <div className="flex items-center gap-3">
+        <button
+          onClick={handleCreateItem}
+          className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
+        >
+          Add Item
+        </button>
+        <button
+          onClick={handleExportData}
+          className="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium"
+        >
+          Export Data
+        </button>
+      </div>
 
       {/* Pagination Controls */}
       <div className="flex items-center justify-between">
@@ -893,6 +996,15 @@ const InventoryManagement = () => {
       )}
 
     </div>
+
+      {/* Hidden PDF Template for Printing — render only when selectedInventoryForPDF is set, matching ReceivePayment pattern */}
+      {selectedInventoryForPDF && (
+        <div style={{ display: "none" }}>
+          <div ref={printRef as any}>
+            <InventoryPDFTemplate items={selectedInventoryForPDF} branch={printBranch} />
+          </div>
+        </div>
+      )}
 
       {/* Create/Edit Modal */}
       {(showCreateModal || showEditModal) && (

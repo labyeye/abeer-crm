@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/auth');
 
 const Payment = require('../models/Payment');
 const Booking = require('../models/Booking');
+const Counter = require('../models/Counter');
 const asyncHandler = require('../utils/asyncHandler');
 
 // All routes require authentication
@@ -32,6 +33,43 @@ router.post('/', authorize('chairman', 'admin', 'manager'), asyncHandler(async (
     }
   }
 
+  // Allocate a receipt number following pattern RCPT/<FY>/<5-digit seq>
+  let receiptNumber;
+  try {
+    function computeFinancialYear(d) {
+      const dateObj = d ? new Date(d) : new Date();
+      const year = dateObj.getFullYear();
+      const month = dateObj.getMonth() + 1;
+      if (month >= 4) return `${year}-${year + 1}`;
+      return `${year - 1}-${year}`;
+    }
+
+    const paymentDate = date || new Date().toISOString();
+    const fy = computeFinancialYear(paymentDate);
+    const counterKey = `receipt_${fy}`;
+
+    // Check for deleted numbers to reuse
+    let counter = await Counter.findOne({ _id: counterKey });
+    let seq;
+    if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
+      counter.deletedNumbers.sort((a, b) => a - b);
+      seq = counter.deletedNumbers[0];
+      await Counter.findOneAndUpdate({ _id: counterKey }, { $pull: { deletedNumbers: seq } });
+    } else {
+      counter = await Counter.findOneAndUpdate(
+        { _id: counterKey },
+        { $inc: { seq: 1 } },
+        { new: true, upsert: true }
+      );
+      seq = counter.seq || 1;
+    }
+    const padded = String(seq).padStart(5, '0');
+    receiptNumber = `RCPT/${fy}/${padded}`;
+  } catch (err) {
+    console.warn('Failed to allocate receipt sequence counter, falling back to timestamp id', err && err.message);
+    receiptNumber = `AMP/${Date.now()}`;
+  }
+
   const payment = await Payment.create({
     client,
     booking,
@@ -42,7 +80,8 @@ router.post('/', authorize('chairman', 'admin', 'manager'), asyncHandler(async (
     method: method || 'cash',
     notes: notes || '',
     allocations: parsedAllocations || [],
-    advanceCredit: 0 // Will be updated below if there's excess
+    advanceCredit: 0, // Will be updated below if there's excess
+    receiptNumber,
   });
 
   let advanceCreditAmount = 0;

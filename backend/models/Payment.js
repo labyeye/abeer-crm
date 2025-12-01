@@ -10,6 +10,7 @@ const paymentSchema = new mongoose.Schema({
   // allocations store amount applied per booking when using multiple bookings
   allocations: [{ booking: { type: mongoose.Schema.Types.ObjectId, ref: 'Booking' }, amount: Number }],
   invoice: { type: mongoose.Schema.Types.ObjectId, ref: 'Invoice' },
+  receiptNumber: { type: String },
   amount: { type: Number, required: true },
   advanceCredit: { type: Number, default: 0, comment: 'Excess amount credited to client advance balance' },
   date: { type: Date, required: true },

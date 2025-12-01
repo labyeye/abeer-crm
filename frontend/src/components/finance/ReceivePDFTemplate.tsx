@@ -322,31 +322,11 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
                     <div className="col-span-10 border-r border-black px-1.5">
                       <div className="text-[8px] leading-relaxed">
                         <span className="font-semibold">
-                          Payment for Booking:{" "}
+                          Payment for Invoice:{" "}
                           {booking?.bookingNumber ||
                             booking?.title ||
                             allocation.booking}
                         </span>
-                        {booking?.functionDetails?.date && (
-                          <span className="italic ml-2">
-                            • Date: {formatDate(booking.functionDetails.date)}
-                          </span>
-                        )}
-                        {booking?.functionDetails?.venue && (
-                          <span className="italic ml-2">
-                            • Venue:{" "}
-                            {typeof booking.functionDetails.venue === "string"
-                              ? booking.functionDetails.venue
-                              : typeof booking.functionDetails.venue ===
-                                  "object" &&
-                                booking.functionDetails.venue !== null
-                              ? (booking.functionDetails.venue as any).name ||
-                                Object.values(booking.functionDetails.venue)
-                                  .filter(Boolean)
-                                  .join(", ")
-                              : "-"}
-                          </span>
-                        )}
                       </div>
                     </div>
                     <div className="col-span-2 px-1.5 text-right">
@@ -366,33 +346,14 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
                   <div className="text-[8px] leading-relaxed">
                     <span className="font-semibold">
                       {data.booking
-                        ? `Payment for Booking: ${
+                        ? `Payment for Invoice: ${
                             data.booking.bookingNumber ||
                             data.booking.title ||
                             "N/A"
                           }`
                         : "Advance Payment / General Payment"}
                     </span>
-                    {data.booking?.functionDetails?.date && (
-                      <span className="italic ml-2">
-                        • Date: {formatDate(data.booking.functionDetails.date)}
-                      </span>
-                    )}
-                    {data.booking?.functionDetails?.venue && (
-                      <span className="italic ml-2">
-                        • Venue:{" "}
-                        {typeof data.booking.functionDetails.venue === "string"
-                          ? data.booking.functionDetails.venue
-                          : typeof data.booking.functionDetails.venue ===
-                              "object" &&
-                            data.booking.functionDetails.venue !== null
-                          ? (data.booking.functionDetails.venue as any).name ||
-                            Object.values(data.booking.functionDetails.venue)
-                              .filter(Boolean)
-                              .join(", ")
-                          : "-"}
-                      </span>
-                    )}
+                    
                     {data.notes && (
                       <div className="text-gray-600 mt-1 italic">
                         Note: {data.notes}
@@ -462,10 +423,7 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
 
         {/* Signatory Section */}
         <div className="flex justify-between mt-16 mb-8 px-4">
-          <div className="text-center">
-            <div className="border-t border-black w-48 mb-1"></div>
-            <div className="text-[9px] font-semibold">Client Signature</div>
-          </div>
+          
           <div className="text-center">
             <div className="border-t border-black w-48 mb-1"></div>
             <div className="text-[9px] font-semibold">Authorized Signatory</div>
