@@ -64,18 +64,41 @@ exports.login = asyncHandler(async (req, res, next) => {
     user.lastLogin = Date.now();
     await user.save();
 
-    // Check if user is staff and has additional roles
+    // Determine effective role to return: if this user is a staff member whose
+    // designation contains 'chairman' (case-insensitive), treat them as 'chairman'
+    // and grant full access. We still fetch the staff record for metadata.
     let availableRoles = [user.role];
     let staffRecord = null;
+    let effectiveRole = user.role;
     if (user.role === 'staff') {
       staffRecord = await Staff.findOne({ user: user._id });
-      if (staffRecord && staffRecord.additionalRoles && staffRecord.additionalRoles.length > 0) {
-        availableRoles = ['staff', ...staffRecord.additionalRoles];
+      if (staffRecord) {
+        const addRoles = Array.isArray(staffRecord.additionalRoles)
+          ? staffRecord.additionalRoles.map((r) => String(r || '').toLowerCase())
+          : [];
+
+        // Priority 1: If explicit additional roles exist, use them (prefer 'chairman' when present).
+        if (addRoles.length > 0) {
+          if (addRoles.includes('chairman')) {
+            effectiveRole = 'chairman';
+          } else {
+            // Use the first additional role as the effective role
+            effectiveRole = addRoles[0];
+          }
+          availableRoles = [effectiveRole, 'staff', ...addRoles.filter((r) => r !== effectiveRole)];
+        } else {
+          // Priority 2: Fallback to designation text
+          const designation = String(staffRecord.designation || '').toLowerCase();
+          if (designation.includes('chairman')) {
+            effectiveRole = 'chairman';
+            availableRoles = ['chairman', ...(staffRecord.additionalRoles || [])];
+          }
+        }
       }
     }
 
-    const token = generateToken(user._id, user.role);
-    console.log('🎫 Token generated for user:', user.name, 'Role:', user.role, 'Available roles:', availableRoles);
+    const token = generateToken(user._id, effectiveRole);
+    console.log('🎫 Token generated for user:', user.name, 'Effective Role:', effectiveRole, 'Available roles:', availableRoles);
 
     return res.status(200).json({
       success: true,
@@ -84,7 +107,7 @@ exports.login = asyncHandler(async (req, res, next) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role,
+        role: effectiveRole,
         phone: user.phone,
         branchId: user.branch,
         availableRoles: availableRoles,
@@ -131,23 +154,43 @@ exports.login = asyncHandler(async (req, res, next) => {
 exports.getMe = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user.id);
   
-  // Check if user is staff and has additional roles
+  // Check if user is staff and has additional roles. If the staff's designation
+  // contains 'chairman', expose role as 'chairman' so frontend treats them with full access.
   let availableRoles = [user.role];
   let staffRecord = null;
+  let effectiveRole = user.role;
   if (user.role === 'staff') {
     staffRecord = await Staff.findOne({ user: user._id });
-    if (staffRecord && staffRecord.additionalRoles && staffRecord.additionalRoles.length > 0) {
-      availableRoles = ['staff', ...staffRecord.additionalRoles];
+    if (staffRecord) {
+      const addRoles = Array.isArray(staffRecord.additionalRoles)
+        ? staffRecord.additionalRoles.map((r) => String(r || '').toLowerCase())
+        : [];
+
+      // Prioritize additionalRoles first
+      if (addRoles.length > 0) {
+        if (addRoles.includes('chairman')) {
+          effectiveRole = 'chairman';
+        } else {
+          effectiveRole = addRoles[0];
+        }
+        availableRoles = [effectiveRole, 'staff', ...addRoles.filter((r) => r !== effectiveRole)];
+      } else {
+        const designation = String(staffRecord.designation || '').toLowerCase();
+        if (designation.includes('chairman')) {
+          effectiveRole = 'chairman';
+          availableRoles = ['chairman', ...(staffRecord.additionalRoles || [])];
+        }
+      }
     }
   }
-  
+
   res.status(200).json({
     success: true,
     user: {
       id: user._id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: effectiveRole,
       phone: user.phone,
       branchId: user.branch,
       availableRoles: availableRoles,
@@ -171,8 +214,16 @@ exports.switchRole = asyncHandler(async (req, res, next) => {
     return res.status(403).json({ success: false, message: 'Only staff can switch roles' });
   }
 
+  // Build availableRoles: always include 'staff', plus any additionalRoles.
+  // If the staff's designation contains 'chairman', expose 'chairman' as well.
+  const addRoles = staffRecord.additionalRoles || [];
+  const designation = String(staffRecord.designation || '').toLowerCase();
+  const availableRoles = ['staff', ...addRoles];
+  if (designation.includes('chairman') && !availableRoles.includes('chairman')) {
+    availableRoles.unshift('chairman');
+  }
+
   // Validate newRole
-  const availableRoles = ['staff', ...(staffRecord.additionalRoles || [])];
   if (!availableRoles.includes(newRole)) {
     return res.status(403).json({ 
       success: false, 

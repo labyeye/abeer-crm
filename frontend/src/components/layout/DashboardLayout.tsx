@@ -205,6 +205,18 @@ const DashboardLayout = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // On login or user change, set a sensible default tab per role:
+  // - chairman: show the main dashboard
+  // - staff: show 'my-bookings' (their personal view)
+  // - client: show 'my-bookings'
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === 'chairman') setActiveTab('dashboard');
+    else if (user.role === 'staff') setActiveTab('my-bookings');
+    else if (user.role === 'client') setActiveTab('my-bookings');
+    else setActiveTab('dashboard');
+  }, [user]);
+
   // Keep the URL in sync with the active tab (so clicks update the path)
   useEffect(() => {
     const reverseMap: Record<string, string> = {

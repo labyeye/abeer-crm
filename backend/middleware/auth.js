@@ -33,6 +33,17 @@ exports.protect = async (req, res, next) => {
 
     req.user = await User.findById(decoded.id);
 
+    // If the token carried an elevated/derived role (e.g., 'chairman'), prefer
+    // the role from the token for the current request so runtime RBAC honors it.
+    // Do NOT persist this change to the database here.
+    if (decoded.role && String(decoded.role).trim() !== '') {
+      try {
+        req.user.role = String(decoded.role).trim();
+      } catch (e) {
+        // ignore
+      }
+    }
+
     if (!req.user) {
       console.warn('Auth protect: user not found for token id', decoded.id);
       return next(new ErrorResponse("Not authorized to access this route", 401));
@@ -54,7 +65,12 @@ exports.authorize = (...roles) => {
       return next(new ErrorResponse("User not found", 401));
     }
 
-    
+    // When a role is encoded into the JWT (and copied to req.user.role in protect),
+    // prefer that role as the authoritative runtime role for authorization checks.
+    // Fall back to the role stored in the DB (freshUser.role) when JWT role is absent.
+    const runtimeRoleSource =
+      req.user && req.user.role ? req.user.role : freshUser.role;
+
     const flattenRoles = (arr) => {
       const out = [];
       const helper = (v) => {
@@ -83,12 +99,12 @@ exports.authorize = (...roles) => {
       )
     );
 
-    // Normalize user roles: support string, comma/space separated strings, or arrays
+    // Normalize user roles: prefer runtimeRoleSource (from token) then freshUser.role
     let userRoles = [];
-    if (Array.isArray(freshUser.role)) {
-      userRoles = freshUser.role.map((r) => String(r || "").trim().toLowerCase()).filter(Boolean);
+    if (Array.isArray(runtimeRoleSource)) {
+      userRoles = runtimeRoleSource.map((r) => String(r || "").trim().toLowerCase()).filter(Boolean);
     } else {
-      const raw = String(freshUser.role || "").trim().toLowerCase();
+      const raw = String(runtimeRoleSource || "").trim().toLowerCase();
       userRoles = raw ? raw.split(/[,\s|;]+/).map((r) => r.trim()).filter(Boolean) : [];
     }
     // Map legacy or alternative role names to canonical roles used in the system
@@ -130,6 +146,7 @@ exports.authorize = (...roles) => {
         rolesParam: roles,
         allowedInput,
         userRoleRaw: freshUser.role,
+        runtimeRole: req.user && req.user.role ? req.user.role : null,
         userRoles: userRoles,
         normalizedRoles,
         expandedAllowed: Array.from(expandedAllowed),

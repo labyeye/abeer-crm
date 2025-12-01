@@ -79,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       localStorage.setItem("user", JSON.stringify(mappedUser));
 
       setUser(mappedUser);
+      return mappedUser;
     } catch (error: unknown) {
       console.error("❌ AuthContext: Login failed:", error);
       const message = extractErrorMessage(error) || "Login failed";

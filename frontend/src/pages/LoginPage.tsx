@@ -17,7 +17,14 @@ const LoginPage = () => {
     setIsLoading(true);
 
     try {
-      await login(email, password);
+      const mappedUser = await login(email, password);
+      // After successful login, redirect based on role. Chairman should see full dashboard.
+      if (mappedUser && mappedUser.role === 'chairman') {
+        window.location.href = '/';
+      } else {
+        // For staff/clients/admins, go to the app root which will pick the appropriate view
+        window.location.href = '/';
+      }
       addNotification({
         type: 'success',
         title: 'Login Successful',
