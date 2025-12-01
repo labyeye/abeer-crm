@@ -1653,7 +1653,7 @@ const SalaryManagement = () => {
                       <div>
                         <label className="text-sm text-gray-600">Year</label>
                         <input
-                          type="number"
+                          type="text"
                           value={paymentForm.year}
                           onChange={(e) =>
                             setPaymentForm({
@@ -1674,7 +1674,7 @@ const SalaryManagement = () => {
                       Basic Salary
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={paymentForm.basicSalary}
                       onChange={(e) =>
                         setPaymentForm({
@@ -1688,7 +1688,7 @@ const SalaryManagement = () => {
                   <div>
                     <label className="text-sm text-gray-600">Allowances</label>
                     <input
-                      type="number"
+                      type="text"
                       value={paymentForm.allowances}
                       onChange={(e) =>
                         setPaymentForm({
@@ -1746,7 +1746,7 @@ const SalaryManagement = () => {
                             </label>
                             {paymentForm.useCustomAdvance && (
                               <input
-                                type="number"
+                                type="text"
                                 value={paymentForm.customAdvanceAmount}
                                 onChange={(e) =>
                                   setPaymentForm({
@@ -1787,7 +1787,7 @@ const SalaryManagement = () => {
                     {paymentForm.distributeAdvance && (
                       <div className="flex items-center gap-2">
                         <input
-                          type="number"
+                          type="text"
                           min={1}
                           value={paymentForm.distributeMonths}
                           onChange={(e) =>
@@ -1999,7 +1999,7 @@ const SalaryManagement = () => {
                                             </span>
                                           </label>
                                           <input
-                                            type="number"
+                                            type="text"
                                             className="w-28 px-2 py-1 border rounded text-sm"
                                             value={
                                               perTaskCustomEnabled[key]

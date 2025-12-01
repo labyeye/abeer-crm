@@ -1272,7 +1272,7 @@ const ReimbursementManagement: React.FC = () => {
                               Quantity *
                             </label>
                             <input
-                              type="number"
+                              type="text"
                               required
                               min="1"
                               value={item.qty}
@@ -1292,7 +1292,7 @@ const ReimbursementManagement: React.FC = () => {
                               Amount *
                             </label>
                             <input
-                              type="number"
+                              type="text"
                               required
                               min="0"
                               step="0.01"

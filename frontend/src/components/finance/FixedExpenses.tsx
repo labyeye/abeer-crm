@@ -153,7 +153,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
       {showForm && (
         <div className="mb-4">
           <input placeholder="Title" value={form.title} onChange={(e) => setForm({...form, title: e.target.value})} className="p-2 border rounded w-full mb-2" />
-          <input placeholder="Amount" type="number" value={form.amount} onChange={(e) => setForm({...form, amount: e.target.value})} className="p-2 border rounded w-full mb-2" />
+          <input placeholder="Amount" type="text" value={form.amount} onChange={(e) => setForm({...form, amount: e.target.value})} className="p-2 border rounded w-full mb-2" />
           <select value={form.recurrence} onChange={(e) => setForm({...form, recurrence: e.target.value})} className="p-2 border rounded w-full mb-2">
             <option value="monthly">Monthly</option>
             <option value="yearly">Yearly</option>

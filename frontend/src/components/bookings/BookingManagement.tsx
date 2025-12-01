@@ -2432,7 +2432,7 @@ const BookingManagement = () => {
                                     Qty
                                   </label>
                                   <input
-                                    type="number"
+                                    type="text"
                                     min={0}
                                     value={entry.quantity ?? 0}
                                     onChange={(e) =>
@@ -2450,7 +2450,7 @@ const BookingManagement = () => {
                                     Price
                                   </label>
                                   <input
-                                    type="number"
+                                    type="text"
                                     min={0}
                                     value={
                                       typeof entry.price === "number"
@@ -2474,7 +2474,7 @@ const BookingManagement = () => {
                                     Amount
                                   </label>
                                   <input
-                                    type="number"
+                                    type="text"
                                     min={0}
                                     value={
                                       typeof entry.amount === "number"
@@ -2913,7 +2913,7 @@ const BookingManagement = () => {
                                               onClick={() =>
                                                 openEquipModalForAdd(idx)
                                               }
-                                              className="px-3 py-1 bg-primary text-white rounded text-sm"
+                                              className="px-3 py-1 bg-secondary text-white rounded text-sm"
                                             >
                                               Add Equipment
                                             </button>
@@ -3052,7 +3052,7 @@ const BookingManagement = () => {
                                                       Quantity
                                                     </label>
                                                     <input
-                                                      type="number"
+                                                      type="text"
                                                       min="1"
                                                       value={equip.qty || 1}
                                                       onChange={(e) => {
@@ -3079,7 +3079,7 @@ const BookingManagement = () => {
                                                       Renting Amount
                                                     </label>
                                                     <input
-                                                      type="number"
+                                                      type="text"
                                                       min="0"
                                                       value={
                                                         equip.rentingAmount || 0
@@ -3570,7 +3570,7 @@ const BookingManagement = () => {
                         <div className="text-xs text-gray-500">Discount</div>
                         <div className="mt-2">
                           <input
-                            type="number"
+                            type="text"
                             min={0}
                             value={formData.discountAmount || 0}
                             onChange={(e) =>
@@ -3613,7 +3613,7 @@ const BookingManagement = () => {
                         </div>
                         <div className="mt-2">
                           <input
-                            type="number"
+                            type="text"
                             min={0}
                             value={formData.advanceAmount || 0}
                             onChange={(e) => {
@@ -3666,7 +3666,7 @@ const BookingManagement = () => {
                         </div>
                         <div className="mt-2">
                           <input
-                            type="number"
+                            type="text"
                             value={formData.finalAmount}
                             onChange={(e) =>
                               setFormData((prev) => ({
@@ -4139,7 +4139,7 @@ const BookingManagement = () => {
                   Amount (Renting)
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   min={0}
                   value={staffModalAmount ?? ""}
                   onChange={(e) =>
@@ -4238,7 +4238,7 @@ const BookingManagement = () => {
               <div>
                 <label className="text-sm text-gray-600">Quantity</label>
                 <input
-                  type="number"
+                  type="text"
                   min={1}
                   value={equipModalData.qty}
                   onChange={(e) =>
@@ -4253,7 +4253,7 @@ const BookingManagement = () => {
               <div>
                 <label className="text-sm text-gray-600">Renting Amount</label>
                 <input
-                  type="number"
+                  type="text"
                   min={0}
                   value={equipModalData.rentingAmount}
                   onChange={(e) =>

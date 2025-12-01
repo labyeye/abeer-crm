@@ -657,7 +657,7 @@ const TaskManagement = () => {
                 Estimated Duration (minutes)
               </label>
               <input
-                type="number"
+                type="text"
                 value={newTask.estimatedDuration}
                 onChange={(e) => setNewTask({ ...newTask, estimatedDuration: parseInt(e.target.value) || 60 })}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"

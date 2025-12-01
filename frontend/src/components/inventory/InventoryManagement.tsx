@@ -307,56 +307,12 @@ const InventoryManagement = () => {
     }
   };
   
-  const handlePrint = useReactToPrint({
-    content: () => printRef.current,
-    documentTitle: `Inventory_Export_${new Date().toISOString()}`,
-    onAfterPrint: () => {
-      setSelectedInventoryForPDF(null);
-      addNotification({
-        type: "success",
-        title: "Print Dialog Closed",
-        message: "Inventory export finished (check printer or Save as PDF).",
-      });
-    },
-  });
+  
   // When `selectedInventoryForPDF` is set we need to wait until the
   // hidden template DOM node is mounted (printRef.current) before
   // calling `handlePrint`. Doing this in a useEffect ensures React has
   // applied the DOM updates first.
-  useEffect(() => {
-    if (!selectedInventoryForPDF) return;
-    const start = Date.now();
-    const check = () => {
-      if (printRef && printRef.current) {
-        console.log("[Inventory Export] calling handlePrint, printRef:", printRef.current);
-        try {
-          handlePrint && handlePrint();
-        } catch (err: any) {
-          console.error("[Inventory Export] handlePrint error:", err);
-          addNotification({
-            type: "error",
-            title: "Export Failed",
-            message: err instanceof Error ? err.message : "Failed to open print dialog",
-          });
-          setSelectedInventoryForPDF(null);
-        }
-        return;
-      }
-      if (Date.now() - start > 5000) {
-        console.error("[Inventory Export] printRef never mounted");
-        addNotification({
-          type: "error",
-          title: "Export Failed",
-          message: "Printable template failed to render. Try again or refresh the page.",
-        });
-        setSelectedInventoryForPDF(null);
-        return;
-      }
-      requestAnimationFrame(check);
-    };
-    requestAnimationFrame(check);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedInventoryForPDF]);
+ 
   const handleEditItem = (item: InventoryItem) => {
     setSelectedItem(item);
     setFormData({
@@ -1305,7 +1261,7 @@ const InventoryManagement = () => {
                       Purchase Price *
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       step="0.01"
@@ -1332,7 +1288,7 @@ const InventoryManagement = () => {
                           Number of Months *
                         </label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === "emi"}
                           min="1"
                           value={formData.emiDetails.months}
@@ -1354,7 +1310,7 @@ const InventoryManagement = () => {
                           Down Payment *
                         </label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === "emi"}
                           min="0"
                           step="0.01"
@@ -1377,7 +1333,7 @@ const InventoryManagement = () => {
                           Monthly Amount *
                         </label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === "emi"}
                           min="0"
                           step="0.01"
@@ -1410,7 +1366,7 @@ const InventoryManagement = () => {
                       Quantity *
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       value={formData.quantity}
@@ -1426,7 +1382,7 @@ const InventoryManagement = () => {
                       Min Quantity *
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       value={formData.minQuantity}
@@ -1445,7 +1401,7 @@ const InventoryManagement = () => {
                       Max Quantity
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       min="0"
                       value={formData.maxQuantity}
                       onChange={(e) =>

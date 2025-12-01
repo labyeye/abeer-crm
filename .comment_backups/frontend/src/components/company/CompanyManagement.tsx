@@ -607,7 +607,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Founded Year</label>
                   <input
-                    type="number"
+                    type="text"
                     min="1900"
                     max={new Date().getFullYear()}
                     value={formData.foundedYear}
@@ -619,7 +619,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Employee Count</label>
                   <input
-                    type="number"
+                    type="text"
                     min="0"
                     value={formData.employeeCount}
                     onChange={(e) => setFormData({...formData, employeeCount: e.target.value})}
@@ -630,7 +630,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Revenue</label>
                   <input
-                    type="number"
+                    type="text"
                     min="0"
                     step="0.01"
                     value={formData.revenue}
@@ -865,7 +865,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Founded Year</label>
                   <input
-                    type="number"
+                    type="text"
                     min="1900"
                     max={new Date().getFullYear()}
                     value={formData.foundedYear}
@@ -877,7 +877,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Employee Count</label>
                   <input
-                    type="number"
+                    type="text"
                     min="1"
                     value={formData.employeeCount}
                     onChange={(e) => setFormData({...formData, employeeCount: e.target.value})}
@@ -888,7 +888,7 @@ const CompanyManagement = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Revenue</label>
                   <input
-                    type="number"
+                    type="text"
                     min="0"
                     step="0.01"
                     value={formData.revenue}

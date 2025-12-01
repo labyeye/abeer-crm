@@ -550,7 +550,7 @@ const LoanManagement: React.FC = () => {
           <div>
             <label className="text-sm">Amount</label>
             <input
-              type="number"
+              type="text"
               value={form.amount || 0}
               onChange={(e) =>
                 setForm({ ...form, amount: Number(e.target.value) })
@@ -574,7 +574,7 @@ const LoanManagement: React.FC = () => {
           <div>
             <label className="text-sm">Interest Rate (%)</label>
             <input
-              type="number"
+              type="text"
               value={form.interestRate || 0}
               onChange={(e) =>
                 setForm({ ...form, interestRate: Number(e.target.value) })
@@ -600,7 +600,7 @@ const LoanManagement: React.FC = () => {
           <div>
             <label className="text-sm">Tenure</label>
             <input
-              type="number"
+              type="text"
               value={form.tenure || 0}
               onChange={(e) =>
                 setForm({ ...form, tenure: Number(e.target.value) })
@@ -826,7 +826,7 @@ const LoanManagement: React.FC = () => {
                   <div>
                     <label className="text-sm">Amount</label>
                     <input
-                      type="number"
+                      type="text"
                       value={form.amount || 0}
                       onChange={(e) =>
                         setForm({ ...form, amount: Number(e.target.value) })
@@ -848,7 +848,7 @@ const LoanManagement: React.FC = () => {
                   <div>
                     <label className="text-sm">Interest Rate (%)</label>
                     <input
-                      type="number"
+                      type="text"
                       value={form.interestRate || 0}
                       onChange={(e) =>
                         setForm({
@@ -878,7 +878,7 @@ const LoanManagement: React.FC = () => {
                   <div>
                     <label className="text-sm">Tenure</label>
                     <input
-                      type="number"
+                      type="text"
                       value={form.tenure || 0}
                       onChange={(e) =>
                         setForm({ ...form, tenure: Number(e.target.value) })
@@ -973,7 +973,7 @@ const LoanManagement: React.FC = () => {
                   </span>
                   <div className="mt-2 flex items-center gap-2">
                     <input
-                      type="number"
+                      type="text"
                       value={repayAmount ?? ""}
                       onChange={(e) => setRepayAmount(Number(e.target.value))}
                       className="px-2 py-1 border rounded w-48"

@@ -883,15 +883,15 @@ const BookingManagement = () => {
                         </div>
                         <div>
                           <label className="text-sm text-gray-600">Qty</label>
-                          <input type="number" min={0} value={entry.quantity ?? 0} onChange={(e) => updateScheduleEntry(idx, 'quantity', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                          <input type="text" min={0} value={entry.quantity ?? 0} onChange={(e) => updateScheduleEntry(idx, 'quantity', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
                         </div>
                         <div>
                           <label className="text-sm text-gray-600">Price</label>
-                          <input type="number" min={0} value={entry.price ?? 0} onChange={(e) => updateScheduleEntry(idx, 'price', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                          <input type="text" min={0} value={entry.price ?? 0} onChange={(e) => updateScheduleEntry(idx, 'price', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
                         </div>
                         <div>
                           <label className="text-sm text-gray-600">Amount</label>
-                          <input type="number" min={0} value={entry.amount ?? 0} onChange={(e) => updateScheduleEntry(idx, 'amount', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
+                          <input type="text" min={0} value={entry.amount ?? 0} onChange={(e) => updateScheduleEntry(idx, 'amount', Number(e.target.value))} className="w-full px-3 py-2 border rounded" />
                           <p className="text-xs text-gray-500 mt-1">kis cheez ka kitna lagega</p>
                         </div>
                       </div>
@@ -948,7 +948,7 @@ const BookingManagement = () => {
                       Total Amount (calculated from schedule)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       readOnly
                       value={(formData.servicesSchedule || []).reduce((s: number, it: any) => s + (Number(it.amount) || 0), 0)}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100"
@@ -960,7 +960,7 @@ const BookingManagement = () => {
                       Advance Amount
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.advanceAmount}
                       onChange={(e) =>
                         setFormData({

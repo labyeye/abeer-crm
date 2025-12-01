@@ -1874,7 +1874,7 @@ const StaffManagement = () => {
                       Boys (count)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.children?.boysCount || 0}
                       onChange={(e) =>
                         setFormData({
@@ -1920,7 +1920,7 @@ const StaffManagement = () => {
                       Girls (count)
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.children?.girlsCount || 0}
                       onChange={(e) =>
                         setFormData({
@@ -2019,7 +2019,7 @@ const StaffManagement = () => {
                           className="px-3 py-2 border rounded"
                         />
                         <input
-                          type="number"
+                          type="text"
                           placeholder="Year"
                           value={edu.year || ""}
                           onChange={(ev) =>
@@ -2078,7 +2078,7 @@ const StaffManagement = () => {
                                   className="px-3 py-2 border rounded"
                                 />
                                 <input
-                                  type="number"
+                                  type="text"
                                   placeholder="Marks"
                                   value={sub.marks ?? ""}
                                   onChange={(ev) =>
@@ -2315,7 +2315,7 @@ const StaffManagement = () => {
                       Basic Salary *
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       value={formData.salary.basic}
                       onChange={(e) =>
@@ -2336,7 +2336,7 @@ const StaffManagement = () => {
                       Allowances
                     </label>
                     <input
-                      type="number"
+                      type="text"
                       value={formData.salary.allowances}
                       onChange={(e) =>
                         setFormData({

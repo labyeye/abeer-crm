@@ -174,7 +174,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     // If in single-select mode and a booking is selected, prefill amount from booking.pricing
     if (multiSelectMode) return;
     if (!selectedBooking) return;
-    const b = bookings.find((x) => x._id === selectedBooking);
+    const b = bookings.find((x: any) => x._id === selectedBooking);
     if (b) {
       // prefer remainingAmount, fall back to other pricing fields
       const pref =
@@ -229,7 +229,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (multiSelectMode) return; // don't interfere with multi-select
     if (!selectedBooking) return;
 
-    const b = bookings.find((x) => x._id === selectedBooking);
+    const b = bookings.find((x: any) => x._id === selectedBooking);
     const remaining =
       b?.pricing?.remainingAmount ?? b?.pricing?.totalAmount ?? b?.amount ?? 0;
 
@@ -352,13 +352,23 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           // Refresh client advance balance
           const advanceRes = await clientAPI.getClientAdvance(selectedClient);
           setClientAdvanceBalance(advanceRes.data?.advanceBalance || 0);
+
+          // Reset advance usage fields
+          setUseAdvanceForPayment(false);
+          setAdvanceAmountToUse(0);
+
+          // If single booking selected, update amount to use the freshly fetched booking
+          if (selectedBooking && !multiSelectMode) {
+            const refreshed = list.find((x:any) => x._id === selectedBooking);
+            const remaining =
+              refreshed?.pricing?.remainingAmount ??
+              refreshed?.pricing?.totalAmount ??
+              null;
+            if (remaining != null) setAmount(remaining);
+          }
         } catch (e) {
           console.error("Failed to refresh bookings after payment", e);
         }
-
-        // Reset advance usage fields
-        setUseAdvanceForPayment(false);
-        setAdvanceAmountToUse(0);
       }
 
       if (selectedBooking && !multiSelectMode) {
@@ -372,23 +382,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : res2 && res2.data
             ? res2.data
             : res2 || [];
-          // update amount field to remaining if available
-          const b = bookings.find((x) => x._id === selectedBooking);
-          // prefer remainingAmount from refreshed booking data if backend returns updated bookings
-          let remaining =
-            b?.pricing?.remainingAmount ?? b?.pricing?.totalAmount ?? null;
-          // try to find updated booking from refreshed list2 earlier (if payments endpoint includes booking snapshot)
-          const refreshedBooking =
-            bookings.find((x) => x._id === selectedBooking) ||
-            (bookings || []).find((x) => x._id === selectedBooking);
-          if (
-            refreshedBooking &&
-            refreshedBooking.pricing &&
-            refreshedBooking.pricing.remainingAmount != null
-          ) {
-            remaining = refreshedBooking.pricing.remainingAmount;
-          }
-          if (remaining != null) setAmount(remaining);
           // ensure created payment appears at the top of the list if backend didn't include it
           let finalList = list2 || [];
           if (createdPayment && createdPayment._id) {
@@ -1087,7 +1080,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       </td>
                                       <td className="px-3 py-2 align-middle">
                                         <input
-                                          type="number"
+                                          type="text"
                                           min={0}
                                           value={
                                             selectedBookings.includes(b._id)
@@ -1154,7 +1147,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           ₹
                         </span>
                         <input
-                          type="number"
+                          type="text"
                           value={amount as any}
                           onChange={(e) =>
                             setAmount(
@@ -1179,7 +1172,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       clientAdvanceBalance > 0 &&
                       (() => {
                         const b = bookings.find(
-                          (x) => x._id === selectedBooking
+                          (x: any) => x._id === selectedBooking
                         );
                         const remainingAmt =
                           b?.pricing?.remainingAmount ??
@@ -1255,7 +1248,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                         ₹
                                       </span>
                                       <input
-                                        type="number"
+                                        type="text"
                                         min={0}
                                         max={Math.min(
                                           clientAdvanceBalance,
@@ -1363,7 +1356,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       {selectedBooking &&
                         (() => {
                           const b = bookings.find(
-                            (x) => x._id === selectedBooking
+                            (x: any) => x._id === selectedBooking
                           );
                           const remaining =
                             b?.pricing?.remainingAmount ??

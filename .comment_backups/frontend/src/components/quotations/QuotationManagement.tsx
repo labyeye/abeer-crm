@@ -783,7 +783,7 @@ const QuotationManagement = () => {
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-2">Qty</label>
                               <input
-                                type="number"
+                                type="text"
                                 min={0}
                                 value={entry.quantity ?? 0}
                                 onChange={(e) => {
@@ -798,7 +798,7 @@ const QuotationManagement = () => {
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-2">Price</label>
                               <input
-                                type="number"
+                                type="text"
                                 min={0}
                                 value={entry.price ?? 0}
                                 onChange={(e) => {
@@ -813,7 +813,7 @@ const QuotationManagement = () => {
                             <div>
                               <label className="block text-sm font-medium text-gray-700 mb-2">Amount</label>
                               <input
-                                type="number"
+                                type="text"
                                 min={0}
                                 value={entry.amount ?? 0}
                                 onChange={(e) => updateScheduleEntry(idx, "amount", Number(e.target.value || 0))}

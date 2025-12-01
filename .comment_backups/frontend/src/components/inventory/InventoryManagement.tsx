@@ -867,7 +867,7 @@ const InventoryManagement = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Purchase Price *</label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       step="0.01"
@@ -885,7 +885,7 @@ const InventoryManagement = () => {
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Number of Months *</label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === 'emi'}
                           min="1"
                           value={formData.emiDetails.months}
@@ -900,7 +900,7 @@ const InventoryManagement = () => {
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Down Payment *</label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === 'emi'}
                           min="0"
                           step="0.01"
@@ -916,7 +916,7 @@ const InventoryManagement = () => {
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Amount *</label>
                         <input
-                          type="number"
+                          type="text"
                           required={formData.buyingMethod === 'emi'}
                           min="0"
                           step="0.01"
@@ -940,7 +940,7 @@ const InventoryManagement = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Quantity *</label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       value={formData.quantity}
@@ -952,7 +952,7 @@ const InventoryManagement = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Min Quantity *</label>
                     <input
-                      type="number"
+                      type="text"
                       required
                       min="0"
                       value={formData.minQuantity}
@@ -964,7 +964,7 @@ const InventoryManagement = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">Max Quantity</label>
                     <input
-                      type="number"
+                      type="text"
                       min="0"
                       value={formData.maxQuantity}
                       onChange={(e) => setFormData({...formData, maxQuantity: e.target.value})}

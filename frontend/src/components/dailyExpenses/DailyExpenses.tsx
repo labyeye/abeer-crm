@@ -232,7 +232,7 @@ const DailyExpenses = () => {
               </label>
               <input
                 placeholder="Enter amount"
-                type="number"
+                type="text"
                 value={formData.amount}
                 onChange={(e) =>
                   setFormData({ ...formData, amount: e.target.value })

@@ -973,7 +973,7 @@ const TaskManagement = () => {
                       />
                       {a.source === "vendor" && (
                         <input
-                          type="number"
+                          type="text"
                           min="0"
                           className="w-24 rounded-lg border border-gray-300 px-2 py-1"
                           placeholder="Fee"
@@ -1062,7 +1062,7 @@ const TaskManagement = () => {
                 Estimated Duration (minutes)
               </label>
               <input
-                type="number"
+                type="text"
                 value={newTask.estimatedDuration}
                 onChange={(e) =>
                   setNewTask({
@@ -1215,7 +1215,7 @@ const TaskManagement = () => {
                 />
                 {entry.source === "vendor" && (
                   <input
-                    type="number"
+                    type="text"
                     min="0"
                     className="w-24 rounded-lg border border-gray-300 px-2 py-1"
                     placeholder="Fee"

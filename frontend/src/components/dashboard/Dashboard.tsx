@@ -71,6 +71,10 @@ const Dashboard = () => {
   const [reimbursements, setReimbursements] = useState<any[]>([]);
   const [fixedExpenseTotal, setFixedExpenseTotal] = useState<number>(0);
   const [fixedPaidTotal, setFixedPaidTotal] = useState<number>(0);
+  const [fixedExpenseStatus, setFixedExpenseStatus] = useState<{
+    paid: number;
+    unpaid: number;
+  }>({ paid: 0, unpaid: 0 });
   const [myAttendanceHistory, setMyAttendanceHistory] = useState<any[]>([]);
   const [myAssignedBookingsCount, setMyAssignedBookingsCount] =
     useState<number>(0);
@@ -379,7 +383,6 @@ const Dashboard = () => {
           setMyAssignedBookings([]);
         }
       }
-
     } catch (error) {
       console.error("Failed to fetch dashboard stats:", error);
     } finally {
@@ -1036,7 +1039,251 @@ const Dashboard = () => {
           </>
         )}
 
-      {/* Schedule table - visible to ALL users including staff */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Incomplete Assignments
+          </h2>
+          <p className="text-sm text-gray-500 mt-1">
+            Bookings missing staff and/or inventory assignment
+          </p>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
+          <table className="min-w-[1000px] w-full">
+            <thead>
+              <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  📅 Date
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  🎫 Booking
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  👤 Client
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[360px] border-r border-gray-200">
+                  📸 Services
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  👥 Staff
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
+                  📦 Inventory
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {bookingStats && bookingStats.length > 0 ? (
+                bookingStats
+                  .filter((b: any) => {
+                    const servicesArr =
+                      Array.isArray(b.services) && b.services.length
+                        ? b.services
+                        : b.servicesSchedule?.length
+                        ? b.servicesSchedule
+                        : b.items?.length
+                        ? b.items
+                        : [];
+
+                    const fdList = Array.isArray(b.functionDetailsList)
+                      ? b.functionDetailsList
+                      : [];
+
+                    if (servicesArr.length) {
+                      return servicesArr.some((svc: any, idx: number) => {
+                        const fd = fdList[idx] || {};
+                        const hasStaff =
+                          (Array.isArray(fd.assignedStaff) &&
+                            fd.assignedStaff.length > 0) ||
+                          (Array.isArray(fd.staffAssignment) &&
+                            fd.staffAssignment.length > 0) ||
+                          (Array.isArray(fd.outsourceStaff) &&
+                            fd.outsourceStaff.length > 0) ||
+                          (Array.isArray(svc.assignedStaff) &&
+                            svc.assignedStaff.length > 0) ||
+                          (Array.isArray(svc.staffAssignment) &&
+                            svc.staffAssignment.length > 0) ||
+                          (Array.isArray(svc.outsourceStaff) &&
+                            svc.outsourceStaff.length > 0);
+                        const hasInv =
+                          (Array.isArray(fd.inventorySelection) &&
+                            fd.inventorySelection.length > 0) ||
+                          (Array.isArray(fd.inventory) &&
+                            fd.inventory.length > 0) ||
+                          (Array.isArray(fd.outsourceEquipment) &&
+                            fd.outsourceEquipment.length > 0) ||
+                          (Array.isArray(svc.inventorySelection) &&
+                            svc.inventorySelection.length > 0) ||
+                          (Array.isArray(svc.inventory) &&
+                            svc.inventory.length > 0) ||
+                          (Array.isArray(svc.outsourceEquipment) &&
+                            svc.outsourceEquipment.length > 0);
+                        return !hasStaff || !hasInv;
+                      });
+                    }
+
+                    const staffOk = hasStaffAssigned(b);
+                    const invOk = hasInventoryAssigned(b);
+                    return !staffOk || !invOk;
+                  })
+                  .map((b: any) => {
+                    // Compute a safe date for display. Bookings may use multiple date fields
+                    // depending on how they were created; pick the most specific available.
+                    const rawDate =
+                      b?.functionDetails?.date ||
+                      b?.date ||
+                      b?.scheduledDate ||
+                      b?.scheduledDateTime ||
+                      b?.startDate ||
+                      b?.eventDate ||
+                      b?.createdAt ||
+                      null;
+                    const safeDateObj = rawDate ? new Date(rawDate) : null;
+                    // Determine per-service source: prefer functionDetailsList, then servicesSchedule, then services, then items
+                    const perServiceSource =
+                      Array.isArray(b.functionDetailsList) &&
+                      b.functionDetailsList.length
+                        ? b.functionDetailsList
+                        : b.servicesSchedule?.length
+                        ? b.servicesSchedule
+                        : b.services?.length
+                        ? b.services
+                        : b.items?.length
+                        ? b.items
+                        : [];
+
+                    // If we have any per-service entries, use them to compute per-service names and flags.
+                    // Only when no per-service source exists do we fallback to booking-level name list and flags.
+                    const services = perServiceSource.length
+                      ? perServiceSource.map((s: any) => {
+                          const name =
+                            s.service ||
+                            s.serviceName ||
+                            s.name ||
+                            s.title ||
+                            "Service";
+                          const type = Array.isArray(s.serviceType)
+                            ? s.serviceType.join(", ")
+                            : s.serviceType || s.type || "";
+                          return type ? `${name} (${type})` : name;
+                        })
+                      : extractServiceNames(b);
+
+                    const perServiceFlags = perServiceSource.length
+                      ? perServiceSource.map((svc: any) => {
+                          const hasStaff =
+                            (Array.isArray(svc.assignedStaff) &&
+                              svc.assignedStaff.length > 0) ||
+                            (Array.isArray(svc.staffAssignment) &&
+                              svc.staffAssignment.length > 0) ||
+                            (Array.isArray(svc.outsourceStaff) &&
+                              svc.outsourceStaff.length > 0);
+                          const hasInv =
+                            (Array.isArray(svc.inventorySelection) &&
+                              svc.inventorySelection.length > 0) ||
+                            (Array.isArray(svc.inventory) &&
+                              svc.inventory.length > 0) ||
+                            (Array.isArray(svc.outsourceEquipment) &&
+                              svc.outsourceEquipment.length > 0);
+                          return { hasStaff: !!hasStaff, hasInv: !!hasInv };
+                        })
+                      : [];
+
+                    // booking-level flags (used only when perServiceSource is empty)
+                    const bookingStaffOk = hasStaffAssigned(b);
+                    const bookingInvOk = hasInventoryAssigned(b);
+                    return (
+                      <tr key={b._id}>
+                        <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
+                            <div className="flex flex-col">
+                              <span className="font-bold">
+                                {safeDateObj
+                                  ? safeDateObj.toLocaleDateString("en-IN", {
+                                      month: "short",
+                                      day: "numeric",
+                                    })
+                                  : "—"}
+                              </span>
+                              <span className="text-xs text-gray-500">
+                                {safeDateObj
+                                  ? safeDateObj.toLocaleDateString("en-IN", {
+                                      weekday: "short",
+                                    })
+                                  : ""}
+                              </span>
+                            </div>
+                          </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm">
+                          {b.bookingNumber || b._id}
+                        </td>
+                        <td className="px-4 py-3 text-sm ">
+                          {b.client?.name || "Unknown"}
+                        </td>
+                        <td className="px-4 py-3 text-sm  min-w-[360px]">
+                          {services.map((s: string, i: number) => (
+                            <div key={i} className="leading-snug">
+                              {s}
+                            </div>
+                          ))}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {perServiceFlags.length > 0 ? (
+                            perServiceFlags.map((flag: any, i: number) => (
+                              <div
+                                key={i}
+                                className="flex justify-center items-center py-1"
+                              >
+                                {flag.hasStaff ? (
+                                  <CheckCircle className="w-4 h-4 text-green-500" />
+                                ) : (
+                                  <XCircle className="w-4 h-4 text-red-500" />
+                                )}
+                              </div>
+                            ))
+                          ) : bookingStaffOk ? (
+                            <CheckCircle className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-red-500" />
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {perServiceFlags.length > 0 ? (
+                            perServiceFlags.map((flag: any, i: number) => (
+                              <div
+                                key={i}
+                                className="flex justify-center items-center py-1"
+                              >
+                                {flag.hasInv ? (
+                                  <CheckCircle className="w-4 h-4 text-green-500" />
+                                ) : (
+                                  <XCircle className="w-4 h-4 text-red-500" />
+                                )}
+                              </div>
+                            ))
+                          ) : bookingInvOk ? (
+                            <CheckCircle className="w-4 h-4 text-green-500" />
+                          ) : (
+                            <XCircle className="w-4 h-4 text-red-500" />
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+              ) : (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-6 py-4 text-center text-sm text-gray-500"
+                  >
+                    No bookings to show
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {/* Schedule Table */}
       <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 p-6 transform transition-all duration-300 hover:shadow-xl">
         <div className="mb-6 pb-4 border-b-2 border-gray-200">
           <div className="flex items-center justify-between">
@@ -1059,6 +1306,7 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
         <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
           <table className="min-w-[1400px] w-full">
             <thead>
@@ -1091,15 +1339,18 @@ const Dashboard = () => {
                 // Determine which data to show based on user role
                 let scheduleData =
                   user?.role === "staff" ? myAssignedBookings : bookingStats;
-                
+
                 // For branch admin, filter bookings to only show their branch
                 if (user?.role === "admin" && user?.branchId && scheduleData) {
                   scheduleData = scheduleData.filter((booking: any) => {
-                    const bookingBranch = booking.branch?._id || booking.branch || booking.bookingBranch;
+                    const bookingBranch =
+                      booking.branch?._id ||
+                      booking.branch ||
+                      booking.bookingBranch;
                     return String(bookingBranch) === String(user.branchId);
                   });
                 }
-                
+
                 console.log(
                   "[Schedule Table] Role:",
                   user?.role,
@@ -1306,13 +1557,13 @@ const Dashboard = () => {
                             <div className="flex flex-col">
                               <span className="font-bold">
                                 {new Date(row.dateObj).toLocaleDateString(
-                                  "en-US",
+                                  "en-IN",
                                   { month: "short", day: "numeric" }
                                 )}
                               </span>
                               <span className="text-xs text-gray-500">
                                 {new Date(row.dateObj).toLocaleDateString(
-                                  "en-US",
+                                  "en-IN",
                                   { weekday: "short" }
                                 )}
                               </span>
