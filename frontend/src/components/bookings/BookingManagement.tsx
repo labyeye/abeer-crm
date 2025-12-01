@@ -266,12 +266,47 @@ const BookingManagement = () => {
   const { addNotification } = useNotification();
 
   const { user } = useAuth();
+
+  // When booking form branch changes, load staff for that branch so dropdown shows relevant staff
+  useEffect(() => {
+    const loadStaffForBranch = async () => {
+      try {
+        // If a specific branch is selected in the booking form, request staff for that branch
+        const branchId = formData.bookingBranch;
+        let staffRes;
+        if (branchId && branchId !== "all") {
+          console.log('📡 BookingManagement: loading staff for branch:', branchId);
+          staffRes = await staffAPI.getStaff({ branch: branchId });
+        } else {
+          // No branch selected or 'all' -> fetch all staff (chairman will receive all, admins will be filtered by backend)
+          console.log('📡 BookingManagement: loading all staff');
+          staffRes = await staffAPI.getStaff();
+        }
+
+        const staffData = Array.isArray(staffRes?.data)
+          ? staffRes.data
+          : staffRes?.data?.data || staffRes?.data || [];
+        console.log('📦 BookingManagement: staff loaded for dropdown, count=', staffData.length);
+        setStaff(Array.isArray(staffData) ? staffData : []);
+      } catch (err) {
+        console.error('Failed to load staff for selected branch', err);
+      }
+    };
+
+    // Only load when user and formData exist
+    if (user) loadStaffForBranch();
+  }, [formData.bookingBranch, user]);
+
   // If the authenticated user belongs to a branch, auto-select that branch
   // for list filtering and for the booking form where appropriate.
+  // Chairman should see all branches by default.
   useEffect(() => {
     try {
-      if (user?.branchId) {
-        // set branch filter in header to user's branch so they see their branch bookings by default
+      // Chairman should see all branches, don't auto-filter
+      if (user?.role === "chairman") {
+        setFilterBranch("all");
+      } else if (user?.branchId) {
+        // For non-chairman users, set branch filter to their branch
         setFilterBranch(user.branchId);
         // prefill booking form branch (keeps any existing bookingBranch value if present)
         setFormData((prev) => ({
@@ -300,6 +335,8 @@ const BookingManagement = () => {
         staffAPI.getStaff(),
         branchAPI.getBranches(),
       ]);
+
+      console.log("📦 Staff response in BookingManagement:", staffRes);
 
       // Try to fetch inventory separately (might fail for staff users)
       let inventoryRes: any = { data: { data: [] } };
@@ -416,6 +453,7 @@ const BookingManagement = () => {
         onCats as EventListener
       );
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const resetForm = () => {
@@ -1426,7 +1464,6 @@ const BookingManagement = () => {
   });
 
   const filteredBookings = bookings.filter((booking) => {
-    // If the current user is a branch admin/head, restrict bookings to their branch only
     const bookingBranchId =
       (booking as any).branch?._id ||
       booking.bookingBranch?._id ||
@@ -1434,9 +1471,10 @@ const BookingManagement = () => {
       "";
     const bookingClientId =
       (booking as any).client?._id || (booking as any).client || "";
-    if (user?.role === "chairman" && user.branchId) {
-      if (bookingBranchId !== user.branchId) return false;
-    }
+    
+    // Chairman sees all bookings - no branch restriction
+    // Other roles are already filtered by backend
+    
     const matchesSearch =
       booking.bookingNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       booking.client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -2312,7 +2350,11 @@ const BookingManagement = () => {
                                     type="date"
                                     value={entry.date || ""}
                                     onChange={(e) =>
-                                      updateScheduleEntry(idx, "date", e.target.value)
+                                      updateScheduleEntry(
+                                        idx,
+                                        "date",
+                                        e.target.value
+                                      )
                                     }
                                     className="w-full px-3 py-2 border rounded"
                                   />
@@ -4020,7 +4062,9 @@ const BookingManagement = () => {
             {/* Modal Header */}
             <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-800">
-                {pdfBookingData.status === "enquiry" ? "Quotation Preview" : "Invoice Preview"}
+                {pdfBookingData.status === "enquiry"
+                  ? "Quotation Preview"
+                  : "Invoice Preview"}
               </h2>
               <div className="flex items-center space-x-3">
                 <button
@@ -4042,7 +4086,10 @@ const BookingManagement = () => {
 
             {/* Modal Content - Scrollable PDF Preview */}
             <div className="flex-1 overflow-auto bg-gray-50 p-6">
-              <div className="bg-white shadow-lg rounded-lg mx-auto" style={{ maxWidth: "210mm" }}>
+              <div
+                className="bg-white shadow-lg rounded-lg mx-auto"
+                style={{ maxWidth: "210mm" }}
+              >
                 <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
               </div>
             </div>

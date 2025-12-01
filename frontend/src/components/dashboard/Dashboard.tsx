@@ -71,10 +71,10 @@ const Dashboard = () => {
   const [reimbursements, setReimbursements] = useState<any[]>([]);
   const [fixedExpenseTotal, setFixedExpenseTotal] = useState<number>(0);
   const [fixedPaidTotal, setFixedPaidTotal] = useState<number>(0);
-  const [fixedUnpaidTotal, setFixedUnpaidTotal] = useState<number>(0);
   const [myAttendanceHistory, setMyAttendanceHistory] = useState<any[]>([]);
   const [myAssignedBookingsCount, setMyAssignedBookingsCount] =
     useState<number>(0);
+  const [myAssignedBookings, setMyAssignedBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   // Top performers & revenue chart UI state
   const [topPerformers, setTopPerformers] = useState<any[]>([]);
@@ -263,41 +263,89 @@ const Dashboard = () => {
         59
       ).toISOString();
 
-      const [
-        inventoryRes,
-        bookingRes,
-        staffRes,
-        paymentsRes,
-        expensesRes,
-        expensesAnalyticsRes,
-        dailyExpensesRes,
-        fixedExpenseRes,
-        fixedExpenseStatusRes,
-        reimbursementsRes,
-      ] = await Promise.all([
-        inventoryAPI.getInventoryStats(),
-        bookingAPI.getBookings({ limit: 100 }),
-        staffAPI.getStaff(),
-        paymentAPI.getPayments({ limit: 50 }),
-        // fetch expenses for current month
-        expenseAPI.getExpenses({ startDate: monthStart, endDate: monthEnd }),
-        // analytics aggregated by branch for current month (useful for chairman)
-        expenseAPI.getFinanceAnalytics({
-          startDate: monthStart,
-          endDate: monthEnd,
-        }),
-        // fetch daily expenses for current month
-        dailyExpensesAPI.getExpenses({
-          startDate: monthStart,
-          endDate: monthEnd,
-        }),
-        // fetch this month's fixed expense total
-        fixedExpenseAPI.getMonthlyTotal(),
-        // fetch this month's paid/unpaid status totals
-        fixedExpenseAPI.getMonthlyStatus(),
-        // fetch approved reimbursements for current month
-        reimbursementAPI.getReimbursements(),
-      ]);
+      // Staff users have limited access - only fetch what they're authorized to see
+      if (user?.role === "staff") {
+        const [inventoryRes, bookingRes] = await Promise.all([
+          inventoryAPI.getInventoryStats(),
+          bookingAPI.getBookings({ limit: 100 }),
+        ]);
+
+        setInventoryStats(inventoryRes.data);
+        setBookingStats(bookingRes.data);
+        console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
+        // Set empty arrays for data staff can't access
+        setStaffStats([]);
+        setPayments([]);
+        setExpenses([]);
+        setExpensesAnalytics(null);
+        setDailyExpenses([]);
+        setFixedExpenseTotal(0);
+        setFixedExpenseStatus({ paid: 0, unpaid: 0 });
+        setReimbursements([]);
+      } else {
+        // Non-staff users (chairman, admin, manager) fetch all data
+        const [
+          inventoryRes,
+          bookingRes,
+          staffRes,
+          paymentsRes,
+          expensesRes,
+          expensesAnalyticsRes,
+          dailyExpensesRes,
+          fixedExpenseRes,
+          fixedExpenseStatusRes,
+          reimbursementsRes,
+        ] = await Promise.all([
+          inventoryAPI.getInventoryStats(),
+          bookingAPI.getBookings({ limit: 100 }),
+          staffAPI.getStaff(),
+          paymentAPI.getPayments({ limit: 50 }),
+          // fetch expenses for current month
+          expenseAPI.getExpenses({ startDate: monthStart, endDate: monthEnd }),
+          // analytics aggregated by branch for current month (useful for chairman)
+          expenseAPI.getFinanceAnalytics({
+            startDate: monthStart,
+            endDate: monthEnd,
+          }),
+          // fetch daily expenses for current month
+          dailyExpensesAPI.getExpenses({
+            startDate: monthStart,
+            endDate: monthEnd,
+          }),
+          // fetch this month's fixed expense total
+          fixedExpenseAPI.getMonthlyTotal(),
+          // fetch this month's paid/unpaid status totals
+          fixedExpenseAPI.getMonthlyStatus(),
+          // fetch approved reimbursements for current month
+          reimbursementAPI.getReimbursements(),
+        ]);
+
+        setInventoryStats(inventoryRes.data);
+        setBookingStats(bookingRes.data);
+        console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
+        setStaffStats(staffRes.data);
+        // normalize payments response (some APIs return { data: [...] }, some return [...] )
+        const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
+        setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+        const expensesData = expensesRes?.data ?? expensesRes ?? [];
+        setExpenses(Array.isArray(expensesData) ? expensesData : []);
+        const analyticsData =
+          expensesAnalyticsRes?.data ?? expensesAnalyticsRes ?? null;
+        setExpensesAnalytics(analyticsData);
+        const dailyData = dailyExpensesRes?.data ?? dailyExpensesRes ?? [];
+        setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
+        setFixedExpenseTotal(fixedExpenseRes?.data?.total ?? 0);
+        setFixedExpenseStatus(
+          fixedExpenseStatusRes?.data ?? { paid: 0, unpaid: 0 }
+        );
+        const reimbursementsData =
+          reimbursementsRes?.data ?? reimbursementsRes ?? [];
+        setReimbursements(
+          Array.isArray(reimbursementsData) ? reimbursementsData : []
+        );
+      }
+
+      // Fetch staff-specific data if user is staff
       // If current user is staff, fetch their attendance records so we can display working hours
       if (user?.role === "staff") {
         try {
@@ -317,73 +365,21 @@ const Dashboard = () => {
           });
           const bData = bRes?.data ?? bRes ?? [];
           const arr = Array.isArray(bData) ? bData : bData.data || [];
+          console.log("[Dashboard] Assigned bookings API response:", {
+            bRes,
+            bData,
+            arr,
+            length: arr.length,
+          });
           setMyAssignedBookingsCount(Array.isArray(arr) ? arr.length : 0);
+          setMyAssignedBookings(Array.isArray(arr) ? arr : []);
         } catch (e) {
           console.debug("[Dashboard] failed to fetch assigned bookings", e);
           setMyAssignedBookingsCount(0);
+          setMyAssignedBookings([]);
         }
       }
-      setInventoryStats(inventoryRes.data);
-      setBookingStats(bookingRes.data);
-      console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
-      setStaffStats(staffRes.data);
-      // normalize payments response (some APIs return { data: [...] }, some return [...] )
-      const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
-      setPayments(Array.isArray(paymentsData) ? paymentsData : []);
-      const expensesData = expensesRes?.data ?? expensesRes ?? [];
-      setExpenses(Array.isArray(expensesData) ? expensesData : []);
-      const analyticsData =
-        expensesAnalyticsRes?.data ?? expensesAnalyticsRes ?? null;
-      setExpensesAnalytics(analyticsData);
-      const dailyData = dailyExpensesRes?.data ?? dailyExpensesRes ?? [];
-      setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
-      
-      // set reimbursements data
-      const reimbursementsData = reimbursementsRes?.data ?? reimbursementsRes ?? [];
-      setReimbursements(Array.isArray(reimbursementsData) ? reimbursementsData : []);
-      
-      // set fixed expense total (normalize response shape)
-      try {
-        const fixedData = fixedExpenseRes?.data ??
-          fixedExpenseRes ?? { total: 0 };
-        setFixedExpenseTotal(
-          Number((fixedData && (fixedData.total ?? fixedData)) || 0)
-        );
-      } catch (e) {
-        console.debug("[Dashboard] failed to parse fixed expense total", e);
-      }
 
-      try {
-        const statusData = fixedExpenseStatusRes?.data ??
-          fixedExpenseStatusRes ?? { paidTotal: 0, unpaidTotal: 0 };
-        setFixedPaidTotal(Number(statusData.paidTotal || 0));
-        setFixedUnpaidTotal(Number(statusData.unpaidTotal || 0));
-      } catch (e) {
-        console.debug("[Dashboard] failed to parse fixed expense status", e);
-      }
-      // Debug: log counts and sums so it's easy to verify in browser console
-      try {
-        const expCount = Array.isArray(expensesData) ? expensesData.length : 0;
-        const dailyCount = Array.isArray(dailyData) ? dailyData.length : 0;
-        const expSum = (Array.isArray(expensesData) ? expensesData : []).reduce(
-          (s: number, x: any) => s + (Number(x.amount) || 0),
-          0
-        );
-        const dailySumVal = (Array.isArray(dailyData) ? dailyData : []).reduce(
-          (s: number, x: any) => s + (Number(x.amount) || 0),
-          0
-        );
-        console.debug("[Dashboard] fetched expenses:", {
-          expCount,
-          expSum,
-          dailyCount,
-          dailySumVal,
-          monthStart,
-          monthEnd,
-        });
-      } catch (e) {
-        console.debug("[Dashboard] debug log failed", e);
-      }
     } catch (error) {
       console.error("Failed to fetch dashboard stats:", error);
     } finally {
@@ -437,7 +433,7 @@ const Dashboard = () => {
           changeType: "neutral" as const,
           icon: Calendar,
           iconColor: "text-white",
-          color: statColors[0],
+          color: "bg-primary",
         },
         {
           title: "Attendance",
@@ -446,10 +442,7 @@ const Dashboard = () => {
           changeType: "increase" as const,
           icon: Clock,
           iconColor: "text-white",
-          color:
-            todaysStatus === "Present" || todaysStatus === "Late"
-              ? statColors[1]
-              : statColors[2],
+          color: "bg-secondary",
         },
         {
           title: "Working Hours",
@@ -458,7 +451,7 @@ const Dashboard = () => {
           changeType: "neutral" as const,
           icon: TrendingUp,
           iconColor: "text-white",
-          color: statColors[3],
+          color: "bg-primary",
         },
       ];
     }
@@ -558,16 +551,23 @@ const Dashboard = () => {
     );
     // include only paid fixed expenses for the month (unpaid obligations shouldn't count as realized expense)
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
-    
+
     // include approved reimbursements
-    const reimbursementSum = (Array.isArray(reimbursements) ? reimbursements : []).reduce(
-      (sum: number, reimb: any) => {
-        const approvedItems = (reimb.items || []).filter((item: any) => item.status === 'approved');
-        return sum + approvedItems.reduce((itemSum: number, item: any) => itemSum + (Number(item.amount) || 0), 0);
-      },
-      0
-    );
-    
+    const reimbursementSum = (
+      Array.isArray(reimbursements) ? reimbursements : []
+    ).reduce((sum: number, reimb: any) => {
+      const approvedItems = (reimb.items || []).filter(
+        (item: any) => item.status === "approved"
+      );
+      return (
+        sum +
+        approvedItems.reduce(
+          (itemSum: number, item: any) => itemSum + (Number(item.amount) || 0),
+          0
+        )
+      );
+    }, 0);
+
     return expSum + dailySum + fixedTotal + reimbursementSum;
   }, [expenses, dailyExpenses, fixedPaidTotal, reimbursements]);
 
@@ -800,10 +800,16 @@ const Dashboard = () => {
                   </div>
 
                   <div className="mt-3 w-full px-2 gap-3">
-                    <div className="text-sm text-gray-600 truncate">{s.phone || s.mobile || s.contact || "-"}</div>
-                    <div className="text-sm text-gray-600 truncate">{s.department || "-"}</div>
-                    <div className="text-sm text-gray-600 truncate">₹ {s.salary || "-"} / {s.staffType.replace('_', ' ') || "-"}</div>
-
+                    <div className="text-sm text-gray-600 truncate">
+                      {s.phone || s.mobile || s.contact || "-"}
+                    </div>
+                    <div className="text-sm text-gray-600 truncate">
+                      {s.department || "-"}
+                    </div>
+                    <div className="text-sm text-gray-600 truncate">
+                      ₹ {s.salary || "-"} /{" "}
+                      {s.staffType.replace("_", " ") || "-"}
+                    </div>
                   </div>
                 </div>
 
@@ -1030,38 +1036,395 @@ const Dashboard = () => {
           </>
         )}
 
-      {}
-      {user?.role === "staff" && (
-        <>
-          <div className="mt-8">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              My Tasks
-            </h2>
-          </div>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
-            <div className="text-center py-8">
-              <CheckSquare className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-base font-medium text-gray-900 mb-2">
-                No tasks assigned
-              </h3>
-              <p className="text-sm text-gray-500">
-                You don't have any tasks assigned to you at the moment.
+      {/* Schedule table - visible to ALL users including staff */}
+      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 p-6 transform transition-all duration-300 hover:shadow-xl">
+        <div className="mb-6 pb-4 border-b-2 border-gray-200">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                <Calendar className="w-7 h-7 text-primary" />
+                Schedule
+              </h2>
+              <p className="text-sm text-gray-600 mt-2">
+                {user?.role === "staff"
+                  ? "Bookings assigned to you"
+                  : "Upcoming bookings and assignments"}
               </p>
             </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-lg">
+              <Clock className="w-5 h-5 text-primary" />
+              <span className="text-sm font-semibold text-primary">
+                Live Updates
+              </span>
+            </div>
           </div>
-        </>
-      )}
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
+          <table className="min-w-[1400px] w-full">
+            <thead>
+              <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  📅 Date
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  🎫 Booking
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  👤 Client
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[360px] border-r border-gray-200">
+                  📸 Services
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  👥 Staff
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
+                  📦 Inventory
+                </th>
+                <th className="px-5 py-4 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">
+                  ⚡ Status
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {(() => {
+                // Determine which data to show based on user role
+                let scheduleData =
+                  user?.role === "staff" ? myAssignedBookings : bookingStats;
+                
+                // For branch admin, filter bookings to only show their branch
+                if (user?.role === "admin" && user?.branchId && scheduleData) {
+                  scheduleData = scheduleData.filter((booking: any) => {
+                    const bookingBranch = booking.branch?._id || booking.branch || booking.bookingBranch;
+                    return String(bookingBranch) === String(user.branchId);
+                  });
+                }
+                
+                console.log(
+                  "[Schedule Table] Role:",
+                  user?.role,
+                  "| Branch:",
+                  user?.branchId,
+                  "| myAssignedBookings:",
+                  myAssignedBookings,
+                  "| bookingStats:",
+                  bookingStats,
+                  "| scheduleData:",
+                  scheduleData
+                );
+                return scheduleData && scheduleData.length > 0 ? (
+                  // expand bookings into per-service rows - each service gets its own row with its specific date
+                  [...scheduleData]
+                    .flatMap((b: any) => {
+                      // Get per-service entries (functionDetailsList is authoritative)
+                      const perServiceEntries =
+                        Array.isArray(b.functionDetailsList) &&
+                        b.functionDetailsList.length
+                          ? b.functionDetailsList
+                          : b.servicesSchedule?.length
+                          ? b.servicesSchedule
+                          : b.services?.length
+                          ? b.services.map((svc: any) => ({
+                              // fallback: use functionDetails date for services without individual dates
+                              date:
+                                b.functionDetails?.date ||
+                                b.date ||
+                                b.scheduledDate,
+                              time: b.functionDetails?.time || {},
+                              venue: b.functionDetails?.venue || {},
+                              service:
+                                svc.service || svc.serviceName || "Service",
+                              serviceType: svc.serviceType || svc.type || [],
+                              event: svc.event || b.event || "",
+                              assignedStaff: [],
+                              inventorySelection: [],
+                            }))
+                          : [
+                              {
+                                date:
+                                  b.functionDetails?.date ||
+                                  b.date ||
+                                  b.scheduledDate,
+                                time: b.functionDetails?.time || {},
+                                venue: b.functionDetails?.venue || {},
+                                service:
+                                  b.functionDetails?.type ||
+                                  b.serviceName ||
+                                  "Service",
+                                serviceType: [],
+                                event: b.event || "",
+                                assignedStaff: [],
+                                inventorySelection: [],
+                              },
+                            ];
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6"></div>
+                      // Create one row per service entry
+                      return perServiceEntries.map((serviceEntry: any) => {
+                        const rawDate = serviceEntry.date;
+                        const d = rawDate ? new Date(rawDate) : null;
+
+                        // Service name for this specific entry
+                        const serviceName =
+                          serviceEntry.service ||
+                          serviceEntry.serviceName ||
+                          serviceEntry.name ||
+                          serviceEntry.title ||
+                          "Service";
+                        const serviceType = Array.isArray(
+                          serviceEntry.serviceType
+                        )
+                          ? serviceEntry.serviceType.join(", ")
+                          : serviceEntry.serviceType || serviceEntry.type || "";
+                        const displayService = serviceType
+                          ? `${serviceName} (${serviceType})`
+                          : serviceName;
+
+                        // Staff for this specific service entry
+                        const serviceStaffNames: string[] = [];
+                        if (Array.isArray(serviceEntry.assignedStaff)) {
+                          serviceEntry.assignedStaff.forEach((staffId: any) => {
+                            const staff = staffStats.find(
+                              (s: any) => s._id === (staffId._id || staffId)
+                            );
+                            if (staff) serviceStaffNames.push(staff.name);
+                          });
+                        }
+
+                        // Equipment names for this specific service entry
+                        const equipmentNames: string[] = [];
+                        if (Array.isArray(serviceEntry.inventorySelection)) {
+                          serviceEntry.inventorySelection.forEach(
+                            (inv: any) => {
+                              if (typeof inv === "object" && inv.name) {
+                                equipmentNames.push(inv.name);
+                              } else if (typeof inv === "string") {
+                                const resolved = inventoryIdToName.get(inv);
+                                if (resolved) equipmentNames.push(resolved);
+                              }
+                            }
+                          );
+                        }
+
+                        return {
+                          booking: b,
+                          dateObj: d,
+                          service: displayService,
+                          serviceStaffNames,
+                          equipmentNames,
+                        };
+                      });
+                    })
+                    .filter((row) => {
+                      if (!row.dateObj) {
+                        console.log(
+                          "[Schedule Filter] Rejected - no dateObj:",
+                          row
+                        );
+                        return false;
+                      }
+                      // exclude bookings dated before today (past bookings) from the Schedule
+                      const dOnly = new Date(
+                        row.dateObj.getFullYear(),
+                        row.dateObj.getMonth(),
+                        row.dateObj.getDate()
+                      ).getTime();
+                      if (dOnly < startOfToday) {
+                        console.log("[Schedule Filter] Rejected - past date:", {
+                          dOnly,
+                          startOfToday,
+                          date: row.dateObj,
+                          booking: row.booking?.bookingNumber,
+                        });
+                        return false;
+                      }
+                      // exclude enquiry bookings from schedule display
+                      if (
+                        (row.booking?.status || "").toLowerCase() === "enquiry"
+                      ) {
+                        console.log(
+                          "[Schedule Filter] Rejected - enquiry status:",
+                          row.booking?.bookingNumber
+                        );
+                        return false;
+                      }
+                      console.log("[Schedule Filter] Accepted:", {
+                        booking: row.booking?.bookingNumber,
+                        date: row.dateObj,
+                        status: row.booking?.status,
+                      });
+                      return true;
+                    })
+                    .sort((a, b) => {
+                      // put today's bookings first
+                      const aIsToday =
+                        new Date(
+                          a.dateObj!.getFullYear(),
+                          a.dateObj!.getMonth(),
+                          a.dateObj!.getDate()
+                        ).getTime() ===
+                        new Date(
+                          today.getFullYear(),
+                          today.getMonth(),
+                          today.getDate()
+                        ).getTime();
+                      const bIsToday =
+                        new Date(
+                          b.dateObj!.getFullYear(),
+                          b.dateObj!.getMonth(),
+                          b.dateObj!.getDate()
+                        ).getTime() ===
+                        new Date(
+                          today.getFullYear(),
+                          today.getMonth(),
+                          today.getDate()
+                        ).getTime();
+                      if (aIsToday !== bIsToday) return aIsToday ? -1 : 1;
+                      return a.dateObj!.getTime() - b.dateObj!.getTime();
+                    })
+                    .map((row: any) => {
+                      const isToday =
+                        new Date(
+                          row.dateObj.getFullYear(),
+                          row.dateObj.getMonth(),
+                          row.dateObj.getDate()
+                        ).getTime() ===
+                        new Date(
+                          today.getFullYear(),
+                          today.getMonth(),
+                          today.getDate()
+                        ).getTime();
+                      return (
+                        <tr
+                          key={`${row.booking._id}-${row.service}`}
+                          className={`${
+                            isToday
+                              ? "bg-gradient-to-r from-amber-50 to-yellow-50 border-l-4 border-l-amber-400 font-medium"
+                              : "bg-white hover:bg-gradient-to-r hover:from-blue-50 hover:to-indigo-50"
+                          } transition-all duration-200 border-b border-gray-200`}
+                        >
+                          <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
+                            <div className="flex flex-col">
+                              <span className="font-bold">
+                                {new Date(row.dateObj).toLocaleDateString(
+                                  "en-US",
+                                  { month: "short", day: "numeric" }
+                                )}
+                              </span>
+                              <span className="text-xs text-gray-500">
+                                {new Date(row.dateObj).toLocaleDateString(
+                                  "en-US",
+                                  { weekday: "short" }
+                                )}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm border-r border-gray-200">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-primary/10 text-primary font-semibold">
+                              {row.booking.bookingNumber || row.booking._id}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-900 font-medium max-w-[220px] break-words border-r border-gray-200">
+                            {row.booking.client?.name || "Unknown"}
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-800 min-w-[360px] border-r border-gray-200 bg-blue-50/30">
+                            <div className="flex items-start gap-2">
+                              <Camera className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                              <span className="leading-snug font-medium">
+                                {row.service || "—"}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-700 max-w-[200px] border-r border-gray-200 bg-green-50/30">
+                            {row.serviceStaffNames &&
+                            row.serviceStaffNames.length > 0 ? (
+                              <div className="space-y-1.5">
+                                {row.serviceStaffNames.map(
+                                  (name: string, i: number) => (
+                                    <div
+                                      key={i}
+                                      className="flex items-center gap-1.5"
+                                    >
+                                      <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
+                                      <span className="leading-snug font-medium">
+                                        {name}
+                                      </span>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-gray-400 italic flex items-center gap-1">
+                                <XCircle className="w-3 h-3" />
+                                Not assigned
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-700 max-w-[220px] border-r border-gray-200 bg-purple-50/30">
+                            {row.equipmentNames &&
+                            row.equipmentNames.length > 0 ? (
+                              <div className="space-y-1.5">
+                                {row.equipmentNames.map(
+                                  (e: string, i: number) => (
+                                    <div
+                                      key={i}
+                                      className="flex items-center gap-1.5"
+                                    >
+                                      <Package className="w-3 h-3 text-purple-600" />
+                                      <span className="leading-snug font-medium">
+                                        {e}
+                                      </span>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-gray-400 italic flex items-center gap-1">
+                                <XCircle className="w-3 h-3" />
+                                Not assigned
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm text-center">
+                            <span
+                              className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${getStatusBadgeColor(
+                                row.booking.status
+                              )}`}
+                            >
+                              {(row.booking.status || "")
+                                .replace("_", " ")
+                                .toUpperCase()}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-6 py-4 text-center text-sm text-gray-500"
+                    >
+                      No bookings available
+                    </td>
+                  </tr>
+                );
+              })()}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Non-staff only sections */}
       {user?.role !== "staff" && (
         <>
+          {/* Payments Section */}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-gray-900">
-                Incomplete Assignments
+                Recent Payments
               </h2>
               <p className="text-sm text-gray-500 mt-1">
-                Bookings missing staff and/or inventory assignment
+                Payments received (latest {payments ? payments.length : 0})
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -1082,484 +1445,6 @@ const Dashboard = () => {
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium  uppercase tracking-wider">
                       Inventory
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {bookingStats && bookingStats.length > 0 ? (
-                    bookingStats
-                      .filter((b: any) => {
-                        const servicesArr =
-                          Array.isArray(b.services) && b.services.length
-                            ? b.services
-                            : b.servicesSchedule?.length
-                            ? b.servicesSchedule
-                            : b.items?.length
-                            ? b.items
-                            : [];
-
-                        const fdList = Array.isArray(b.functionDetailsList)
-                          ? b.functionDetailsList
-                          : [];
-
-                        if (servicesArr.length) {
-                          return servicesArr.some((svc: any, idx: number) => {
-                            const fd = fdList[idx] || {};
-                            const hasStaff =
-                              (Array.isArray(fd.assignedStaff) &&
-                                fd.assignedStaff.length > 0) ||
-                              (Array.isArray(fd.staffAssignment) &&
-                                fd.staffAssignment.length > 0) ||
-                              (Array.isArray(fd.outsourceStaff) &&
-                                fd.outsourceStaff.length > 0) ||
-                              (Array.isArray(svc.assignedStaff) &&
-                                svc.assignedStaff.length > 0) ||
-                              (Array.isArray(svc.staffAssignment) &&
-                                svc.staffAssignment.length > 0) ||
-                              (Array.isArray(svc.outsourceStaff) &&
-                                svc.outsourceStaff.length > 0);
-                            const hasInv =
-                              (Array.isArray(fd.inventorySelection) &&
-                                fd.inventorySelection.length > 0) ||
-                              (Array.isArray(fd.inventory) &&
-                                fd.inventory.length > 0) ||
-                              (Array.isArray(fd.outsourceEquipment) &&
-                                fd.outsourceEquipment.length > 0) ||
-                              (Array.isArray(svc.inventorySelection) &&
-                                svc.inventorySelection.length > 0) ||
-                              (Array.isArray(svc.inventory) &&
-                                svc.inventory.length > 0) ||
-                              (Array.isArray(svc.outsourceEquipment) &&
-                                svc.outsourceEquipment.length > 0);
-                            return !hasStaff || !hasInv;
-                          });
-                        }
-
-                        const staffOk = hasStaffAssigned(b);
-                        const invOk = hasInventoryAssigned(b);
-                        return !staffOk || !invOk;
-                      })
-                      .map((b: any) => {
-                        // Determine per-service source: prefer functionDetailsList, then servicesSchedule, then services, then items
-                        const perServiceSource =
-                          Array.isArray(b.functionDetailsList) &&
-                          b.functionDetailsList.length
-                            ? b.functionDetailsList
-                            : b.servicesSchedule?.length
-                            ? b.servicesSchedule
-                            : b.services?.length
-                            ? b.services
-                            : b.items?.length
-                            ? b.items
-                            : [];
-
-                        // If we have any per-service entries, use them to compute per-service names and flags.
-                        // Only when no per-service source exists do we fallback to booking-level name list and flags.
-                        const services = perServiceSource.length
-                          ? perServiceSource.map((s: any) => {
-                              const name =
-                                s.service ||
-                                s.serviceName ||
-                                s.name ||
-                                s.title ||
-                                "Service";
-                              const type = Array.isArray(s.serviceType)
-                                ? s.serviceType.join(", ")
-                                : s.serviceType || s.type || "";
-                              return type ? `${name} (${type})` : name;
-                            })
-                          : extractServiceNames(b);
-
-                        const perServiceFlags = perServiceSource.length
-                          ? perServiceSource.map((svc: any) => {
-                              const hasStaff =
-                                (Array.isArray(svc.assignedStaff) &&
-                                  svc.assignedStaff.length > 0) ||
-                                (Array.isArray(svc.staffAssignment) &&
-                                  svc.staffAssignment.length > 0) ||
-                                (Array.isArray(svc.outsourceStaff) &&
-                                  svc.outsourceStaff.length > 0);
-                              const hasInv =
-                                (Array.isArray(svc.inventorySelection) &&
-                                  svc.inventorySelection.length > 0) ||
-                                (Array.isArray(svc.inventory) &&
-                                  svc.inventory.length > 0) ||
-                                (Array.isArray(svc.outsourceEquipment) &&
-                                  svc.outsourceEquipment.length > 0);
-                              return { hasStaff: !!hasStaff, hasInv: !!hasInv };
-                            })
-                          : [];
-
-                        // booking-level flags (used only when perServiceSource is empty)
-                        const bookingStaffOk = hasStaffAssigned(b);
-                        const bookingInvOk = hasInventoryAssigned(b);
-                        return (
-                          <tr key={b._id}>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm">
-                              {b.bookingNumber || b._id}
-                            </td>
-                            <td className="px-4 py-3 text-sm ">
-                              {b.client?.name || "Unknown"}
-                            </td>
-                            <td className="px-4 py-3 text-sm  min-w-[360px]">
-                              {services.map((s: string, i: number) => (
-                                <div key={i} className="leading-snug">
-                                  {s}
-                                </div>
-                              ))}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {perServiceFlags.length > 0 ? (
-                                perServiceFlags.map((flag: any, i: number) => (
-                                  <div
-                                    key={i}
-                                    className="flex justify-center items-center py-1"
-                                  >
-                                    {flag.hasStaff ? (
-                                      <CheckCircle className="w-4 h-4 text-green-500" />
-                                    ) : (
-                                      <XCircle className="w-4 h-4 text-red-500" />
-                                    )}
-                                  </div>
-                                ))
-                              ) : bookingStaffOk ? (
-                                <CheckCircle className="w-4 h-4 text-green-500" />
-                              ) : (
-                                <XCircle className="w-4 h-4 text-red-500" />
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-center">
-                              {perServiceFlags.length > 0 ? (
-                                perServiceFlags.map((flag: any, i: number) => (
-                                  <div
-                                    key={i}
-                                    className="flex justify-center items-center py-1"
-                                  >
-                                    {flag.hasInv ? (
-                                      <CheckCircle className="w-4 h-4 text-green-500" />
-                                    ) : (
-                                      <XCircle className="w-4 h-4 text-red-500" />
-                                    )}
-                                  </div>
-                                ))
-                              ) : bookingInvOk ? (
-                                <CheckCircle className="w-4 h-4 text-green-500" />
-                              ) : (
-                                <XCircle className="w-4 h-4 text-red-500" />
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-6 py-4 text-center text-sm text-gray-500"
-                      >
-                        No bookings to show
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">Schedule</h2>
-              <p className="text-sm text-gray-500 mt-1">
-                Shows upcoming bookings and assignments
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-[1400px] w-full">
-                <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Booking
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Client
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[36px]">
-                      Services
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Staff
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider min-w-[30px]">
-                      Inventory
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {bookingStats && bookingStats.length > 0 ? (
-                    // expand bookings into per-service rows - each service gets its own row with its specific date
-                    [...bookingStats]
-                      .flatMap((b: any) => {
-                        // Get per-service entries (functionDetailsList is authoritative)
-                        const perServiceEntries =
-                          Array.isArray(b.functionDetailsList) &&
-                          b.functionDetailsList.length
-                            ? b.functionDetailsList
-                            : b.servicesSchedule?.length
-                            ? b.servicesSchedule
-                            : b.services?.length
-                            ? b.services.map((svc: any) => ({
-                                // fallback: use functionDetails date for services without individual dates
-                                date:
-                                  b.functionDetails?.date ||
-                                  b.date ||
-                                  b.scheduledDate,
-                                time: b.functionDetails?.time || {},
-                                venue: b.functionDetails?.venue || {},
-                                service:
-                                  svc.service || svc.serviceName || "Service",
-                                serviceType: svc.serviceType || svc.type || [],
-                                event: svc.event || b.event || "",
-                                assignedStaff: [],
-                                inventorySelection: [],
-                              }))
-                            : [
-                                {
-                                  date:
-                                    b.functionDetails?.date ||
-                                    b.date ||
-                                    b.scheduledDate,
-                                  time: b.functionDetails?.time || {},
-                                  venue: b.functionDetails?.venue || {},
-                                  service:
-                                    b.functionDetails?.type ||
-                                    b.serviceName ||
-                                    "Service",
-                                  serviceType: [],
-                                  event: b.event || "",
-                                  assignedStaff: [],
-                                  inventorySelection: [],
-                                },
-                              ];
-
-                        // Create one row per service entry
-                        return perServiceEntries.map((serviceEntry: any) => {
-                          const rawDate = serviceEntry.date;
-                          const d = rawDate ? new Date(rawDate) : null;
-
-                          // Service name for this specific entry
-                          const serviceName =
-                            serviceEntry.service ||
-                            serviceEntry.serviceName ||
-                            serviceEntry.name ||
-                            serviceEntry.title ||
-                            "Service";
-                          const serviceType = Array.isArray(
-                            serviceEntry.serviceType
-                          )
-                            ? serviceEntry.serviceType.join(", ")
-                            : serviceEntry.serviceType ||
-                              serviceEntry.type ||
-                              "";
-                          const displayService = serviceType
-                            ? `${serviceName} (${serviceType})`
-                            : serviceName;
-
-                          // Staff for this specific service entry
-                          const serviceStaffNames: string[] = [];
-                          if (Array.isArray(serviceEntry.assignedStaff)) {
-                            serviceEntry.assignedStaff.forEach(
-                              (staffId: any) => {
-                                const staff = staffStats.find(
-                                  (s: any) => s._id === (staffId._id || staffId)
-                                );
-                                if (staff) serviceStaffNames.push(staff.name);
-                              }
-                            );
-                          }
-
-                          // Equipment names for this specific service entry
-                          const equipmentNames: string[] = [];
-                          if (Array.isArray(serviceEntry.inventorySelection)) {
-                            serviceEntry.inventorySelection.forEach(
-                              (inv: any) => {
-                                if (typeof inv === "object" && inv.name) {
-                                  equipmentNames.push(inv.name);
-                                } else if (typeof inv === "string") {
-                                  const resolved = inventoryIdToName.get(inv);
-                                  if (resolved) equipmentNames.push(resolved);
-                                }
-                              }
-                            );
-                          }
-
-                          return {
-                            booking: b,
-                            dateObj: d,
-                            service: displayService,
-                            serviceStaffNames,
-                            equipmentNames,
-                          };
-                        });
-                      })
-                      .filter((row) => {
-                        if (!row.dateObj) return false;
-                        // exclude bookings dated before today (past bookings) from the Schedule
-                        const dOnly = new Date(
-                          row.dateObj.getFullYear(),
-                          row.dateObj.getMonth(),
-                          row.dateObj.getDate()
-                        ).getTime();
-                        if (dOnly < startOfToday) return false;
-                        // exclude enquiry bookings from schedule display
-                        if (
-                          (row.booking?.status || "").toLowerCase() ===
-                          "enquiry"
-                        )
-                          return false;
-                        return true;
-                      })
-                      .sort((a, b) => {
-                        // put today's bookings first
-                        const aIsToday =
-                          new Date(
-                            a.dateObj!.getFullYear(),
-                            a.dateObj!.getMonth(),
-                            a.dateObj!.getDate()
-                          ).getTime() ===
-                          new Date(
-                            today.getFullYear(),
-                            today.getMonth(),
-                            today.getDate()
-                          ).getTime();
-                        const bIsToday =
-                          new Date(
-                            b.dateObj!.getFullYear(),
-                            b.dateObj!.getMonth(),
-                            b.dateObj!.getDate()
-                          ).getTime() ===
-                          new Date(
-                            today.getFullYear(),
-                            today.getMonth(),
-                            today.getDate()
-                          ).getTime();
-                        if (aIsToday !== bIsToday) return aIsToday ? -1 : 1;
-                        return a.dateObj!.getTime() - b.dateObj!.getTime();
-                      })
-                      .map((row: any) => {
-                        const isToday =
-                          new Date(
-                            row.dateObj.getFullYear(),
-                            row.dateObj.getMonth(),
-                            row.dateObj.getDate()
-                          ).getTime() ===
-                          new Date(
-                            today.getFullYear(),
-                            today.getMonth(),
-                            today.getDate()
-                          ).getTime();
-                        return (
-                          <tr
-                            key={`${row.booking._id}-${row.service}`}
-                            className={`${isToday ? "bg-amber-50" : ""}`}
-                          >
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-700">
-                              {new Date(row.dateObj).toDateString()}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                              {row.booking.bookingNumber || row.booking._id}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-700 max-w-[220px] break-words">
-                              {row.booking.client?.name || "Unknown"}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-700 min-w-[360px] border border-gray-200">
-                              <div className="leading-snug">
-                                {row.service || "—"}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-700 max-w-[200px] border border-gray-200">
-                              {row.serviceStaffNames &&
-                              row.serviceStaffNames.length > 0 ? (
-                                row.serviceStaffNames.map(
-                                  (name: string, i: number) => (
-                                    <div key={i} className="leading-snug">
-                                      {name}
-                                    </div>
-                                  )
-                                )
-                              ) : (
-                                <div className="text-neutral-400">—</div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-700 max-w-[220px]">
-                              {row.equipmentNames &&
-                              row.equipmentNames.length > 0 ? (
-                                row.equipmentNames.map(
-                                  (e: string, i: number) => (
-                                    <div key={i} className="leading-snug">
-                                      {e}
-                                    </div>
-                                  )
-                                )
-                              ) : (
-                                <div className="text-neutral-400">—</div>
-                              )}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm">
-                              <span
-                                className={`badge ${getStatusBadgeColor(
-                                  row.booking.status
-                                )}`}
-                              >
-                                {(row.booking.status || "").replace("_", " ")}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="px-6 py-4 text-center text-sm text-gray-500"
-                      >
-                        No bookings available
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          {/* Payments Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Recent Payments
-              </h2>
-              <p className="text-sm text-gray-500 mt-1">
-                Payments received (latest {payments ? payments.length : 0})
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-[800px] w-full">
-                <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Date
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Client
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Booking
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Amount
                     </th>
                   </tr>
                 </thead>

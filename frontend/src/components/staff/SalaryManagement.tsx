@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
+import { useAuth } from "../../contexts/AuthContext";
 import {
   staffAPI,
   advanceAPI,
@@ -11,6 +12,7 @@ import StatCard from "../ui/StatCard";
 
 const SalaryManagement = () => {
   const { addNotification } = useNotification();
+  const { user } = useAuth();
   const [staffList, setStaffList] = useState<any[]>([]);
 
   // Helper function for status badge styling
@@ -107,9 +109,25 @@ const SalaryManagement = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await staffAPI.getStaff();
-        const list = Array.isArray(res.data) ? res.data : res.data || [];
-        setStaffList(list);
+        // RBAC: If user is staff, get only their own record
+        if (user?.role === "staff") {
+          const res = await staffAPI.getStaff();
+          const list = Array.isArray(res.data) ? res.data : res.data || [];
+          // Staff API returns only their own record
+          setStaffList(list);
+
+          // Auto-select the staff member (themselves)
+          if (list.length > 0) {
+            const myStaffId = list[0]._id;
+            _setSelectedStaffId(myStaffId);
+            // Data will be loaded by the useEffect that watches selectedStaffId
+          }
+        } else {
+          // Admin/Chairman: Load all staff
+          const res = await staffAPI.getStaff();
+          const list = Array.isArray(res.data) ? res.data : res.data || [];
+          setStaffList(list);
+        }
       } catch (err: any) {
         addNotification({
           type: "error",
@@ -122,7 +140,7 @@ const SalaryManagement = () => {
     };
 
     load();
-  }, []);
+  }, [user?.role]);
 
   useEffect(() => {
     if (!staffList || staffList.length === 0) return;
@@ -1081,95 +1099,142 @@ const SalaryManagement = () => {
   return (
     <>
       <div className="space-y-6 page-animate w-full">
-        {/* Payroll prompt visible on days 1-5 */}
-        {(() => {
-          const day = new Date().getDate();
-          if (day >= 1 && day <= 5) {
-            return (
-              <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="text-sm text-gray-700">
-                    <strong className="text-amber-900">
-                      Payroll reminder:
-                    </strong>{" "}
-                    It's the start of the month. Mark salaries as given for
-                    staff if you have paid them.
+        {/* Payroll prompt visible on days 1-5 - ONLY FOR ADMIN/CHAIRMAN */}
+        {user?.role !== "staff" &&
+          (() => {
+            const day = new Date().getDate();
+            if (day >= 1 && day <= 5) {
+              return (
+                <div className="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm text-gray-700">
+                      <strong className="text-amber-900">
+                        Payroll reminder:
+                      </strong>{" "}
+                      It's the start of the month. Mark salaries as given for
+                      staff if you have paid them.
+                    </div>
+                    <div>
+                      {!(
+                        monthlyFixedPaid &&
+                        (
+                          staffList.find((s) => s._id === selectedStaffId)
+                            ?.staffType || ""
+                        ).toString() === "monthly"
+                      ) && (
+                        <button
+                          onClick={() => {
+                            if (!selectedStaffId) {
+                              addNotification({
+                                type: "error",
+                                title: "Select staff",
+                                message:
+                                  "Select a staff member to mark salary given.",
+                              });
+                              return;
+                            }
+                            setPaymentForm((pf) => ({
+                              ...pf,
+                              month: new Date().getMonth() + 1,
+                              year: new Date().getFullYear(),
+                            }));
+                            setShowPaymentModal(true);
+                          }}
+                          className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md"
+                        >
+                          Mark Salary Given
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    {!(
-                      monthlyFixedPaid &&
-                      (
-                        staffList.find((s) => s._id === selectedStaffId)
-                          ?.staffType || ""
-                      ).toString() === "monthly"
-                    ) && (
-                      <button
-                        onClick={() => {
-                          if (!selectedStaffId) {
-                            addNotification({
-                              type: "error",
-                              title: "Select staff",
-                              message:
-                                "Select a staff member to mark salary given.",
-                            });
-                            return;
-                          }
-                          setPaymentForm((pf) => ({
-                            ...pf,
-                            month: new Date().getMonth() + 1,
-                            year: new Date().getFullYear(),
-                          }));
-                          setShowPaymentModal(true);
-                        }}
-                        className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-medium transition-all shadow-sm hover:shadow-md"
-                      >
-                        Mark Salary Given
-                      </button>
-                    )}
-                  </div>
-                </div>
 
-                {modalPaymentStaffId && modalAdvancePreview > 0 && (
-                  <div className="p-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">
-                    This payment includes ₹
-                    {modalAdvancePreview.toLocaleString()} advance — it will be
-                    recorded automatically.
-                  </div>
-                )}
-              </div>
-            );
-          }
-          return null;
-        })()}
+                  {modalPaymentStaffId && modalAdvancePreview > 0 && (
+                    <div className="p-2 bg-amber-50 border border-amber-200 rounded text-sm text-amber-900">
+                      This payment includes ₹
+                      {modalAdvancePreview.toLocaleString()} advance — it will
+                      be recorded automatically.
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            return null;
+          })()}
 
         {/* Header */}
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
           <div className="flex flex-row items-center justify-between">
             <div className="flex flex-row items-center justify-between">
               <h1 className="text-2xl font-semibold text-gray-900">
-                Salary Manage
+                {user?.role === "staff" ? "My Salary" : "Salary Manage"}
                 {loading && (
                   <Loader2 className="w-5 h-5 inline-block ml-3 text-gray-500 animate-spin" />
                 )}
               </h1>
-              <div className="flex gap-2">
-                <button
-                  onClick={openPaymentModal}
-                  className="px-2 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg mt-1"
-                >
-                  Record Salary
-                </button>
-              </div>
+              {user?.role !== "staff" && (
+                <div className="flex gap-2">
+                  <button
+                    onClick={openPaymentModal}
+                    className="px-2 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg mt-1"
+                  >
+                    Record Salary
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Staff selection moved into modals; cards appear below */}
-
-        {/* Top stat cards: 6 summary cards */}
-        {
+        {/* Top stat cards */}
+        {user?.role === "staff" ? (
+          /* Staff View - Show personal salary stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <StatCard
+                title="Total Salary Received"
+                value={`₹${(
+                  salaryRecords.reduce((s, r) => s + (r.netSalary || 0), 0) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-green-600"
+              />
+              <StatCard
+                title="Advance Taken"
+                value={`₹${(
+                  advances.reduce((s, a) => s + (a.amount || 0), 0) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-orange-500"
+              />
+              <StatCard
+                title="Advance Remaining"
+                value={`₹${(
+                  advances.reduce((s, a) => s + (a.remaining || 0), 0) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-amber-500"
+              />
+              <StatCard
+                title="Advance Repaid"
+                value={`₹${(
+                  advances.reduce(
+                    (s, a) => s + ((a.amount || 0) - (a.remaining || 0)),
+                    0
+                  ) || 0
+                ).toLocaleString()}`}
+                icon={IndianRupee}
+                iconColor="text-white"
+                color="bg-blue-600"
+              />
+            </div>
+          </div>
+        ) : (
+          /* Admin View - Show company-level stats */
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-4">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -1245,23 +1310,15 @@ const SalaryManagement = () => {
                 iconColor="text-white"
                 color="bg-secondary"
               />
-              {/* <StatCard
-              title="Remaining To Pay"
-              value={`₹${(
-                (selectedStaffId
-                  ? Math.max(
-                      0,
-                      perTaskSummary.totalAmount -
-                        (salaryRecords.reduce(
-                          (s, r) => s + (r.netSalary || 0),
-                          0
-                        ) || 0)
-                    )
-                  : companyTotals.remainingToPay) || 0
-              ).toLocaleString()}`}
-              icon={Loader2}
-            /> */}
             </div>
+          </div>
+        )}
+
+        {/* Staff selection moved into modals; cards appear below */}
+
+        {/* Recent Salary and Advances - Only for Admin/Chairman */}
+        {user?.role !== "staff" && (
+          <div className="space-y-4">
             <div className="flex items-center justify-between mt-3">
               <div className="text-sm text-gray-500">
                 Showing recent entries
@@ -1422,7 +1479,7 @@ const SalaryManagement = () => {
               </div>
             </div>
           </div>
-        }
+        )}
 
         <div className="bg-white p-4 rounded-lg shadow-sm">
           <h3 className="font-medium mb-3">Advance History</h3>

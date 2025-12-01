@@ -8,8 +8,23 @@ const asyncHandler = require('../utils/asyncHandler');
 exports.getExpenses = asyncHandler(async (req, res) => {
   const { company, branch, startDate, endDate } = req.query;
   let query = { isDeleted: false };
-  if (company) query.company = company;
-  if (branch) query.branch = branch;
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Branch Admin: Only expenses in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      query.branch = userBranch._id;
+    }
+  } else if (userRole === "chairman") {
+    // Chairman can filter
+    if (company) query.company = company;
+    if (branch) query.branch = branch;
+  }
+  
   if (startDate && endDate) {
     query.expenseDate = { $gte: new Date(startDate), $lte: new Date(endDate) };
   }

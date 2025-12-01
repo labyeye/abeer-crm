@@ -6,10 +6,10 @@ const { protect, authorize } = require('../middleware/auth');
 router.use(protect);
 
 router.route('/staff/:staffId')
-  .post(authorize('chairman','admin','manager'), createAdvance)
-  .get(authorize('chairman','admin','manager','staff'), listAdvances);
+  .post(authorize('chairman','admin','manager','staff'), createAdvance)
+  .get(authorize('chairman','admin','manager','staff','client'), listAdvances);
 
 router.route('/')
-  .get(authorize('chairman','admin','manager'), listAdvances);
+  .get(authorize('chairman','admin','manager','client'), listAdvances);
 
 module.exports = router;

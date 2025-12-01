@@ -10,6 +10,31 @@ const createAdvance = asyncHandler(async (req, res) => {
 
   const staff = await Staff.findById(staffId);
   if (!staff) return res.status(404).json({ success: false, message: 'Staff not found' });
+  
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff can request advance for themselves only
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || staffRecord._id.toString() !== staffId) {
+      return res.status(403).json({ success: false, message: 'Access denied: You can only request advance for yourself' });
+    }
+  }
+  
+  // Client cannot request advance
+  if (userRole === "client") {
+    return res.status(403).json({ success: false, message: 'Access denied: Clients cannot create advances' });
+  }
+  
+  // Branch Admin can only give advance to staff in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied: You can only give advance to staff in your branch' });
+    }
+  }
 
   const amount = Number(req.body.amount || req.body.advance || 0);
   if (!amount || amount <= 0) return res.status(400).json({ success: false, message: 'Amount must be > 0' });
@@ -88,8 +113,41 @@ const createAdvance = asyncHandler(async (req, res) => {
 const listAdvances = asyncHandler(async (req, res) => {
   const staffId = req.params.staffId;
   const query = { isDeleted: false };
-  if (staffId) query.staff = staffId;
-  if (req.query.branch) query.branch = req.query.branch;
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff can only view their own advances
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return res.status(403).json({ success: false, message: 'Staff record not found' });
+    }
+    query.staff = staffRecord._id;
+  } else if (userRole === "client") {
+    // Professional clients can view advances (typically for their outsource staff)
+    const Client = require('../models/Client');
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord) {
+      return res.status(403).json({ success: false, message: 'Client record not found' });
+    }
+    if (clientRecord.category !== 'professional') {
+      return res.status(403).json({ success: false, message: 'Only professional clients can view advances' });
+    }
+    query.branch = clientRecord.branch;
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Only advances for staff in their branch
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return res.status(403).json({ success: false, message: 'Branch not found' });
+    }
+    query.branch = userBranch._id;
+  } else {
+    // Chairman: can filter by branch or staff
+    if (staffId) query.staff = staffId;
+    if (req.query.branch) query.branch = req.query.branch;
+  }
 
   const advs = await Advance.find(query)
     .populate('staff', 'name designation')

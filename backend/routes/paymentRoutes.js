@@ -1,12 +1,16 @@
 const express = require('express');
 const router = express.Router();
+const { protect, authorize } = require('../middleware/auth');
 
 const Payment = require('../models/Payment');
 const Booking = require('../models/Booking');
 const asyncHandler = require('../utils/asyncHandler');
 
+// All routes require authentication
+router.use(protect);
+
 // Create a payment
-router.post('/', asyncHandler(async (req, res) => {
+router.post('/', authorize('chairman', 'admin', 'manager'), asyncHandler(async (req, res) => {
   const { client, booking, bookings: bookingArray, amount, date, method, notes, allocations, invoice, useAdvance, advanceAmount } = req.body;
   let parsedAllocations;
   try {
@@ -139,23 +143,46 @@ router.post('/', asyncHandler(async (req, res) => {
 }));
 
 // List payments (optionally filter by client)
-router.get('/', asyncHandler(async (req, res) => {
-  const { client, limit = 100 } = req.query;
+router.get('/', authorize('chairman', 'admin', 'manager'), asyncHandler(async (req, res) => {
+  const { client, limit = 100, branch } = req.query;
   const q = {};
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Branch Admin: Only payments for clients in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      // Need to find clients in this branch and filter payments
+      const Client = require('../models/Client');
+      const branchClients = await Client.find({ branch: userBranch._id, isDeleted: false }).select('_id');
+      q.client = { $in: branchClients.map(c => c._id) };
+    }
+  } else if (userRole === "chairman") {
+    // Chairman can filter by branch or client
+    if (branch) {
+      const Client = require('../models/Client');
+      const branchClients = await Client.find({ branch, isDeleted: false }).select('_id');
+      q.client = { $in: branchClients.map(c => c._id) };
+    }
+  }
+  
   if (client) q.client = client;
   const payments = await Payment.find(q).sort({ date: -1 }).limit(Number(limit)).populate('client booking invoice');
   res.json(payments);
 }));
 
 // Helper: list bookings for a client (convenience endpoint)
-router.get('/client/:id/bookings', asyncHandler(async (req, res) => {
+router.get('/client/:id/bookings', authorize('chairman', 'admin', 'manager'), asyncHandler(async (req, res) => {
   const clientId = req.params.id;
   const bookings = await Booking.find({ client: clientId, isDeleted: { $ne: true } }).sort({ date: -1 });
   res.json(bookings);
 }));
 
 // Update a payment
-router.put('/:id', asyncHandler(async (req, res) => {
+router.put('/:id', authorize('chairman', 'admin', 'manager'), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const updates = req.body;
   const payment = await Payment.findById(id);
@@ -279,7 +306,7 @@ router.put('/:id', asyncHandler(async (req, res) => {
 }));
 
 // Delete a payment
-router.delete('/:id', asyncHandler(async (req, res) => {
+router.delete('/:id', authorize('chairman', 'admin'), asyncHandler(async (req, res) => {
   const id = req.params.id;
   const payment = await Payment.findById(id);
   if (!payment) return res.status(404).json({ message: 'Payment not found' });

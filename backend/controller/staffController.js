@@ -25,20 +25,55 @@ const getAllStaff = asyncHandler(async (req, res) => {
 
   let query = {};
 
-  if (req.user.role === "admin") {
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  console.log("🔍 getAllStaff called");
+  console.log("👤 User role:", userRole);
+  console.log("📋 Query params:", req.query);
+  console.log("🆔 User ID:", req.user._id);
+  console.log("📧 User email:", req.user.email);
+  
+  // Staff role: Only return their own record
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return res.status(403).json({ success: false, message: "Staff record not found" });
+    }
+    return res.status(200).json({
+      success: true,
+      count: 1,
+      data: [staffRecord],
+    });
+  }
+  
+  // Client role: No access to staff list
+  if (userRole === "client") {
+    return res.status(403).json({ success: false, message: "Clients cannot view staff data" });
+  }
+
+  // Branch Admin: Only their branch staff
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (userBranch) {
       query.branch = userBranch._id;
       console.log("Branch admin filtering staff for branch:", userBranch._id);
+    } else {
+      return res.status(403).json({ success: false, message: "Branch not found for admin" });
     }
-  } else if (req.user.role === "manager") {
-    query.branch = req.user.branch;
-    console.log("Manager filtering staff for branch:", req.user.branch);
   }
 
-  if (branch && req.user.role === "chairman") {
-    query.branch = branch;
+  // Chairman: Can filter by branch or see all
+  if (userRole === "chairman") {
+    console.log("✅ Chairman detected - no default branch filter");
+    if (branch) {
+      console.log("🏢 Chairman filtering by branch:", branch);
+      query.branch = branch;
+    } else {
+      console.log("🌍 Chairman seeing ALL staff (no branch filter)");
+    }
   }
+
   if (status) query.status = status;
   if (department) query.department = department;
 
@@ -50,10 +85,14 @@ const getAllStaff = asyncHandler(async (req, res) => {
     ];
   }
 
+  console.log("🔎 Final MongoDB query:", JSON.stringify(query, null, 2));
+
   const staff = await Staff.find(query)
     .populate("user", "name email phone")
     .populate("branch", "name code companyName")
     .sort({ createdAt: -1 });
+
+  console.log("📊 Staff found:", staff.length);
 
   res.status(200).json({
     success: true,
@@ -62,13 +101,36 @@ const getAllStaff = asyncHandler(async (req, res) => {
   });
 });
 
-const getStaff = asyncHandler(async (req, res) => {
+const getStaff = asyncHandler(async (req, res, next) => {
   const staff = await Staff.findById(req.params.id)
     .populate("user", "name email phone")
     .populate("branch", "name code companyName");
 
-  if (!staff || staff.isDeleted) {
+  if (!staff) {
     return next(new ErrorResponse("Staff not found", 404));
+  }
+
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff can only view their own record
+  if (userRole === "staff") {
+    if (staff.user._id.toString() !== req.user._id.toString()) {
+      return next(new ErrorResponse("Access denied: You can only view your own profile", 403));
+    }
+  }
+  
+  // Client cannot view staff
+  if (userRole === "client") {
+    return next(new ErrorResponse("Access denied: Clients cannot view staff data", 403));
+  }
+  
+  // Branch Admin can only view staff in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user.id });
+    if (!userBranch || staff.branch._id.toString() !== userBranch._id.toString()) {
+      return next(new ErrorResponse("Access denied: You can only view staff in your branch", 403));
+    }
   }
 
   res.status(200).json({
@@ -104,6 +166,18 @@ const createStaff = asyncHandler(async (req, res, next) => {
     contacts,
     referredBy,
   } = req.body;
+  
+  // RBAC: Only Chairman and Branch Admin can create staff
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  if (userRole === "staff") {
+    return next(new ErrorResponse("Access denied: Staff cannot create other staff", 403));
+  }
+  
+  if (userRole === "client") {
+    return next(new ErrorResponse("Access denied: Clients cannot create staff", 403));
+  }
+  
   // accept structured experience array if provided
   let experience = req.body.experience;
   if (experience && Array.isArray(experience)) {
@@ -192,7 +266,6 @@ const createStaff = asyncHandler(async (req, res, next) => {
 
   const existingEmployeeId = await Staff.findOne({
     employeeId,
-    isDeleted: false,
   });
   if (existingEmployeeId) {
     return next(new ErrorResponse("Employee ID already exists", 400));
@@ -214,7 +287,8 @@ const createStaff = asyncHandler(async (req, res, next) => {
 
   let branchId = branch;
 
-  if (req.user.role === "admin") {
+  // RBAC: Branch Admin can only add staff to their own branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (userBranch) {
       branchId = userBranch._id;
@@ -225,10 +299,7 @@ const createStaff = asyncHandler(async (req, res, next) => {
     } else {
       return next(new ErrorResponse("Branch not found for admin user", 400));
     }
-  } else if (req.user.role === "manager") {
-    branchId = req.user.branch;
-    console.log("Manager auto-assigning staff to branch:", req.user.branch);
-  } else if (req.user.role === "chairman") {
+  } else if (userRole === "chairman") {
     if (!branchId) {
       return next(
         new ErrorResponse(
@@ -246,6 +317,10 @@ const createStaff = asyncHandler(async (req, res, next) => {
       branchId = branchDoc._id;
     }
   }
+
+  // Set branch for new user
+  newUser.branch = branchId;
+  await newUser.save();
 
   const staffData = {
     user: newUser._id,
@@ -295,27 +370,49 @@ const createStaff = asyncHandler(async (req, res, next) => {
   });
 });
 
-const updateStaff = asyncHandler(async (req, res) => {
+const updateStaff = asyncHandler(async (req, res, next) => {
   const staff = await Staff.findById(req.params.id);
 
   if (!staff || staff.isDeleted) {
     return next(new ErrorResponse("Staff not found", 404));
   }
 
-  if (req.user.role === "admin") {
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff can only update their own profile (limited fields)
+  if (userRole === "staff") {
+    if (staff.user.toString() !== req.user._id.toString()) {
+      return next(new ErrorResponse("Access denied: You can only update your own profile", 403));
+    }
+    // Staff can only update specific fields
+    const allowedFields = ['phone', 'address', 'avatarUrl'];
+    const updates = {};
+    allowedFields.forEach(field => {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    });
+    const updatedStaff = await Staff.findByIdAndUpdate(
+      req.params.id,
+      updates,
+      { new: true, runValidators: true }
+    );
+    return res.status(200).json({
+      success: true,
+      data: updatedStaff,
+    });
+  }
+  
+  // Client cannot update staff
+  if (userRole === "client") {
+    return next(new ErrorResponse("Access denied: Clients cannot update staff data", 403));
+  }
+
+  // Branch Admin can only update staff in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
-      return next(
-        new ErrorResponse(
-          "Access denied. Can only update staff in your branch.",
-          403
-        )
-      );
-    }
-
-    delete req.body.branch;
-  } else if (req.user.role === "manager") {
-    if (staff.branch.toString() !== req.user.branch.toString()) {
       return next(
         new ErrorResponse(
           "Access denied. Can only update staff in your branch.",
@@ -454,11 +551,11 @@ const updateStaff = asyncHandler(async (req, res) => {
 const deleteStaff = asyncHandler(async (req, res) => {
   const staff = await Staff.findById(req.params.id);
 
-  if (!staff || staff.isDeleted) {
+  if (!staff) {
     return next(new ErrorResponse("Staff not found", 404));
   }
 
-  staff.isDeleted = true;
+  staff.isActive = false;
   await staff.save();
 
   await updateBranchEmployeeCount(staff.branch);
@@ -472,7 +569,7 @@ const deleteStaff = asyncHandler(async (req, res) => {
 const getStaffAttendance = asyncHandler(async (req, res) => {
   const { startDate, endDate } = req.query;
 
-  let query = { staff: req.params.id, isDeleted: false };
+  let query = { staff: req.params.id };
 
   if (startDate && endDate) {
     query.date = {
@@ -551,7 +648,34 @@ const updateStaffPerformance = asyncHandler(async (req, res) => {
 const getAllSalaries = asyncHandler(async (req, res) => {
   const { year, limit = 100 } = req.query;
 
-  let query = { isDeleted: false };
+  let query = {};
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff: Only their own salary records
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return res.status(403).json({ success: false, message: "Staff record not found" });
+    }
+    query.staff = staffRecord._id;
+  }
+  
+  // Client: No access
+  if (userRole === "client") {
+    return res.status(403).json({ success: false, message: "Clients cannot view salary data" });
+  }
+  
+  // Branch Admin: Only salaries for staff in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user.id });
+    if (!userBranch) {
+      return res.status(403).json({ success: false, message: "Branch not found" });
+    }
+    query.branch = userBranch._id;
+  }
+  
   if (year) {
     query.year = parseInt(year);
   }
@@ -568,10 +692,39 @@ const getAllSalaries = asyncHandler(async (req, res) => {
   });
 });
 
-const getStaffSalary = asyncHandler(async (req, res) => {
+const getStaffSalary = asyncHandler(async (req, res, next) => {
   const { year } = req.query;
 
-  let query = { staff: req.params.id, isDeleted: false };
+  // RBAC: Access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const staffId = req.params.id;
+  
+  // Staff can only view their own salary
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || staffRecord._id.toString() !== staffId) {
+      return next(new ErrorResponse("Access denied: You can only view your own salary", 403));
+    }
+  }
+  
+  // Client cannot view salary
+  if (userRole === "client") {
+    return next(new ErrorResponse("Access denied: Clients cannot view salary data", 403));
+  }
+  
+  // Branch Admin: Can only view salary for staff in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const staff = await Staff.findById(staffId);
+    if (!staff) {
+      return next(new ErrorResponse("Staff not found", 404));
+    }
+    const userBranch = await Branch.findOne({ admin: req.user.id });
+    if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
+      return next(new ErrorResponse("Access denied: Can only view salary for staff in your branch", 403));
+    }
+  }
+
+  let query = { staff: staffId };
   if (year) {
     query.year = parseInt(year);
   }

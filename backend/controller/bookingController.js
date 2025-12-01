@@ -26,9 +26,41 @@ const getBookings = asyncHandler(async (req, res) => {
   const skip = (page - 1) * limit;
 
   let query = { isDeleted: false };
-  if (company) query.company = company;
-  if (branch) query.branch = branch;
-  if (client) query.client = client;
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff: Only bookings assigned to them
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return res.status(403).json({ success: false, message: "Staff record not found" });
+    }
+    // Find bookings where this staff is assigned
+    query.$or = [
+      { 'functionDetailsList.assignedStaff': staffRecord._id },
+      { 'staffAssignment.staff': staffRecord._id }
+    ];
+  } else if (userRole === "client") {
+    // Client: Only their own bookings
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord) {
+      return res.status(403).json({ success: false, message: "Client record not found" });
+    }
+    query.client = clientRecord._id;
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Only bookings in their branch
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      query.branch = userBranch._id;
+    }
+  } else {
+    // Chairman: can apply filters
+    if (company) query.company = company;
+    if (branch) query.branch = branch;
+  }
+  
+  if (client && userRole === "chairman") query.client = client;
   if (status) query.status = status;
   if (startDate && endDate) {
     query.$or = [
@@ -53,25 +85,6 @@ const getBookings = asyncHandler(async (req, res) => {
     ];
   }
 
-  // If the current user is a branch admin, restrict results to their branch only
-  if (req.user && String(req.user.role).toLowerCase() === "admin") {
-    if (req.user.branch) {
-      query.branch = req.user.branch;
-    } else {
-      try {
-        const BranchModel = require("../models/Branch");
-        const userBranch = await BranchModel.findOne({ admin: req.user._id });
-        if (userBranch) query.branch = userBranch._id;
-      } catch (err) {
-        console.warn(
-          "Could not auto-resolve admin branch for user",
-          req.user._id,
-          err && err.message
-        );
-      }
-    }
-  }
-
   // total count for client-side pagination - only compute on first page to avoid an expensive count for every request
   let total;
   if (page === 1) {
@@ -87,7 +100,7 @@ const getBookings = asyncHandler(async (req, res) => {
   }
 
   // tighter populate projections and use lean() for faster serialization
-  const bookings = await Booking.find(query)
+  let bookings = await Booking.find(query)
     .populate("branch", "name code")
     .populate("client", "name phone email")
   // populate per-service assigned staff, outsourced staff and inventory selection
@@ -101,6 +114,18 @@ const getBookings = asyncHandler(async (req, res) => {
     .skip(skip)
     .limit(limit)
     .lean();
+  
+  // Hide financial data for staff
+  if (userRole === "staff") {
+    bookings = bookings.map(booking => ({
+      ...booking,
+      pricing: undefined,
+      balanceAmount: undefined,
+      payments: undefined,
+      advance: undefined,
+      totalAmount: undefined,
+    }));
+  }
 
   res.status(200).json({
     success: true,
@@ -139,6 +164,51 @@ const getBooking = asyncHandler(async (req, res) => {
       .status(404)
       .json({ success: false, message: "Booking not found" });
   }
+  
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff: Only bookings assigned to them
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return res.status(403).json({ success: false, message: "Staff record not found" });
+    }
+    // Check if staff is assigned to this booking
+    const isAssigned = booking.functionDetailsList?.some(fd => 
+      fd.assignedStaff?.some(s => s._id.toString() === staffRecord._id.toString())
+    ) || booking.staffAssignment?.some(sa => sa.staff?._id.toString() === staffRecord._id.toString());
+    
+    if (!isAssigned) {
+      return res.status(403).json({ success: false, message: "Access denied: You can only view bookings assigned to you" });
+    }
+    
+    // Hide financial data for staff
+    const bookingObj = booking.toObject();
+    delete bookingObj.pricing;
+    delete bookingObj.balanceAmount;
+    delete bookingObj.payments;
+    delete bookingObj.advance;
+    delete bookingObj.totalAmount;
+    return res.status(200).json({ success: true, data: bookingObj });
+  }
+  
+  // Client: Only their own bookings
+  if (userRole === "client") {
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord || booking.client._id.toString() !== clientRecord._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied: You can only view your own bookings" });
+    }
+  }
+  
+  // Branch Admin: Only bookings in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch || booking.branch._id.toString() !== userBranch._id.toString()) {
+      return res.status(403).json({ success: false, message: "Access denied: You can only view bookings in your branch" });
+    }
+  }
+  
   res.status(200).json({ success: true, data: booking });
 });
 

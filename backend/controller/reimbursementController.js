@@ -9,6 +9,39 @@ const ErrorResponse = require("../utils/ErrorResponse");
 // @access  Private
 exports.createReimbursement = asyncHandler(async (req, res, next) => {
   const { staff, booking, items, notes, branch } = req.body;
+  
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const Staff = require('../models/Staff');
+  const Client = require('../models/Client');
+  let branchToUse = branch;
+  
+  // Staff can only create reimbursement for themselves
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return next(new ErrorResponse("Staff record not found", 403));
+    }
+    if (staff && staff !== staffRecord._id.toString()) {
+      return next(new ErrorResponse("Access denied: You can only create reimbursement for yourself", 403));
+    }
+    branchToUse = staffRecord.branch;
+  } else if (userRole === "client") {
+    // Professional clients can request reimbursement
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord || clientRecord.category !== 'professional') {
+      return next(new ErrorResponse("Access denied: Only professional clients can request reimbursements", 403));
+    }
+    branchToUse = clientRecord.branch;
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Can only create for their branch
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return next(new ErrorResponse("Branch not found for admin user", 400));
+    }
+    branchToUse = userBranch._id;
+  }
 
   // Validation
   if (!staff) {
@@ -61,7 +94,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     booking,
     items,
     notes,
-    branch: branch || req.user?.branchId,
+    branch: branchToUse || req.user?.branchId,
   });
 
   // Populate staff and booking details
@@ -95,17 +128,43 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
 
   // Build filter
   const filter = {};
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const Staff = require('../models/Staff');
+  const Client = require('../models/Client');
+  
+  if (userRole === "staff") {
+    // Staff can only view their own reimbursements
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord) {
+      return next(new ErrorResponse("Staff record not found", 403));
+    }
+    filter.staff = staffRecord._id;
+  } else if (userRole === "client") {
+    // Professional clients can view their own reimbursements
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord) {
+      return next(new ErrorResponse("Client record not found", 403));
+    }
+    filter.branch = clientRecord.branch;
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Only reimbursements for their branch
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return next(new ErrorResponse("Branch not found", 403));
+    }
+    filter.branch = userBranch._id;
+  } else {
+    // Chairman: can filter
+    if (staff) filter.staff = staff;
+    if (branch) filter.branch = branch;
+  }
 
-  if (staff) filter.staff = staff;
   if (booking) filter.booking = booking;
   if (status) filter["items.status"] = status;
   if (reimbursementType) filter["items.reimbursementType"] = reimbursementType;
-  if (branch) filter.branch = branch;
-
-  // Branch-based filtering for non-chairman users
-  if (req.user?.branchId && req.user?.role !== "chairman") {
-    filter.branch = req.user.branchId;
-  }
 
   // Date range filter
   if (startDate || endDate) {

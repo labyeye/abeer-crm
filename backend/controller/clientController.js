@@ -15,16 +15,43 @@ const getAllClients = asyncHandler(async (req, res) => {
   const { branch, status, category, search } = req.query;
   
   let query = { isDeleted: false };
-  // normalize user's branch id (support both branchId and branch fields)
-  const userBranch = req.user && (req.user.branchId || req.user.branch) ? String(req.user.branchId || req.user.branch) : null;
-  // If the user is not chairman, restrict to their branch
-  if (req.user.role !== 'chairman') {
-    if (userBranch) {
-      query.branch = userBranch;
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const Branch = require('../models/Branch');
+  
+  // Staff: No access to client list
+  if (userRole === "staff") {
+    return res.status(403).json({ success: false, message: "Staff cannot view client data" });
+  }
+  
+  // Client: Only their own record
+  if (userRole === "client") {
+    const clientRecord = await Client.findOne({ email: req.user.email, isDeleted: false });
+    if (!clientRecord) {
+      return res.status(403).json({ success: false, message: "Client record not found" });
     }
-  } else {
+    return res.status(200).json({
+      success: true,
+      count: 1,
+      data: [clientRecord],
+    });
+  }
+  
+  // Branch Admin: Only clients in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return res.status(403).json({ success: false, message: "Branch not found for admin" });
+    }
+    query.branch = userBranch._id;
+  }
+  
+  // Chairman: Can filter by branch or see all
+  if (userRole === "chairman") {
     if (branch) query.branch = branch;
   }
+  
   if (status) query.status = status;
   if (category) query.category = category;
   
@@ -51,18 +78,35 @@ const getAllClients = asyncHandler(async (req, res) => {
 
 
 
-const getClient = asyncHandler(async (req, res) => {
+const getClient = asyncHandler(async (req, res, next) => {
   const client = await Client.findById(req.params.id)
     .populate('branch', 'name code');
   
   if (!client || client.isDeleted) {
     return next(new ErrorResponse('Client not found', 404));
   }
-  // Restrict access for non-chairman users to their branch only
-  const userBranchForCheck = req.user && (req.user.branchId || req.user.branch) ? String(req.user.branchId || req.user.branch) : null;
-  if (req.user.role !== 'chairman' && userBranchForCheck) {
-    if (!client.branch || client.branch._id.toString() !== userBranchForCheck) {
-      return next(new ErrorResponse('Not authorized to view this client', 403));
+  
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const Branch = require('../models/Branch');
+  
+  // Staff: No access
+  if (userRole === "staff") {
+    return next(new ErrorResponse("Access denied: Staff cannot view client data", 403));
+  }
+  
+  // Client: Only their own record
+  if (userRole === "client") {
+    if (client.email !== req.user.email) {
+      return next(new ErrorResponse("Access denied: You can only view your own profile", 403));
+    }
+  }
+  
+  // Branch Admin: Only clients in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch || !client.branch || client.branch._id.toString() !== userBranch._id.toString()) {
+      return next(new ErrorResponse('Access denied: You can only view clients in your branch', 403));
     }
   }
   
@@ -75,7 +119,7 @@ const getClient = asyncHandler(async (req, res) => {
 
 
 
-const createClient = asyncHandler(async (req, res) => {
+const createClient = asyncHandler(async (req, res, next) => {
   const {
     name,
     phone,
@@ -92,31 +136,47 @@ const createClient = asyncHandler(async (req, res) => {
     password
   } = req.body;
   
+  // RBAC: Only Chairman and Branch Admin can create clients
+  const userRole = String(req.user.role || "").trim().toLowerCase();
   
-  const existingClient = await Client.findOne({ 
-    phone,
-    branch: req.body.branch || req.user.branchId,
-    isDeleted: false 
-  });
+  if (userRole === "staff") {
+    return next(new ErrorResponse("Access denied: Staff cannot create clients", 403));
+  }
   
-  if (existingClient) {
-    return next(new ErrorResponse('Client with this phone number already exists', 400));
+  if (userRole === "client") {
+    return next(new ErrorResponse("Access denied: Clients cannot create other clients", 403));
   }
   
   let branchToUse = req.body.branch;
-  // If requester is chairman, allow specifying branch id or branch code
-  if (req.user.role === 'chairman') {
-    if (branchToUse && branchToUse && branchToUse.length && !require('mongoose').Types.ObjectId.isValid(branchToUse)) {
-      // allow using branch code
-      const Branch = require('../models/Branch');
+  const Branch = require('../models/Branch');
+  
+  // Branch Admin: Can only add clients to their own branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return next(new ErrorResponse('Branch not found for admin user', 400));
+    }
+    branchToUse = userBranch._id;
+  } else if (userRole === "chairman") {
+    // Chairman can specify branch id or branch code
+    if (branchToUse && !mongoose.Types.ObjectId.isValid(branchToUse)) {
       const branchDoc = await Branch.findOne({ code: branchToUse });
       if (!branchDoc) return next(new ErrorResponse('Branch not found for provided code', 400));
       branchToUse = branchDoc._id;
     }
-  } else {
-    // non-chairman: force branch to user's branch
-    branchToUse = req.user.branchId || req.user.branch;
-    if (!branchToUse) return next(new ErrorResponse('Branch is required for creating client', 400));
+    if (!branchToUse) {
+      return next(new ErrorResponse('Branch is required for creating client', 400));
+    }
+  }
+  
+  const existingClient = await Client.findOne({ 
+    phone,
+    branch: branchToUse,
+    isDeleted: false 
+  });
+  
+  if (existingClient) {
+    return next(new ErrorResponse('Client with this phone number already exists in this branch', 400));
   }
 
   const clientData = {

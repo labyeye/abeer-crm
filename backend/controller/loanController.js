@@ -7,11 +7,37 @@ const ErrorResponse = require('../utils/ErrorResponse');
 // Create a loan record
 const createLoan = asyncHandler(async (req, res) => {
   const payload = req.body || {};
-  const { type, branch, amount, dateReceived } = payload;
+  let { type, branch, amount, dateReceived } = payload;
   if (!type || !['bank', 'third_party'].includes(type)) return res.status(400).json({ success: false, message: 'type must be bank or third_party' });
-  if (!branch) return res.status(400).json({ success: false, message: 'branch required' });
   if (!amount || Number(amount) <= 0) return res.status(400).json({ success: false, message: 'amount required' });
   if (!dateReceived) return res.status(400).json({ success: false, message: 'dateReceived required' });
+  
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff cannot create loans
+  if (userRole === "staff") {
+    return res.status(403).json({ success: false, message: 'Access denied: Staff cannot create loans' });
+  }
+  
+  // Client with professional type can request loan
+  if (userRole === "client") {
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord || clientRecord.category !== 'professional') {
+      return res.status(403).json({ success: false, message: 'Access denied: Only professional clients can request loans' });
+    }
+    branch = clientRecord.branch;
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Can only create loans for their branch
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return res.status(400).json({ success: false, message: 'Branch not found for admin user' });
+    }
+    branch = userBranch._id;
+  } else {
+    // Chairman: requires branch parameter
+    if (!branch) return res.status(400).json({ success: false, message: 'branch required' });
+  }
 
   const loanData = {
     company: req.user.company || req.user.companyId,
@@ -45,7 +71,35 @@ const createLoan = asyncHandler(async (req, res) => {
 // List loans (optionally by branch)
 const listLoans = asyncHandler(async (req, res) => {
   const query = { isDeleted: false };
-  if (req.query.branch) query.branch = req.query.branch;
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Staff cannot view loans
+  if (userRole === "staff") {
+    return res.status(403).json({ success: false, message: 'Staff cannot view loan data' });
+  }
+  
+  // Client can view only their own loan requests
+  if (userRole === "client") {
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (!clientRecord) {
+      return res.status(403).json({ success: false, message: 'Client record not found' });
+    }
+    query.client = clientRecord._id;
+    query.type = 'third_party';
+  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    // Branch Admin: Only loans for their branch
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch) {
+      return res.status(403).json({ success: false, message: 'Branch not found' });
+    }
+    query.branch = userBranch._id;
+  } else {
+    // Chairman: can filter
+    if (req.query.branch) query.branch = req.query.branch;
+  }
+  
   if (req.query.type) query.type = req.query.type;
   const loans = await Loan.find(query).populate('client', 'name phone email').sort({ createdAt: -1 });
   res.status(200).json({ success: true, count: loans.length, data: loans });

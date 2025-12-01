@@ -544,14 +544,20 @@ const FinanceManagement = () => {
   // Removed as it's no longer used with Recharts
 
   const branchKeysSet = new Set<string>();
-  (revenueByBranch || []).forEach((r: any) =>
-    branchKeysSet.add(r._id || r.branch)
-  );
-  (expensesByBranch || []).forEach((e: any) =>
-    branchKeysSet.add(e._id || e.branch)
-  );
-  Object.keys(dailyByBranchState || {}).forEach((k) => branchKeysSet.add(k));
-  (branches || []).forEach((b: any) => branchKeysSet.add(b._id));
+  (revenueByBranch || []).forEach((r: any) => {
+    const id = r._id || r.branch;
+    if (id) branchKeysSet.add(id);
+  });
+  (expensesByBranch || []).forEach((e: any) => {
+    const id = e._id || e.branch;
+    if (id) branchKeysSet.add(id);
+  });
+  Object.keys(dailyByBranchState || {}).forEach((k) => {
+    if (k) branchKeysSet.add(k);
+  });
+  (branches || []).forEach((b: any) => {
+    if (b._id) branchKeysSet.add(b._id);
+  });
   const branchKeys = Array.from(branchKeysSet);
 
   // Prepare data for charts
@@ -739,7 +745,7 @@ const FinanceManagement = () => {
       name:
         branches.find((b) => b._id === key)?.name ||
         rb.name ||
-        key.substring(0, 8),
+        (key ? key.substring(0, 8) : 'Unknown'),
       revenue,
       expenses: totalExpForBranch,
       profit,

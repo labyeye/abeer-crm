@@ -33,64 +33,88 @@ const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user } = useAuth();
 
+  // RBAC: Define menu items with proper role-based access
   const menuItems = [
     {
       id: "dashboard",
       name: "Dashboard",
       icon: LayoutDashboard,
       permission: "dashboard",
+      roles: ["chairman", "admin", "staff", "client"],
       color: "primary",
     },
+    
+    // Branch Management - Chairman only
     {
       id: "company",
-      name: "Branchs",
+      name: "Branches",
       icon: Building2,
       permission: "company_manage",
       roles: ["chairman"],
       color: "purple",
     },
     
+    // Staff Management - Chairman & Branch Admin
     {
       id: "staff",
-      name: "Staffs",
+      name: "Staff Management",
       icon: Users,
       permission: "staff_manage",
       roles: ["chairman", "admin"],
       color: "teal",
     },
+    
+    // Salary Management - Chairman & Branch Admin
     {
       id: "salary",
-      name: "Salaries",
+      name: "Salary Management",
       icon: IndianRupee,
       permission: "salary_manage",
       roles: ["chairman", "admin"],
       color: "teal",
     },
+    
+    // My Salary - Staff only
+    {
+      id: "my-salary",
+      name: "My Salary",
+      icon: IndianRupee,
+      permission: "own_salary",
+      roles: ["staff"],
+      color: "teal",
+    },
 
+    // Client Management - Chairman & Branch Admin
     {
       id: "clients",
-      name: "Ledgers",
+      name: "Clients",
       icon: UserCheck,
       permission: "clients",
       roles: ["chairman", "admin"],
       color: "success",
     },
+    
+    // All Bookings - Chairman & Branch Admin
     {
       id: "bookings",
-      name: "Bookings",
+      name: "All Bookings",
       icon: Calendar,
       permission: "bookings",
       roles: ["chairman", "admin"],
       color: "secondary",
     },
+    
+    // My Bookings - Staff & Client
     {
-      id: "assigned-bookings",
-      name: "Assigned Bookings",
+      id: "my-bookings",
+      name: "My Bookings",
       icon: Calendar,
-      permission: "bookings",
-      roles: ["staff"],
+      permission: "own_bookings",
+      roles: ["staff", "client"],
       color: "secondary",
     },
+    
+    // Finance - Chairman & Branch Admin
     {
       id: "finance",
       name: "Finances",
@@ -99,81 +123,129 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "warning",
     },
+    
+    // Loan Management - Chairman & Branch Admin
     {
       id: "loans",
       name: "Loans",
       icon: HandCoins,
       permission: "loans",
-      roles: ["chairman", "admin", "manager"],
+      roles: ["chairman", "admin"],
       color: "indigo",
     },
+    
+    // Request Loan - Professional Client only
+    {
+      id: "request-loan",
+      name: "Request Loan",
+      icon: HandCoins,
+      permission: "request_loan",
+      roles: ["client"],
+      color: "indigo",
+    },
+    
+    // Reimbursement Management - Chairman & Branch Admin
     {
       id: "reimbursements",
       name: "Reimbursements",
       icon: Wallet,
       permission: "reimbursements",
-      roles: ["chairman", "admin", "manager", "staff"],
+      roles: ["chairman", "admin"],
       color: "emerald",
     },
+    
+    // Request Reimbursement - Staff & Professional Client
+    {
+      id: "request-reimbursement",
+      name: "Request Reimbursement",
+      icon: Wallet,
+      permission: "request_reimbursement",
+      roles: ["staff"],
+      color: "emerald",
+    },
+    
+    // Receive Payments - Chairman & Branch Admin
     {
       id: "receive-payments",
       name: "Receive Payments",
       icon: CreditCard,
       permission: "payments",
-      roles: ["chairman", "admin", "branch_admin"],
+      roles: ["chairman", "admin"],
       color: "success",
     },
+    
+    // Inventory - Chairman & Branch Admin
     {
       id: "inventory",
-      name: "Inventories",
+      name: "Inventory",
       icon: Package,
       permission: "inventory",
       roles: ["chairman", "admin"],
       color: "indigo",
     },
+    
+    // Attendance Management - Chairman & Branch Admin
     {
       id: "attendance",
       name: "Attendance",
       icon: Clock,
       permission: "attendance",
-      roles: ["chairman", "admin", "staff"],
+      roles: ["chairman", "admin"],
+      color: "pink",
+    },
+    
+    // My Attendance - Staff only
+    {
+      id: "my-attendance",
+      name: "My Attendance",
+      icon: Clock,
+      permission: "own_attendance",
+      roles: ["staff"],
       color: "pink",
     },
 
+    // Tasks
     {
       id: "tasks",
       name: "Tasks",
       icon: CheckSquare,
       permission: "tasks",
-      roles: ["chairman", "company_admin", "branch_head", "staff"],
+      roles: ["chairman", "admin", "staff"],
       color: "success",
     },
+    
+    // Expenses - Chairman & Branch Admin
     {
       id: "daily-expenses",
       name: "Expenses",
       icon: IndianRupee,
       permission: "daily_expenses",
-      roles: ["chairman", "company_admin", "branch_head"],
+      roles: ["chairman", "admin"],
       color: "error",
     },
+    
+    // Categories - Chairman & Branch Admin
     {
       id: "categories",
-      name: "Categories",
+      name: "Service Categories",
       icon: Star,
       permission: "categories",
-      roles: ["chairman", "company_admin", "branch_head", "admin"],
+      roles: ["chairman", "admin"],
       color: "purple",
     },
+    
+    // Reports - Chairman & Branch Admin
     {
       id: "special-reports",
       name: "Reports",
       icon: FileText,
       permission: "special_reports",
-      roles: ["chairman", "admin", "company_admin", "branch_head"],
+      roles: ["chairman", "admin"],
       color: "purple",
     },
   ];
 
+  // RBAC: Filter menu items based on user role
   const filteredMenuItems = menuItems.filter((item) => {
     if (!item.roles) return true;
     return item.roles.includes(user?.role || "");

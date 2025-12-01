@@ -13,6 +13,28 @@ const { computeBranchRevenueBreakdown } = require('../utils/branchUtils');
 exports.getAllBranches = asyncHandler(async (req, res) => {
   const { company, status, search } = req.query;
   let query = {};
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  
+  // Branch Admin: Only their own branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      query._id = userBranch._id;
+    } else {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
+  } else if (userRole === "staff") {
+    // Staff: Only see their own branch
+    const Staff = require('../models/Staff');
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (staffRecord && staffRecord.branch) {
+      query._id = staffRecord.branch;
+    } else {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
+  }
 
   if (company) query.companyName = { $regex: company, $options: "i" };
   if (status) query.status = status;

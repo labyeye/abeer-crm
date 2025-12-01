@@ -6,12 +6,21 @@ const fixedExpenseHelper = require('./fixedExpenseController');
 
 
 exports.getInventory = asyncHandler(async (req, res, next) => {
+  // RBAC: Enhanced role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
   
-  if (!["chairman", "admin", "manager"].includes(req.user.role)) {
+  // Staff and Client cannot view inventory
+  if (userRole === "staff") {
     return res.status(403).json({
       success: false,
-      message:
-        "Access denied. Only chairman, admin, and manager can view inventory.",
+      message: "Access denied. Staff cannot view inventory.",
+    });
+  }
+  
+  if (userRole === "client") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied. Clients cannot view inventory.",
     });
   }
 
@@ -25,19 +34,18 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
     branch
   } = req.query;
 
-  
   let query = {};
-
-  // normalize user's branch id
-  const userBranch = req.user && (req.user.branchId || req.user.branch) ? String(req.user.branchId || req.user.branch) : null;
-
-  // If user is not chairman, restrict inventory to their branch
-  if (req.user.role !== 'chairman') {
-    if (userBranch) query.branch = userBranch;
-  } else {
-    // chairman may pass a branch query param to filter
+  
+  // Branch Admin: Only inventory in their branch
+  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      query.branch = userBranch._id;
+    }
+  } else if (userRole === "chairman") {
+    // Chairman: can filter by branch
     if (branch) {
-      console.log('Chairman filtering by branch:', branch);
       query.branch = branch;
     }
   }

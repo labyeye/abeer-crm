@@ -15,11 +15,18 @@ import {
   CreditCard,
   Printer,
 } from "lucide-react";
-import { reimbursementAPI, staffAPI, bookingAPI } from "../../services/api";
+import {
+  reimbursementAPI,
+  staffAPI,
+  bookingAPI,
+  branchAPI,
+} from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { useReactToPrint } from "react-to-print";
 import ReimbursementPDFTemplate from "./ReimbursementPDFTemplate";
+import { BranchDropdown } from "../common/BranchDropdown";
+import { useBranchFilter } from "../../hooks";
 
 interface BankAccountDetails {
   holderName: string;
@@ -68,10 +75,12 @@ interface Reimbursement {
 const ReimbursementManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
+  const { appendBranchFilter, canSelectBranch, branchId } = useBranchFilter();
 
   const [reimbursements, setReimbursements] = useState<Reimbursement[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -96,6 +105,7 @@ const ReimbursementManagement: React.FC = () => {
   const [formData, setFormData] = useState<{
     staff: string;
     booking: string;
+    branch: string;
     notes: string;
     items: Array<{
       purpose: string;
@@ -115,6 +125,7 @@ const ReimbursementManagement: React.FC = () => {
   }>({
     staff: "",
     booking: "",
+    branch: branchId || "",
     notes: "",
     items: [
       {
@@ -139,14 +150,24 @@ const ReimbursementManagement: React.FC = () => {
     fetchData();
   }, []);
 
+  // Auto-set staff field for staff users
+  useEffect(() => {
+    if (user?.role === "staff" && user.id && !formData.staff) {
+      setFormData((prev) => ({ ...prev, staff: user.id }));
+    }
+  }, [user]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [reimbursementsRes, staffRes, bookingsRes] = await Promise.all([
-        reimbursementAPI.getReimbursements({ limit: 1000 }),
-        staffAPI.getStaff(),
-        bookingAPI.getBookings(),
-      ]);
+      const params = appendBranchFilter();
+      const [reimbursementsRes, staffRes, bookingsRes, branchesRes] =
+        await Promise.all([
+          reimbursementAPI.getReimbursements({ ...params, limit: 1000 }),
+          staffAPI.getStaff(params),
+          bookingAPI.getBookings(params),
+          branchAPI.getBranches(),
+        ]);
 
       setReimbursements(
         Array.isArray(reimbursementsRes.data)
@@ -161,6 +182,11 @@ const ReimbursementManagement: React.FC = () => {
           ? bookingsRes.data
           : bookingsRes.data?.data || []
       );
+      setBranches(
+        Array.isArray(branchesRes.data)
+          ? branchesRes.data
+          : branchesRes.data?.data || []
+      );
     } catch (error: any) {
       addNotification({
         type: "error",
@@ -174,8 +200,9 @@ const ReimbursementManagement: React.FC = () => {
 
   const resetForm = () => {
     setFormData({
-      staff: "",
+      staff: user?.role === "staff" ? user.id || "" : "",
       booking: "",
+      branch: branchId || "",
       notes: "",
       items: [
         {
@@ -337,7 +364,7 @@ const ReimbursementManagement: React.FC = () => {
           upiId: item.reimbursementType === "upi" ? item.upiId : undefined,
           date: item.date,
         })),
-        branch: user?.branchId || undefined,
+        branch: formData.branch || branchId || undefined,
       };
 
       if (selectedReimbursement) {
@@ -379,6 +406,7 @@ const ReimbursementManagement: React.FC = () => {
     setFormData({
       staff: reimbursement.staff._id,
       booking: reimbursement.booking?._id || "",
+      branch: reimbursement.branch?._id || branchId || "",
       notes: reimbursement.notes || "",
       items: reimbursement.items.map((item) => ({
         purpose: item.purpose,
@@ -490,6 +518,11 @@ const ReimbursementManagement: React.FC = () => {
   };
 
   const filteredReimbursements = reimbursements.filter((r) => {
+    // Staff can only see their own reimbursements
+    if (user?.role === "staff" && r.staff._id !== user.id) {
+      return false;
+    }
+
     const matchesSearch =
       r.staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.booking?.bookingNumber
@@ -511,14 +544,17 @@ const ReimbursementManagement: React.FC = () => {
   });
 
   const stats = {
-    total: reimbursements.length,
-    pending: reimbursements.filter((r) =>
+    total: filteredReimbursements.length,
+    pending: filteredReimbursements.filter((r) =>
       r.items.some((item) => item.status === "pending")
     ).length,
-    approved: reimbursements.filter((r) =>
+    approved: filteredReimbursements.filter((r) =>
       r.items.every((item) => item.status === "approved")
     ).length,
-    totalAmount: reimbursements.reduce((sum, r) => sum + r.totalAmount, 0),
+    totalAmount: filteredReimbursements.reduce(
+      (sum, r) => sum + r.totalAmount,
+      0
+    ),
   };
 
   if (loading) {
@@ -531,511 +567,530 @@ const ReimbursementManagement: React.FC = () => {
 
   return (
     <>
-    <div className="p-4 page-animate">
-      <div className="mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <h2 className="text-2xl font-bold text-gray-900">
-            Reimbursement Management
-          </h2>
-          <button
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }}
-            className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
-          >
-            <Plus className="w-5 h-5" />
-            <span className="font-semibold">Add Reimbursement</span>
-          </button>
-        </div>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Total</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {stats.total}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Wallet className="w-6 h-6 text-blue-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Pending</p>
-                <p className="text-2xl font-bold text-yellow-600">
-                  {stats.pending}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                <Clock className="w-6 h-6 text-yellow-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Approved</p>
-                <p className="text-2xl font-bold text-green-600">
-                  {stats.approved}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                <CheckCircle className="w-6 h-6 text-green-600" />
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-600">Total Amount</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  ₹{stats.totalAmount.toLocaleString("en-IN")}
-                </p>
-              </div>
-              <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                <DollarSign className="w-6 h-6 text-purple-600" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <input
-              type="text"
-              placeholder="Search by staff, booking, or purpose..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+      <div className="p-4 page-animate">
+        <div className="mx-auto space-y-6">
+          {/* Header */}
+          <div className="flex justify-between items-center">
+            <h2 className="text-2xl font-bold text-gray-900">
+              {user?.role === "staff"
+                ? "My Reimbursements"
+                : "Reimbursement Management"}
+            </h2>
+            <button
+              onClick={() => {
+                resetForm();
+                setShowModal(true);
+              }}
+              className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
             >
-              <option value="all">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            >
-              <option value="all">All Types</option>
-              <option value="cash">Cash</option>
-              <option value="upi">UPI</option>
-              <option value="bank transfer">Bank Transfer</option>
-            </select>
+              <Plus className="w-5 h-5" />
+              <span className="font-semibold">
+                {user?.role === "staff"
+                  ? "Request Reimbursement"
+                  : "Add Reimbursement"}
+              </span>
+            </button>
           </div>
-        </div>
 
-        {/* Table */}
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Staff
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Booking
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Items
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Total Qty
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Total Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredReimbursements.length === 0 ? (
+          {/* Stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Total</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {stats.total}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Wallet className="w-6 h-6 text-blue-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Pending</p>
+                  <p className="text-2xl font-bold text-yellow-600">
+                    {stats.pending}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
+                  <Clock className="w-6 h-6 text-yellow-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Approved</p>
+                  <p className="text-2xl font-bold text-green-600">
+                    {stats.approved}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <CheckCircle className="w-6 h-6 text-green-600" />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Total Amount</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ₹{stats.totalAmount.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <DollarSign className="w-6 h-6 text-purple-600" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Filters */}
+          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <input
+                type="text"
+                placeholder="Search by staff, booking, or purpose..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="all">All Status</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select>
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="all">All Types</option>
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="bank transfer">Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <td
-                      colSpan={8}
-                      className="px-6 py-12 text-center text-gray-500"
-                    >
-                      <Wallet className="w-12 h-12 mx-auto mb-4 text-gray-400" />
-                      <p className="text-lg font-medium">
-                        No reimbursements found
-                      </p>
-                      <p className="text-sm">
-                        Click "Add Reimbursement" to create one
-                      </p>
-                    </td>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Staff
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Booking
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Items
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Total Qty
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Total Amount
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
-                ) : (
-                  filteredReimbursements.map((reimbursement) => (
-                    <tr
-                      key={reimbursement._id}
-                      className="hover:bg-gray-50 transition-colors"
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex flex-col">
-                          <div className="text-sm font-medium text-gray-900">
-                            {reimbursement.staff.name}
-                          </div>
-                          {reimbursement.staff.employeeId && (
-                            <div className="text-xs text-gray-500">
-                              {reimbursement.staff.employeeId}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {reimbursement.booking?.bookingNumber || "-"}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-sm text-gray-900">
-                          {reimbursement.items.length} item
-                          {reimbursement.items.length !== 1 ? "s" : ""}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {reimbursement.items[0]?.purpose}
-                          {reimbursement.items.length > 1 && "..."}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {reimbursement.totalQty}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">
-                          ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex flex-wrap gap-1">
-                          {Array.from(
-                            new Set(reimbursement.items.map((i) => i.status))
-                          ).map((status) => (
-                            <span
-                              key={status}
-                              className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                                status
-                              )}`}
-                            >
-                              {status}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900">
-                          {new Date(
-                            reimbursement.createdAt
-                          ).toLocaleDateString()}
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          {new Date(
-                            reimbursement.createdAt
-                          ).toLocaleTimeString()}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleView(reimbursement)}
-                            className="text-blue-600 hover:text-blue-900"
-                            title="View"
-                          >
-                            <Eye className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => handlePrintVoucher(reimbursement)}
-                            className="text-purple-600 hover:text-purple-900"
-                            title="Print Voucher"
-                          >
-                            <Printer className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => handleEdit(reimbursement)}
-                            className="text-green-600 hover:text-green-900"
-                            title="Edit"
-                          >
-                            <Edit className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(reimbursement._id)}
-                            className="text-red-600 hover:text-red-900"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-5 h-5" />
-                          </button>
-                        </div>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {filteredReimbursements.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-6 py-12 text-center text-gray-500"
+                      >
+                        <Wallet className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                        <p className="text-lg font-medium">
+                          No reimbursements found
+                        </p>
+                        <p className="text-sm">
+                          Click "Add Reimbursement" to create one
+                        </p>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      {/* Add/Edit Modal */}
-      
-
-      {/* View Modal */}
-      {showViewModal && selectedReimbursement && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-semibold">Reimbursement Details</h2>
-                <button
-                  onClick={() => setShowViewModal(false)}
-                  className="text-gray-500 hover:text-gray-700"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
-
-              <div className="space-y-6">
-                {/* Basic Info */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-1">Staff</p>
-                    <p className="font-semibold text-gray-900">
-                      {selectedReimbursement.staff.name}
-                    </p>
-                    {selectedReimbursement.staff.employeeId && (
-                      <p className="text-sm text-gray-600">
-                        {selectedReimbursement.staff.employeeId}
-                      </p>
-                    )}
-                  </div>
-
-                  {selectedReimbursement.booking && (
-                    <div className="p-4 bg-gray-50 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Booking</p>
-                      <p className="font-semibold text-gray-900">
-                        {selectedReimbursement.booking.bookingNumber}
-                      </p>
-                    </div>
-                  )}
-
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-1">Total Quantity</p>
-                    <p className="font-semibold text-gray-900">
-                      {selectedReimbursement.totalQty}
-                    </p>
-                  </div>
-
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-1">Total Amount</p>
-                    <p className="font-semibold text-gray-900">
-                      ₹
-                      {selectedReimbursement.totalAmount.toLocaleString(
-                        "en-IN"
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Items */}
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Items ({selectedReimbursement.items.length})
-                  </h3>
-                  <div className="space-y-4">
-                    {selectedReimbursement.items.map((item, index) => (
-                      <div
-                        key={item._id || index}
-                        className="p-4 border border-gray-200 rounded-lg bg-white"
+                  ) : (
+                    filteredReimbursements.map((reimbursement) => (
+                      <tr
+                        key={reimbursement._id}
+                        className="hover:bg-gray-50 transition-colors"
                       >
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <h4 className="font-medium text-gray-900 mb-1">
-                              {item.purpose}
-                            </h4>
-                            <div className="flex items-center gap-2 text-sm text-gray-600">
-                              <span>Qty: {item.qty}</span>
-                              <span>•</span>
-                              <span>
-                                ₹{item.amount.toLocaleString("en-IN")}
-                              </span>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <div className="text-sm font-medium text-gray-900">
+                              {reimbursement.staff.name}
                             </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="flex items-center gap-1 px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
-                              {getTypeIcon(item.reimbursementType)}
-                              {item.reimbursementType}
-                            </span>
-                            {user?.role === "chairman" ||
-                            user?.role === "admin" ? (
-                              <select
-                                value={item.status}
-                                onChange={(e) =>
-                                  handleStatusChange(
-                                    selectedReimbursement._id,
-                                    item._id!,
-                                    e.target.value
-                                  )
-                                }
-                                className={`px-3 py-1 rounded-full text-sm font-medium border-none ${getStatusColor(
-                                  item.status
-                                )}`}
-                              >
-                                <option value="pending">Pending</option>
-                                <option value="approved">Approved</option>
-                                <option value="rejected">Rejected</option>
-                              </select>
-                            ) : (
-                              <span
-                                className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(
-                                  item.status
-                                )}`}
-                              >
-                                {item.status}
-                              </span>
+                            {reimbursement.staff.employeeId && (
+                              <div className="text-xs text-gray-500">
+                                {reimbursement.staff.employeeId}
+                              </div>
                             )}
                           </div>
-                        </div>
-
-                        {item.reimbursementType === "bank transfer" &&
-                          item.bankAccountDetails && (
-                            <div className="p-3 bg-blue-50 rounded-lg text-sm">
-                              <p className="font-medium text-blue-900 mb-2">
-                                Bank Details
-                              </p>
-                              <div className="grid grid-cols-2 gap-2 text-gray-700">
-                                <div>
-                                  <span className="text-gray-600">
-                                    Holder:{" "}
-                                  </span>
-                                  {item.bankAccountDetails.holderName}
-                                </div>
-                                <div>
-                                  <span className="text-gray-600">Bank: </span>
-                                  {item.bankAccountDetails.bankName}
-                                </div>
-                                <div>
-                                  <span className="text-gray-600">A/C: </span>
-                                  {item.bankAccountDetails.accountNumber}
-                                </div>
-                                <div>
-                                  <span className="text-gray-600">IFSC: </span>
-                                  {item.bankAccountDetails.ifscCode}
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                        {item.reimbursementType === "upi" && item.upiId && (
-                          <div className="p-3 bg-purple-50 rounded-lg text-sm">
-                            <p className="font-medium text-purple-900 mb-1">
-                              UPI ID
-                            </p>
-                            <p className="text-gray-700">{item.upiId}</p>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {reimbursement.booking?.bookingNumber || "-"}
                           </div>
-                        )}
-
-                        <div className="mt-3 pt-3 border-t border-gray-200">
-                          <div className="flex items-center gap-2 text-sm text-gray-600">
-                            <Calendar className="w-4 h-4" />
-                            {new Date(item.date).toLocaleString()}
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-gray-900">
+                            {reimbursement.items.length} item
+                            {reimbursement.items.length !== 1 ? "s" : ""}
                           </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Notes */}
-                {selectedReimbursement.notes && (
-                  <div className="p-4 bg-gray-50 rounded-lg">
-                    <p className="text-sm text-gray-600 mb-1">Notes</p>
-                    <p className="text-gray-900">
-                      {selectedReimbursement.notes}
-                    </p>
-                  </div>
-                )}
-
-                <div className="flex justify-end pt-6 border-t">
-                  <button
-                    onClick={() => setShowViewModal(false)}
-                    className="px-6 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
+                          <div className="text-xs text-gray-500">
+                            {reimbursement.items[0]?.purpose}
+                            {reimbursement.items.length > 1 && "..."}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {reimbursement.totalQty}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-900">
+                            ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex flex-wrap gap-1">
+                            {Array.from(
+                              new Set(reimbursement.items.map((i) => i.status))
+                            ).map((status) => (
+                              <span
+                                key={status}
+                                className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                                  status
+                                )}`}
+                              >
+                                {status}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {new Date(
+                              reimbursement.createdAt
+                            ).toLocaleDateString()}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {new Date(
+                              reimbursement.createdAt
+                            ).toLocaleTimeString()}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleView(reimbursement)}
+                              className="text-blue-600 hover:text-blue-900"
+                              title="View"
+                            >
+                              <Eye className="w-5 h-5" />
+                            </button>
+                            <button
+                              onClick={() => handlePrintVoucher(reimbursement)}
+                              className="text-purple-600 hover:text-purple-900"
+                              title="Print Voucher"
+                            >
+                              <Printer className="w-5 h-5" />
+                            </button>
+                            {user?.role !== "staff" && (
+                              <>
+                                <button
+                                  onClick={() => handleEdit(reimbursement)}
+                                  className="text-green-600 hover:text-green-900"
+                                  title="Edit"
+                                >
+                                  <Edit className="w-5 h-5" />
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    handleDelete(reimbursement._id)
+                                  }
+                                  className="text-red-600 hover:text-red-900"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-5 h-5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
-      )}
 
-      {/* PDF Modal */}
-      {showPDFModal && pdfReimbursementData && (
-        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-xl font-semibold">
-                  Reimbursement Voucher Preview
-                </h2>
-                <div className="flex gap-2">
+        {/* Add/Edit Modal */}
+
+        {/* View Modal */}
+        {showViewModal && selectedReimbursement && (
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
+              <div className="p-6">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-xl font-semibold">
+                    Reimbursement Details
+                  </h2>
                   <button
-                    onClick={handlePrint}
-                    className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
-                  >
-                    <Printer className="w-5 h-5" />
-                    <span className="font-semibold">Print</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowPDFModal(false);
-                      setPdfReimbursementData(null);
-                    }}
+                    onClick={() => setShowViewModal(false)}
                     className="text-gray-500 hover:text-gray-700"
                   >
                     <X className="w-6 h-6" />
                   </button>
                 </div>
-              </div>
 
-              <div className="border border-gray-300 rounded-lg overflow-hidden">
-                <ReimbursementPDFTemplate
-                  ref={pdfRef}
-                  data={pdfReimbursementData}
-                />
+                <div className="space-y-6">
+                  {/* Basic Info */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-1">Staff</p>
+                      <p className="font-semibold text-gray-900">
+                        {selectedReimbursement.staff.name}
+                      </p>
+                      {selectedReimbursement.staff.employeeId && (
+                        <p className="text-sm text-gray-600">
+                          {selectedReimbursement.staff.employeeId}
+                        </p>
+                      )}
+                    </div>
+
+                    {selectedReimbursement.booking && (
+                      <div className="p-4 bg-gray-50 rounded-lg">
+                        <p className="text-sm text-gray-600 mb-1">Booking</p>
+                        <p className="font-semibold text-gray-900">
+                          {selectedReimbursement.booking.bookingNumber}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="p-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-1">
+                        Total Quantity
+                      </p>
+                      <p className="font-semibold text-gray-900">
+                        {selectedReimbursement.totalQty}
+                      </p>
+                    </div>
+
+                    <div className="p-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-1">Total Amount</p>
+                      <p className="font-semibold text-gray-900">
+                        ₹
+                        {selectedReimbursement.totalAmount.toLocaleString(
+                          "en-IN"
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Items */}
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                      Items ({selectedReimbursement.items.length})
+                    </h3>
+                    <div className="space-y-4">
+                      {selectedReimbursement.items.map((item, index) => (
+                        <div
+                          key={item._id || index}
+                          className="p-4 border border-gray-200 rounded-lg bg-white"
+                        >
+                          <div className="flex justify-between items-start mb-4">
+                            <div>
+                              <h4 className="font-medium text-gray-900 mb-1">
+                                {item.purpose}
+                              </h4>
+                              <div className="flex items-center gap-2 text-sm text-gray-600">
+                                <span>Qty: {item.qty}</span>
+                                <span>•</span>
+                                <span>
+                                  ₹{item.amount.toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="flex items-center gap-1 px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">
+                                {getTypeIcon(item.reimbursementType)}
+                                {item.reimbursementType}
+                              </span>
+                              {user?.role === "chairman" ||
+                              user?.role === "admin" ? (
+                                <select
+                                  value={item.status}
+                                  onChange={(e) =>
+                                    handleStatusChange(
+                                      selectedReimbursement._id,
+                                      item._id!,
+                                      e.target.value
+                                    )
+                                  }
+                                  className={`px-3 py-1 rounded-full text-sm font-medium border-none ${getStatusColor(
+                                    item.status
+                                  )}`}
+                                >
+                                  <option value="pending">Pending</option>
+                                  <option value="approved">Approved</option>
+                                  <option value="rejected">Rejected</option>
+                                </select>
+                              ) : (
+                                <span
+                                  className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(
+                                    item.status
+                                  )}`}
+                                >
+                                  {item.status}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {item.reimbursementType === "bank transfer" &&
+                            item.bankAccountDetails && (
+                              <div className="p-3 bg-blue-50 rounded-lg text-sm">
+                                <p className="font-medium text-blue-900 mb-2">
+                                  Bank Details
+                                </p>
+                                <div className="grid grid-cols-2 gap-2 text-gray-700">
+                                  <div>
+                                    <span className="text-gray-600">
+                                      Holder:{" "}
+                                    </span>
+                                    {item.bankAccountDetails.holderName}
+                                  </div>
+                                  <div>
+                                    <span className="text-gray-600">
+                                      Bank:{" "}
+                                    </span>
+                                    {item.bankAccountDetails.bankName}
+                                  </div>
+                                  <div>
+                                    <span className="text-gray-600">A/C: </span>
+                                    {item.bankAccountDetails.accountNumber}
+                                  </div>
+                                  <div>
+                                    <span className="text-gray-600">
+                                      IFSC:{" "}
+                                    </span>
+                                    {item.bankAccountDetails.ifscCode}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                          {item.reimbursementType === "upi" && item.upiId && (
+                            <div className="p-3 bg-purple-50 rounded-lg text-sm">
+                              <p className="font-medium text-purple-900 mb-1">
+                                UPI ID
+                              </p>
+                              <p className="text-gray-700">{item.upiId}</p>
+                            </div>
+                          )}
+
+                          <div className="mt-3 pt-3 border-t border-gray-200">
+                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                              <Calendar className="w-4 h-4" />
+                              {new Date(item.date).toLocaleString()}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Notes */}
+                  {selectedReimbursement.notes && (
+                    <div className="p-4 bg-gray-50 rounded-lg">
+                      <p className="text-sm text-gray-600 mb-1">Notes</p>
+                      <p className="text-gray-900">
+                        {selectedReimbursement.notes}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-6 border-t">
+                    <button
+                      onClick={() => setShowViewModal(false)}
+                      className="px-6 py-3 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
-    {showModal && (
+        )}
+
+        {/* PDF Modal */}
+        {showPDFModal && pdfReimbursementData && (
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+              <div className="p-6">
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-xl font-semibold">
+                    Reimbursement Voucher Preview
+                  </h2>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handlePrint}
+                      className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
+                    >
+                      <Printer className="w-5 h-5" />
+                      <span className="font-semibold">Print</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowPDFModal(false);
+                        setPdfReimbursementData(null);
+                      }}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      <X className="w-6 h-6" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border border-gray-300 rounded-lg overflow-hidden">
+                  <ReimbursementPDFTemplate
+                    ref={pdfRef}
+                    data={pdfReimbursementData}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+      {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
@@ -1043,6 +1098,8 @@ const ReimbursementManagement: React.FC = () => {
                 <h2 className="text-xl font-semibold">
                   {selectedReimbursement
                     ? "Edit Reimbursement"
+                    : user?.role === "staff"
+                    ? "Request Reimbursement"
                     : "Add New Reimbursement"}
                 </h2>
                 <button
@@ -1058,27 +1115,39 @@ const ReimbursementManagement: React.FC = () => {
 
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Basic Info */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Staff *
-                    </label>
-                    <select
-                      required
-                      value={formData.staff}
-                      onChange={(e) =>
-                        setFormData({ ...formData, staff: e.target.value })
-                      }
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    >
-                      <option value="">Select Staff</option>
-                      {staff.map((s) => (
-                        <option key={s._id} value={s._id}>
-                          {s.name} - {s.employeeId}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div
+                  className={`grid grid-cols-1 ${
+                    user?.role === "staff" ? "md:grid-cols-1" : "md:grid-cols-2"
+                  } gap-4`}
+                >
+                  {user?.role !== "staff" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Staff *
+                      </label>
+                      <select
+                        required
+                        value={formData.staff}
+                        onChange={(e) =>
+                          setFormData({ ...formData, staff: e.target.value })
+                        }
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      >
+                        <option value="">Select Staff</option>
+                        {staff
+                          .filter(
+                            (s) =>
+                              !formData.branch ||
+                              s.branch?._id === formData.branch
+                          )
+                          .map((s) => (
+                            <option key={s._id} value={s._id}>
+                              {s.name} - {s.employeeId}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1092,13 +1161,52 @@ const ReimbursementManagement: React.FC = () => {
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                     >
                       <option value="">Select Booking (Optional)</option>
-                      {bookings.map((b) => (
-                        <option key={b._id} value={b._id}>
-                          {b.bookingNumber}
-                        </option>
-                      ))}
+                      {bookings
+                        .filter((b) => {
+                          // Branch filter
+                          if (
+                            formData.branch &&
+                            b.branch?._id !== formData.branch
+                          )
+                            return false;
+
+                          // For staff, show only assigned bookings
+                          if (user?.role === "staff") {
+                            const isAssigned =
+                              b.staffAssignment?.some(
+                                (sa: any) =>
+                                  sa.staff?._id === user.id ||
+                                  sa.staff === user.id
+                              ) ||
+                              b.functionDetailsList?.some((fd: any) =>
+                                fd.assignedStaff?.some(
+                                  (as: any) => (as?._id || as) === user.id
+                                )
+                              );
+                            return isAssigned;
+                          }
+                          return true;
+                        })
+                        .map((b) => (
+                          <option key={b._id} value={b._id}>
+                            {b.bookingNumber}
+                          </option>
+                        ))}
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Branch {canSelectBranch() ? "*" : ""}
+                  </label>
+                  <BranchDropdown
+                    value={formData.branch}
+                    onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+                      setFormData({ ...formData, branch: e.target.value })
+                    }
+                    required={canSelectBranch()}
+                  />
                 </div>
 
                 {/* Items */}
@@ -1201,7 +1309,7 @@ const ReimbursementManagement: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                               Reimbursement Type *
@@ -1223,28 +1331,6 @@ const ReimbursementManagement: React.FC = () => {
                               <option value="bank transfer">
                                 Bank Transfer
                               </option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
-                              Status *
-                            </label>
-                            <select
-                              required
-                              value={item.status}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  index,
-                                  "status",
-                                  e.target.value
-                                )
-                              }
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                            >
-                              <option value="pending">Pending</option>
-                              <option value="approved">Approved</option>
-                              <option value="rejected">Rejected</option>
                             </select>
                           </div>
 

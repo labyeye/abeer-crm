@@ -10,11 +10,18 @@ const getAllAttendance = asyncHandler(async (req, res) => {
   const { branch, staff, client, date, status, startDate, endDate } = req.query;
 
   let query = { isDeleted: false };
-  // Scope queries based on authenticated user
-  if (req.user.role === 'admin') {
-    // branch admins only see their own branch
-    if (req.user.branch) query.branch = req.user.branch;
-  } else if (req.user.role === 'staff') {
+  
+  // RBAC: Role-based filtering
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const Branch = require('../models/Branch');
+  
+  // Branch Admin: only see their own branch
+  if (userRole === 'admin' || userRole === 'branch_admin' || userRole === 'manager') {
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (userBranch) {
+      query.branch = userBranch._id;
+    }
+  } else if (userRole === 'staff') {
     // staff can only see their own attendance
     const myStaff = await Staff.findOne({ user: req.user._id });
     if (!myStaff) {
@@ -124,9 +131,11 @@ const getAttendanceById = asyncHandler(async (req, res) => {
     });
   }
 
+  // RBAC: Role-based access control
+  const userRole = String(req.user.role || "").trim().toLowerCase();
   
-  // Branch admins can only view attendance for their branch
-  if (req.user.role === 'staff') {
+  // Staff can only view their own attendance
+  if (userRole === 'staff') {
     const staff = await Staff.findOne({ user: req.user._id });
     if (!staff || attendance.staff.toString() !== staff._id.toString()) {
       return res.status(403).json({
@@ -136,8 +145,11 @@ const getAttendanceById = asyncHandler(async (req, res) => {
     }
   }
 
-  if (req.user.role === 'admin') {
-    if (!req.user.branch || attendance.branch.toString() !== req.user.branch.toString()) {
+  // Branch Admin can only view attendance for their branch
+  if (userRole === 'admin' || userRole === 'branch_admin' || userRole === 'manager') {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch || attendance.branch.toString() !== userBranch._id.toString()) {
       return res.status(403).json({ success: false, message: 'Not authorized to view this attendance record' });
     }
   }
@@ -160,9 +172,12 @@ const checkIn = asyncHandler(async (req, res) => {
     return next(new ErrorResponse('Staff not found', 404));
   }
 
-  // If the requester is a branch admin, ensure the staff belongs to their branch
-  if (req.user.role === 'admin') {
-    if (!req.user.branch || staff.branch.toString() !== req.user.branch.toString()) {
+  // RBAC: Branch Admin can only perform check-in for staff in their branch
+  const userRole = String(req.user.role || "").trim().toLowerCase();
+  if (userRole === 'admin' || userRole === 'branch_admin' || userRole === 'manager') {
+    const Branch = require('../models/Branch');
+    const userBranch = await Branch.findOne({ admin: req.user._id });
+    if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
       return next(new ErrorResponse('Not authorized to perform check-in for this staff', 403));
     }
   }

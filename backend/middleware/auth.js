@@ -72,9 +72,7 @@ exports.authorize = (...roles) => {
     const allowedInput = flattenRoles(roles.length === 1 ? roles[0] : roles);
 
     
-    const userRole = String(freshUser.role || "")
-      .trim()
-      .toLowerCase();
+    // Normalize allowed roles provided to the middleware
     let normalizedRoles = Array.from(
       new Set(
         allowedInput.map((role) =>
@@ -84,6 +82,15 @@ exports.authorize = (...roles) => {
         )
       )
     );
+
+    // Normalize user roles: support string, comma/space separated strings, or arrays
+    let userRoles = [];
+    if (Array.isArray(freshUser.role)) {
+      userRoles = freshUser.role.map((r) => String(r || "").trim().toLowerCase()).filter(Boolean);
+    } else {
+      const raw = String(freshUser.role || "").trim().toLowerCase();
+      userRoles = raw ? raw.split(/[,\s|;]+/).map((r) => r.trim()).filter(Boolean) : [];
+    }
     // Map legacy or alternative role names to canonical roles used in the system
     const aliasMap = {
       company_admin: "admin",
@@ -107,9 +114,12 @@ exports.authorize = (...roles) => {
       return acc;
     }, new Set());
 
-    const userEquivalents = new Set([userRole]);
-    if (equivalentMap[userRole])
-      equivalentMap[userRole].forEach((x) => userEquivalents.add(x));
+    // Build set of user roles + their equivalents so we can check intersection with allowed set
+    const userEquivalents = new Set();
+    userRoles.forEach((ur) => {
+      userEquivalents.add(ur);
+      if (equivalentMap[ur]) equivalentMap[ur].forEach((x) => userEquivalents.add(x));
+    });
 
     const intersection = Array.from(userEquivalents).filter((x) =>
       expandedAllowed.has(x)
@@ -120,7 +130,7 @@ exports.authorize = (...roles) => {
         rolesParam: roles,
         allowedInput,
         userRoleRaw: freshUser.role,
-        userRoleNormalized: userRole,
+        userRoles: userRoles,
         normalizedRoles,
         expandedAllowed: Array.from(expandedAllowed),
         userEquivalents: Array.from(userEquivalents),
@@ -135,4 +145,75 @@ exports.authorize = (...roles) => {
 
     next();
   };
+};
+
+// RBAC Helper: Check if user is Branch Admin (admin role)
+exports.isBranchAdmin = (req) => {
+  const role = String(req.user.role || "").trim().toLowerCase();
+  return role === "admin" || role === "branch_admin" || role === "branch_head" || role === "manager";
+};
+
+// RBAC Helper: Check if user is Staff
+exports.isStaff = (req) => {
+  const role = String(req.user.role || "").trim().toLowerCase();
+  return role === "staff" || role === "branch_staff";
+};
+
+// RBAC Helper: Check if user is Client
+exports.isClient = (req) => {
+  const role = String(req.user.role || "").trim().toLowerCase();
+  return role === "client";
+};
+
+// RBAC Helper: Check if user is Chairman
+exports.isChairman = (req) => {
+  const role = String(req.user.role || "").trim().toLowerCase();
+  return role === "chairman";
+};
+
+// RBAC Helper: Get branch ID for user - returns branchId or null
+exports.getUserBranchId = async (req) => {
+  const Branch = require('../models/Branch');
+  
+  // Chairman has access to all branches - no specific branch filter
+  if (exports.isChairman(req)) {
+    return null; // null means no branch restriction
+  }
+  
+  // Branch Admin - get branch from admin relationship
+  if (exports.isBranchAdmin(req)) {
+    const branch = await Branch.findOne({ admin: req.user._id });
+    return branch ? branch._id : null;
+  }
+  
+  // Staff or Client - use branch from user model
+  if (req.user.branch) {
+    return req.user.branch;
+  }
+  
+  return null;
+};
+
+// RBAC Middleware: Enforce branch-based access
+exports.enforceBranchAccess = async (req, res, next) => {
+  try {
+    const branchId = await exports.getUserBranchId(req);
+    
+    // Chairman has no restrictions
+    if (exports.isChairman(req)) {
+      req.userBranchId = null;
+      return next();
+    }
+    
+    if (!branchId) {
+      return next(new ErrorResponse("Branch access not configured for this user", 403));
+    }
+    
+    // Attach branch ID to request for use in controllers
+    req.userBranchId = branchId;
+    next();
+  } catch (err) {
+    console.error('Branch access enforcement error:', err);
+    return next(new ErrorResponse("Failed to verify branch access", 500));
+  }
 };

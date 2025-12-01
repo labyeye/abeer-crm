@@ -13,6 +13,8 @@ import {
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { staffAPI, branchAPI } from "../../services/api";
+import { useBranchFilter } from "../../hooks";
+import { BranchDropdown } from "../common/BranchDropdown";
 
 interface StaffMember {
   _id: string;
@@ -240,6 +242,7 @@ const StaffManagement = () => {
 
   const { addNotification } = useNotification();
   const { user } = useAuth();
+  const { appendBranchFilter, canSelectBranch, branchId } = useBranchFilter();
 
   useEffect(() => {
     fetchStaff();
@@ -277,7 +280,14 @@ const StaffManagement = () => {
     try {
       setLoading(true);
 
-      const params: any = {};
+      // RBAC: Auto-filter by branch for admin
+      let params: any = appendBranchFilter();
+      
+      console.log("👤 User role:", user?.role);
+      console.log("📋 Initial params from appendBranchFilter:", params);
+      console.log("🏢 Filter branch:", filterBranch);
+      
+      // Chairman can additionally filter by specific branch
       if (user?.role === "chairman" && filterBranch !== "all") {
         params.branch = filterBranch;
       }
@@ -288,8 +298,9 @@ const StaffManagement = () => {
         params.search = searchTerm.trim();
       }
 
+      console.log("🔍 Final params being sent to API:", params);
       const staffResponse = await staffAPI.getStaff(params);
-      console.log("Full API response:", staffResponse);
+      console.log("📦 Full API response:", staffResponse);
 
       const staffData =
         staffResponse.data?.data || staffResponse.data || staffResponse;
@@ -332,23 +343,8 @@ const StaffManagement = () => {
   };
 
   const resetForm = () => {
-    let defaultBranch = "";
-    if (user) {
-      if (user.role === "admin") {
-        if (user.branchId) {
-          if (branches.length > 0) {
-            const userBranch = branches.find((b) => b._id === user.branchId);
-            if (userBranch) {
-              defaultBranch = userBranch._id;
-            } else {
-              defaultBranch = user.branchId;
-            }
-          } else {
-            defaultBranch = user.branchId;
-          }
-        }
-      }
-    }
+    // RBAC: Auto-fill branchId for admin
+    const defaultBranch = branchId || "";
 
     setFormData({
       userId: "",
@@ -1474,22 +1470,14 @@ const StaffManagement = () => {
                       </div>
                     ) : selectedStaff ? (
                       // When editing a staff member allow chairman to change the branch assignment
-                      user && user.role === "chairman" ? (
-                        <select
-                          required
+                      canSelectBranch() ? (
+                        <BranchDropdown
                           value={formData.branch}
                           onChange={(e) =>
                             setFormData({ ...formData, branch: e.target.value })
                           }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        >
-                          <option value="">Select a branch</option>
-                          {branches.map((branch) => (
-                            <option key={branch._id} value={branch._id}>
-                              {branch.name} ({branch.code})
-                            </option>
-                          ))}
-                        </select>
+                          required={true}
+                        />
                       ) : (
                         <div className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700">
                           {(() => {
@@ -1507,21 +1495,13 @@ const StaffManagement = () => {
                         </div>
                       )
                     ) : (
-                      <select
-                        required
+                      <BranchDropdown
                         value={formData.branch}
                         onChange={(e) =>
                           setFormData({ ...formData, branch: e.target.value })
                         }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      >
-                        <option value="">Select a branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch._id} value={branch._id}>
-                            {branch.name} ({branch.code})
-                          </option>
-                        ))}
-                      </select>
+                        required={true}
+                      />
                     )}
                   </div>
 
