@@ -307,6 +307,11 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${res.paidAmount} (interest ₹${res.appliedInterest})`,
       });
       fetchLoans();
+      // notify global listeners (dashboard) to refresh
+      try {
+        window.dispatchEvent(new Event('loan:repay'));
+        window.dispatchEvent(new Event('loan:updated'));
+      } catch (e) {}
       closeModal();
     } catch (e: any) {
       addNotification({
@@ -332,6 +337,11 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${repayAmount}`,
       });
       fetchLoans();
+      // notify global listeners (dashboard) to refresh
+      try {
+        window.dispatchEvent(new Event('loan:repay'));
+        window.dispatchEvent(new Event('loan:updated'));
+      } catch (e) {}
       closeModal();
     } catch (e: any) {
       addNotification({

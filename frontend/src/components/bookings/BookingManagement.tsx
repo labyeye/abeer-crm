@@ -275,21 +275,27 @@ const BookingManagement = () => {
         const branchId = formData.bookingBranch;
         let staffRes;
         if (branchId && branchId !== "all") {
-          console.log('📡 BookingManagement: loading staff for branch:', branchId);
+          console.log(
+            "📡 BookingManagement: loading staff for branch:",
+            branchId
+          );
           staffRes = await staffAPI.getStaff({ branch: branchId });
         } else {
           // No branch selected or 'all' -> fetch all staff (chairman will receive all, admins will be filtered by backend)
-          console.log('📡 BookingManagement: loading all staff');
+          console.log("📡 BookingManagement: loading all staff");
           staffRes = await staffAPI.getStaff();
         }
 
         const staffData = Array.isArray(staffRes?.data)
           ? staffRes.data
           : staffRes?.data?.data || staffRes?.data || [];
-        console.log('📦 BookingManagement: staff loaded for dropdown, count=', staffData.length);
+        console.log(
+          "📦 BookingManagement: staff loaded for dropdown, count=",
+          staffData.length
+        );
         setStaff(Array.isArray(staffData) ? staffData : []);
       } catch (err) {
-        console.error('Failed to load staff for selected branch', err);
+        console.error("Failed to load staff for selected branch", err);
       }
     };
 
@@ -1471,10 +1477,10 @@ const BookingManagement = () => {
       "";
     const bookingClientId =
       (booking as any).client?._id || (booking as any).client || "";
-    
+
     // Chairman sees all bookings - no branch restriction
     // Other roles are already filtered by backend
-    
+
     const matchesSearch =
       booking.bookingNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       booking.client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -3342,15 +3348,59 @@ const BookingManagement = () => {
                                 <div className="mt-2 flex flex-wrap gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      // Clear filter and show all
-                                      setInventoryCategoryFilters((prev) => ({
-                                        ...prev,
-                                        [idx]: "",
-                                      }));
+                                    onClick={async () => {
+                                      // When selecting All, fetch a full list (no pagination)
+                                      // so the dropdown shows every inventory item.
+                                      try {
+                                        setInventoryCategoryFilters((prev) => ({
+                                          ...prev,
+                                          [idx]: "__ALL__",
+                                        }));
+                                        if (
+                                          !cachedInventoryByCategory["__ALL__"]
+                                        ) {
+                                          const params: any = { limit: 10000 };
+                                          if (formData.bookingBranch)
+                                            params.branch =
+                                              formData.bookingBranch;
+                                          else if (user && user.branchId)
+                                            params.branch = user.branchId;
+                                          const res: any =
+                                            await inventoryAPI.getInventory(
+                                              params
+                                            );
+                                          const invData = res.data || res;
+                                          const docs =
+                                            invData.docs ||
+                                            invData.data ||
+                                            invData.items ||
+                                            invData ||
+                                            [];
+                                          const list = Array.isArray(docs)
+                                            ? docs
+                                            : [];
+                                          setCachedInventoryByCategory(
+                                            (prev) => ({
+                                              ...prev,
+                                              ["__ALL__"]: list,
+                                            })
+                                          );
+                                        }
+                                      } catch (err) {
+                                        console.warn(
+                                          "Failed to fetch full inventory for All",
+                                          err
+                                        );
+                                        // fallback: clear filter so baseList shows whatever inventory is currently loaded
+                                        setInventoryCategoryFilters((prev) => ({
+                                          ...prev,
+                                          [idx]: "",
+                                        }));
+                                      }
                                     }}
                                     className={`px-2 py-1 text-xs rounded ${
-                                      !inventoryCategoryFilters[idx]
+                                      inventoryCategoryFilters[idx] ===
+                                      "__ALL__"
                                         ? "bg-primary text-white"
                                         : "bg-gray-100 text-gray-700"
                                     }`}

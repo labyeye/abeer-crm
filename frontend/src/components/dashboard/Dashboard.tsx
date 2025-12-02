@@ -11,7 +11,6 @@ import {
   AlertTriangle,
   Package,
   Loader2,
-  CheckSquare,
 } from "lucide-react";
 import {
   AreaChart,
@@ -33,10 +32,10 @@ import {
   fixedExpenseAPI,
   attendanceAPI,
   reimbursementAPI,
+  loanAPI,
 } from "../../services/api";
 import StatCard from "../ui/StatCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
-import { getRandomizedColors } from "../../utils/colorUtils";
 
 interface BookingStat {
   _id: string;
@@ -66,15 +65,18 @@ const Dashboard = () => {
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
-  const [expensesAnalytics, setExpensesAnalytics] = useState<any>(null);
+  const [, setExpensesAnalytics] = useState<any>(null);
   const [dailyExpenses, setDailyExpenses] = useState<any[]>([]);
   const [reimbursements, setReimbursements] = useState<any[]>([]);
   const [fixedExpenseTotal, setFixedExpenseTotal] = useState<number>(0);
   const [fixedPaidTotal, setFixedPaidTotal] = useState<number>(0);
-  const [fixedExpenseStatus, setFixedExpenseStatus] = useState<{
+  const [, setFixedExpenseStatus] = useState<{
     paid: number;
     unpaid: number;
   }>({ paid: 0, unpaid: 0 });
+  const [loanMonthlyDueTotal, setLoanMonthlyDueTotal] = useState<number>(0);
+  const [loanRepaymentsThisMonth, setLoanRepaymentsThisMonth] =
+    useState<number>(0);
   const [myAttendanceHistory, setMyAttendanceHistory] = useState<any[]>([]);
   const [myAssignedBookingsCount, setMyAssignedBookingsCount] =
     useState<number>(0);
@@ -88,7 +90,6 @@ const Dashboard = () => {
   const [timePeriod, setTimePeriod] = useState<"7d" | "30d" | "6m">("6m");
 
   // Generate randomized colors for stat cards
-  const [statColors] = useState(() => getRandomizedColors(10));
 
   // today's date helpers: declare early so functions that run on mount can use them
   const today = new Date();
@@ -115,8 +116,24 @@ const Dashboard = () => {
       fetchDashboardStats();
     };
     window.addEventListener("booking:updated", handler as EventListener);
-    return () =>
+    // also refresh when loans change (repayments / updates)
+    const loanHandler = () => {
+      try {
+        console.debug(
+          "[Dashboard] loan:updated/loan:repay event received, refreshing stats"
+        );
+      } catch (err) {
+        /* ignore */
+      }
+      fetchDashboardStats();
+    };
+    window.addEventListener("loan:updated", loanHandler as EventListener);
+    window.addEventListener("loan:repay", loanHandler as EventListener);
+    return () => {
       window.removeEventListener("booking:updated", handler as EventListener);
+      window.removeEventListener("loan:updated", loanHandler as EventListener);
+      window.removeEventListener("loan:repay", loanHandler as EventListener);
+    };
   }, []);
 
   // derive top performers & revenue after data loads
@@ -276,7 +293,6 @@ const Dashboard = () => {
 
         setInventoryStats(inventoryRes.data);
         setBookingStats(bookingRes.data);
-        console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
         // Set empty arrays for data staff can't access
         setStaffStats([]);
         setPayments([]);
@@ -299,6 +315,7 @@ const Dashboard = () => {
           fixedExpenseRes,
           fixedExpenseStatusRes,
           reimbursementsRes,
+          loansRes,
         ] = await Promise.all([
           inventoryAPI.getInventoryStats(),
           bookingAPI.getBookings({ limit: 100 }),
@@ -322,11 +339,12 @@ const Dashboard = () => {
           fixedExpenseAPI.getMonthlyStatus(),
           // fetch approved reimbursements for current month
           reimbursementAPI.getReimbursements(),
+          // fetch loans for monthly due & repayments calculation
+          loanAPI.listLoans({ limit: 100 }),
         ]);
 
         setInventoryStats(inventoryRes.data);
         setBookingStats(bookingRes.data);
-        console.log("[Dashboard] fetched bookingStats:", bookingRes.data);
         setStaffStats(staffRes.data);
         // normalize payments response (some APIs return { data: [...] }, some return [...] )
         const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
@@ -339,14 +357,82 @@ const Dashboard = () => {
         const dailyData = dailyExpensesRes?.data ?? dailyExpensesRes ?? [];
         setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
         setFixedExpenseTotal(fixedExpenseRes?.data?.total ?? 0);
-        setFixedExpenseStatus(
-          fixedExpenseStatusRes?.data ?? { paid: 0, unpaid: 0 }
-        );
+        const statusData = fixedExpenseStatusRes?.data ?? {
+          paid: 0,
+          unpaid: 0,
+        };
+        setFixedExpenseStatus(statusData);
+        // ensure we store the actual paid fixed expense total for the month
+        setFixedPaidTotal(Number(statusData.paid || 0));
         const reimbursementsData =
           reimbursementsRes?.data ?? reimbursementsRes ?? [];
         setReimbursements(
           Array.isArray(reimbursementsData) ? reimbursementsData : []
         );
+        // compute loan monthly due and repayments for current month
+        try {
+          const loansData = loansRes?.data ?? loansRes ?? [];
+          const loansArr = Array.isArray(loansData)
+            ? loansData
+            : loansData.data ?? [];
+          const now = new Date();
+          const month = now.getMonth();
+          const year = now.getFullYear();
+          let dueTotal = 0;
+          let repaymentsThisMonth = 0;
+
+          (loansArr || []).forEach((ln: any,) => {
+            if (!ln) return;
+
+            const amount = Number(ln.amount || 0);
+            const remaining = Number(ln.remainingAmount || 0);
+            const tenure = Number(ln.tenure || 0);
+            const tenureUnit = (ln.tenureUnit || "months").toString();
+
+            let monthly = 0;
+            if (tenure > 0) {
+              const months = tenureUnit === "years" ? tenure * 12 : tenure;
+              monthly = months > 0 ? amount / months : remaining;
+            } else {
+              monthly = remaining || amount;
+            }
+            if (remaining > 0) dueTotal += monthly;
+
+            const reps = Array.isArray(ln.repayments) ? ln.repayments : [];
+
+            reps.forEach((r: any,) => {
+              // Try multiple date field possibilities
+              const d = r.date
+                ? new Date(r.date)
+                : r.createdAt
+                ? new Date(r.createdAt)
+                : r.paymentDate
+                ? new Date(r.paymentDate)
+                : r.repaymentDate
+                ? new Date(r.repaymentDate)
+                : null;
+
+              
+
+              if (!d) return;
+              if (d.getMonth() === month && d.getFullYear() === year) {
+                const repAmount = Number(r.amount || 0);
+                repaymentsThisMonth += repAmount;
+                
+              }
+            });
+          });
+
+          setLoanMonthlyDueTotal(Math.round(dueTotal));
+          setLoanRepaymentsThisMonth(Math.round(repaymentsThisMonth));
+          
+        } catch (e) {
+          console.error("[Dashboard] loan computation failed:", e);
+          setLoanMonthlyDueTotal(0);
+          setLoanRepaymentsThisMonth(0);
+        }
+
+        // (moved) debug effect removed from here to avoid invalid hook call
       }
 
       // Fetch staff-specific data if user is staff
@@ -369,12 +455,7 @@ const Dashboard = () => {
           });
           const bData = bRes?.data ?? bRes ?? [];
           const arr = Array.isArray(bData) ? bData : bData.data || [];
-          console.log("[Dashboard] Assigned bookings API response:", {
-            bRes,
-            bData,
-            arr,
-            length: arr.length,
-          });
+          
           setMyAssignedBookingsCount(Array.isArray(arr) ? arr.length : 0);
           setMyAssignedBookings(Array.isArray(arr) ? arr : []);
         } catch (e) {
@@ -571,8 +652,31 @@ const Dashboard = () => {
       );
     }, 0);
 
-    return expSum + dailySum + fixedTotal + reimbursementSum;
-  }, [expenses, dailyExpenses, fixedPaidTotal, reimbursements]);
+    return (
+      expSum +
+      dailySum +
+      fixedTotal +
+      reimbursementSum +
+      Number(loanRepaymentsThisMonth || 0)
+    );
+  }, [
+    expenses,
+    dailyExpenses,
+    fixedPaidTotal,
+    reimbursements,
+    loanRepaymentsThisMonth,
+  ]);
+
+  // debug: log when monthly expense changes (helps verify loan repayments inclusion)
+  useEffect(() => {
+    try {
+      console.debug("[Dashboard] monthlyExpenseTotal changed", {
+        monthlyExpenseTotal,
+        loanRepaymentsThisMonth,
+        fixedExpenseTotal,
+      });
+    } catch (e) {}
+  }, [monthlyExpenseTotal, loanRepaymentsThisMonth, fixedExpenseTotal]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
     if (!expenses || expenses.length === 0) return 0;
@@ -584,21 +688,7 @@ const Dashboard = () => {
 
   // todaysExpenses memo removed (unused)
 
-  const totalExpensesAcrossBranches = useMemo(() => {
-    if (!expensesAnalytics) return 0;
-    // expensesAnalytics may be returned as { expenses: [...], revenue: [...] } or wrapped differently
-    const arr =
-      expensesAnalytics?.expenses ||
-      expensesAnalytics?.data?.expenses ||
-      expensesAnalytics?.data ||
-      expensesAnalytics ||
-      [];
-    if (!Array.isArray(arr)) return 0;
-    return arr.reduce(
-      (s: number, x: any) => s + (Number(x.totalExpenses || x.total || 0) || 0),
-      0
-    );
-  }, [expensesAnalytics]);
+  
 
   const inventoryStatsCards = inventoryStats
     ? [
@@ -977,9 +1067,7 @@ const Dashboard = () => {
                 : "Monthly Expenses"
             }
             value={`₹${(
-              (user?.role === "chairman"
-                ? totalExpensesAcrossBranches
-                : monthlyExpenseTotal) + Number(fixedPaidTotal || 0)
+              monthlyExpenseTotal + Number(fixedPaidTotal || 0)
             ).toLocaleString()}`}
             icon={TrendingUp}
             color={"bg-secondary"}
@@ -998,7 +1086,9 @@ const Dashboard = () => {
         ) && (
           <StatCard
             title={"This Month Fixed"}
-            value={`₹${fixedExpenseTotal.toLocaleString()}`}
+            value={`₹${(
+              fixedExpenseTotal + Number(loanMonthlyDueTotal || 0)
+            ).toLocaleString()}`}
             icon={IndianRupee}
             color={"bg-primary"}
             iconColor="text-white"
@@ -1195,24 +1285,24 @@ const Dashboard = () => {
                     return (
                       <tr key={b._id}>
                         <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
-                            <div className="flex flex-col">
-                              <span className="font-bold">
-                                {safeDateObj
-                                  ? safeDateObj.toLocaleDateString("en-IN", {
-                                      month: "short",
-                                      day: "numeric",
-                                    })
-                                  : "—"}
-                              </span>
-                              <span className="text-xs text-gray-500">
-                                {safeDateObj
-                                  ? safeDateObj.toLocaleDateString("en-IN", {
-                                      weekday: "short",
-                                    })
-                                  : ""}
-                              </span>
-                            </div>
-                          </td>
+                          <div className="flex flex-col">
+                            <span className="font-bold">
+                              {safeDateObj
+                                ? safeDateObj.toLocaleDateString("en-IN", {
+                                    month: "short",
+                                    day: "numeric",
+                                  })
+                                : "—"}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              {safeDateObj
+                                ? safeDateObj.toLocaleDateString("en-IN", {
+                                    weekday: "short",
+                                  })
+                                : ""}
+                            </span>
+                          </div>
+                        </td>
                         <td className="px-4 py-3 whitespace-nowrap text-sm">
                           {b.bookingNumber || b._id}
                         </td>
@@ -1351,18 +1441,7 @@ const Dashboard = () => {
                   });
                 }
 
-                console.log(
-                  "[Schedule Table] Role:",
-                  user?.role,
-                  "| Branch:",
-                  user?.branchId,
-                  "| myAssignedBookings:",
-                  myAssignedBookings,
-                  "| bookingStats:",
-                  bookingStats,
-                  "| scheduleData:",
-                  scheduleData
-                );
+                
                 return scheduleData && scheduleData.length > 0 ? (
                   // expand bookings into per-service rows - each service gets its own row with its specific date
                   [...scheduleData]
@@ -1430,7 +1509,7 @@ const Dashboard = () => {
                           ? `${serviceName} (${serviceType})`
                           : serviceName;
 
-                        // Staff for this specific service entry
+                        // Staff for this specific service entry (include outsourced names)
                         const serviceStaffNames: string[] = [];
                         if (Array.isArray(serviceEntry.assignedStaff)) {
                           serviceEntry.assignedStaff.forEach((staffId: any) => {
@@ -1438,22 +1517,69 @@ const Dashboard = () => {
                               (s: any) => s._id === (staffId._id || staffId)
                             );
                             if (staff) serviceStaffNames.push(staff.name);
+                            else if (
+                              typeof staffId === "object" &&
+                              staffId.name
+                            )
+                              serviceStaffNames.push(staffId.name);
+                            else if (typeof staffId === "string") {
+                              // try to resolve name from staffStats by id string
+                              const s2 = staffStats.find(
+                                (s: any) => s._id === staffId
+                              );
+                              if (s2) serviceStaffNames.push(s2.name);
+                            }
+                          });
+                        }
+                        // include outsource staff entries (may be objects with name)
+                        if (
+                          Array.isArray(serviceEntry.outsourceStaff) &&
+                          serviceEntry.outsourceStaff.length > 0
+                        ) {
+                          serviceEntry.outsourceStaff.forEach((os: any) => {
+                            if (!os) return;
+                            if (typeof os === "string")
+                              serviceStaffNames.push(os);
+                            else if (os.name)
+                              serviceStaffNames.push(
+                                os.name ||
+                                  `${os.firstName || ""} ${
+                                    os.lastName || ""
+                                  }`.trim()
+                              );
+                            else if (os.clientId && os.name)
+                              serviceStaffNames.push(os.name);
                           });
                         }
 
-                        // Equipment names for this specific service entry
+                        // Equipment names for this specific service entry (include outsourced equipment)
                         const equipmentNames: string[] = [];
                         if (Array.isArray(serviceEntry.inventorySelection)) {
                           serviceEntry.inventorySelection.forEach(
                             (inv: any) => {
+                              if (!inv) return;
                               if (typeof inv === "object" && inv.name) {
                                 equipmentNames.push(inv.name);
                               } else if (typeof inv === "string") {
                                 const resolved = inventoryIdToName.get(inv);
                                 if (resolved) equipmentNames.push(resolved);
+                                else equipmentNames.push(inv);
                               }
                             }
                           );
+                        }
+                        // include outsourced equipment entries (may be objects with name)
+                        if (
+                          Array.isArray(serviceEntry.outsourceEquipment) &&
+                          serviceEntry.outsourceEquipment.length > 0
+                        ) {
+                          serviceEntry.outsourceEquipment.forEach((oe: any) => {
+                            if (!oe) return;
+                            if (typeof oe === "string") equipmentNames.push(oe);
+                            else if (oe.name) equipmentNames.push(oe.name);
+                            else if (oe.itemName)
+                              equipmentNames.push(oe.itemName);
+                          });
                         }
 
                         return {
@@ -1467,10 +1593,7 @@ const Dashboard = () => {
                     })
                     .filter((row) => {
                       if (!row.dateObj) {
-                        console.log(
-                          "[Schedule Filter] Rejected - no dateObj:",
-                          row
-                        );
+                        
                         return false;
                       }
                       // exclude bookings dated before today (past bookings) from the Schedule
@@ -1480,29 +1603,17 @@ const Dashboard = () => {
                         row.dateObj.getDate()
                       ).getTime();
                       if (dOnly < startOfToday) {
-                        console.log("[Schedule Filter] Rejected - past date:", {
-                          dOnly,
-                          startOfToday,
-                          date: row.dateObj,
-                          booking: row.booking?.bookingNumber,
-                        });
+                        
                         return false;
                       }
                       // exclude enquiry bookings from schedule display
                       if (
                         (row.booking?.status || "").toLowerCase() === "enquiry"
                       ) {
-                        console.log(
-                          "[Schedule Filter] Rejected - enquiry status:",
-                          row.booking?.bookingNumber
-                        );
+                        
                         return false;
                       }
-                      console.log("[Schedule Filter] Accepted:", {
-                        booking: row.booking?.bookingNumber,
-                        date: row.dateObj,
-                        status: row.booking?.status,
-                      });
+                      
                       return true;
                     })
                     .sort((a, b) => {
