@@ -527,6 +527,36 @@ const updateStaff = asyncHandler(async (req, res, next) => {
     safePayload.additionalRoles = req.body.additionalRoles.filter(role => validRoles.includes(role));
   }
 
+  // If email/password/name/phone provided, update the linked User document
+  if (req.body.email || req.body.password || req.body.name || req.body.phone) {
+    try {
+      const userDoc = await User.findById(staff.user).select('+password');
+      if (userDoc) {
+        // handle email change: ensure uniqueness
+        if (req.body.email && req.body.email !== userDoc.email) {
+          const existing = await User.findOne({ email: req.body.email });
+          if (existing && existing._id.toString() !== userDoc._id.toString()) {
+            return next(new ErrorResponse('User email already exists', 400));
+          }
+          userDoc.email = req.body.email;
+        }
+        if (req.body.password) userDoc.password = req.body.password;
+        if (req.body.name) userDoc.name = req.body.name;
+        if (req.body.phone) userDoc.phone = req.body.phone;
+        await userDoc.save();
+      }
+    } catch (e) {
+      console.error('Failed to update linked User record:', e);
+      return next(new ErrorResponse('Failed to update linked user', 500));
+    }
+
+    // remove user-specific fields so they are not written into Staff document
+    delete safePayload.email;
+    delete safePayload.password;
+    delete safePayload.name;
+    delete safePayload.phone;
+  }
+
   const updatedStaff = await Staff.findByIdAndUpdate(
     req.params.id,
     safePayload,

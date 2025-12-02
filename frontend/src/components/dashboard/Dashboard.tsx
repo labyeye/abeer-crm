@@ -381,7 +381,7 @@ const Dashboard = () => {
           let dueTotal = 0;
           let repaymentsThisMonth = 0;
 
-          (loansArr || []).forEach((ln: any,) => {
+          (loansArr || []).forEach((ln: any) => {
             if (!ln) return;
 
             const amount = Number(ln.amount || 0);
@@ -400,7 +400,7 @@ const Dashboard = () => {
 
             const reps = Array.isArray(ln.repayments) ? ln.repayments : [];
 
-            reps.forEach((r: any,) => {
+            reps.forEach((r: any) => {
               // Try multiple date field possibilities
               const d = r.date
                 ? new Date(r.date)
@@ -412,20 +412,16 @@ const Dashboard = () => {
                 ? new Date(r.repaymentDate)
                 : null;
 
-              
-
               if (!d) return;
               if (d.getMonth() === month && d.getFullYear() === year) {
                 const repAmount = Number(r.amount || 0);
                 repaymentsThisMonth += repAmount;
-                
               }
             });
           });
 
           setLoanMonthlyDueTotal(Math.round(dueTotal));
           setLoanRepaymentsThisMonth(Math.round(repaymentsThisMonth));
-          
         } catch (e) {
           console.error("[Dashboard] loan computation failed:", e);
           setLoanMonthlyDueTotal(0);
@@ -455,7 +451,7 @@ const Dashboard = () => {
           });
           const bData = bRes?.data ?? bRes ?? [];
           const arr = Array.isArray(bData) ? bData : bData.data || [];
-          
+
           setMyAssignedBookingsCount(Array.isArray(arr) ? arr.length : 0);
           setMyAssignedBookings(Array.isArray(arr) ? arr : []);
         } catch (e) {
@@ -688,8 +684,6 @@ const Dashboard = () => {
 
   // todaysExpenses memo removed (unused)
 
-  
-
   const inventoryStatsCards = inventoryStats
     ? [
         {
@@ -823,36 +817,6 @@ const Dashboard = () => {
     return false;
   };
 
-  const extractServiceNames = (b: any) => {
-    const rawServices =
-      Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
-        ? b.functionDetailsList
-        : b.servicesSchedule?.length
-        ? b.servicesSchedule
-        : b.services?.length
-        ? b.services
-        : b.items?.length
-        ? b.items
-        : [];
-    if (!rawServices || rawServices.length === 0) {
-      const fallback = b.functionDetails?.type || b.serviceName;
-      return [fallback];
-    }
-    return rawServices.map((s: any) => {
-      const name =
-        s.service ||
-        s.serviceName ||
-        s.name ||
-        s.title ||
-        (s.type ? `${s.type}` : "Service");
-      const type = Array.isArray(s.serviceType)
-        ? s.serviceType.join(", ")
-        : s.serviceType || s.type || "";
-      return type ? `${name} (${type})` : name;
-    });
-  };
-
-  // Top performers card and revenue chart components
   const TopPerformersCard = () => (
     <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
       <div className="flex items-center justify-between mb-4">
@@ -1151,86 +1115,17 @@ const Dashboard = () => {
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   👤 Client
                 </th>
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[360px] border-r border-gray-200">
-                  📸 Services
-                </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  👥 Staff
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
-                  📦 Inventory
+                  📸 Services
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-gray-100">
               {bookingStats && bookingStats.length > 0 ? (
                 bookingStats
                   .filter((b: any) => {
-                    const servicesArr =
-                      Array.isArray(b.services) && b.services.length
-                        ? b.services
-                        : b.servicesSchedule?.length
-                        ? b.servicesSchedule
-                        : b.items?.length
-                        ? b.items
-                        : [];
-
-                    const fdList = Array.isArray(b.functionDetailsList)
-                      ? b.functionDetailsList
-                      : [];
-
-                    if (servicesArr.length) {
-                      return servicesArr.some((svc: any, idx: number) => {
-                        const fd = fdList[idx] || {};
-                        const hasStaff =
-                          (Array.isArray(fd.assignedStaff) &&
-                            fd.assignedStaff.length > 0) ||
-                          (Array.isArray(fd.staffAssignment) &&
-                            fd.staffAssignment.length > 0) ||
-                          (Array.isArray(fd.outsourceStaff) &&
-                            fd.outsourceStaff.length > 0) ||
-                          (Array.isArray(svc.assignedStaff) &&
-                            svc.assignedStaff.length > 0) ||
-                          (Array.isArray(svc.staffAssignment) &&
-                            svc.staffAssignment.length > 0) ||
-                          (Array.isArray(svc.outsourceStaff) &&
-                            svc.outsourceStaff.length > 0);
-                        const hasInv =
-                          (Array.isArray(fd.inventorySelection) &&
-                            fd.inventorySelection.length > 0) ||
-                          (Array.isArray(fd.inventory) &&
-                            fd.inventory.length > 0) ||
-                          (Array.isArray(fd.outsourceEquipment) &&
-                            fd.outsourceEquipment.length > 0) ||
-                          (Array.isArray(svc.inventorySelection) &&
-                            svc.inventorySelection.length > 0) ||
-                          (Array.isArray(svc.inventory) &&
-                            svc.inventory.length > 0) ||
-                          (Array.isArray(svc.outsourceEquipment) &&
-                            svc.outsourceEquipment.length > 0);
-                        return !hasStaff || !hasInv;
-                      });
-                    }
-
-                    const staffOk = hasStaffAssigned(b);
-                    const invOk = hasInventoryAssigned(b);
-                    return !staffOk || !invOk;
-                  })
-                  .map((b: any) => {
-                    // Compute a safe date for display. Bookings may use multiple date fields
-                    // depending on how they were created; pick the most specific available.
-                    const rawDate =
-                      b?.functionDetails?.date ||
-                      b?.date ||
-                      b?.scheduledDate ||
-                      b?.scheduledDateTime ||
-                      b?.startDate ||
-                      b?.eventDate ||
-                      b?.createdAt ||
-                      null;
-                    const safeDateObj = rawDate ? new Date(rawDate) : null;
-                    // Determine per-service source: prefer functionDetailsList, then servicesSchedule, then services, then items
-                    const perServiceSource =
+                    // Get per-service entries
+                    const perServiceEntries =
                       Array.isArray(b.functionDetailsList) &&
                       b.functionDetailsList.length
                         ? b.functionDetailsList
@@ -1242,48 +1137,59 @@ const Dashboard = () => {
                         ? b.items
                         : [];
 
-                    // If we have any per-service entries, use them to compute per-service names and flags.
-                    // Only when no per-service source exists do we fallback to booking-level name list and flags.
-                    const services = perServiceSource.length
-                      ? perServiceSource.map((s: any) => {
-                          const name =
-                            s.service ||
-                            s.serviceName ||
-                            s.name ||
-                            s.title ||
-                            "Service";
-                          const type = Array.isArray(s.serviceType)
-                            ? s.serviceType.join(", ")
-                            : s.serviceType || s.type || "";
-                          return type ? `${name} (${type})` : name;
-                        })
-                      : extractServiceNames(b);
+                    // Check if any service is missing assignment
+                    if (perServiceEntries.length > 0) {
+                      return perServiceEntries.some((svc: any) => {
+                        const hasStaff =
+                          (Array.isArray(svc.assignedStaff) &&
+                            svc.assignedStaff.length > 0) ||
+                          (Array.isArray(svc.staffAssignment) &&
+                            svc.staffAssignment.length > 0) ||
+                          (Array.isArray(svc.outsourceStaff) &&
+                            svc.outsourceStaff.length > 0);
 
-                    const perServiceFlags = perServiceSource.length
-                      ? perServiceSource.map((svc: any) => {
-                          const hasStaff =
-                            (Array.isArray(svc.assignedStaff) &&
-                              svc.assignedStaff.length > 0) ||
-                            (Array.isArray(svc.staffAssignment) &&
-                              svc.staffAssignment.length > 0) ||
-                            (Array.isArray(svc.outsourceStaff) &&
-                              svc.outsourceStaff.length > 0);
-                          const hasInv =
-                            (Array.isArray(svc.inventorySelection) &&
-                              svc.inventorySelection.length > 0) ||
-                            (Array.isArray(svc.inventory) &&
-                              svc.inventory.length > 0) ||
-                            (Array.isArray(svc.outsourceEquipment) &&
-                              svc.outsourceEquipment.length > 0);
-                          return { hasStaff: !!hasStaff, hasInv: !!hasInv };
-                        })
-                      : [];
+                        const hasInv =
+                          (Array.isArray(svc.inventorySelection) &&
+                            svc.inventorySelection.length > 0) ||
+                          (Array.isArray(svc.inventory) &&
+                            svc.inventory.length > 0) ||
+                          (Array.isArray(svc.outsourceEquipment) &&
+                            svc.outsourceEquipment.length > 0);
 
-                    // booking-level flags (used only when perServiceSource is empty)
-                    const bookingStaffOk = hasStaffAssigned(b);
-                    const bookingInvOk = hasInventoryAssigned(b);
+                        return !hasStaff || !hasInv;
+                      });
+                    }
+
+                    // Fallback to booking-level check
+                    return !hasStaffAssigned(b) || !hasInventoryAssigned(b);
+                  })
+                  .map((b: any) => {
+                    const rawDate =
+                      b?.functionDetails?.date ||
+                      b?.date ||
+                      b?.scheduledDate ||
+                      b?.createdAt ||
+                      null;
+                    const safeDateObj = rawDate ? new Date(rawDate) : null;
+
+                    // Get per-service entries
+                    const perServiceEntries =
+                      Array.isArray(b.functionDetailsList) &&
+                      b.functionDetailsList.length
+                        ? b.functionDetailsList
+                        : b.servicesSchedule?.length
+                        ? b.servicesSchedule
+                        : b.services?.length
+                        ? b.services
+                        : b.items?.length
+                        ? b.items
+                        : [];
+
                     return (
-                      <tr key={b._id}>
+                      <tr
+                        key={b._id}
+                        className="border-b border-gray-200 hover:bg-gray-50"
+                      >
                         <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
                           <div className="flex flex-col">
                             <span className="font-bold">
@@ -1303,69 +1209,109 @@ const Dashboard = () => {
                             </span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm">
-                          {b.bookingNumber || b._id}
+                        <td className="px-5 py-4 whitespace-nowrap text-sm border-r border-gray-200">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-100 text-gray-800 font-semibold">
+                            {b.bookingNumber || b._id}
+                          </span>
                         </td>
-                        <td className="px-4 py-3 text-sm ">
+                        <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
                           {b.client?.name || "Unknown"}
                         </td>
-                        <td className="px-4 py-3 text-sm  min-w-[360px]">
-                          {services.map((s: string, i: number) => (
-                            <div key={i} className="leading-snug">
-                              {s}
-                            </div>
-                          ))}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {perServiceFlags.length > 0 ? (
-                            perServiceFlags.map((flag: any, i: number) => (
-                              <div
-                                key={i}
-                                className="flex justify-center items-center py-1"
-                              >
-                                {flag.hasStaff ? (
-                                  <CheckCircle className="w-4 h-4 text-green-500" />
-                                ) : (
-                                  <XCircle className="w-4 h-4 text-red-500" />
-                                )}
+                        <td className="px-5 py-4 border-r border-gray-200">
+                          <div className="flex flex-col gap-2">
+                            {perServiceEntries.length > 0 ? (
+                              perServiceEntries.map(
+                                (svc: any, index: number) => {
+                                  const serviceName =
+                                    svc.service ||
+                                    svc.serviceName ||
+                                    svc.name ||
+                                    svc.title ||
+                                    "Service";
+                                  const serviceType = Array.isArray(
+                                    svc.serviceType
+                                  )
+                                    ? svc.serviceType.join(", ")
+                                    : svc.serviceType || svc.type || "";
+                                  const displayService = serviceType
+                                    ? `${serviceName} (${serviceType})`
+                                    : serviceName;
+
+                                  // Check assignments for this specific service
+                                  const hasStaff =
+                                    (Array.isArray(svc.assignedStaff) &&
+                                      svc.assignedStaff.length > 0) ||
+                                    (Array.isArray(svc.staffAssignment) &&
+                                      svc.staffAssignment.length > 0) ||
+                                    (Array.isArray(svc.outsourceStaff) &&
+                                      svc.outsourceStaff.length > 0);
+
+                                  const hasInv =
+                                    (Array.isArray(svc.inventorySelection) &&
+                                      svc.inventorySelection.length > 0) ||
+                                    (Array.isArray(svc.inventory) &&
+                                      svc.inventory.length > 0) ||
+                                    (Array.isArray(svc.outsourceEquipment) &&
+                                      svc.outsourceEquipment.length > 0);
+
+                                  return (
+                                    <div
+                                      key={index}
+                                      className={`flex items-center justify-between p-2 rounded-lg ${
+                                        hasStaff && hasInv
+                                          ? "bg-green-50"
+                                          : "bg-red-50"
+                                      } border border-gray-200`}
+                                    >
+                                      <span className="text-sm font-medium text-gray-800">
+                                        {displayService}
+                                      </span>
+                                      <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-1">
+                                          <span className="text-xs text-gray-600">
+                                            Staff:
+                                          </span>
+                                          {hasStaff ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <XCircle className="w-4 h-4 text-red-600" />
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-1">
+                                          <span className="text-xs text-gray-600">
+                                            Inventory:
+                                          </span>
+                                          {hasInv ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <XCircle className="w-4 h-4 text-red-600" />
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                }
+                              )
+                            ) : (
+                              // Fallback for bookings without per-service entries
+                              <div className="p-2 rounded-lg bg-gray-50 border border-gray-200">
+                                <span className="text-sm text-gray-600 italic">
+                                  No service details available
+                                </span>
                               </div>
-                            ))
-                          ) : bookingStaffOk ? (
-                            <CheckCircle className="w-4 h-4 text-green-500" />
-                          ) : (
-                            <XCircle className="w-4 h-4 text-red-500" />
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {perServiceFlags.length > 0 ? (
-                            perServiceFlags.map((flag: any, i: number) => (
-                              <div
-                                key={i}
-                                className="flex justify-center items-center py-1"
-                              >
-                                {flag.hasInv ? (
-                                  <CheckCircle className="w-4 h-4 text-green-500" />
-                                ) : (
-                                  <XCircle className="w-4 h-4 text-red-500" />
-                                )}
-                              </div>
-                            ))
-                          ) : bookingInvOk ? (
-                            <CheckCircle className="w-4 h-4 text-green-500" />
-                          ) : (
-                            <XCircle className="w-4 h-4 text-red-500" />
-                          )}
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
                   })
               ) : (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="px-6 py-4 text-center text-sm text-gray-500"
-                  >
-                    No bookings to show
+                  <td colSpan={6} className="px-6 py-8 text-center">
+                    <div className="flex flex-col items-center justify-center text-gray-500">
+                      <Package className="w-12 h-12 mb-2 opacity-30" />
+                      <p className="text-sm">No incomplete assignments found</p>
+                    </div>
                   </td>
                 </tr>
               )}
@@ -1441,7 +1387,6 @@ const Dashboard = () => {
                   });
                 }
 
-                
                 return scheduleData && scheduleData.length > 0 ? (
                   // expand bookings into per-service rows - each service gets its own row with its specific date
                   [...scheduleData]
@@ -1593,7 +1538,6 @@ const Dashboard = () => {
                     })
                     .filter((row) => {
                       if (!row.dateObj) {
-                        
                         return false;
                       }
                       // exclude bookings dated before today (past bookings) from the Schedule
@@ -1603,17 +1547,15 @@ const Dashboard = () => {
                         row.dateObj.getDate()
                       ).getTime();
                       if (dOnly < startOfToday) {
-                        
                         return false;
                       }
                       // exclude enquiry bookings from schedule display
                       if (
                         (row.booking?.status || "").toLowerCase() === "enquiry"
                       ) {
-                        
                         return false;
                       }
-                      
+
                       return true;
                     })
                     .sort((a, b) => {
