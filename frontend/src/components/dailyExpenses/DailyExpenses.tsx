@@ -160,12 +160,17 @@ const DailyExpenses = () => {
   const handleEdit = (expense: any) => {
     setEditingId(expense._id);
     setEditFormData({
-      date: expense.date ? new Date(expense.date).toISOString().split('T')[0] : '',
-      purpose: expense.purpose || '',
-      amount: expense.amount?.toString() || '',
-      notes: expense.notes || '',
-      client: expense.client?._id || expense.client || '',
-      branch: typeof expense.branch === 'object' ? expense.branch._id : expense.branch,
+      date: expense.date
+        ? new Date(expense.date).toISOString().split("T")[0]
+        : "",
+      purpose: expense.purpose || "",
+      amount: expense.amount?.toString() || "",
+      notes: expense.notes || "",
+      client: expense.client?._id || expense.client || "",
+      branch:
+        typeof expense.branch === "object"
+          ? expense.branch._id
+          : expense.branch,
     });
     setShowEditModal(true);
   };
@@ -195,7 +200,14 @@ const DailyExpenses = () => {
       });
       setShowEditModal(false);
       setEditingId(null);
-      setEditFormData({ date: "", purpose: "", amount: "", notes: "", client: "", branch: "" });
+      setEditFormData({
+        date: "",
+        purpose: "",
+        amount: "",
+        notes: "",
+        client: "",
+        branch: "",
+      });
     } catch (error) {
       addNotification({
         type: "error",
@@ -579,9 +591,11 @@ const DailyExpenses = () => {
           <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg">
               <h3 className="text-xl font-bold">Edit Expense</h3>
-              <p className="text-primary-100 text-sm mt-1">Update expense details</p>
+              <p className="text-primary-100 text-sm mt-1">
+                Update expense details
+              </p>
             </div>
-            
+
             <div className="p-6 space-y-4">
               {/* Date */}
               <div>
@@ -627,7 +641,10 @@ const DailyExpenses = () => {
                 <select
                   value={editFormData.purpose}
                   onChange={(e) =>
-                    setEditFormData({ ...editFormData, purpose: e.target.value })
+                    setEditFormData({
+                      ...editFormData,
+                      purpose: e.target.value,
+                    })
                   }
                   className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 >
@@ -670,7 +687,10 @@ const DailyExpenses = () => {
                   <select
                     value={editFormData.branch || ""}
                     onChange={(e) =>
-                      setEditFormData({ ...editFormData, branch: e.target.value })
+                      setEditFormData({
+                        ...editFormData,
+                        branch: e.target.value,
+                      })
                     }
                     className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                   >
