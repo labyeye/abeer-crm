@@ -37,6 +37,7 @@ const SalaryManagement = () => {
   const [advances, setAdvances] = useState<any[]>([]);
   const [unpaidBookings, setUnpaidBookings] = useState<any[]>([]);
   const [unpaidBookingDetails, setUnpaidBookingDetails] = useState<any[]>([]);
+  const [unpaidTasks, setUnpaidTasks] = useState<any[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<any | null>(null);
   const [bookingsAssigned, setBookingsAssigned] = useState<any[]>([]);
   const [currentSalarySummary, setCurrentSalarySummary] = useState<any | null>(
@@ -58,9 +59,8 @@ const SalaryManagement = () => {
       basic = Number(staff.salary.basic || staff.salary.rate || 0) || 0;
     } else if (staff.salary) basic = Number(staff.salary) || 0;
     else if (staff.rate) basic = Number(staff.rate) || 0;
-    const isDaily =
-      /daily|per_day|per-day|day/.test(sType) || !!staff.dailyRate;
-    if (isDaily) {
+    // Only treat per_day staff specially (not monthly or per_task)
+    if (sType === "per_day") {
       // return raw per-day amount (not monthly equivalent) for comparison
       return Number(staff.dailyRate || basic || 0) || 0;
     }
@@ -98,12 +98,6 @@ const SalaryManagement = () => {
   });
   const [selectedTaskRows, setSelectedTaskRows] = useState<
     Record<string, boolean>
-  >({});
-  const [perTaskCustomEnabled, setPerTaskCustomEnabled] = useState<
-    Record<string, boolean>
-  >({});
-  const [perTaskCustomAmount, setPerTaskCustomAmount] = useState<
-    Record<string, number>
   >({});
 
   useEffect(() => {
@@ -205,8 +199,29 @@ const SalaryManagement = () => {
         // If a specific staff is selected, load additional data for that staff
         if (selectedStaffId) {
           const staff = staffList.find((s) => s._id === selectedStaffId);
+          console.log("🔍 Selected staff:", staff);
+          console.log("📋 Staff type:", staff?.staffType);
           if (staff && (staff.staffType || "").toString() === "per_task") {
             await fetchAssignedBookings(selectedStaffId);
+            // fetch unpaid tasks for per_task staff
+            try {
+              console.log(
+                "🔄 Fetching unpaid tasks for staff:",
+                selectedStaffId
+              );
+              const tasksRes: any = await staffAPI.getUnpaidTasks(
+                selectedStaffId
+              );
+              console.log("✅ Tasks API response:", tasksRes);
+              const tasksList = Array.isArray(tasksRes)
+                ? tasksRes
+                : tasksRes.data || tasksRes.data?.data || [];
+              console.log("📦 Parsed tasks list:", tasksList);
+              setUnpaidTasks(tasksList);
+            } catch (e) {
+              console.error("❌ Failed to fetch unpaid tasks:", e);
+              setUnpaidTasks([]);
+            }
             // fetch unpaid bookings and payment summary
             try {
               const up: any = await staffAPI.getUnpaidBookings(selectedStaffId);
@@ -617,6 +632,39 @@ const SalaryManagement = () => {
     const staff = staffList.find((s) => s._id === staffId);
     if (!staff) return;
     const sType = (staff.staffType || "").toString().toLowerCase();
+
+    console.log("👤 handleStaffSelectForPayment - Staff ID:", staffId);
+    console.log("👤 handleStaffSelectForPayment - Staff:", staff);
+    console.log("👤 handleStaffSelectForPayment - Staff Type (sType):", sType);
+    console.log(
+      "👤 handleStaffSelectForPayment - Raw staffType:",
+      staff.staffType
+    );
+    console.log(
+      '👤 Condition check: sType === "per_task"?',
+      sType === "per_task"
+    );
+
+    // For per_task staff, fetch unpaid tasks immediately
+    if (sType === "per_task" || sType.includes("task") || sType === "pertask") {
+      console.log("✅ INSIDE per_task condition block!");
+      try {
+        console.log("🔄 Fetching unpaid tasks for payment modal...");
+        const tasksRes: any = await staffAPI.getUnpaidTasks(staffId);
+        console.log("✅ Tasks response in modal:", tasksRes);
+        const tasksList = Array.isArray(tasksRes)
+          ? tasksRes
+          : tasksRes.data || tasksRes.data?.data || [];
+        console.log("📦 Tasks list in modal:", tasksList);
+        setUnpaidTasks(tasksList);
+      } catch (e) {
+        console.error("❌ Failed to fetch unpaid tasks in modal:", e);
+        setUnpaidTasks([]);
+      }
+    } else {
+      console.log("❌ NOT in per_task condition block. sType is:", sType);
+    }
+
     // determine salary/basic and allowances
     let basic = 0;
     let allowances = 0;
@@ -626,10 +674,8 @@ const SalaryManagement = () => {
       allowances = Number(staff.salary.allowances || 0) || 0;
     } else if (staff.salary) basic = Number(staff.salary) || 0;
     else if (staff.rate) basic = Number(staff.rate) || 0;
-    // daily staff: use raw per-day amount (do not auto-multiply to monthly here)
-    const isDaily =
-      /daily|per_day|per-day|day/.test(sType) || !!staff.dailyRate;
-    if (isDaily) {
+    // per_day staff: use raw per-day amount (do not auto-multiply to monthly here)
+    if (sType === "per_day") {
       const daily = Number(staff.dailyRate || basic || 0) || 0;
       basic = daily;
       allowances = 0;
@@ -687,7 +733,7 @@ const SalaryManagement = () => {
     let expectedForMonth = 0;
     if (sType === "per_task") {
       expectedForMonth = 0;
-    } else if (isDaily) {
+    } else if (sType === "per_day") {
       expectedForMonth = Number(staff.dailyRate || basic || 0) || 0;
     } else if (typeof staff.salary === "object" && staff.salary !== null) {
       expectedForMonth =
@@ -728,8 +774,7 @@ const SalaryManagement = () => {
           let perDayRaw = 0; // daily rate (per day) for daily staff
           let perDayPresent = 0; // amount to include for today if present
           const sType = (s.staffType || "").toString().toLowerCase();
-          const isDaily =
-            /daily|per_day|per-day|day/.test(sType) || !!s.dailyRate;
+
           const rateGetter = () => {
             if (typeof s.salary === "number") return Number(s.salary) || 0;
             if (typeof s.salary === "object" && s.salary !== null)
@@ -743,8 +788,8 @@ const SalaryManagement = () => {
             // For per_task, we need to calculate from bookings, but since we don't have booking data here,
             // we'll use the salary records to estimate or set to 0 for now
             perTaskAmount = 0; // TODO: calculate from booking data if needed
-          } else if (isDaily) {
-            // treat as daily staff: capture daily rate and check attendance for today
+          } else if (sType === "per_day") {
+            // ONLY check attendance for per_day staff (not for monthly or per_task)
             perDayRaw = rateGetter();
             try {
               const today = new Date();
@@ -763,6 +808,7 @@ const SalaryManagement = () => {
               perDayPresent = 0;
             }
           } else {
+            // monthly staff
             perMonthAmount =
               Number(
                 (s.salary && (s.salary.basic || s.salary)) || s.rate || 0
@@ -888,21 +934,35 @@ const SalaryManagement = () => {
       // If staff is per_task, build payload from selectedTaskRows
       let payload: any;
       if (staff && (staff.staffType || "").toString() === "per_task") {
-        // compute selected rows and totals
+        // Get selected tasks from unpaidTasks
         const selectedKeys = Object.keys(selectedTaskRows).filter(
           (k) => selectedTaskRows[k]
         );
-        const rows = perTaskSummary.rows;
-        const selectedRows = rows.filter((r: any, idx: number) =>
-          selectedKeys.includes(`${r.bookingNumber}::${idx}`)
+        const selectedTasks = unpaidTasks.filter((task: any) =>
+          selectedKeys.includes(task.taskKey)
         );
-        const basicTotal = selectedRows.reduce(
-          (s: number, r: any) => s + (r.amount || 0),
+
+        const basicTotal = selectedTasks.reduce(
+          (s: number, t: any) => s + (t.amount || 0),
           0
         );
-        const notes = selectedRows
-          .map((r: any) => `${r.bookingNumber}: ${r.tasks?.join(", ") || ""}`)
+
+        // Build paidTasks array for backend
+        const paidTasks = selectedTasks.map((task: any) => ({
+          bookingId: task.bookingId,
+          bookingNumber: task.bookingNumber,
+          service: task.service,
+          serviceType: task.serviceType,
+          taskDate: task.taskDate,
+          taskRate: task.taskRate,
+          taskCount: 1,
+          amount: task.amount,
+        }));
+
+        const notes = selectedTasks
+          .map((t: any) => `${t.bookingNumber}: ${t.service}`)
           .join("; ");
+
         payload = {
           month: Number(paymentForm.month),
           year: Number(paymentForm.year),
@@ -915,13 +975,13 @@ const SalaryManagement = () => {
             : undefined,
           paymentMethod: paymentForm.paymentMethod,
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
+          paidTasks: paidTasks,
         };
       } else {
         const sType = (staff?.staffType || "").toString().toLowerCase();
-        const isDaily =
-          /daily|per_day|per-day|day/.test(sType) || !!staff?.dailyRate;
+        // Only per_day staff use date instead of month/year
         payload = {
-          ...(isDaily
+          ...(sType === "per_day"
             ? { date: paymentForm.date }
             : {
                 month: Number(paymentForm.month),
@@ -1325,157 +1385,309 @@ const SalaryManagement = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            {/* Salary Tables by Staff Type */}
+            <div className="space-y-4 mt-4">
+              {/* Monthly Staff Salaries */}
               <div className="bg-white p-4 rounded-lg shadow-sm">
                 <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium">Recent Salary Given</h4>
+                  <h4 className="font-medium">Recent Salary Given (Monthly)</h4>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm divide-y divide-gray-100">
                     <thead>
                       <tr className="text-left text-xs text-gray-500">
-                        <th className="py-2">Staff </th>
+                        <th className="py-2">Staff</th>
                         <th className="py-2">Month</th>
+                        <th className="py-2">Amount</th>
+                        <th className="py-2">Payment Date</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {salaryRecords
+                        .filter((s: any) => {
+                          const st = s.staff;
+                          const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                          const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                          const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                          return staffType === "monthly" || (!staffType.includes("task") && !staffType.includes("day"));
+                        })
+                        .slice(0, 6)
+                        .map((s: any, i: number) => (
+                          <tr key={i} className="hover:bg-gray-50">
+                            <td className="py-2">
+                              {(() => {
+                                const st = s.staff;
+                                const nameFromObj = st && (st.name || st.staffName || st.staff_name);
+                                const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                                const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                                return nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
+                              })()}
+                            </td>
+                            <td className="py-2">
+                              {(() => {
+                                const m = Number(s.month);
+                                const y = Number(s.year);
+                                if (m && y && !Number.isNaN(m) && !Number.isNaN(y)) {
+                                  return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+                                }
+                                if (s.month || s.year) return `${s.month || "-"}/${s.year || ""}`;
+                                return "-";
+                              })()}
+                            </td>
+                            <td className="py-2 font-medium">₹{(s.netSalary || s.basicSalary || 0).toLocaleString()}</td>
+                            <td className="py-2">
+                              {s.paymentDate ? new Date(s.paymentDate).toLocaleDateString() : "-"}
+                            </td>
+                            <td className="py-2">
+                              <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>
+                                {s.paymentStatus || "paid"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      {salaryRecords.filter((s: any) => {
+                        const st = s.staff;
+                        const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                        const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                        const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                        return staffType === "monthly" || (!staffType.includes("task") && !staffType.includes("day"));
+                      }).length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-4 text-center text-gray-500 text-sm">
+                            No monthly salary records found
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Per Task Staff Payments */}
+              <div className="bg-white p-4 rounded-lg shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Recent Salary Given (Per Task)</h4>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm divide-y divide-gray-100">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500">
+                        <th className="py-2">Staff</th>
+                        <th className="py-2">Booking ID</th>
+                        <th className="py-2">Service</th>
+                        <th className="py-2">Task Amount</th>
+                        <th className="py-2">Payment Date</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(() => {
+                        // Flatten all per_task salary records into individual task rows
+                        const taskRows: any[] = [];
+                        salaryRecords
+                          .filter((s: any) => {
+                            const st = s.staff;
+                            const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                            const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                            return staffType === "per_task" || staffType.includes("task");
+                          })
+                          .forEach((s: any) => {
+                            const st = s.staff;
+                            const nameFromObj = st && (st.name || st.staffName || st.staff_name);
+                            const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                            const staffName = nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
+                            
+                            if (s.paidTasks && Array.isArray(s.paidTasks) && s.paidTasks.length > 0) {
+                              // Create a row for each task
+                              s.paidTasks.forEach((task: any) => {
+                                taskRows.push({
+                                  staffName,
+                                  bookingNumber: task.bookingNumber || "-",
+                                  service: task.service || "-",
+                                  amount: task.amount || 0,
+                                  paymentDate: s.paymentDate,
+                                  paymentStatus: s.paymentStatus || "paid"
+                                });
+                              });
+                            } else {
+                              // No paidTasks array, show as single row with total
+                              taskRows.push({
+                                staffName,
+                                bookingNumber: "-",
+                                service: "-",
+                                amount: s.netSalary || s.basicSalary || 0,
+                                paymentDate: s.paymentDate,
+                                paymentStatus: s.paymentStatus || "paid"
+                              });
+                            }
+                          });
+                        
+                        return taskRows.slice(0, 10).map((row: any, idx: number) => (
+                          <tr key={idx} className="hover:bg-gray-50">
+                            <td className="py-2">{row.staffName}</td>
+                            <td className="py-2">{row.bookingNumber}</td>
+                            <td className="py-2">{row.service}</td>
+                            <td className="py-2 font-medium">₹{row.amount.toLocaleString()}</td>
+                            <td className="py-2">
+                              {row.paymentDate ? new Date(row.paymentDate).toLocaleDateString() : "-"}
+                            </td>
+                            <td className="py-2">
+                              <span className={getStatusBadgeClasses(row.paymentStatus)}>
+                                {row.paymentStatus}
+                              </span>
+                            </td>
+                          </tr>
+                        ));
+                      })()}
+                      {salaryRecords.filter((s: any) => {
+                        const st = s.staff;
+                        const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                        const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                        const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                        return staffType === "per_task" || staffType.includes("task");
+                      }).length === 0 && (
+                        <tr>
+                          <td colSpan={6} className="py-4 text-center text-gray-500 text-sm">
+                            No per-task payment records found
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Per Day Staff Payments */}
+              <div className="bg-white p-4 rounded-lg shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Recent Salary Given (Per Day)</h4>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm divide-y divide-gray-100">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500">
+                        <th className="py-2">Staff</th>
+                        <th className="py-2">Date</th>
+                        <th className="py-2">Amount</th>
+                        <th className="py-2">Payment Date</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {salaryRecords
+                        .filter((s: any) => {
+                          const st = s.staff;
+                          const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                          const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                          const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                          return staffType === "per_day" || staffType.includes("day");
+                        })
+                        .slice(0, 6)
+                        .map((s: any, i: number) => (
+                          <tr key={i} className="hover:bg-gray-50">
+                            <td className="py-2">
+                              {(() => {
+                                const st = s.staff;
+                                const nameFromObj = st && (st.name || st.staffName || st.staff_name);
+                                const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                                const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                                return nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
+                              })()}
+                            </td>
+                            <td className="py-2">
+                              {s.date ? new Date(s.date).toLocaleDateString() : "-"}
+                            </td>
+                            <td className="py-2 font-medium">₹{(s.netSalary || s.basicSalary || 0).toLocaleString()}</td>
+                            <td className="py-2">
+                              {s.paymentDate ? new Date(s.paymentDate).toLocaleDateString() : "-"}
+                            </td>
+                            <td className="py-2">
+                              <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>
+                                {s.paymentStatus || "paid"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      {salaryRecords.filter((s: any) => {
+                        const st = s.staff;
+                        const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                        const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                        const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                        return staffType === "per_day" || staffType.includes("day");
+                      }).length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-4 text-center text-gray-500 text-sm">
+                            No per-day payment records found
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Recent Advances */}
+            <div className="bg-white p-4 rounded-lg shadow-sm mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium">Recent Advances</h4>
+              </div>
+              <div className="overflow-x-auto">
+                {advances.length === 0 ? (
+                  <div className="text-sm text-gray-500 py-4 text-center">
+                    No advances found
+                  </div>
+                ) : (
+                  <table className="w-full text-sm divide-y divide-gray-100">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500">
+                        <th className="py-2">Staff</th>
+                        <th className="py-2">Date</th>
                         <th className="py-2">Amount</th>
                         <th className="py-2">Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {salaryRecords.slice(0, 6).map((s: any, i: number) => (
-                        <tr key={i} className="hover:bg-gray-50">
-                          <td className="py-2">
-                            {(() => {
-                              const st = s.staff;
-                              // handle multiple possible shapes: object with `name` or `staffName`,
-                              // string id, or nested _id
-                              const nameFromObj =
-                                st &&
-                                (st.name || st.staffName || st.staff_name);
-                              const idFromObj =
-                                st &&
-                                (st._id ||
-                                  (typeof st === "string" ? st : null));
-                              const lookup = idFromObj
-                                ? staffList.find((x) => x._id === idFromObj)
-                                : null;
-                              return (
-                                nameFromObj ||
-                                lookup?.name ||
-                                lookup?.staffName ||
-                                (typeof st === "string" ? st : null) ||
-                                "-"
-                              );
-                            })()}
-                          </td>
-                          <td className="py-2">
-                            {(() => {
-                              // If month and year are present as numbers, construct a date
-                              const m = Number(s.month);
-                              const y = Number(s.year);
-                              if (
-                                m &&
-                                y &&
-                                !Number.isNaN(m) &&
-                                !Number.isNaN(y)
-                              ) {
-                                return new Date(
-                                  y,
-                                  m - 1,
-                                  1
-                                ).toLocaleDateString();
-                              }
-                              // fallback: if paymentDate is present, show it
-                              if (s.paymentDate)
-                                return new Date(
-                                  s.paymentDate
-                                ).toLocaleDateString();
-                              // fallback to "month/year" string if available
-                              if (s.month || s.year)
-                                return `${s.month || "-"}/${s.year || ""}`;
-                              return "-";
-                            })()}
-                          </td>
-                          <td className="py-2 font-medium">
-                            ₹
-                            {(
-                              s.netSalary ||
-                              s.basicSalary ||
-                              0
-                            ).toLocaleString()}
-                          </td>
-                          <td className="py-2">
-                            <span
-                              className={getStatusBadgeClasses(
-                                s.paymentStatus || "paid"
-                              )}
-                            >
-                              {s.paymentStatus || "paid"}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                      {advances.slice(0, 6).map((a: any, i: number) => {
+                        const staffName = a.staff
+                          ? a.staff.name || a.staff
+                          : staffList.find(
+                              (st) =>
+                                st._id === (a.staffId || selectedStaffId)
+                            )?.name || "-";
+                        const statusText =
+                          a.applyToSalary || a.repaymentStatus === "paid"
+                            ? "applied"
+                            : "pending";
+                        return (
+                          <tr key={i} className="hover:bg-gray-50">
+                            <td className="py-2">{staffName}</td>
+                            <td className="py-2">
+                              {a.createdAt
+                                ? new Date(a.createdAt).toLocaleDateString()
+                                : a.date
+                                ? new Date(a.date).toLocaleDateString()
+                                : "-"}
+                            </td>
+                            <td className="py-2 font-medium">
+                              ₹{(a.amount || 0).toLocaleString()}
+                            </td>
+                            <td className="py-2">
+                              <span
+                                className={getStatusBadgeClasses(statusText)}
+                              >
+                                {statusText}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
-                </div>
-              </div>
-              <div className="bg-white p-4 rounded-lg shadow-sm">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium">Recent Advances</h4>
-                </div>
-                <div className="overflow-x-auto">
-                  {advances.length === 0 ? (
-                    <div className="text-sm text-gray-500 py-4 text-center">
-                      No advances found
-                    </div>
-                  ) : (
-                    <table className="w-full text-sm divide-y divide-gray-100">
-                      <thead>
-                        <tr className="text-left text-xs text-gray-500">
-                          <th className="py-2">Staff</th>
-                          <th className="py-2">Date</th>
-                          <th className="py-2">Amount</th>
-                          <th className="py-2">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {advances.slice(0, 6).map((a: any, i: number) => {
-                          const staffName = a.staff
-                            ? a.staff.name || a.staff
-                            : staffList.find(
-                                (st) =>
-                                  st._id === (a.staffId || selectedStaffId)
-                              )?.name || "-";
-                          const statusText =
-                            a.applyToSalary || a.repaymentStatus === "paid"
-                              ? "applied"
-                              : "pending";
-                          return (
-                            <tr key={i} className="hover:bg-gray-50">
-                              <td className="py-2">{staffName}</td>
-                              <td className="py-2">
-                                {a.createdAt
-                                  ? new Date(a.createdAt).toLocaleDateString()
-                                  : a.date
-                                  ? new Date(a.date).toLocaleDateString()
-                                  : "-"}
-                              </td>
-                              <td className="py-2 font-medium">
-                                ₹{(a.amount || 0).toLocaleString()}
-                              </td>
-                              <td className="py-2">
-                                <span
-                                  className={getStatusBadgeClasses(statusText)}
-                                >
-                                  {statusText}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                )}
               </div>
             </div>
           </div>
@@ -1604,10 +1816,8 @@ const SalaryManagement = () => {
                 {(() => {
                   const ms = modalSelectedStaff;
                   const sType = (ms?.staffType || "").toString().toLowerCase();
-                  const isDaily =
-                    /daily|per_day|per-day|day/.test(sType) || !!ms?.dailyRate;
-                  // For daily staff, show date selector
-                  if (isDaily) {
+                  // For per_day staff only, show date selector
+                  if (sType === "per_day") {
                     return (
                       <div>
                         <label className="text-sm text-gray-600">Date</label>
@@ -1846,7 +2056,17 @@ const SalaryManagement = () => {
                 {/* Per-task selection (for per_task staff) */}
                 {(() => {
                   const staff = staffList.find(
-                    (s) => s._id === selectedStaffId
+                    (s) => s._id === modalPaymentStaffId
+                  );
+                  console.log("💰 Payment Modal - Staff:", staff);
+                  console.log(
+                    "💰 Payment Modal - Staff Type:",
+                    staff?.staffType
+                  );
+                  console.log("💰 Payment Modal - Unpaid Tasks:", unpaidTasks);
+                  console.log(
+                    "💰 Payment Modal - Unpaid Tasks Length:",
+                    unpaidTasks.length
                   );
                   if (
                     staff &&
@@ -1856,179 +2076,151 @@ const SalaryManagement = () => {
                       <div className="mt-4">
                         <div className="flex items-center justify-between">
                           <h4 className="font-medium mb-2">
-                            Select Tasks to pay
+                            Select Tasks to Pay
                           </h4>
                           {loadingAssigned && (
                             <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
                           )}
                         </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-sm divide-y divide-gray-100">
-                            <thead>
-                              <tr className="text-left text-xs text-gray-600">
-                                <th className="w-12">
-                                  {/* Header checkbox: selects/deselects unpaid rows */}
-                                  {(() => {
-                                    const unpaidKeys: string[] = [];
-                                    perTaskSummary.rows.forEach(
-                                      (r: any, idx: number) => {
-                                        const key = `${r.bookingNumber}::${idx}`;
-                                        const alreadyPaid = salaryRecords.some(
-                                          (sr: any) =>
-                                            (sr.notes || "").includes(
-                                              r.bookingNumber
-                                            )
-                                        );
-                                        if (!alreadyPaid) unpaidKeys.push(key);
-                                      }
-                                    );
-                                    const allSelected =
-                                      unpaidKeys.length > 0 &&
-                                      unpaidKeys.every(
-                                        (k) => !!selectedTaskRows[k]
-                                      );
-                                    return (
-                                      <input
-                                        type="checkbox"
-                                        checked={allSelected}
-                                        onChange={() => {
-                                          const newSel: Record<
-                                            string,
-                                            boolean
-                                          > = {};
-                                          unpaidKeys.forEach((k) => {
-                                            newSel[k] = !allSelected;
-                                          });
-                                          setSelectedTaskRows((prev) => ({
-                                            ...prev,
-                                            ...newSel,
-                                          }));
-                                        }}
-                                        title="Select/deselect unpaid rows"
-                                      />
-                                    );
-                                  })()}
+                        <div className="overflow-x-auto max-h-96">
+                          <table className="w-full text-sm divide-y divide-gray-200">
+                            <thead className="bg-gray-50 sticky top-0">
+                              <tr className="text-left text-xs text-gray-700 uppercase">
+                                <th className="p-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={
+                                      unpaidTasks
+                                        .filter((t) => !t.isPaid)
+                                        .every(
+                                          (t) => !!selectedTaskRows[t.taskKey]
+                                        ) &&
+                                      unpaidTasks.filter((t) => !t.isPaid)
+                                        .length > 0
+                                    }
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      const newSel: Record<string, boolean> =
+                                        {};
+                                      unpaidTasks
+                                        .filter((t) => !t.isPaid)
+                                        .forEach((t) => {
+                                          newSel[t.taskKey] = checked;
+                                        });
+                                      setSelectedTaskRows(newSel);
+                                    }}
+                                    title="Select/deselect all unpaid tasks"
+                                  />
                                 </th>
-                                <th>Booking Number</th>
-                                <th>Booking Service</th>
-                                <th>Booking Type</th>
-                                <th>Date</th>
-                                <th>Assigned</th>
-                                <th>Rate</th>
-                                <th>Amount</th>
-                                <th>Paid</th>
+                                <th className="p-2">Booking #</th>
+                                <th className="p-2">Client</th>
+                                <th className="p-2">Service</th>
+                                <th className="p-2">Date</th>
+                                <th className="p-2">Venue</th>
+                                <th className="p-2 text-right">Rate</th>
+                                <th className="p-2 text-right">Amount</th>
+                                <th className="p-2">Status</th>
                               </tr>
                             </thead>
-                            <tbody>
-                              {perTaskSummary.rows.map(
-                                (r: any, idx: number) => {
-                                  const key = `${r.bookingNumber}::${idx}`;
-                                  const alreadyPaid = salaryRecords.some(
-                                    (sr: any) =>
-                                      (sr.notes || "").includes(r.bookingNumber)
-                                  );
-                                  return (
-                                    <tr
-                                      key={key}
-                                      className="border-t hover:bg-gray-50"
-                                    >
-                                      <td className="p-2">
-                                        <input
-                                          type="checkbox"
-                                          checked={!!selectedTaskRows[key]}
-                                          onChange={(e) =>
-                                            setSelectedTaskRows((prev) => ({
-                                              ...prev,
-                                              [key]: e.target.checked,
-                                            }))
-                                          }
-                                        />
-                                      </td>
-                                      <td className="font-medium">
-                                        {r.bookingNumber}
-                                      </td>
-                                      <td>
-                                        {(r.services || []).join(", ") ||
-                                          (r.tasks || []).join(", ")}
-                                      </td>
-                                      <td>
-                                        {(r.types || []).join(", ") || "-"}
-                                      </td>
-                                      <td>
-                                        {r.dates && r.dates.length
-                                          ? r.dates[0]
-                                          : r.bookingDate
-                                          ? new Date(
-                                              r.bookingDate
-                                            ).toLocaleDateString()
-                                          : "-"}
-                                      </td>
-                                      <td>{r.count}</td>
-                                      <td>₹{(r.rate || 0).toLocaleString()}</td>
-                                      <td>
-                                        <div className="flex items-center gap-2">
-                                          <label className="flex items-center space-x-2">
-                                            <input
-                                              type="checkbox"
-                                              checked={
-                                                !!perTaskCustomEnabled[key]
-                                              }
-                                              onChange={(e) => {
-                                                const enabled =
-                                                  e.target.checked;
-                                                setPerTaskCustomEnabled(
-                                                  (p) => ({
-                                                    ...p,
-                                                    [key]: enabled,
-                                                  })
-                                                );
-                                                if (enabled) {
-                                                  setPerTaskCustomAmount(
-                                                    (p) => ({
-                                                      ...p,
-                                                      [key]: Number(
-                                                        r.amount || 0
-                                                      ),
-                                                    })
-                                                  );
-                                                }
-                                              }}
-                                            />
-                                            <span className="text-sm">
-                                              Custom
-                                            </span>
-                                          </label>
-                                          <input
-                                            type="text"
-                                            className="w-28 px-2 py-1 border rounded text-sm"
-                                            value={
-                                              perTaskCustomEnabled[key]
-                                                ? perTaskCustomAmount[key] ?? 0
-                                                : r.amount ?? 0
-                                            }
-                                            disabled={
-                                              !perTaskCustomEnabled[key]
-                                            }
-                                            onChange={(e) =>
-                                              setPerTaskCustomAmount((p) => ({
-                                                ...p,
-                                                [key]: Number(e.target.value),
-                                              }))
-                                            }
-                                          />
-                                        </div>
-                                      </td>
-                                      <td className="text-sm">
-                                        {alreadyPaid ? "Paid" : "Not"}
-                                      </td>
-                                    </tr>
-                                  );
-                                }
+                            <tbody className="divide-y divide-gray-100">
+                              {unpaidTasks.length === 0 ? (
+                                <tr>
+                                  <td
+                                    colSpan={9}
+                                    className="p-4 text-center text-gray-500"
+                                  >
+                                    No tasks found for this staff member
+                                  </td>
+                                </tr>
+                              ) : (
+                                unpaidTasks.map((task: any) => (
+                                  <tr
+                                    key={task.taskKey}
+                                    className={`hover:bg-gray-50 ${
+                                      task.isPaid ? "bg-green-50" : ""
+                                    }`}
+                                  >
+                                    <td className="p-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={
+                                          !!selectedTaskRows[task.taskKey]
+                                        }
+                                        disabled={task.isPaid}
+                                        onChange={(e) =>
+                                          setSelectedTaskRows((prev) => ({
+                                            ...prev,
+                                            [task.taskKey]: e.target.checked,
+                                          }))
+                                        }
+                                      />
+                                    </td>
+                                    <td className="p-2 font-medium text-blue-600">
+                                      {task.bookingNumber}
+                                    </td>
+                                    <td className="p-2">{task.clientName}</td>
+                                    <td className="p-2">
+                                      <div>{task.service}</div>
+                                      {task.serviceType &&
+                                        task.serviceType.length > 0 && (
+                                          <div className="text-xs text-gray-500">
+                                            {task.serviceType.join(", ")}
+                                          </div>
+                                        )}
+                                    </td>
+                                    <td className="p-2">
+                                      {task.taskDate
+                                        ? new Date(
+                                            task.taskDate
+                                          ).toLocaleDateString()
+                                        : "-"}
+                                    </td>
+                                    <td className="p-2 text-sm text-gray-600">
+                                      {task.venue || "-"}
+                                    </td>
+                                    <td className="p-2 text-right font-medium">
+                                      ₹{task.taskRate?.toLocaleString() || 0}
+                                    </td>
+                                    <td className="p-2 text-right font-semibold text-green-700">
+                                      ₹{task.amount?.toLocaleString() || 0}
+                                    </td>
+                                    <td className="p-2">
+                                      {task.isPaid ? (
+                                        <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                                          Paid
+                                        </span>
+                                      ) : (
+                                        <span className="px-2 py-1 bg-yellow-100 text-yellow-700 rounded text-xs font-medium">
+                                          Unpaid
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))
                               )}
                             </tbody>
+                            <tfoot className="bg-gray-50 border-t-2 border-gray-300">
+                              <tr className="font-semibold">
+                                <td colSpan={7} className="p-2 text-right">
+                                  Selected Total:
+                                </td>
+                                <td className="p-2 text-right text-green-700 text-lg">
+                                  ₹
+                                  {Object.keys(selectedTaskRows)
+                                    .filter((k) => selectedTaskRows[k])
+                                    .reduce((sum, key) => {
+                                      const task = unpaidTasks.find(
+                                        (t) => t.taskKey === key
+                                      );
+                                      return sum + (task?.amount || 0);
+                                    }, 0)
+                                    .toLocaleString()}
+                                </td>
+                                <td></td>
+                              </tr>
+                            </tfoot>
                           </table>
                         </div>
-                        {/* Toggle moved to table header */}
                       </div>
                     );
                   }

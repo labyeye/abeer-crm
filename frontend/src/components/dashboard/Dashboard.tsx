@@ -71,9 +71,9 @@ const Dashboard = () => {
   const [fixedExpenseTotal, setFixedExpenseTotal] = useState<number>(0);
   const [fixedPaidTotal, setFixedPaidTotal] = useState<number>(0);
   const [, setFixedExpenseStatus] = useState<{
-    paid: number;
-    unpaid: number;
-  }>({ paid: 0, unpaid: 0 });
+    paidTotal: number;
+    unpaidTotal: number;
+  }>({ paidTotal: 0, unpaidTotal: 0 });
   const [loanMonthlyDueTotal, setLoanMonthlyDueTotal] = useState<number>(0);
   const [loanRepaymentsThisMonth, setLoanRepaymentsThisMonth] =
     useState<number>(0);
@@ -300,7 +300,7 @@ const Dashboard = () => {
         setExpensesAnalytics(null);
         setDailyExpenses([]);
         setFixedExpenseTotal(0);
-        setFixedExpenseStatus({ paid: 0, unpaid: 0 });
+        setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
         setReimbursements([]);
       } else {
         // Non-staff users (chairman, admin, manager) fetch all data
@@ -334,9 +334,9 @@ const Dashboard = () => {
             endDate: monthEnd,
           }),
           // fetch this month's fixed expense total
-          fixedExpenseAPI.getMonthlyTotal(),
+          fixedExpenseAPI.getMonthlyTotal(user?.branchId ? { branch: user.branchId } : {}),
           // fetch this month's paid/unpaid status totals
-          fixedExpenseAPI.getMonthlyStatus(),
+          fixedExpenseAPI.getMonthlyStatus(user?.branchId ? { branch: user.branchId } : {}),
           // fetch approved reimbursements for current month
           reimbursementAPI.getReimbursements(),
           // fetch loans for monthly due & repayments calculation
@@ -358,12 +358,12 @@ const Dashboard = () => {
         setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
         setFixedExpenseTotal(fixedExpenseRes?.data?.total ?? 0);
         const statusData = fixedExpenseStatusRes?.data ?? {
-          paid: 0,
-          unpaid: 0,
+          paidTotal: 0,
+          unpaidTotal: 0,
         };
         setFixedExpenseStatus(statusData);
         // ensure we store the actual paid fixed expense total for the month
-        setFixedPaidTotal(Number(statusData.paid || 0));
+        setFixedPaidTotal(Number(statusData.paidTotal || 0));
         const reimbursementsData =
           reimbursementsRes?.data ?? reimbursementsRes ?? [];
         setReimbursements(
@@ -648,13 +648,24 @@ const Dashboard = () => {
       );
     }, 0);
 
-    return (
+    const total = 
       expSum +
       dailySum +
       fixedTotal +
       reimbursementSum +
-      Number(loanRepaymentsThisMonth || 0)
-    );
+      Number(loanRepaymentsThisMonth || 0);
+
+    console.log('[Monthly Expense Breakdown]', {
+      expSum,
+      dailySum,
+      fixedTotal,
+      reimbursementSum,
+      loanRepaymentsThisMonth,
+      total,
+      calculation: `${expSum} + ${dailySum} + ${fixedTotal} + ${reimbursementSum} + ${loanRepaymentsThisMonth} = ${total}`
+    });
+
+    return total;
   }, [
     expenses,
     dailyExpenses,
@@ -670,9 +681,10 @@ const Dashboard = () => {
         monthlyExpenseTotal,
         loanRepaymentsThisMonth,
         fixedExpenseTotal,
+        fixedPaidTotal,
       });
     } catch (e) {}
-  }, [monthlyExpenseTotal, loanRepaymentsThisMonth, fixedExpenseTotal]);
+  }, [monthlyExpenseTotal, loanRepaymentsThisMonth, fixedExpenseTotal, fixedPaidTotal]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
     if (!expenses || expenses.length === 0) return 0;
@@ -1030,9 +1042,7 @@ const Dashboard = () => {
                 ? "Monthly Expenses"
                 : "Monthly Expenses"
             }
-            value={`₹${(
-              monthlyExpenseTotal + Number(fixedPaidTotal || 0)
-            ).toLocaleString()}`}
+            value={`₹${monthlyExpenseTotal.toLocaleString()}`}
             icon={TrendingUp}
             color={"bg-secondary"}
             iconColor="text-white"

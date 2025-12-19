@@ -940,8 +940,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         payload.paymentReference || existingSalary.paymentReference || "";
       existingSalary.notes = payload.notes || existingSalary.notes || "";
       await existingSalary.save();
-      // Create advance if excess payment
-      if (advanceToAdd > 0) {
+      // Create advance if excess payment (skip for per_task staff)
+      if (advanceToAdd > 0 && sType !== 'per_task') {
         const Advance = require('../models/Advance');
         await Advance.create({
           company: companyId,
@@ -1031,7 +1031,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
   let salaryDoc;
   try {
-    salaryDoc = await Salary.create({
+    const salaryData = {
       company: companyId,
       branch: staff.branch,
       staff: staffId,
@@ -1060,7 +1060,23 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       paymentMethod: payload.paymentMethod || "bank_transfer",
       paymentReference: payload.paymentReference || "",
       notes: payload.notes || "",
-    });
+    };
+
+    // For per_task staff, include paidTasks if provided
+    if (sType === 'per_task' && payload.paidTasks && Array.isArray(payload.paidTasks)) {
+      salaryData.paidTasks = payload.paidTasks.map(task => ({
+        booking: task.bookingId,
+        bookingNumber: task.bookingNumber,
+        service: task.service,
+        serviceType: task.serviceType,
+        taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
+        taskRate: Number(task.taskRate || 0),
+        taskCount: Number(task.taskCount || 1),
+        amount: Number(task.amount || 0)
+      }));
+    }
+
+    salaryDoc = await Salary.create(salaryData);
   } catch (err) {
     console.error("Salary.create failed:", err);
     if (err.name === "ValidationError") {
@@ -1086,8 +1102,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     salaryDoc.paymentStatus = 'partial';
   }
   await salaryDoc.save();
-  // Create advance if excess payment
-  if (advanceToAdd > 0) {
+  // Create advance if excess payment (skip for per_task staff)
+  if (advanceToAdd > 0 && sType !== 'per_task') {
     const Advance = require('../models/Advance');
     await Advance.create({
       company: companyId,
@@ -1559,6 +1575,113 @@ const getStaffDailySalaries = asyncHandler(async (req, res) => {
   });
 });
 
+// Get unpaid tasks/services for per_task staff with payment details
+const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
+  const staffId = req.params.id;
+  console.log('🔍 getUnpaidTasksForStaff called for staff ID:', staffId);
+  
+  const staff = await Staff.findById(staffId);
+  if (!staff) {
+    console.log('❌ Staff not found');
+    return res.status(404).json({ success: false, message: "Staff not found" });
+  }
+  
+  console.log('✅ Staff found:', staff.name, '- Type:', staff.staffType);
+
+  // Get staff's per-task rate from salary field
+  const taskRate = Number(
+    staff.salary && typeof staff.salary === "object"
+      ? staff.salary.basic || staff.salary.rate || 0
+      : staff.salary || staff.rate || 0
+  );
+  console.log('💰 Task rate:', taskRate);
+
+  // Get all bookings where this staff is assigned
+  const Booking = require("../models/Booking");
+  const bookings = await Booking.find({
+    $or: [
+      { "functionDetailsList.assignedStaff": staff._id }
+    ],
+    isDeleted: false,
+  })
+    .populate("client", "name phone")
+    .populate("branch", "name code")
+    .sort({ "functionDetails.date": -1 });
+
+  console.log('📋 Found bookings count:', bookings.length);
+  console.log('📋 Bookings:', bookings.map(b => ({ 
+    number: b.bookingNumber, 
+    detailsListLength: b.functionDetailsList?.length 
+  })));
+
+  // Get all salary records for this staff to find already paid tasks
+  const paidTaskIds = new Set();
+  const salaryRecords = await Salary.find({
+    staff: staffId,
+    isDeleted: false,
+    "paidTasks.0": { $exists: true }
+  });
+  
+  console.log('💳 Paid salary records with tasks:', salaryRecords.length);
+
+  salaryRecords.forEach(sal => {
+    if (sal.paidTasks && Array.isArray(sal.paidTasks)) {
+      sal.paidTasks.forEach(task => {
+        if (task.booking) {
+          const key = `${task.booking.toString()}_${task.service}_${task.taskDate ? task.taskDate.toISOString() : ''}`;
+          paidTaskIds.add(key);
+        }
+      });
+    }
+  });
+
+  // Build task list
+  const tasks = [];
+  bookings.forEach(booking => {
+    if (booking.functionDetailsList && Array.isArray(booking.functionDetailsList)) {
+      console.log(`📦 Processing booking ${booking.bookingNumber} with ${booking.functionDetailsList.length} function details`);
+      booking.functionDetailsList.forEach(fd => {
+        console.log(`   - Function detail: ${fd.service}, assignedStaff:`, fd.assignedStaff?.map(s => s._id?.toString()));
+        if (fd.assignedStaff && Array.isArray(fd.assignedStaff)) {
+          const isAssigned = fd.assignedStaff.some(
+            s => s._id && s._id.toString() === staffId.toString()
+          );
+          console.log(`   - Is staff ${staffId} assigned?`, isAssigned);
+          if (isAssigned) {
+            const taskKey = `${booking._id.toString()}_${fd.service}_${fd.date ? fd.date.toISOString() : ''}`;
+            const isPaid = paidTaskIds.has(taskKey);
+            
+            tasks.push({
+              bookingId: booking._id,
+              bookingNumber: booking.bookingNumber,
+              clientName: booking.client?.name || "Unknown",
+              service: fd.service || "Unknown Service",
+              serviceType: fd.serviceType || [],
+              taskDate: fd.date,
+              venue: fd.venue?.name || "",
+              taskRate: taskRate,
+              amount: taskRate,
+              isPaid: isPaid,
+              taskKey: taskKey
+            });
+            console.log('   ✅ Task added:', taskKey);
+          }
+        }
+      });
+    }
+  });
+  
+  console.log('📊 Total tasks found:', tasks.length);
+  console.log('📊 Tasks:', tasks);
+
+  res.status(200).json({
+    success: true,
+    count: tasks.length,
+    data: tasks,
+    taskRate: taskRate
+  });
+});
+
 module.exports = {
   getAllStaff,
   getStaff,
@@ -1575,4 +1698,5 @@ module.exports = {
   getUnpaidBookingsForStaff,
   getStaffPaymentSummary,
   getStaffDailySalaries,
+  getUnpaidTasksForStaff,
 };

@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-
+import logo from "../../../src/images/logo.png"
 type Branch = { _id?: string; name?: string; code?: string } | null;
 
 type Loan = {
@@ -69,7 +69,8 @@ const formatTime = (timeStr?: string) => {
 
 const calculateEMI = (loan: Loan) => {
   // Simple EMI calculation fallback: principal / months (no interest) if missing
-  const months = loan.tenureUnit === "years" ? (loan.tenure || 0) * 12 : loan.tenure || 0;
+  const months =
+    loan.tenureUnit === "years" ? (loan.tenure || 0) * 12 : loan.tenure || 0;
   if (!months || months <= 0) return 0;
   const r = (loan.interestRate || 0) / 100 / 12;
   const P = loan.amount || 0;
@@ -81,23 +82,45 @@ const calculateEMI = (loan: Loan) => {
 export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
   ({ loans = [], branch, startDate, endDate }, ref) => {
     const totalLoanAmount = loans.reduce((s, l) => s + (l.amount || 0), 0);
-    const totalInterest = loans.reduce((s, l) => s + ((l.interestRate || 0) * (l.amount || 0)) / 100, 0);
-    const totalOutstanding = loans.reduce((s, l) => s + (l.remainingAmount || 0), 0);
+    const totalInterest = loans.reduce(
+      (s, l) => s + ((l.interestRate || 0) * (l.amount || 0)) / 100,
+      0
+    );
+    const totalOutstanding = loans.reduce(
+      (s, l) => s + (l.remainingAmount || 0),
+      0
+    );
     const totalPaying = totalLoanAmount - totalOutstanding + totalInterest;
 
     return (
-      <div ref={ref} className="bg-white p-6" style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}>
+      <div
+        ref={ref}
+        className="bg-white p-6"
+        style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
+      >
         <div className="flex justify-between items-start mb-2">
           <div className="flex items-start">
-            <img src={logo} alt="Company Logo" className="h-20 w-20 mr-3 object-contain" />
+            <img
+              src={logo}
+              alt="Company Logo"
+              className="h-20 w-20 mr-3 object-contain"
+            />
             <div style={{ lineHeight: 1 }}>
-              <div className="font-bold text-[12px]">Abeer Motion Picture Pvt. Ltd.</div>
-              <div className="text-[9px]">DRB MALL, Mothijheel, Muzaffarpur, Bihar</div>
+              <div className="font-bold text-[12px]">
+                Abeer Motion Picture Pvt. Ltd.
+              </div>
+              <div className="text-[9px]">
+                DRB MALL, Mothijheel, Muzaffarpur, Bihar
+              </div>
             </div>
           </div>
           <div className="text-right text-[10px]">
-            <div className="font-semibold">Prepared On: {formatDate(new Date().toISOString())}</div>
-            <div>Statement Period: {formatDate(startDate)} to {formatDate(endDate)}</div>
+            <div className="font-semibold">
+              Prepared On: {formatDate(new Date().toISOString())}
+            </div>
+            <div>
+              Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+            </div>
             {branch && <div>Branch: {branch.name}</div>}
           </div>
         </div>
@@ -111,40 +134,89 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
               <th className="border border-gray-400 p-2 text-sm">Name</th>
               <th className="border border-gray-400 p-2 text-sm">Amount</th>
               <th className="border border-gray-400 p-2 text-sm">Interest</th>
-              <th className="border border-gray-400 p-2 text-sm">Total Month</th>
-              <th className="border border-gray-400 p-2 text-sm">Outstanding month</th>
-              <th className="border border-gray-400 p-2 text-sm">EMI monthly</th>
+              <th className="border border-gray-400 p-2 text-sm">
+                Total Month
+              </th>
+              <th className="border border-gray-400 p-2 text-sm">
+                Outstanding month
+              </th>
+              <th className="border border-gray-400 p-2 text-sm">
+                EMI monthly
+              </th>
               <th className="border border-gray-400 p-2 text-sm">Paid EMI</th>
-              <th className="border border-gray-400 p-2 text-sm">Outstanding</th>
+              <th className="border border-gray-400 p-2 text-sm">
+                Outstanding
+              </th>
             </tr>
           </thead>
           <tbody>
             {loans.map((loan) => {
               const emi = calculateEMI(loan);
-              const totalMonths = loan.tenureUnit === "years" ? (loan.tenure || 0) * 12 : loan.tenure || 0;
-              const paidAmount = (loan.amount || 0) - (loan.remainingAmount || 0);
-              const outstandingMonths = emi ? Math.ceil((loan.remainingAmount || 0) / emi) : 0;
+              const totalMonths =
+                loan.tenureUnit === "years"
+                  ? (loan.tenure || 0) * 12
+                  : loan.tenure || 0;
+              const paidAmount =
+                (loan.amount || 0) - (loan.remainingAmount || 0);
+              const outstandingMonths = emi
+                ? Math.ceil((loan.remainingAmount || 0) / emi)
+                : 0;
               return (
                 <tr key={loan._id}>
-                  <td className="border border-gray-400 p-2 text-sm">{formatDate(loan.dateReceived)}</td>
-                  <td className="border border-gray-400 p-2 text-sm">{loan.type === "bank" ? loan.bankName : loan.client?.name}</td>
-                  <td className="border border-gray-400 p-2 text-sm text-right">{(loan.amount || 0).toLocaleString()}/-</td>
-                  <td className="border border-gray-400 p-2 text-sm text-center">{(loan.interestRate || 0)}%</td>
-                  <td className="border border-gray-400 p-2 text-sm text-center">{totalMonths}</td>
-                  <td className="border border-gray-400 p-2 text-sm text-center">{outstandingMonths}</td>
-                  <td className="border border-gray-400 p-2 text-sm text-right">{emi.toLocaleString("en-IN", { maximumFractionDigits: 2 })}/-</td>
-                  <td className="border border-gray-400 p-2 text-sm text-right">{paidAmount.toLocaleString()}/-</td>
-                  <td className="border border-gray-400 p-2 text-sm text-right">{(loan.remainingAmount || 0).toLocaleString()}/-</td>
+                  <td className="border border-gray-400 p-2 text-sm">
+                    {formatDate(loan.dateReceived)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm">
+                    {loan.type === "bank" ? loan.bankName : loan.client?.name}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-right">
+                    {(loan.amount || 0).toLocaleString()}/-
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-center">
+                    {loan.interestRate || 0}%
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-center">
+                    {totalMonths}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-center">
+                    {outstandingMonths}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-right">
+                    {emi.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                    /-
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-right">
+                    {paidAmount.toLocaleString()}/-
+                  </td>
+                  <td className="border border-gray-400 p-2 text-sm text-right">
+                    {(loan.remainingAmount || 0).toLocaleString()}/-
+                  </td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
             <tr className="font-bold bg-gray-50">
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">Total Loan Amount {totalLoanAmount.toLocaleString()}/-</td>
-              <td colSpan={3} className="border border-gray-400 p-2 text-sm">Total Interest Amount: {totalInterest.toLocaleString("en-IN", { maximumFractionDigits: 0 })}/-</td>
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">Total paying Amount: {totalPaying.toLocaleString("en-IN", { maximumFractionDigits: 0 })}/-</td>
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">Total Outstanding Amount: {totalOutstanding.toLocaleString()}/-</td>
+              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
+                Total Loan Amount {totalLoanAmount.toLocaleString()}/-
+              </td>
+              <td colSpan={3} className="border border-gray-400 p-2 text-sm">
+                Total Interest Amount:{" "}
+                {totalInterest.toLocaleString("en-IN", {
+                  maximumFractionDigits: 0,
+                })}
+                /-
+              </td>
+              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
+                Total paying Amount:{" "}
+                {totalPaying.toLocaleString("en-IN", {
+                  maximumFractionDigits: 0,
+                })}
+                /-
+              </td>
+              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
+                Total Outstanding Amount: {totalOutstanding.toLocaleString()}/-
+              </td>
             </tr>
           </tfoot>
         </table>
@@ -166,14 +238,22 @@ LoanStatementPDF.displayName = "LoanStatementPDF";
 export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
   ({ tasks = [], branch, startDate, endDate }, ref) => {
     return (
-      <div ref={ref} className="bg-white p-8" style={{ width: "210mm", minHeight: "297mm" }}>
+      <div
+        ref={ref}
+        className="bg-white p-8"
+        style={{ width: "210mm", minHeight: "297mm" }}
+      >
         <div className="flex justify-between items-start mb-8 border-b pb-4">
           <div className="flex items-center">
             <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
           </div>
           <div className="text-right text-sm">
-            <p className="font-semibold">Prepared On: {formatDate(new Date().toISOString())}</p>
-            <p>Statement Period: {formatDate(startDate)} to {formatDate(endDate)}</p>
+            <p className="font-semibold">
+              Prepared On: {formatDate(new Date().toISOString())}
+            </p>
+            <p>
+              Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+            </p>
             {branch && <p>Branch: {branch.name}</p>}
           </div>
         </div>
@@ -194,12 +274,27 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
           <tbody>
             {tasks.map((task) => (
               <tr key={task._id}>
-                <td className="border border-gray-400 p-2 text-sm">{formatDate(task.workStartDate || task.date)}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.booking?.bookingId || task.booking?._id}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.booking?.client?.name || "-"}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.bookingService}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.requirements?.equipment?.map((eq: any) => eq.equipment.name).join(", ") || "-"}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.assignedTo?.map((a: any) => a.staff.name).join(", ") || "-"}</td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {formatDate(task.workStartDate || task.date)}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.booking?.bookingId || task.booking?._id}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.booking?.client?.name || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.bookingService}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.requirements?.equipment
+                    ?.map((eq: any) => eq.equipment.name)
+                    .join(", ") || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.assignedTo?.map((a: any) => a.staff.name).join(", ") ||
+                    "-"}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -222,14 +317,22 @@ TaskStatementPDF.displayName = "TaskStatementPDF";
 export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
   ({ pendingTasks = [], branch, startDate, endDate }, ref) => {
     return (
-      <div ref={ref} className="bg-white p-8" style={{ width: "210mm", minHeight: "297mm" }}>
+      <div
+        ref={ref}
+        className="bg-white p-8"
+        style={{ width: "210mm", minHeight: "297mm" }}
+      >
         <div className="flex justify-between items-start mb-8 border-b pb-4">
           <div className="flex items-center">
             <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
           </div>
           <div className="text-right text-sm">
-            <p className="font-semibold">Prepared On: {formatDate(new Date().toISOString())}</p>
-            <p>Statement Period: {formatDate(startDate)} to {formatDate(endDate)}</p>
+            <p className="font-semibold">
+              Prepared On: {formatDate(new Date().toISOString())}
+            </p>
+            <p>
+              Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+            </p>
             {branch && <p>Branch: {branch.name}</p>}
           </div>
         </div>
@@ -250,12 +353,29 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
           <tbody>
             {pendingTasks.map((task: any) => (
               <tr key={task._id}>
-                <td className="border border-gray-400 p-2 text-sm">{formatDate(task.date)}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.client?.name || "-"}<br/>Invoice No.: {task.booking?.bookingId || "-"}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.bookingService}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.requirements?.equipment?.map((eq: any) => eq.equipment.name).join(", ") || "-"}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.assignedTo?.map((a: any) => a.staff.name).join(", ") || "-"}</td>
-                <td className="border border-gray-400 p-2 text-sm">{task.notes || ""}</td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {formatDate(task.date)}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.client?.name || "-"}
+                  <br />
+                  Invoice No.: {task.booking?.bookingId || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.bookingService}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.requirements?.equipment
+                    ?.map((eq: any) => eq.equipment.name)
+                    .join(", ") || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.assignedTo?.map((a: any) => a.staff.name).join(", ") ||
+                    "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-sm">
+                  {task.notes || ""}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -275,95 +395,172 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
 
 PendingWorkPDF.displayName = "PendingWorkPDF";
 
-export const StaffStatementPDF = forwardRef<HTMLDivElement, StaffStatementProps>(
-  ({ data, branch, startDate, endDate }, ref) => {
-    return (
-      <div ref={ref} className="bg-white p-8" style={{ width: "210mm", minHeight: "297mm" }}>
-        <div className="flex justify-between items-start mb-8 border-b pb-4">
-          <div className="flex items-center">
-            <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
-          </div>
-          <div className="text-right text-sm">
-            <p className="font-semibold">Prepared On: {formatDate(new Date().toISOString())}</p>
-            <p>Statement Period: {formatDate(startDate)} to {formatDate(endDate)}</p>
-            {branch && <p>Branch: {branch.name}</p>}
-          </div>
+export const StaffStatementPDF = forwardRef<
+  HTMLDivElement,
+  StaffStatementProps
+>(({ data, branch, startDate, endDate }, ref) => {
+  return (
+    <div
+      ref={ref}
+      className="bg-white p-8"
+      style={{ width: "210mm", minHeight: "297mm" }}
+    >
+      <div className="flex justify-between items-start mb-8 border-b pb-4">
+        <div className="flex items-center">
+          <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
         </div>
-
-        <h2 className="text-xl font-bold text-center mb-6">Staff Statement</h2>
-
-        <div className="mb-6 text-sm">
-          <p><strong>Employ ID:</strong> {data?.staff?.employeeId || data?.staff?._id}</p>
-          <p><strong>Name:</strong> {data?.staff?.name}</p>
-          <p><strong>Department:</strong> {data?.staff?.department || "Camera"}</p>
-          <p><strong>Designation:</strong> {data?.staff?.designation}</p>
-          <p><strong>Gender:</strong> {data?.staff?.gender || "Male"}</p>
-          <p><strong>Salary Type:</strong> {data?.staff?.salaryType || "Per Day/Per Task/Monthly"}</p>
-          <p><strong>Email:</strong> {data?.staff?.email || ""}</p>
-        </div>
-
-        <table className="w-full border-collapse border border-gray-400 mb-4">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-xs">Date</th>
-              <th className="border border-gray-400 p-2 text-xs">Time In</th>
-              <th className="border border-gray-400 p-2 text-xs">Time Out</th>
-              <th className="border border-gray-400 p-2 text-xs">Work</th>
-              <th className="border border-gray-400 p-2 text-xs">Assigned work</th>
-              <th className="border border-gray-400 p-2 text-xs">Detect Amount</th>
-              <th className="border border-gray-400 p-2 text-xs">Allowance</th>
-              <th className="border border-gray-400 p-2 text-xs">Salary Paid</th>
-              <th className="border border-gray-400 p-2 text-xs">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {Array.isArray(data?.attendance) && data.attendance.map((att: any, idx: number) => (
-              <tr key={idx}>
-                <td className="border border-gray-400 p-2 text-xs">{formatDate(att.date)}</td>
-                <td className="border border-gray-400 p-2 text-xs">{formatTime(att.checkIn?.time || att.checkIn)}</td>
-                <td className="border border-gray-400 p-2 text-xs">{formatTime(att.checkOut?.time || att.checkOut)}</td>
-                <td className="border border-gray-400 p-2 text-xs">{att.tasks?.map((t: any) => t.task?.booking?.bookingId).filter(Boolean).join(", ") || "-"}</td>
-                <td className="border border-gray-400 p-2 text-xs">{att.tasks?.map((t: any) => t.task?.booking?.bookingId).filter(Boolean).join(", ") || "-"}</td>
-                <td className="border border-gray-400 p-2 text-xs text-right">{att.status === "absent" ? "1,200/-" : (att.detectAmount ? `${att.detectAmount.toLocaleString()}/-` : "-")}</td>
-                <td className="border border-gray-400 p-2 text-xs text-right">{att.allowance ? `${att.allowance.toLocaleString()}/-` : "-"}</td>
-                <td className="border border-gray-400 p-2 text-xs text-right">{att.salaryPaid ? `${att.salaryPaid.toLocaleString()}/-` : "-"}</td>
-                <td className="border border-gray-400 p-2 text-xs">{att.notes || ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className="text-xs mb-4 p-2 border border-gray-400">
-          <p className="italic">If monthly, please include the gross salary amount.</p>
-        </div>
-
-        <table className="w-full border-collapse border border-gray-400 mb-6">
-          <tbody>
-            <tr className="font-bold">
-              <td className="border border-gray-400 p-2 text-sm" colSpan={4}>Total Detect Salary & allowance: {data?.totalDetect?.toLocaleString() || 0}/-</td>
-              <td className="border border-gray-400 p-2 text-sm" colSpan={5}>Total Paid Salary: {data?.totalPaid?.toLocaleString() || 0}/-</td>
-            </tr>
-            <tr>
-              <td className="border border-gray-400 p-2 text-sm" colSpan={4}>Outstanding Salary & Allowance</td>
-              <td className="border border-gray-400 p-2 text-sm" colSpan={5}>{data?.outstandingSalary?.toLocaleString() || 0}/-</td>
-            </tr>
-            <tr>
-              <td className="border border-gray-400 p-2 text-sm" colSpan={4}>Overpayment Salary & Allowance:</td>
-              <td className="border border-gray-400 p-2 text-sm" colSpan={5}>{data?.overpayment > 0 ? `${data.overpayment.toLocaleString()}/-` : "-"}</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-          <img src={logo} alt="Watermark" className="w-96 h-96" />
-        </div>
-
-        <div className="absolute bottom-8 right-8 text-right">
-          <p className="text-sm italic">Authorized Signature</p>
+        <div className="text-right text-sm">
+          <p className="font-semibold">
+            Prepared On: {formatDate(new Date().toISOString())}
+          </p>
+          <p>
+            Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+          </p>
+          {branch && <p>Branch: {branch.name}</p>}
         </div>
       </div>
-    );
-  }
-);
+
+      <h2 className="text-xl font-bold text-center mb-6">Staff Statement</h2>
+
+      <div className="mb-6 text-sm">
+        <p>
+          <strong>Employ ID:</strong>{" "}
+          {data?.staff?.employeeId || data?.staff?._id}
+        </p>
+        <p>
+          <strong>Name:</strong> {data?.staff?.name}
+        </p>
+        <p>
+          <strong>Department:</strong> {data?.staff?.department || "Camera"}
+        </p>
+        <p>
+          <strong>Designation:</strong> {data?.staff?.designation}
+        </p>
+        <p>
+          <strong>Gender:</strong> {data?.staff?.gender || "Male"}
+        </p>
+        <p>
+          <strong>Salary Type:</strong>{" "}
+          {data?.staff?.salaryType || "Per Day/Per Task/Monthly"}
+        </p>
+        <p>
+          <strong>Email:</strong> {data?.staff?.email || ""}
+        </p>
+      </div>
+
+      <table className="w-full border-collapse border border-gray-400 mb-4">
+        <thead>
+          <tr className="bg-gray-100">
+            <th className="border border-gray-400 p-2 text-xs">Date</th>
+            <th className="border border-gray-400 p-2 text-xs">Time In</th>
+            <th className="border border-gray-400 p-2 text-xs">Time Out</th>
+            <th className="border border-gray-400 p-2 text-xs">Work</th>
+            <th className="border border-gray-400 p-2 text-xs">
+              Assigned work
+            </th>
+            <th className="border border-gray-400 p-2 text-xs">
+              Detect Amount
+            </th>
+            <th className="border border-gray-400 p-2 text-xs">Allowance</th>
+            <th className="border border-gray-400 p-2 text-xs">Salary Paid</th>
+            <th className="border border-gray-400 p-2 text-xs">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.isArray(data?.attendance) &&
+            data.attendance.map((att: any, idx: number) => (
+              <tr key={idx}>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {formatDate(att.date)}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {formatTime(att.checkIn?.time || att.checkIn)}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {formatTime(att.checkOut?.time || att.checkOut)}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {att.tasks
+                    ?.map((t: any) => t.task?.booking?.bookingId)
+                    .filter(Boolean)
+                    .join(", ") || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {att.tasks
+                    ?.map((t: any) => t.task?.booking?.bookingId)
+                    .filter(Boolean)
+                    .join(", ") || "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs text-right">
+                  {att.status === "absent"
+                    ? "1,200/-"
+                    : att.detectAmount
+                    ? `${att.detectAmount.toLocaleString()}/-`
+                    : "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs text-right">
+                  {att.allowance ? `${att.allowance.toLocaleString()}/-` : "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs text-right">
+                  {att.salaryPaid
+                    ? `${att.salaryPaid.toLocaleString()}/-`
+                    : "-"}
+                </td>
+                <td className="border border-gray-400 p-2 text-xs">
+                  {att.notes || ""}
+                </td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+
+      <div className="text-xs mb-4 p-2 border border-gray-400">
+        <p className="italic">
+          If monthly, please include the gross salary amount.
+        </p>
+      </div>
+
+      <table className="w-full border-collapse border border-gray-400 mb-6">
+        <tbody>
+          <tr className="font-bold">
+            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
+              Total Detect Salary & allowance:{" "}
+              {data?.totalDetect?.toLocaleString() || 0}/-
+            </td>
+            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
+              Total Paid Salary: {data?.totalPaid?.toLocaleString() || 0}/-
+            </td>
+          </tr>
+          <tr>
+            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
+              Outstanding Salary & Allowance
+            </td>
+            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
+              {data?.outstandingSalary?.toLocaleString() || 0}/-
+            </td>
+          </tr>
+          <tr>
+            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
+              Overpayment Salary & Allowance:
+            </td>
+            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
+              {data?.overpayment > 0
+                ? `${data.overpayment.toLocaleString()}/-`
+                : "-"}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
+        <img src={logo} alt="Watermark" className="w-96 h-96" />
+      </div>
+
+      <div className="absolute bottom-8 right-8 text-right">
+        <p className="text-sm italic">Authorized Signature</p>
+      </div>
+    </div>
+  );
+});
 
 StaffStatementPDF.displayName = "StaffStatementPDF";

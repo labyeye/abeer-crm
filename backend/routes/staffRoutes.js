@@ -15,7 +15,8 @@ const {
   ,
   getUnpaidBookingsForStaff,
   getStaffPaymentSummary,
-  getStaffDailySalaries
+  getStaffDailySalaries,
+  getUnpaidTasksForStaff
 } = require('../controller/staffController');
 const { markBookingsPaid } = require('../controller/staffController');
 const { protect, authorize } = require('../middleware/auth');
@@ -57,5 +58,8 @@ router.route('/:id/unpaid-bookings')
 
 router.route('/:id/payment-summary')
   .get(authorize('chairman','admin','manager'), getStaffPaymentSummary);
+
+router.route('/:id/unpaid-tasks')
+  .get(authorize('chairman','admin','manager'), getUnpaidTasksForStaff);
 
 module.exports = router; 

@@ -26,6 +26,15 @@ const DailyExpenses = () => {
   const [editingPurposeId, setEditingPurposeId] = useState<string | null>(null);
   const [editingPurposeName, setEditingPurposeName] = useState("");
   const [clients, setClients] = useState<any[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editFormData, setEditFormData] = useState<any>({
+    date: "",
+    purpose: "",
+    amount: "",
+    notes: "",
+    client: "",
+  });
   const { user } = useAuth();
 
   const getBranchName = (branch: any) => {
@@ -144,6 +153,54 @@ const DailyExpenses = () => {
         type: "error",
         title: "Error",
         message: "Failed to add expense",
+      });
+    }
+  };
+
+  const handleEdit = (expense: any) => {
+    setEditingId(expense._id);
+    setEditFormData({
+      date: expense.date ? new Date(expense.date).toISOString().split('T')[0] : '',
+      purpose: expense.purpose || '',
+      amount: expense.amount?.toString() || '',
+      notes: expense.notes || '',
+      client: expense.client?._id || expense.client || '',
+      branch: typeof expense.branch === 'object' ? expense.branch._id : expense.branch,
+    });
+    setShowEditModal(true);
+  };
+
+  const handleUpdate = async () => {
+    if (!editingId) return;
+    try {
+      const payload: any = {
+        date: editFormData.date || new Date().toISOString(),
+        purpose: editFormData.purpose,
+        amount: Number(editFormData.amount),
+        notes: editFormData.notes,
+      };
+
+      if (editFormData.branch) payload.branch = editFormData.branch;
+      if (editFormData.client) payload.client = editFormData.client;
+
+      const result = await dailyExpensesAPI.updateExpense(editingId, payload);
+      const updated = result.data || result;
+      setExpenses((prev) =>
+        prev.map((exp) => (exp._id === editingId ? updated : exp))
+      );
+      addNotification({
+        type: "success",
+        title: "Updated",
+        message: "Expense updated successfully",
+      });
+      setShowEditModal(false);
+      setEditingId(null);
+      setEditFormData({ date: "", purpose: "", amount: "", notes: "", client: "", branch: "" });
+    } catch (error) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to update expense",
       });
     }
   };
@@ -516,6 +573,176 @@ const DailyExpenses = () => {
         </div>
       )}
 
+      {/* Edit Modal */}
+      {showEditModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg">
+              <h3 className="text-xl font-bold">Edit Expense</h3>
+              <p className="text-primary-100 text-sm mt-1">Update expense details</p>
+            </div>
+            
+            <div className="p-6 space-y-4">
+              {/* Date */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Date <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  value={editFormData.date}
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, date: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+                {editFormData.date && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    {formatDateDMY(editFormData.date)}
+                  </p>
+                )}
+              </div>
+
+              {/* Amount */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Amount (₹) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  placeholder="Enter amount"
+                  type="text"
+                  value={editFormData.amount}
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, amount: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Purpose */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Purpose <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={editFormData.purpose}
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, purpose: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="">-- Select purpose --</option>
+                  {purposes.map((p) => (
+                    <option key={p._id || p.id || p.name} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Client */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Client (Optional)
+                </label>
+                <select
+                  value={editFormData.client}
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, client: e.target.value })
+                  }
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="">-- Select client --</option>
+                  {clients.map((c) => (
+                    <option key={c._id} value={c._id}>
+                      {c.name} {c.email ? `(${c.email})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Branch Selection */}
+              {user && user.role === "chairman" ? (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Branch <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={editFormData.branch || ""}
+                    onChange={(e) =>
+                      setEditFormData({ ...editFormData, branch: e.target.value })
+                    }
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  >
+                    <option value="">-- Select branch --</option>
+                    {branches.map((b) => (
+                      <option key={b._id} value={b._id}>
+                        {b.name || b.companyName || b.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                editFormData.branch && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Branch
+                    </label>
+                    <div className="p-2.5 border border-gray-200 rounded-lg bg-gray-50 text-gray-600">
+                      {getBranchName(editFormData.branch)}
+                    </div>
+                  </div>
+                )
+              )}
+
+              {/* Notes */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Enter any additional notes..."
+                  value={editFormData.notes}
+                  onChange={(e) =>
+                    setEditFormData({ ...editFormData, notes: e.target.value })
+                  }
+                  rows={3}
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-lg flex justify-end space-x-3 border-t border-gray-200">
+              <button
+                onClick={() => {
+                  setShowEditModal(false);
+                  setEditingId(null);
+                  setEditFormData({
+                    date: "",
+                    purpose: "",
+                    amount: "",
+                    notes: "",
+                    client: "",
+                    branch: "",
+                  });
+                }}
+                className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-100 transition font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleUpdate}
+                className="px-5 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-medium flex items-center"
+              >
+                <Edit className="w-4 h-4 mr-2" />
+                Update Expense
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Expenses Table */}
       <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
         {loading ? (
@@ -605,6 +832,7 @@ const DailyExpenses = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center space-x-2">
                         <button
+                          onClick={() => handleEdit(exp)}
                           className="p-2 text-primary-600 hover:bg-primary rounded-lg transition"
                           title="Edit"
                         >

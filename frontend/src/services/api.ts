@@ -261,6 +261,10 @@ export const staffAPI = {
     const response = await api.get(`/staff/${id}/payment-summary`, { params });
     return response.data;
   },
+  getUnpaidTasks: async (id: string, params?: QueryParams) => {
+    const response = await api.get(`/staff/${id}/unpaid-tasks`, { params });
+    return response.data;
+  },
   // addSalaryToFixed removed: salary is not created as fixed expense anymore
 };
 
@@ -754,12 +758,12 @@ export const fixedExpenseAPI = {
     const response = await api.post(`/fixed-expenses/from-inventory/${inventoryId}`);
     return response.data;
   },
-  getMonthlyTotal: async () => {
-    const response = await api.get('/fixed-expenses/monthly/total');
+  getMonthlyTotal: async (params?: QueryParams) => {
+    const response = await api.get('/fixed-expenses/monthly/total', { params });
     return response.data;
   },
-  getMonthlyStatus: async () => {
-    const response = await api.get('/fixed-expenses/monthly/status');
+  getMonthlyStatus: async (params?: QueryParams) => {
+    const response = await api.get('/fixed-expenses/monthly/status', { params });
     return response.data;
   },
   markPayment: async (id: string, payload: APIData) => {

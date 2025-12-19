@@ -30,6 +30,23 @@ const salarySchema = new mongoose.Schema({
     type: Date, // for daily salaries
     required: false
   },
+  // For per_task staff: track which tasks/services are being paid
+  paidTasks: [{
+    booking: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Booking'
+    },
+    bookingNumber: String,
+    service: String,
+    serviceType: [String],
+    taskDate: Date,
+    taskRate: Number,
+    taskCount: {
+      type: Number,
+      default: 1
+    },
+    amount: Number
+  }],
   basicSalary: {
     type: Number,
     required: true

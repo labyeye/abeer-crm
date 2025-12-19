@@ -282,11 +282,11 @@ const StaffManagement = () => {
 
       // RBAC: Auto-filter by branch for admin
       let params: any = appendBranchFilter();
-      
+
       console.log("👤 User role:", user?.role);
       console.log("📋 Initial params from appendBranchFilter:", params);
       console.log("🏢 Filter branch:", filterBranch);
-      
+
       // Chairman can additionally filter by specific branch
       if (user?.role === "chairman" && filterBranch !== "all") {
         params.branch = filterBranch;
@@ -1184,18 +1184,19 @@ const StaffManagement = () => {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex flex-col gap-1">
                       <span className="text-gray-700">{staff.designation}</span>
-                      {staff.additionalRoles && staff.additionalRoles.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
-                          {staff.additionalRoles.map((role) => (
-                            <span
-                              key={role}
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700"
-                            >
-                              {role.replace(/_/g, ' ')}
-                            </span>
-                          ))}
-                        </div>
-                      )}
+                      {staff.additionalRoles &&
+                        staff.additionalRoles.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {staff.additionalRoles.map((role) => (
+                              <span
+                                key={role}
+                                className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700"
+                              >
+                                {role.replace(/_/g, " ")}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                     </div>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">
@@ -1259,13 +1260,15 @@ const StaffManagement = () => {
                       >
                         <Printer className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => setAttendanceModalStaff(staff)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                        title="Attendance"
-                      >
-                        <Calendar className="w-4 h-4" />
-                      </button>
+                      {staff.staffType === "per_day" && (
+                        <button
+                          onClick={() => setAttendanceModalStaff(staff)}
+                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                          title="Attendance"
+                        >
+                          <Calendar className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         onClick={() => handleDeleteStaff(staff._id, staff.name)}
                         className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
@@ -1530,29 +1533,40 @@ const StaffManagement = () => {
                       Additional Roles (Optional)
                     </label>
                     <div className="space-y-2">
-                      {['chairman', 'company_admin', 'branch_head', 'admin'].map((role) => (
-                        <label key={role} className="flex items-center space-x-2">
+                      {[
+                        "chairman",
+                        "company_admin",
+                        "branch_head",
+                        "admin",
+                      ].map((role) => (
+                        <label
+                          key={role}
+                          className="flex items-center space-x-2"
+                        >
                           <input
                             type="checkbox"
                             checked={formData.additionalRoles?.includes(role)}
                             onChange={(e) => {
-                              const currentRoles = formData.additionalRoles || [];
+                              const currentRoles =
+                                formData.additionalRoles || [];
                               if (e.target.checked) {
                                 setFormData({
                                   ...formData,
-                                  additionalRoles: [...currentRoles, role]
+                                  additionalRoles: [...currentRoles, role],
                                 });
                               } else {
                                 setFormData({
                                   ...formData,
-                                  additionalRoles: currentRoles.filter(r => r !== role)
+                                  additionalRoles: currentRoles.filter(
+                                    (r) => r !== role
+                                  ),
                                 });
                               }
                             }}
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                           <span className="text-sm text-gray-700 capitalize">
-                            {role.replace(/_/g, ' ')}
+                            {role.replace(/_/g, " ")}
                           </span>
                         </label>
                       ))}

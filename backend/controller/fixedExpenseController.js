@@ -114,12 +114,14 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
 
 // Endpoint: compute this month's fixed expense total (for dashboard card)
 exports.getMonthlyFixedExpensesTotal = asyncHandler(async (req, res) => {
+  const { branch } = req.query;
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
   // Find active fixed expenses that started on or before end and either have no endDate or endDate >= start
   const q = { isActive: true, startDate: { $lte: end }, $or: [{ endDate: { $exists: false } }, { endDate: { $gte: start } }] };
+  if (branch) q.branch = branch;
   const list = await FixedExpense.find(q);
   const total = list.reduce((s, f) => s + (Number(f.amount) || 0), 0);
   res.status(200).json({ success: true, data: { total, count: list.length } });
@@ -154,19 +156,28 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
 
 // Return this month's fixed expense totals split by paid/unpaid
 exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
+  const { branch } = req.query;
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  start.setHours(0, 0, 0, 0);
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
 
   const q = { isActive: true, startDate: { $lte: end }, $or: [{ endDate: { $exists: false } }, { endDate: { $gte: start } }] };
+  if (branch) q.branch = branch;
   const list = await FixedExpense.find(q);
 
   let paidTotal = 0;
   let unpaidTotal = 0;
 
   list.forEach(f => {
-    const monthStart = start.getTime();
-    const payment = (f.payments || []).find(pp => pp.month && new Date(pp.month).getTime() === monthStart);
+    // Normalize month comparison - compare year and month only
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+    const payment = (f.payments || []).find(pp => {
+      if (!pp || !pp.month) return false;
+      const paymentDate = new Date(pp.month);
+      return paymentDate.getMonth() === currentMonth && paymentDate.getFullYear() === currentYear;
+    });
     if (payment && payment.paid) paidTotal += Number(payment.amount || f.amount || 0);
     else unpaidTotal += Number(f.amount || 0);
   });
