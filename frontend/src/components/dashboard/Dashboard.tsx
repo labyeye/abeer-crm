@@ -1134,10 +1134,10 @@ const Dashboard = () => {
             <tbody className="divide-y divide-gray-100">
               {bookingStats && bookingStats.length > 0 ? (
                 bookingStats
-                  .filter((b: any) => {
+                  .flatMap((b: any) => {
                     // Exclude enquiry bookings
                     if (b.status === "enquiry") {
-                      return false;
+                      return [];
                     }
 
                     // Get per-service entries
@@ -1153,9 +1153,10 @@ const Dashboard = () => {
                         ? b.items
                         : [];
 
-                    // Check if any service is missing assignment
-                    if (perServiceEntries.length > 0) {
-                      return perServiceEntries.some((svc: any) => {
+                    // Create one row per service that's missing assignments
+                    return perServiceEntries
+                      .map((svc: any) => {
+                        // Check assignments for this specific service
                         const hasStaff =
                           (Array.isArray(svc.assignedStaff) &&
                             svc.assignedStaff.length > 0) ||
@@ -1172,53 +1173,60 @@ const Dashboard = () => {
                           (Array.isArray(svc.outsourceEquipment) &&
                             svc.outsourceEquipment.length > 0);
 
-                        return !hasStaff || !hasInv;
-                      });
-                    }
+                        // Only include services missing staff or inventory
+                        if (!hasStaff || !hasInv) {
+                          const serviceName =
+                            svc.service ||
+                            svc.serviceName ||
+                            svc.name ||
+                            svc.title ||
+                            "Service";
+                          const serviceType = Array.isArray(svc.serviceType)
+                            ? svc.serviceType.join(", ")
+                            : svc.serviceType || svc.type || "";
+                          const displayService = serviceType
+                            ? `${serviceName} (${serviceType})`
+                            : serviceName;
 
-                    // Fallback to booking-level check
-                    return !hasStaffAssigned(b) || !hasInventoryAssigned(b);
+                          const rawDate =
+                            svc.date ||
+                            b?.functionDetails?.date ||
+                            b?.date ||
+                            b?.scheduledDate ||
+                            b?.createdAt ||
+                            null;
+
+                          return {
+                            booking: b,
+                            service: displayService,
+                            hasStaff,
+                            hasInv,
+                            dateObj: rawDate ? new Date(rawDate) : null,
+                          };
+                        }
+                        return null;
+                      })
+                      .filter((row: any) => row !== null);
                   })
-                  .map((b: any) => {
-                    const rawDate =
-                      b?.functionDetails?.date ||
-                      b?.date ||
-                      b?.scheduledDate ||
-                      b?.createdAt ||
-                      null;
-                    const safeDateObj = rawDate ? new Date(rawDate) : null;
-
-                    // Get per-service entries
-                    const perServiceEntries =
-                      Array.isArray(b.functionDetailsList) &&
-                      b.functionDetailsList.length
-                        ? b.functionDetailsList
-                        : b.servicesSchedule?.length
-                        ? b.servicesSchedule
-                        : b.services?.length
-                        ? b.services
-                        : b.items?.length
-                        ? b.items
-                        : [];
-
+                  .map((row: any, index: number) => {
                     return (
                       <tr
-                        key={b._id}
+                        key={`${row.booking._id}-${row.service}-${index}`}
                         className="border-b border-gray-200 hover:bg-gray-50"
                       >
                         <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
                           <div className="flex flex-col">
                             <span className="font-bold">
-                              {safeDateObj
-                                ? safeDateObj.toLocaleDateString("en-IN", {
+                              {row.dateObj
+                                ? row.dateObj.toLocaleDateString("en-IN", {
                                     month: "short",
                                     day: "numeric",
                                   })
                                 : "—"}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {safeDateObj
-                                ? safeDateObj.toLocaleDateString("en-IN", {
+                              {row.dateObj
+                                ? row.dateObj.toLocaleDateString("en-IN", {
                                     weekday: "short",
                                   })
                                 : ""}
@@ -1227,95 +1235,45 @@ const Dashboard = () => {
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-sm border-r border-gray-200">
                           <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-100 text-gray-800 font-semibold">
-                            {b.bookingNumber || b._id}
+                            {row.booking.bookingNumber || row.booking._id}
                           </span>
                         </td>
                         <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
-                          {b.client?.name || "Unknown"}
+                          {row.booking.client?.name || "Unknown"}
                         </td>
                         <td className="px-5 py-4 border-r border-gray-200">
-                          <div className="flex flex-col gap-2">
-                            {perServiceEntries.length > 0 ? (
-                              perServiceEntries.map(
-                                (svc: any, index: number) => {
-                                  const serviceName =
-                                    svc.service ||
-                                    svc.serviceName ||
-                                    svc.name ||
-                                    svc.title ||
-                                    "Service";
-                                  const serviceType = Array.isArray(
-                                    svc.serviceType
-                                  )
-                                    ? svc.serviceType.join(", ")
-                                    : svc.serviceType || svc.type || "";
-                                  const displayService = serviceType
-                                    ? `${serviceName} (${serviceType})`
-                                    : serviceName;
-
-                                  // Check assignments for this specific service
-                                  const hasStaff =
-                                    (Array.isArray(svc.assignedStaff) &&
-                                      svc.assignedStaff.length > 0) ||
-                                    (Array.isArray(svc.staffAssignment) &&
-                                      svc.staffAssignment.length > 0) ||
-                                    (Array.isArray(svc.outsourceStaff) &&
-                                      svc.outsourceStaff.length > 0);
-
-                                  const hasInv =
-                                    (Array.isArray(svc.inventorySelection) &&
-                                      svc.inventorySelection.length > 0) ||
-                                    (Array.isArray(svc.inventory) &&
-                                      svc.inventory.length > 0) ||
-                                    (Array.isArray(svc.outsourceEquipment) &&
-                                      svc.outsourceEquipment.length > 0);
-
-                                  return (
-                                    <div
-                                      key={index}
-                                      className={`flex items-center justify-between p-2 rounded-lg ${
-                                        hasStaff && hasInv
-                                          ? "bg-green-50"
-                                          : "bg-red-50"
-                                      } border border-gray-200`}
-                                    >
-                                      <span className="text-sm font-medium text-gray-800">
-                                        {displayService}
-                                      </span>
-                                      <div className="flex items-center gap-4">
-                                        <div className="flex items-center gap-1">
-                                          <span className="text-xs text-gray-600">
-                                            Staff:
-                                          </span>
-                                          {hasStaff ? (
-                                            <CheckCircle className="w-4 h-4 text-green-600" />
-                                          ) : (
-                                            <XCircle className="w-4 h-4 text-red-600" />
-                                          )}
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                          <span className="text-xs text-gray-600">
-                                            Inventory:
-                                          </span>
-                                          {hasInv ? (
-                                            <CheckCircle className="w-4 h-4 text-green-600" />
-                                          ) : (
-                                            <XCircle className="w-4 h-4 text-red-600" />
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                }
-                              )
-                            ) : (
-                              // Fallback for bookings without per-service entries
-                              <div className="p-2 rounded-lg bg-gray-50 border border-gray-200">
-                                <span className="text-sm text-gray-600 italic">
-                                  No service details available
+                          <div
+                            className={`flex items-center justify-between p-2 rounded-lg ${
+                              row.hasStaff && row.hasInv
+                                ? "bg-green-50"
+                                : "bg-red-50"
+                            } border border-gray-200`}
+                          >
+                            <span className="text-sm font-medium text-gray-800">
+                              {row.service}
+                            </span>
+                            <div className="flex items-center gap-4">
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-gray-600">
+                                  Staff:
                                 </span>
+                                {row.hasStaff ? (
+                                  <CheckCircle className="w-4 h-4 text-green-600" />
+                                ) : (
+                                  <XCircle className="w-4 h-4 text-red-600" />
+                                )}
                               </div>
-                            )}
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-gray-600">
+                                  Inventory:
+                                </span>
+                                {row.hasInv ? (
+                                  <CheckCircle className="w-4 h-4 text-green-600" />
+                                ) : (
+                                  <XCircle className="w-4 h-4 text-red-600" />
+                                )}
+                              </div>
+                            </div>
                           </div>
                         </td>
                       </tr>
