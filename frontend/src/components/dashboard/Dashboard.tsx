@@ -1334,6 +1334,9 @@ const Dashboard = () => {
                   📸 Services
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  🎉 Event
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   👥 Staff
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
@@ -1505,6 +1508,7 @@ const Dashboard = () => {
                           booking: b,
                           dateObj: d,
                           service: displayService,
+                          event: serviceEntry.event || "",
                           serviceStaffNames,
                           equipmentNames,
                         };
@@ -1612,6 +1616,11 @@ const Dashboard = () => {
                               </span>
                             </div>
                           </td>
+                          <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-orange-50/30">
+                            <span className="leading-snug font-medium">
+                              {row.event || "—"}
+                            </span>
+                          </td>
                           <td className="px-5 py-4 text-sm text-gray-700 max-w-[200px] border-r border-gray-200 bg-green-50/30">
                             {row.serviceStaffNames &&
                             row.serviceStaffNames.length > 0 ? (
@@ -1679,7 +1688,7 @@ const Dashboard = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="px-6 py-4 text-center text-sm text-gray-500"
                     >
                       No bookings available
