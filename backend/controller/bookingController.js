@@ -340,7 +340,7 @@ const createBooking = asyncHandler(async (req, res) => {
     // ignore normalization errors
   }
 
-  // Ensure bookingNumber follows AMP/<FY>/<5-digit seq>
+  // Ensure bookingNumber follows QUT/<FY>/<5-digit seq> for enquiry, AMP/<FY>/<5-digit seq> for others
   try {
     // Determine a date to derive financial year: prefer functionDetails.date, else now
     const functionDate =
@@ -350,7 +350,11 @@ const createBooking = asyncHandler(async (req, res) => {
         req.body.functionDetailsList[0].date) ||
       new Date().toISOString();
     const fy = computeFinancialYear(functionDate);
-    const counterKey = `booking_${fy}`;
+    
+    // Determine prefix based on status: QUT for enquiry, AMP for others
+    const bookingStatus = (req.body.status || '').toLowerCase();
+    const prefix = bookingStatus === 'enquiry' ? 'QUT' : 'AMP';
+    const counterKey = `${prefix.toLowerCase()}_${fy}`;
     
     // Check if there are any deleted numbers to reuse
     let counter = await Counter.findOne({ _id: counterKey });
@@ -376,14 +380,16 @@ const createBooking = asyncHandler(async (req, res) => {
     }
     
     const padded = String(seq).padStart(5, "0");
-    req.body.bookingNumber = `AMP/${fy}/${padded}`;
+    req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
   } catch (err) {
     // Fallback to timestamp-based booking number if counter fails
     console.warn(
       "Failed to allocate booking sequence counter, falling back to timestamp id",
       err && err.message
     );
-    req.body.bookingNumber = `AMP/${Date.now()}`;
+    const bookingStatus = (req.body.status || '').toLowerCase();
+    const prefix = bookingStatus === 'enquiry' ? 'QUT' : 'AMP';
+    req.body.bookingNumber = `${prefix}/${Date.now()}`;
   }
 
   const booking = await Booking.create(req.body);
@@ -512,6 +518,61 @@ const updateBooking = asyncHandler(async (req, res) => {
   const oldStatus = oldBooking.status;
   const oldPaymentStatus = oldBooking.paymentStatus;
   const oldTotalAmount = oldBooking.pricing?.totalAmount;
+
+  // Handle booking number conversion when status changes from enquiry to confirmed
+  if (oldStatus === 'enquiry' && req.body.status && req.body.status !== 'enquiry') {
+    try {
+      // Determine financial year from booking date
+      const functionDate =
+        (oldBooking.functionDetails && oldBooking.functionDetails.date) ||
+        (oldBooking.functionDetailsList &&
+          oldBooking.functionDetailsList[0] &&
+          oldBooking.functionDetailsList[0].date) ||
+        new Date().toISOString();
+      const fy = computeFinancialYear(functionDate);
+      
+      // Generate new AMP booking number
+      const counterKey = `amp_${fy}`;
+      let counter = await Counter.findOne({ _id: counterKey });
+      let seq;
+      
+      if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
+        counter.deletedNumbers.sort((a, b) => a - b);
+        seq = counter.deletedNumbers[0];
+        await Counter.findOneAndUpdate(
+          { _id: counterKey },
+          { $pull: { deletedNumbers: seq } }
+        );
+      } else {
+        counter = await Counter.findOneAndUpdate(
+          { _id: counterKey },
+          { $inc: { seq: 1 } },
+          { new: true, upsert: true }
+        );
+        seq = counter.seq || 1;
+      }
+      
+      const padded = String(seq).padStart(5, "0");
+      req.body.bookingNumber = `AMP/${fy}/${padded}`;
+      
+      // Return the old QUT sequence number to the deleted pool for reuse
+      if (oldBooking.bookingNumber && oldBooking.bookingNumber.startsWith('QUT/')) {
+        const parts = oldBooking.bookingNumber.split('/');
+        if (parts.length === 3) {
+          const oldSeq = parseInt(parts[2], 10);
+          const oldFy = parts[1];
+          const oldCounterKey = `qut_${oldFy}`;
+          await Counter.findOneAndUpdate(
+            { _id: oldCounterKey },
+            { $addToSet: { deletedNumbers: oldSeq } },
+            { upsert: true }
+          );
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to convert booking number from QUT to AMP:', err && err.message);
+    }
+  }
 
   // Normalize pricing fields in incoming update body if present
   if (req.body.pricing) {

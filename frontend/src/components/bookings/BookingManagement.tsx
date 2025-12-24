@@ -78,7 +78,7 @@ interface Booking {
     advanceAmount: number;
     remainingAmount?: number;
   };
-  status: "pending" | "confirmed" | "in_progress" | "completed" | "cancelled";
+  status: "pending" | "confirmed" | "in_progress" | "completed" | "cancelled" | "enquiry";
   createdAt: string;
 }
 
@@ -1515,17 +1515,23 @@ const BookingManagement = () => {
     completed: bookings.filter((b) => b.status === "completed").length,
   };
 
-  // Financial stats calculation
+  // Financial stats calculation (excluding enquiry bookings)
   const financialStats = {
     totalBookingAmount: bookings.reduce((sum, b) => {
+      // Exclude enquiry status bookings from total amount calculation
+      if (b.status === "enquiry") return sum;
       return sum + (b.pricing?.totalAmount || 0);
     }, 0),
     totalReceived: bookings.reduce((sum, b) => {
+      // Exclude enquiry status bookings from received calculation
+      if (b.status === "enquiry") return sum;
       const total = b.pricing?.totalAmount || 0;
       const remaining = b.pricing?.remainingAmount || 0;
       return sum + (total - remaining);
     }, 0),
     totalRemaining: bookings.reduce((sum, b) => {
+      // Exclude enquiry status bookings from remaining calculation
+      if (b.status === "enquiry") return sum;
       return sum + (b.pricing?.remainingAmount || 0);
     }, 0),
   };
@@ -1710,7 +1716,17 @@ const BookingManagement = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredBookings.map((booking) => (
+              {filteredBookings
+                .sort((a, b) => {
+                  // Extract numeric sequence from booking number (e.g., "00001" from "AMP/2025-2026/00001")
+                  const getSeq = (bookingNumber: string) => {
+                    const parts = bookingNumber.split('/');
+                    const seqStr = parts[parts.length - 1] || '0';
+                    return parseInt(seqStr, 10) || 0;
+                  };
+                  return getSeq(a.bookingNumber) - getSeq(b.bookingNumber);
+                })
+                .map((booking) => (
                 <tr key={booking._id || booking.bookingNumber}>
                   <td className="px-4 py-2 whitespace-nowrap">
                     <div>
@@ -1929,7 +1945,17 @@ const BookingManagement = () => {
 
         {/* Bookings List - Mobile Cards */}
         <div className="lg:hidden space-y-4">
-          {filteredBookings.map((booking) => (
+          {filteredBookings
+            .sort((a, b) => {
+              // Extract numeric sequence from booking number (e.g., "00001" from "AMP/2025-2026/00001")
+              const getSeq = (bookingNumber: string) => {
+                const parts = bookingNumber.split('/');
+                const seqStr = parts[parts.length - 1] || '0';
+                return parseInt(seqStr, 10) || 0;
+              };
+              return getSeq(a.bookingNumber) - getSeq(b.bookingNumber);
+            })
+            .map((booking) => (
             <div
               key={booking._id || booking.bookingNumber}
               className="bg-white rounded-xl shadow-sm border border-gray-200 p-4"
