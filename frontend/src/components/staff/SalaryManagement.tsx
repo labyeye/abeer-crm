@@ -2072,6 +2072,18 @@ const SalaryManagement = () => {
                     staff &&
                     (staff.staffType || "").toString() === "per_task"
                   ) {
+                    // Sort tasks: unpaid first, then by date (newest first)
+                    const sortedTasks = [...unpaidTasks].sort((a, b) => {
+                      // Priority 1: Unpaid tasks first
+                      if (!a.isPaid && b.isPaid) return -1;
+                      if (a.isPaid && !b.isPaid) return 1;
+                      
+                      // Priority 2: Sort by date (newest first)
+                      const dateA = a.taskDate ? new Date(a.taskDate).getTime() : 0;
+                      const dateB = b.taskDate ? new Date(b.taskDate).getTime() : 0;
+                      return dateB - dateA;
+                    });
+
                     return (
                       <div className="mt-4">
                         <div className="flex items-center justify-between">
@@ -2090,19 +2102,19 @@ const SalaryManagement = () => {
                                   <input
                                     type="checkbox"
                                     checked={
-                                      unpaidTasks
+                                      sortedTasks
                                         .filter((t) => !t.isPaid)
                                         .every(
                                           (t) => !!selectedTaskRows[t.taskKey]
                                         ) &&
-                                      unpaidTasks.filter((t) => !t.isPaid)
+                                      sortedTasks.filter((t) => !t.isPaid)
                                         .length > 0
                                     }
                                     onChange={(e) => {
                                       const checked = e.target.checked;
                                       const newSel: Record<string, boolean> =
                                         {};
-                                      unpaidTasks
+                                      sortedTasks
                                         .filter((t) => !t.isPaid)
                                         .forEach((t) => {
                                           newSel[t.taskKey] = checked;
@@ -2123,7 +2135,7 @@ const SalaryManagement = () => {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
-                              {unpaidTasks.length === 0 ? (
+                              {sortedTasks.length === 0 ? (
                                 <tr>
                                   <td
                                     colSpan={9}
@@ -2133,7 +2145,7 @@ const SalaryManagement = () => {
                                   </td>
                                 </tr>
                               ) : (
-                                unpaidTasks.map((task: any) => (
+                                sortedTasks.map((task: any) => (
                                   <tr
                                     key={task.taskKey}
                                     className={`hover:bg-gray-50 ${
