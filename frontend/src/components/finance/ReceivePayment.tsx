@@ -30,8 +30,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [bookingRowAmounts, setBookingRowAmounts] = useState<
     Record<string, number>
   >({});
-  const [bookingPayments, setBookingPayments] = useState<any[]>([]);
-  const [bookingPaymentsLoading, setBookingPaymentsLoading] =
+  const [, setBookingPayments] = useState<any[]>([]);
+  const [, setBookingPaymentsLoading] =
     useState<boolean>(false);
   const [allPayments, setAllPayments] = useState<any[]>([]);
   const [allPaymentsLoading, setAllPaymentsLoading] = useState<boolean>(false);
@@ -1382,61 +1382,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 </div>
                                 <div className="text-xs text-gray-500">
                                   (updates when payments are recorded)
-                                </div>
-                              </div>
-
-                              <div>
-                                <div className="text-sm text-gray-600 mb-2">
-                                  Payment History
-                                </div>
-                                <div className="bg-gray-50 border border-gray-100 rounded">
-                                  {bookingPaymentsLoading ? (
-                                    <div className="p-4 text-sm text-gray-500">
-                                      Loading payments...
-                                    </div>
-                                  ) : bookingPayments &&
-                                    bookingPayments.length ? (
-                                    <table className="w-full text-sm">
-                                      <thead>
-                                        <tr className="text-left text-gray-600">
-                                          <th className="px-3 py-2">Date</th>
-                                          <th className="px-3 py-2">Amount</th>
-                                          <th className="px-3 py-2">Method</th>
-                                          <th className="px-3 py-2">Notes</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {bookingPayments.map((p) => (
-                                          <tr
-                                            key={p._id}
-                                            className=" border-gray-100"
-                                          >
-                                            <td className="px-3 py-2">
-                                              {new Date(
-                                                p.date
-                                              ).toLocaleDateString()}
-                                            </td>
-                                            <td className="px-3 py-2">
-                                              ₹
-                                              {Number(
-                                                p.amount
-                                              ).toLocaleString()}
-                                            </td>
-                                            <td className="px-3 py-2">
-                                              {p.method}
-                                            </td>
-                                            <td className="px-3 py-2">
-                                              {p.notes || "—"}
-                                            </td>
-                                          </tr>
-                                        ))}
-                                      </tbody>
-                                    </table>
-                                  ) : (
-                                    <div className="p-4 text-sm text-gray-500">
-                                      No payments recorded for this booking
-                                    </div>
-                                  )}
                                 </div>
                               </div>
                             </div>
