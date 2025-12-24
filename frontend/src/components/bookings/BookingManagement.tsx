@@ -449,14 +449,26 @@ const BookingManagement = () => {
         }
       })();
     };
+    const onPaymentUpdate = () => {
+      // re-fetch bookings when payment is recorded/updated
+      fetchData();
+    };
     window.addEventListener(
       "serviceCategoriesUpdated",
       onCats as EventListener
+    );
+    window.addEventListener(
+      "payment:updated",
+      onPaymentUpdate as EventListener
     );
     return () => {
       window.removeEventListener(
         "serviceCategoriesUpdated",
         onCats as EventListener
+      );
+      window.removeEventListener(
+        "payment:updated",
+        onPaymentUpdate as EventListener
       );
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

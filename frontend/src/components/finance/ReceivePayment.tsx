@@ -404,6 +404,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       // Refresh all payments list
       await refreshAllPayments();
 
+      // Dispatch event to notify other components (like BookingManagement) to refresh
+      window.dispatchEvent(new CustomEvent('payment:updated'));
+
       setSaving(false);
       if (onDone) onDone();
       alert(editingPaymentId ? "Payment updated" : "Payment saved");
@@ -540,6 +543,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       }
       // refresh all payments
       await refreshAllPayments();
+      
+      // Dispatch event to notify other components (like BookingManagement) to refresh
+      window.dispatchEvent(new CustomEvent('payment:updated'));
+      
       alert("Payment deleted");
     } catch (e) {
       console.error("Failed to delete payment", e);
