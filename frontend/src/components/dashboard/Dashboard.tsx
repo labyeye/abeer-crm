@@ -562,6 +562,7 @@ const Dashboard = () => {
         title: "Monthly Revenue",
         value: bookingStats
           ? `₹${bookingStats
+              .filter((b: BookingStat) => b.status !== "enquiry")
               .reduce(
                 (sum: number, b: BookingStat) =>
                   sum + (b.pricing?.totalAmount || 0),
@@ -1134,6 +1135,11 @@ const Dashboard = () => {
               {bookingStats && bookingStats.length > 0 ? (
                 bookingStats
                   .filter((b: any) => {
+                    // Exclude enquiry bookings
+                    if (b.status === "enquiry") {
+                      return false;
+                    }
+
                     // Get per-service entries
                     const perServiceEntries =
                       Array.isArray(b.functionDetailsList) &&

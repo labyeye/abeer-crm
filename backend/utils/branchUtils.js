@@ -50,7 +50,7 @@ const computeBranchRevenueBreakdown = async (branchId) => {
 
     const bookingRevenue = await Booking.aggregate([
       { $match: { 
-          status: 'completed',
+          status: { $nin: ['enquiry'] },
           isDeleted: false,
           $or: [ { branch: mongoose.Types.ObjectId(branchId) }, { bookingBranch: mongoose.Types.ObjectId(branchId) }, { branch: branchId }, { bookingBranch: branchId } ]
       } },
