@@ -141,20 +141,29 @@ router.post(
             );
 
             if (b && b.pricing) {
-              const bookingRemaining =
-                b.pricing.remainingAmount || b.pricing.totalAmount || 0;
-              const applied = Math.min(requested, bookingRemaining);
+              const bookingTotal = b.pricing.totalAmount || 0;
+              const currentTotalReceived = b.pricing.totalReceived || 0;
+              const currentRemaining = Math.max(
+                0,
+                bookingTotal - currentTotalReceived
+              );
+              const applied = Math.min(requested, currentRemaining);
               const advanced = Math.max(0, requested - applied);
 
+              // Update cumulative received amount
+              b.pricing.totalReceived = currentTotalReceived + applied;
+              // Calculate remaining amount based on cumulative received
               b.pricing.remainingAmount = Math.max(
                 0,
-                bookingRemaining - applied
+                bookingTotal - b.pricing.totalReceived
               );
+              // Track overpayment separately
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
+              // Update payment status based on whether remaining balance exists
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
-              else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
               else b.paymentStatus = "pending";
               await b.save();
 
@@ -225,16 +234,27 @@ router.post(
         // legacy single booking behavior
         const b = await Booking.findById(booking);
         if (b && b.pricing) {
-          const bookingRemaining =
-            b.pricing.remainingAmount || b.pricing.totalAmount || 0;
+          const bookingTotal = b.pricing.totalAmount || 0;
+          const currentTotalReceived = b.pricing.totalReceived || 0;
+          const currentRemaining = Math.max(
+            0,
+            bookingTotal - currentTotalReceived
+          );
           const requested = Number(amount || 0);
-          const applied = Math.min(requested, bookingRemaining);
+          const applied = Math.min(requested, currentRemaining);
           const advanced = Math.max(0, requested - applied);
 
-          b.pricing.remainingAmount = Math.max(0, bookingRemaining - applied);
+          // Update cumulative received amount
+          b.pricing.totalReceived = currentTotalReceived + applied;
+          // Calculate remaining amount based on cumulative received
+          b.pricing.remainingAmount = Math.max(
+            0,
+            bookingTotal - b.pricing.totalReceived
+          );
+          // Track overpayment separately
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
-          else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+          else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";
           await b.save();
 
@@ -390,13 +410,20 @@ router.put(
             const bPrev = await Booking.findById(a.booking);
             if (bPrev && bPrev.pricing) {
               // revert only what was applied to bill and what was recorded as advanced
-              bPrev.pricing.remainingAmount =
-                (bPrev.pricing.remainingAmount ||
-                  bPrev.pricing.totalAmount ||
-                  0) + Number(a.applied || a.amount || 0);
+              const appliedAmount = Number(a.applied || a.appliedAmount || 0);
+              bPrev.pricing.totalReceived = Math.max(
+                0,
+                (bPrev.pricing.totalReceived || 0) - appliedAmount
+              );
+              bPrev.pricing.remainingAmount = Math.max(
+                0,
+                (bPrev.pricing.totalAmount || 0) -
+                  (bPrev.pricing.totalReceived || 0)
+              );
               bPrev.pricing.advanceAmount = Math.max(
                 0,
-                (bPrev.pricing.advanceAmount || 0) - Number(a.advanced || 0)
+                (bPrev.pricing.advanceAmount || 0) -
+                  Number(a.advanced || a.advancedAmount || 0)
               );
               await bPrev.save();
             }
@@ -412,10 +439,16 @@ router.put(
         // legacy single booking revert
         const bPrev = await Booking.findById(prevBooking);
         if (bPrev && bPrev.pricing) {
-          // fallback legacy revert: add entire previous amount back to remaining and reduce advance
-          bPrev.pricing.remainingAmount =
-            (bPrev.pricing.remainingAmount || bPrev.pricing.totalAmount || 0) +
-            Number(prevAmount || 0);
+          // revert: reduce total received and recalculate remaining
+          bPrev.pricing.totalReceived = Math.max(
+            0,
+            (bPrev.pricing.totalReceived || 0) - Number(prevAmount || 0)
+          );
+          bPrev.pricing.remainingAmount = Math.max(
+            0,
+            (bPrev.pricing.totalAmount || 0) -
+              (bPrev.pricing.totalReceived || 0)
+          );
           bPrev.pricing.advanceAmount = Math.max(
             0,
             (bPrev.pricing.advanceAmount || 0) - Number(prevAmount || 0)
@@ -436,23 +469,30 @@ router.put(
             let advanced = Number(a.advancedAmount || a.advanced || 0);
 
             if (!applied && !advanced && b && b.pricing) {
-              const bookingRemaining =
-                b.pricing.remainingAmount || b.pricing.totalAmount || 0;
-              applied = Math.min(requested, bookingRemaining);
+              const bookingTotal = b.pricing.totalAmount || 0;
+              const currentTotalReceived = b.pricing.totalReceived || 0;
+              const currentRemaining = Math.max(
+                0,
+                bookingTotal - currentTotalReceived
+              );
+              applied = Math.min(requested, currentRemaining);
               advanced = Math.max(0, requested - applied);
             }
 
             if (b && b.pricing) {
+              b.pricing.totalReceived = Math.max(
+                0,
+                (b.pricing.totalReceived || 0) + applied
+              );
               b.pricing.remainingAmount = Math.max(
                 0,
-                (b.pricing.remainingAmount || b.pricing.totalAmount || 0) -
-                  applied
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
               );
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
-              else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
               else b.paymentStatus = "pending";
               await b.save();
             }
@@ -470,19 +510,24 @@ router.put(
           try {
             const b = await Booking.findById(bId);
             if (b && b.pricing) {
-              const bookingRemaining =
-                b.pricing.remainingAmount || b.pricing.totalAmount || 0;
-              const applied = Math.min(share, bookingRemaining);
+              const bookingTotal = b.pricing.totalAmount || 0;
+              const currentTotalReceived = b.pricing.totalReceived || 0;
+              const currentRemaining = Math.max(
+                0,
+                bookingTotal - currentTotalReceived
+              );
+              const applied = Math.min(share, currentRemaining);
               const advanced = Math.max(0, share - applied);
+              b.pricing.totalReceived = currentTotalReceived + applied;
               b.pricing.remainingAmount = Math.max(
                 0,
-                bookingRemaining - applied
+                bookingTotal - b.pricing.totalReceived
               );
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
-              else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
               else b.paymentStatus = "pending";
               await b.save();
             }
@@ -497,15 +542,23 @@ router.put(
       } else if (payment.booking) {
         const b = await Booking.findById(payment.booking);
         if (b && b.pricing) {
+          const bookingTotal = b.pricing.totalAmount || 0;
+          const currentTotalReceived = b.pricing.totalReceived || 0;
+          const currentRemaining = Math.max(
+            0,
+            bookingTotal - currentTotalReceived
+          );
           const requested = Number(payment.amount || 0);
-          const bookingRemaining =
-            b.pricing.remainingAmount || b.pricing.totalAmount || 0;
-          const applied = Math.min(requested, bookingRemaining);
+          const applied = Math.min(requested, currentRemaining);
           const advanced = Math.max(0, requested - applied);
-          b.pricing.remainingAmount = Math.max(0, bookingRemaining - applied);
+          b.pricing.totalReceived = currentTotalReceived + applied;
+          b.pricing.remainingAmount = Math.max(
+            0,
+            bookingTotal - b.pricing.totalReceived
+          );
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
-          else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+          else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";
           await b.save();
         }
@@ -579,16 +632,21 @@ router.delete(
               // revert applied amount and advanced amount separately
               const applied = Number(a.appliedAmount || a.applied || 0);
               const advanced = Number(a.advancedAmount || a.advanced || 0);
-              b.pricing.remainingAmount =
-                (b.pricing.remainingAmount || b.pricing.totalAmount || 0) +
-                applied;
+              b.pricing.totalReceived = Math.max(
+                0,
+                (b.pricing.totalReceived || 0) - applied
+              );
+              b.pricing.remainingAmount = Math.max(
+                0,
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+              );
               b.pricing.advanceAmount = Math.max(
                 0,
                 (b.pricing.advanceAmount || 0) - advanced
               );
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
-              else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
               else b.paymentStatus = "pending";
               await b.save();
             }
@@ -607,16 +665,21 @@ router.delete(
           try {
             const b = await Booking.findById(bId);
             if (b && b.pricing) {
-              b.pricing.remainingAmount =
-                (b.pricing.remainingAmount || b.pricing.totalAmount || 0) +
-                share;
+              b.pricing.totalReceived = Math.max(
+                0,
+                (b.pricing.totalReceived || 0) - share
+              );
+              b.pricing.remainingAmount = Math.max(
+                0,
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+              );
               b.pricing.advanceAmount = Math.max(
                 0,
                 (b.pricing.advanceAmount || 0) - share
               );
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
-              else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
               else b.paymentStatus = "pending";
               await b.save();
             }
@@ -636,17 +699,27 @@ router.delete(
             const a = payment.allocations[0];
             const applied = Number(a.appliedAmount || a.applied || 0);
             const advanced = Number(a.advancedAmount || a.advanced || 0);
-            b.pricing.remainingAmount =
-              (b.pricing.remainingAmount || b.pricing.totalAmount || 0) +
-              applied;
+            b.pricing.totalReceived = Math.max(
+              0,
+              (b.pricing.totalReceived || 0) - applied
+            );
+            b.pricing.remainingAmount = Math.max(
+              0,
+              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+            );
             b.pricing.advanceAmount = Math.max(
               0,
               (b.pricing.advanceAmount || 0) - advanced
             );
           } else {
-            b.pricing.remainingAmount =
-              (b.pricing.remainingAmount || b.pricing.totalAmount || 0) +
-              Number(payment.amount || 0);
+            b.pricing.totalReceived = Math.max(
+              0,
+              (b.pricing.totalReceived || 0) - Number(payment.amount || 0)
+            );
+            b.pricing.remainingAmount = Math.max(
+              0,
+              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+            );
             b.pricing.advanceAmount = Math.max(
               0,
               (b.pricing.advanceAmount || 0) - Number(payment.amount || 0)
@@ -654,7 +727,7 @@ router.delete(
           }
           // adjust paymentStatus
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
-          else if (b.pricing.advanceAmount > 0) b.paymentStatus = "partial";
+          else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";
           await b.save();
         }

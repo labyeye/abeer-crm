@@ -357,15 +357,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           setUseAdvanceForPayment(false);
           setAdvanceAmountToUse(0);
 
-          // If single booking selected, update amount to use the freshly fetched booking
-          if (selectedBooking && !multiSelectMode) {
-            const refreshed = list.find((x:any) => x._id === selectedBooking);
-            const remaining =
-              refreshed?.pricing?.remainingAmount ??
-              refreshed?.pricing?.totalAmount ??
-              null;
-            if (remaining != null) setAmount(remaining);
-          }
+          // Note: Do NOT auto-update the amount field - let user control it
+          // This prevents confusion when entering multiple sequential payments
         } catch (e) {
           console.error("Failed to refresh bookings after payment", e);
         }
@@ -1031,9 +1024,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                     b.pricing?.totalAmount ||
                                     0;
                                   const remainingAmt =
-                                    (b.pricing?.remainingAmount ??
-                                      totalAmt - (b.paidAmount || 0)) ||
-                                    0;
+                                    b.pricing?.remainingAmount ?? 0;
                                   const checked = selectedBookings.includes(
                                     b._id
                                   );

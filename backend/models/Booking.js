@@ -215,9 +215,15 @@ const bookingSchema = new mongoose.Schema(
         type: Number,
         required: true,
       },
+      totalReceived: {
+        type: Number,
+        default: 0,
+        comment: "Total amount received from all payments for this booking",
+      },
       advanceAmount: {
         type: Number,
         default: 0,
+        comment: "Overpayment/excess amount credited as advance credit",
       },
       remainingAmount: {
         type: Number,
