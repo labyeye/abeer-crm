@@ -1415,10 +1415,7 @@ const BookingManagement = () => {
 
     const pdfData = {
       bookingNumber: booking.bookingNumber,
-      date:
-        (functionEntries[0] &&
-          (functionEntries[0].date || functionEntries[0].startDate)) ||
-        booking.functionDetails?.date,
+      date: booking.createdAt || new Date().toISOString(),
       status: booking.status,
       client: {
         name: b.client?.name || "N/A",
