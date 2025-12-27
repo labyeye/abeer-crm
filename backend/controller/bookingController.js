@@ -260,8 +260,11 @@ const createBooking = asyncHandler(async (req, res) => {
       typeof p.totalAmount === "number"
         ? Number(p.totalAmount)
         : p.subtotal + p.gstAmount - p.discountAmount;
+    // For new bookings, initialize totalReceived to 0 if not provided
+    p.totalReceived = Number(p.totalReceived) || 0;
     p.advanceAmount = Number(p.advanceAmount) || 0;
-    p.remainingAmount = Number(p.totalAmount) - Number(p.advanceAmount) || 0;
+    // Calculate remaining based on totalReceived, not advanceAmount
+    p.remainingAmount = Math.max(0, Number(p.totalAmount) - Number(p.totalReceived)) || 0;
     req.body.pricing = p;
   } catch (err) {
     // Fall back to defaults if normalization fails
@@ -273,6 +276,7 @@ const createBooking = asyncHandler(async (req, res) => {
       gstRate: 0,
       gstAmount: 0,
       totalAmount: 0,
+      totalReceived: 0,
       advanceAmount: 0,
       remainingAmount: 0,
     };
@@ -587,8 +591,12 @@ const updateBooking = asyncHandler(async (req, res) => {
       typeof p.totalAmount === "number"
         ? Number(p.totalAmount)
         : p.subtotal + p.gstAmount - p.discountAmount;
-    p.advanceAmount = Number(p.advanceAmount) || 0;
-    p.remainingAmount = Number(p.totalAmount) - Number(p.advanceAmount) || 0;
+    // Preserve totalReceived from old booking - don't let frontend override it
+    p.totalReceived = Number(oldBooking.pricing?.totalReceived) || 0;
+    // Don't update advanceAmount from request - it's only set by payment operations
+    p.advanceAmount = Number(oldBooking.pricing?.advanceAmount) || 0;
+    // Calculate remaining based on actual received amount, not advance
+    p.remainingAmount = Math.max(0, Number(p.totalAmount) - Number(p.totalReceived)) || 0;
     req.body.pricing = p;
   }
   try {

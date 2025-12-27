@@ -614,10 +614,12 @@ const SalaryManagement = () => {
 
   const openPaymentModal = () => {
     // open payment modal; staff is selected inside the modal
+    const todayDate = new Date().toISOString().slice(0, 10);
     setPaymentForm((pf) => ({
       ...pf,
       basicSalary: 0,
       allowances: 0,
+      paymentDate: todayDate, // Explicitly set payment date to today
     }));
     setSelectedTaskRows({});
     setModalPaymentStaffId("");
@@ -977,6 +979,13 @@ const SalaryManagement = () => {
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
           paidTasks: paidTasks,
         };
+
+        console.log("DEBUG: Submitting per_task salary with payload:", {
+          paymentDate: paymentForm.paymentDate,
+          paymentStatus: paymentForm.paymentStatus,
+          paidTasksCount: paidTasks.length,
+          payload: payload,
+        });
       } else {
         const sType = (staff?.staffType || "").toString().toLowerCase();
         // Only per_day staff use date instead of month/year

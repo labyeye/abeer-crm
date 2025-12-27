@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import logo from "../../../src/images/logo.png"
+import logo from "../../../src/images/logo.png";
 type Branch = { _id?: string; name?: string; code?: string } | null;
 
 type Loan = {
@@ -399,6 +399,12 @@ export const StaffStatementPDF = forwardRef<
   HTMLDivElement,
   StaffStatementProps
 >(({ data, branch, startDate, endDate }, ref) => {
+  // Backend uses 'staffType' not 'salaryType'
+  const salaryType =
+    data?.staff?.staffType || data?.staff?.salaryType || "Per Day";
+  const isPerTask = salaryType.toLowerCase().includes("task");
+  const isPerDay = salaryType.toLowerCase().includes("day");
+  const isMonthly = salaryType.toLowerCase().includes("month");
   return (
     <div
       ref={ref}
@@ -441,78 +447,250 @@ export const StaffStatementPDF = forwardRef<
         </p>
         <p>
           <strong>Salary Type:</strong>{" "}
-          {data?.staff?.salaryType || "Per Day/Per Task/Monthly"}
+          {isPerTask
+            ? "Per Task"
+            : isPerDay
+            ? "Per Day"
+            : isMonthly
+            ? "Monthly"
+            : salaryType}
         </p>
         <p>
           <strong>Email:</strong> {data?.staff?.email || ""}
         </p>
       </div>
 
-      <table className="w-full border-collapse border border-gray-400 mb-4">
-        <thead>
-          <tr className="bg-gray-100">
-            <th className="border border-gray-400 p-2 text-xs">Date</th>
-            <th className="border border-gray-400 p-2 text-xs">Time In</th>
-            <th className="border border-gray-400 p-2 text-xs">Time Out</th>
-            <th className="border border-gray-400 p-2 text-xs">Work</th>
-            <th className="border border-gray-400 p-2 text-xs">
-              Assigned work
-            </th>
-            <th className="border border-gray-400 p-2 text-xs">
-              Detect Amount
-            </th>
-            <th className="border border-gray-400 p-2 text-xs">Allowance</th>
-            <th className="border border-gray-400 p-2 text-xs">Salary Paid</th>
-            <th className="border border-gray-400 p-2 text-xs">Note</th>
-          </tr>
-        </thead>
-        <tbody>
-          {Array.isArray(data?.attendance) &&
-            data.attendance.map((att: any, idx: number) => (
-              <tr key={idx}>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {formatDate(att.date)}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {formatTime(att.checkIn?.time || att.checkIn)}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {formatTime(att.checkOut?.time || att.checkOut)}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {att.tasks
-                    ?.map((t: any) => t.task?.booking?.bookingId)
-                    .filter(Boolean)
-                    .join(", ") || "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {att.tasks
-                    ?.map((t: any) => t.task?.booking?.bookingId)
-                    .filter(Boolean)
-                    .join(", ") || "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs text-right">
-                  {att.status === "absent"
-                    ? "1,200/-"
-                    : att.detectAmount
-                    ? `${att.detectAmount.toLocaleString()}/-`
-                    : "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs text-right">
-                  {att.allowance ? `${att.allowance.toLocaleString()}/-` : "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs text-right">
-                  {att.salaryPaid
-                    ? `${att.salaryPaid.toLocaleString()}/-`
-                    : "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-xs">
-                  {att.notes || ""}
+      {/* Per Task Staff Table */}
+      {isPerTask && (
+        <table className="w-full border-collapse border border-gray-400 mb-4">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="border border-gray-400 p-2 text-xs">Date</th>
+              <th className="border border-gray-400 p-2 text-xs">Booking No</th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Work / Service
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">Service Type</th>
+              <th className="border border-gray-400 p-2 text-xs">Amount</th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Payment Status
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Payment Date
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.isArray(data?.tasks) && data.tasks.length > 0 ? (
+              data.tasks.map((task: any, idx: number) => (
+                <tr key={idx}>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatDate(task.scheduledDate || task.date)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {task.booking?.bookingId || task.bookingId || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {task.title || task.bookingService || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {Array.isArray(task.serviceType) && task.serviceType.length > 0
+                      ? task.serviceType.join(", ")
+                      : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs text-right">
+                    {task.salaryPaid && task.salaryPaid > 0
+                      ? `${task.salaryPaid.toLocaleString()}/-`
+                      : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    <span
+                      className={`px-2 py-1 rounded text-xs font-semibold ${
+                        task.paymentStatus === "paid"
+                          ? "bg-green-100 text-green-800"
+                          : task.paymentStatus === "partial"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-red-100 text-red-800"
+                      }`}
+                    >
+                      {task.paymentStatus
+                        ? task.paymentStatus.charAt(0).toUpperCase() +
+                          task.paymentStatus.slice(1)
+                        : "Pending"}
+                    </span>
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {task.paymentStatus === 'paid' && task.paymentDate 
+                      ? formatDate(task.paymentDate) 
+                      : "-"}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="border border-gray-400 p-4 text-center text-gray-500"
+                >
+                  No task records found
                 </td>
               </tr>
-            ))}
-        </tbody>
-      </table>
+            )}
+          </tbody>
+        </table>
+      )}
+
+      {/* Per Day Staff Table */}
+      {isPerDay && (
+        <table className="w-full border-collapse border border-gray-400 mb-4">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="border border-gray-400 p-2 text-xs">Date</th>
+              <th className="border border-gray-400 p-2 text-xs">Time In</th>
+              <th className="border border-gray-400 p-2 text-xs">Time Out</th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Booking No Assigned
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Work from Booking
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Payment Date
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Amount Paid
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.isArray(data?.attendance) && data.attendance.length > 0 ? (
+              data.attendance.map((att: any, idx: number) => (
+                <tr key={idx}>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatDate(att.date)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatTime(att.checkIn?.time || att.checkIn)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatTime(att.checkOut?.time || att.checkOut)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.tasks
+                      ?.map(
+                        (t: any) =>
+                          t.task?.booking?.bookingId || t.booking?.bookingId
+                      )
+                      .filter(Boolean)
+                      .join(", ") || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.tasks
+                      ?.map(
+                        (t: any) => t.task?.bookingService || t.bookingService
+                      )
+                      .filter(Boolean)
+                      .join(", ") || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.paymentDate ? formatDate(att.paymentDate) : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs text-right">
+                    {att.salaryPaid
+                      ? `${att.salaryPaid.toLocaleString()}/-`
+                      : "-"}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="border border-gray-400 p-4 text-center text-gray-500"
+                >
+                  No attendance records found
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+
+      {/* Monthly Staff Table */}
+      {isMonthly && (
+        <table className="w-full border-collapse border border-gray-400 mb-4">
+          <thead>
+            <tr className="bg-gray-100">
+              <th className="border border-gray-400 p-2 text-xs">Date</th>
+              <th className="border border-gray-400 p-2 text-xs">Time In</th>
+              <th className="border border-gray-400 p-2 text-xs">Time Out</th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Booking No Assigned
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Work from Booking
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Payment Date
+              </th>
+              <th className="border border-gray-400 p-2 text-xs">
+                Amount Paid
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Array.isArray(data?.attendance) && data.attendance.length > 0 ? (
+              data.attendance.map((att: any, idx: number) => (
+                <tr key={idx}>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatDate(att.date)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatTime(att.checkIn?.time || att.checkIn)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {formatTime(att.checkOut?.time || att.checkOut)}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.tasks
+                      ?.map(
+                        (t: any) =>
+                          t.task?.booking?.bookingId || t.booking?.bookingId
+                      )
+                      .filter(Boolean)
+                      .join(", ") || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.tasks
+                      ?.map(
+                        (t: any) => t.task?.bookingService || t.bookingService
+                      )
+                      .filter(Boolean)
+                      .join(", ") || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs">
+                    {att.paymentDate ? formatDate(att.paymentDate) : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-xs text-right">
+                    {att.salaryPaid
+                      ? `${att.salaryPaid.toLocaleString()}/-`
+                      : "-"}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="border border-gray-400 p-4 text-center text-gray-500"
+                >
+                  No attendance records found
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
 
       <div className="text-xs mb-4 p-2 border border-gray-400">
         <p className="italic">

@@ -776,6 +776,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     return next(new ErrorResponse("Staff not found", 404));
   }
 
+  console.log("=== createStaffSalary REQUEST BODY ===");
+  console.log("Full req.body:", JSON.stringify(req.body, null, 2));
+
   const companyId = req.user.company || req.user.companyId || undefined;
 
   // Accept either a full salary object or a minimal payment/advance record
@@ -926,10 +929,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       if (existingSalary.basicSalary >= expected) {
         existingSalary.paymentStatus = 'paid';
       }
+      // Always set paymentDate if provided in payload
       existingSalary.paymentDate = payload.paymentDate
         ? new Date(payload.paymentDate)
-        : existingSalary.paymentDate ||
-          (existingSalary.paymentStatus === "paid" ? new Date() : undefined);
+        : existingSalary.paymentDate || 
+          (existingSalary.paymentStatus === "paid" ? new Date() : null);
       existingSalary.advanceSchedule = payload.advanceSchedule ||
         existingSalary.advanceSchedule || { total: 0, months: 0, monthly: 0 };
       existingSalary.paymentMethod =
@@ -1022,12 +1026,21 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         Number(payload.month) - 1
       ).toLocaleString("default", { month: "long" })} ${payload.year}`;
 
-  // If paymentStatus is paid and no paymentDate provided, set it to now
+  // If paymentDate is provided, use it. Otherwise, only set to now if status is "paid"
   const paymentDateValue = payload.paymentDate
     ? new Date(payload.paymentDate)
     : payload.paymentStatus === "paid"
     ? new Date()
-    : undefined;
+    : null; // Use null instead of undefined for consistency
+
+  console.log("DEBUG createStaffSalary:", {
+    sType: sType,
+    payloadPaymentDate: payload.paymentDate,
+    payloadPaymentStatus: payload.paymentStatus,
+    computedPaymentDateValue: paymentDateValue,
+    hasPaidTasks: payload.paidTasks && Array.isArray(payload.paidTasks),
+    paidTasksCount: payload.paidTasks?.length || 0,
+  });
 
   let salaryDoc;
   try {
@@ -1064,16 +1077,26 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
     // For per_task staff, include paidTasks if provided
     if (sType === 'per_task' && payload.paidTasks && Array.isArray(payload.paidTasks)) {
-      salaryData.paidTasks = payload.paidTasks.map(task => ({
-        booking: task.bookingId,
-        bookingNumber: task.bookingNumber,
-        service: task.service,
-        serviceType: task.serviceType,
-        taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
-        taskRate: Number(task.taskRate || 0),
-        taskCount: Number(task.taskCount || 1),
-        amount: Number(task.amount || 0)
-      }));
+      console.log("Creating paidTasks for per_task staff:", {
+        paymentDateValue: paymentDateValue,
+        taskCount: payload.paidTasks.length,
+      });
+      
+      salaryData.paidTasks = payload.paidTasks.map((task, idx) => {
+        const taskObj = {
+          booking: task.bookingId,
+          bookingNumber: task.bookingNumber,
+          service: task.service,
+          serviceType: task.serviceType,
+          taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
+          taskRate: Number(task.taskRate || 0),
+          taskCount: Number(task.taskCount || 1),
+          amount: Number(task.amount || 0),
+          paymentDate: paymentDateValue, // Set payment date for each task
+        };
+        console.log(`Task ${idx}:`, { taskObj });
+        return taskObj;
+      });
     }
 
     salaryDoc = await Salary.create(salaryData);
@@ -1307,7 +1330,7 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
     deductions,
     netSalary: Number(totalAmount) - Number(deductions.total || 0),
     paymentStatus: remainingToPay > 0 ? "partial" : "paid",
-    paymentDate: paymentDate ? new Date(paymentDate) : new Date(),
+    paymentDate: paymentDate ? new Date(paymentDate) : null,
     paymentMethod: paymentMethod || "cash",
     period: `${new Date(
       Number(year || new Date().getFullYear()),

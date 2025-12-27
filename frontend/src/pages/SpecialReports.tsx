@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
-import { useNotification } from '../contexts/NotificationContext';
+import { useState, useRef, useEffect } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { useNotification } from "../contexts/NotificationContext";
 import {
   FileText,
   Download,
@@ -11,48 +11,51 @@ import {
   Briefcase,
   IndianRupee,
   Printer,
-} from 'lucide-react';
-import { 
-  LoanStatementPDF, 
-  TaskStatementPDF, 
-  PendingWorkPDF, 
-  StaffStatementPDF 
-} from '../components/reports/SpecialReportsPDF';
-import { generateDocumentPDF } from '../utils/pdfGenerator';
-import { 
-  loanAPI, 
-  branchAPI, 
-  staffAPI, 
+} from "lucide-react";
+import {
+  LoanStatementPDF,
+  TaskStatementPDF,
+  PendingWorkPDF,
+  StaffStatementPDF,
+} from "../components/reports/SpecialReportsPDF";
+import { generateDocumentPDF } from "../utils/pdfGenerator";
+import {
+  loanAPI,
+  branchAPI,
+  staffAPI,
   taskAPI,
-  attendanceAPI 
-} from '../services/api';
+  attendanceAPI,
+  bookingAPI,
+} from "../services/api";
 
-type ReportType = 'loan' | 'task' | 'pending' | 'staff';
+type ReportType = "loan" | "task" | "pending" | "staff";
 
 const SpecialReports = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
 
-  const [activeReport, setActiveReport] = useState<ReportType>('task');
+  const [activeReport, setActiveReport] = useState<ReportType>("task");
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
     date.setMonth(date.getMonth() - 1);
-    return date.toISOString().split('T')[0];
+    return date.toISOString().split("T")[0];
   });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
-  
+  const [endDate, setEndDate] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
+
   const [branches, setBranches] = useState<any[]>([]);
-  const [selectedBranchId, setSelectedBranchId] = useState('');
+  const [selectedBranchId, setSelectedBranchId] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<any>(null);
-  
+
   const [staffList, setStaffList] = useState<any[]>([]);
-  const [selectedStaffId, setSelectedStaffId] = useState('');
+  const [selectedStaffId, setSelectedStaffId] = useState("");
 
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
   const [pendingData, setPendingData] = useState<any[]>([]);
   const [staffData, setStaffData] = useState<any>(null);
-  
+
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -66,15 +69,17 @@ const SpecialReports = () => {
     const loadBranches = async () => {
       try {
         const res = await branchAPI.getBranches();
-        const list = Array.isArray(res) ? res : res?.data || res?.branches || [];
+        const list = Array.isArray(res)
+          ? res
+          : res?.data || res?.branches || [];
         setBranches(list);
-        
+
         // Auto-select user's branch if they have one
-        if (user?.branchId && user?.role !== 'chairman') {
+        if (user?.branchId && user?.role !== "chairman") {
           setSelectedBranchId(user.branchId);
         }
       } catch (err: any) {
-        console.error('Failed to load branches:', err);
+        console.error("Failed to load branches:", err);
       }
     };
     loadBranches();
@@ -82,14 +87,14 @@ const SpecialReports = () => {
 
   // Load staff when branch changes (for staff statement)
   useEffect(() => {
-    if (activeReport === 'staff' && selectedBranchId) {
+    if (activeReport === "staff" && selectedBranchId) {
       const loadStaff = async () => {
         try {
           const res = await staffAPI.getStaff({ branch: selectedBranchId });
           const list = Array.isArray(res) ? res : res?.data || res?.staff || [];
           setStaffList(list);
         } catch (err: any) {
-          console.error('Failed to load staff:', err);
+          console.error("Failed to load staff:", err);
         }
       };
       loadStaff();
@@ -109,27 +114,27 @@ const SpecialReports = () => {
   const handleGenerateReport = async () => {
     if (!startDate || !endDate) {
       addNotification({
-        type: 'error',
-        title: 'Missing Dates',
-        message: 'Please select start and end dates',
+        type: "error",
+        title: "Missing Dates",
+        message: "Please select start and end dates",
       });
       return;
     }
 
     if (!selectedBranchId) {
       addNotification({
-        type: 'error',
-        title: 'Missing Branch',
-        message: 'Please select a branch',
+        type: "error",
+        title: "Missing Branch",
+        message: "Please select a branch",
       });
       return;
     }
 
-    if (activeReport === 'staff' && !selectedStaffId) {
+    if (activeReport === "staff" && !selectedStaffId) {
       addNotification({
-        type: 'error',
-        title: 'Missing Staff',
-        message: 'Please select a staff member',
+        type: "error",
+        title: "Missing Staff",
+        message: "Please select a staff member",
       });
       return;
     }
@@ -147,77 +152,321 @@ const SpecialReports = () => {
       }
 
       switch (activeReport) {
-        case 'loan': {
+        case "loan": {
           const res = await loanAPI.listLoans(params);
-          const loans = Array.isArray(res) ? res : res?.data || res?.loans || [];
+          const loans = Array.isArray(res)
+            ? res
+            : res?.data || res?.loans || [];
           setLoanData(loans);
           break;
         }
 
-        case 'task': {
+        case "task": {
           const res = await taskAPI.getTasks(params);
-          const tasks = Array.isArray(res) ? res : res?.data || res?.tasks || [];
+          const tasks = Array.isArray(res)
+            ? res
+            : res?.data || res?.tasks || [];
           setTaskData(tasks);
           break;
         }
 
-        case 'pending': {
-          const res = await taskAPI.getTasks({ 
-            ...params, 
-            status: 'pending,assigned' 
+        case "pending": {
+          const res = await taskAPI.getTasks({
+            ...params,
+            status: "pending,assigned",
           });
-          const tasks = Array.isArray(res) ? res : res?.data || res?.tasks || [];
+          const tasks = Array.isArray(res)
+            ? res
+            : res?.data || res?.tasks || [];
           setPendingData(tasks);
           break;
         }
 
-        case 'staff': {
+        case "staff": {
           // Get staff details
           const staffRes = await staffAPI.getStaffMember(selectedStaffId);
           const staff = staffRes?.data || staffRes;
 
-          // Get attendance for date range
-          const attRes = await attendanceAPI.getAttendance({
-            staff: selectedStaffId,
-            startDate,
-            endDate,
-          });
-          const attendance = Array.isArray(attRes) ? attRes : attRes?.data || attRes?.attendance || [];
+          // Check salary type to determine what data to fetch
+          // Backend uses 'staffType' not 'salaryType'
+          const salaryType = staff?.staffType || staff?.salaryType || "";
+          const isPerTask = salaryType.toLowerCase().includes("task");
 
-          // Calculate totals (simplified - you may need to adjust based on your salary logic)
-          const totalDetect = attendance.reduce((sum: number, att: any) => {
-            return sum + (att.status === 'absent' ? 1200 : 0);
-          }, 0);
+          console.log("Staff Salary Type:", salaryType);
+          console.log("Is Per Task:", isPerTask);
 
-          const totalPaid = 3000; // This should come from actual payment records
-          const outstandingSalary = 600;
-          const overpayment = 0;
-
-          setStaffData({
+          let reportData: any = {
             staff,
-            attendance,
-            totalDetect,
+            totalDetect: 0,
             totalAllowance: 0,
-            totalPaid,
-            outstandingSalary,
-            overpayment,
-          });
+            totalPaid: 3000,
+            outstandingSalary: 600,
+            overpayment: 0,
+          };
+
+          if (isPerTask) {
+            // For per-task staff, fetch bookings with assigned tasks AND salary records
+            try {
+              // Fetch bookings using the staff-specific endpoint
+              // This filters bookings where the staff is assigned
+              const bookingsRes = await bookingAPI.getBookingsForStaff(
+                selectedStaffId,
+                {
+                  startDate,
+                  endDate,
+                }
+              );
+
+              const bookings = Array.isArray(bookingsRes)
+                ? bookingsRes
+                : bookingsRes?.data || bookingsRes?.bookings || [];
+
+              console.log("=== BOOKINGS FETCH ===");
+              console.log("Total Bookings:", bookings.length);
+              if (bookings.length > 0) {
+                console.log(
+                  "First Booking Full Data:",
+                  JSON.stringify(bookings[0], null, 2)
+                );
+                if (
+                  bookings[0].functionDetailsList &&
+                  bookings[0].functionDetailsList[0]
+                ) {
+                  console.log(
+                    "First Function Detail Full Data:",
+                    JSON.stringify(bookings[0].functionDetailsList[0], null, 2)
+                  );
+                }
+              }
+
+              // Fetch salary records for this staff member in the date range
+              const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
+                startDate,
+                endDate,
+              });
+
+              const salaries = Array.isArray(salaryRes)
+                ? salaryRes
+                : salaryRes?.data || salaryRes?.salaries || [];
+
+              console.log("=== SALARY FETCH ===");
+              console.log("Total Salaries:", salaries.length);
+              if (salaries.length > 0) {
+                console.log(
+                  "First Salary Full Data:",
+                  JSON.stringify(salaries[0], null, 2)
+                );
+                if (salaries[0].paidTasks && salaries[0].paidTasks[0]) {
+                  console.log(
+                    "First Paid Task Full Data:",
+                    JSON.stringify(salaries[0].paidTasks[0], null, 2)
+                  );
+                }
+              }
+
+              // Create a map of booking ID to salary info for lookup
+              // Using just booking ID as key since we're matching per-task bookings
+              const salaryMap = new Map();
+              console.log("\n=== BUILDING SALARY MAP ===");
+              salaries.forEach((salary: any) => {
+                if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
+                  salary.paidTasks.forEach((paidTask: any) => {
+                    const bookingId =
+                      paidTask.booking?.toString() || paidTask.booking;
+                    const bookingNumber = paidTask.bookingNumber;
+                    const taskDate = paidTask.taskDate; // Use taskDate from paidTasks
+
+                    // Use both booking ID and booking number as keys
+                    salaryMap.set(bookingId, {
+                      amount: paidTask.amount || 0,
+                      paymentDate: paidTask.paymentDate, // Get paymentDate from paidTask, not salary level
+                      paymentStatus: salary.paymentStatus,
+                      bookingNumber: bookingNumber,
+                      taskDate: taskDate, // Include taskDate for reference
+                    });
+
+                    if (bookingNumber) {
+                      salaryMap.set(bookingNumber, {
+                        amount: paidTask.amount || 0,
+                        paymentDate: paidTask.paymentDate, // Get paymentDate from paidTask, not salary level
+                        paymentStatus: salary.paymentStatus,
+                        bookingNumber: bookingNumber,
+                        taskDate: taskDate, // Include taskDate for reference
+                      });
+                    }
+
+                    console.log(
+                      `Mapped booking ${bookingId}: amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}, taskDate=${taskDate}`
+                    );
+                  });
+                }
+              });
+              console.log("Salary Map Keys:", Array.from(salaryMap.keys()));
+
+              // Extract tasks from bookings where this staff is assigned
+              const tasks: any[] = [];
+              console.log("\n=== PROCESSING BOOKINGS ===");
+              bookings.forEach((booking: any) => {
+                if (
+                  booking.functionDetailsList &&
+                  Array.isArray(booking.functionDetailsList)
+                ) {
+                  booking.functionDetailsList.forEach((service: any) => {
+                    if (
+                      service.assignedStaff &&
+                      Array.isArray(service.assignedStaff)
+                    ) {
+                      // Check if this staff member is assigned to this service
+                      const isAssigned = service.assignedStaff.some(
+                        (s: any) =>
+                          s._id === selectedStaffId || s === selectedStaffId
+                      );
+
+                      if (isAssigned) {
+                        // Try to find salary info by booking ID or booking number
+                        const bookingIdStr =
+                          booking._id?.toString() || booking._id;
+                        const bookingNumberStr = booking.bookingNumber;
+
+                        let salaryInfo = salaryMap.get(bookingIdStr);
+                        if (!salaryInfo && bookingNumberStr) {
+                          salaryInfo = salaryMap.get(bookingNumberStr);
+                        }
+                        if (!salaryInfo) {
+                          salaryInfo = {
+                            amount: 0,
+                            paymentDate: null,
+                            paymentStatus: "pending",
+                          };
+                        }
+
+                        // Get service type - it's an array in the booking
+                        const serviceTypeArray =
+                          service.serviceType &&
+                          Array.isArray(service.serviceType)
+                            ? service.serviceType
+                            : [];
+
+                        console.log("Processing service:", {
+                          bookingNumber: booking.bookingNumber,
+                          serviceName: service.service,
+                          serviceType: serviceTypeArray,
+                          serviceDate: service.date,
+                          hasServiceType: !!service.serviceType,
+                          serviceTypeFromDb: service.serviceType,
+                          salaryStatus: salaryInfo.paymentStatus,
+                          salaryAmount: salaryInfo.amount,
+                          paymentDate: salaryInfo.paymentDate,
+                        });
+
+                        const taskObj = {
+                          _id: `${bookingIdStr}-${service.date}`,
+                          booking: {
+                            _id: booking._id,
+                            bookingId: booking.bookingNumber,
+                          },
+                          bookingNumber: booking.bookingNumber,
+                          title: service.service || booking.serviceNeeded,
+                          bookingService:
+                            service.service || booking.serviceNeeded,
+                          serviceType: serviceTypeArray,
+                          serviceCategory: service.serviceCategory,
+                          scheduledDate:
+                            service.date || booking.functionDetails?.date,
+                          date: service.date || booking.functionDetails?.date,
+                          salaryPaid: salaryInfo.amount || 0,
+                          paymentDate: salaryInfo.paymentDate,
+                          paymentStatus: salaryInfo.paymentStatus || "pending",
+                        };
+
+                        tasks.push(taskObj);
+
+                        console.log(
+                          `Task: ${booking.bookingNumber} - ${service.service}`
+                        );
+                        console.log(
+                          `  Service Type: [${serviceTypeArray.join(", ")}]`
+                        );
+                        console.log(
+                          `  Status: ${salaryInfo.paymentStatus}, Amount: ${salaryInfo.amount}, Date: ${salaryInfo.paymentDate}`
+                        );
+                      }
+                    }
+                  });
+                }
+              });
+
+              console.log("\n=== FINAL TASKS ===");
+              console.log("Total Tasks:", tasks.length);
+              console.log("Tasks:", JSON.stringify(tasks, null, 2));
+
+              // Sort tasks by date from earliest to latest
+              tasks.sort((a: any, b: any) => {
+                const dateA = new Date(a.date || a.scheduledDate).getTime();
+                const dateB = new Date(b.date || b.scheduledDate).getTime();
+                return dateA - dateB;
+              });
+
+              console.log("Sorted Tasks:", JSON.stringify(tasks, null, 2));
+
+              reportData.tasks = tasks;
+              reportData.attendance = [];
+            } catch (taskErr) {
+              console.error("Error fetching bookings or salary:", taskErr);
+              reportData.tasks = [];
+              reportData.attendance = [];
+            }
+          } else {
+            // For per-day and monthly staff, fetch attendance
+            try {
+              const attRes = await attendanceAPI.getAttendance({
+                staff: selectedStaffId,
+                startDate,
+                endDate,
+              });
+
+              console.log("Attendance Raw Response:", attRes);
+
+              let attendance = [];
+              if (Array.isArray(attRes)) {
+                attendance = attRes;
+              } else if (attRes?.data && Array.isArray(attRes.data)) {
+                attendance = attRes.data;
+              } else if (
+                attRes?.attendance &&
+                Array.isArray(attRes.attendance)
+              ) {
+                attendance = attRes.attendance;
+              }
+
+              console.log("Processed Attendance:", attendance);
+
+              reportData.attendance = attendance;
+              reportData.tasks = [];
+            } catch (attErr) {
+              console.error("Error fetching attendance:", attErr);
+              reportData.attendance = [];
+              reportData.tasks = [];
+            }
+          }
+
+          setStaffData(reportData);
           break;
         }
       }
 
       setShowPreview(true);
       addNotification({
-        type: 'success',
-        title: 'Report Generated',
-        message: 'Report has been generated successfully',
+        type: "success",
+        title: "Report Generated",
+        message: "Report has been generated successfully",
       });
     } catch (err: any) {
-      console.error('Failed to generate report:', err);
+      console.error("Failed to generate report:", err);
       addNotification({
-        type: 'error',
-        title: 'Generation Failed',
-        message: err.message || 'Failed to generate report',
+        type: "error",
+        title: "Generation Failed",
+        message: err.message || "Failed to generate report",
       });
     } finally {
       setLoading(false);
@@ -227,22 +476,22 @@ const SpecialReports = () => {
   const handleDownloadPDF = async () => {
     try {
       let ref = null;
-      let filename = '';
+      let filename = "";
 
       switch (activeReport) {
-        case 'loan':
+        case "loan":
           ref = loanPdfRef;
           filename = `loan-statement-${startDate}-to-${endDate}.pdf`;
           break;
-        case 'task':
+        case "task":
           ref = taskPdfRef;
           filename = `task-statement-${startDate}-to-${endDate}.pdf`;
           break;
-        case 'pending':
+        case "pending":
           ref = pendingPdfRef;
           filename = `pending-work-${startDate}-to-${endDate}.pdf`;
           break;
-        case 'staff':
+        case "staff":
           ref = staffPdfRef;
           filename = `staff-statement-${selectedStaffId}-${startDate}-to-${endDate}.pdf`;
           break;
@@ -251,17 +500,17 @@ const SpecialReports = () => {
       if (ref && ref.current) {
         await generateDocumentPDF(ref, filename);
         addNotification({
-          type: 'success',
-          title: 'PDF Downloaded',
-          message: 'Report has been downloaded successfully',
+          type: "success",
+          title: "PDF Downloaded",
+          message: "Report has been downloaded successfully",
         });
       }
     } catch (err: any) {
-      console.error('Failed to download PDF:', err);
+      console.error("Failed to download PDF:", err);
       addNotification({
-        type: 'error',
-        title: 'Download Failed',
-        message: err.message || 'Failed to download PDF',
+        type: "error",
+        title: "Download Failed",
+        message: err.message || "Failed to download PDF",
       });
     }
   };
@@ -271,10 +520,10 @@ const SpecialReports = () => {
   };
 
   const reportTypes = [
-    { id: 'task', label: 'Task Statement', icon: ClipboardList },
-    { id: 'staff', label: 'Staff Statement', icon: Users },
-    { id: 'pending', label: 'Pending Work', icon: Briefcase },
-    { id: 'loan', label: 'Loan Statement', icon: IndianRupee },
+    { id: "task", label: "Task Statement", icon: ClipboardList },
+    { id: "staff", label: "Staff Statement", icon: Users },
+    { id: "pending", label: "Pending Work", icon: Briefcase },
+    { id: "loan", label: "Loan Statement", icon: IndianRupee },
   ];
 
   return (
@@ -289,14 +538,15 @@ const SpecialReports = () => {
                 Special Reports
               </h1>
               <p className="text-gray-600 mt-1">
-                Generate detailed reports for loans, tasks, staff, and pending work
+                Generate detailed reports for loans, tasks, staff, and pending
+                work
               </p>
             </div>
           </div>
         </div>
 
         {/* Branch Selection - Show first for Chairman */}
-        {user?.role === 'chairman' && (
+        {user?.role === "chairman" && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <div className="flex items-center gap-2 mb-4">
               <Building2 className="h-5 w-5 text-blue-600" />
@@ -330,19 +580,25 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <FileText className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === 'chairman' ? 'Step 2: Select Report Type' : 'Select Report Type'}
+              {user?.role === "chairman"
+                ? "Step 2: Select Report Type"
+                : "Select Report Type"}
             </h3>
           </div>
-          {user?.role === 'chairman' && !selectedBranchId && (
+          {user?.role === "chairman" && !selectedBranchId && (
             <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
               <p className="text-yellow-800 text-sm">
                 Please select a branch first to continue
               </p>
             </div>
           )}
-          <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${
-            user?.role === 'chairman' && !selectedBranchId ? 'opacity-50 pointer-events-none' : ''
-          }`}>
+          <div
+            className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${
+              user?.role === "chairman" && !selectedBranchId
+                ? "opacity-50 pointer-events-none"
+                : ""
+            }`}
+          >
             {reportTypes.map((type) => (
               <button
                 key={type.id}
@@ -350,11 +606,11 @@ const SpecialReports = () => {
                   setActiveReport(type.id as ReportType);
                   setShowPreview(false);
                 }}
-                disabled={user?.role === 'chairman' && !selectedBranchId}
+                disabled={user?.role === "chairman" && !selectedBranchId}
                 className={`p-4 rounded-lg border-2 transition-all ${
                   activeReport === type.id
-                    ? 'border-blue-600 bg-blue-50 text-blue-700'
-                    : 'border-gray-200 hover:border-blue-300'
+                    ? "border-blue-600 bg-blue-50 text-blue-700"
+                    : "border-gray-200 hover:border-blue-300"
                 }`}
               >
                 <type.icon className="h-8 w-8 mx-auto mb-2" />
@@ -369,7 +625,9 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === 'chairman' ? 'Step 3: Set Date Range & Filters' : 'Set Date Range & Filters'}
+              {user?.role === "chairman"
+                ? "Step 3: Set Date Range & Filters"
+                : "Set Date Range & Filters"}
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -401,7 +659,7 @@ const SpecialReports = () => {
             </div>
 
             {/* Branch Selection for non-chairman users */}
-            {user?.role !== 'chairman' && (
+            {user?.role !== "chairman" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <Building2 className="inline h-4 w-4 mr-1" />
@@ -427,7 +685,7 @@ const SpecialReports = () => {
             )}
 
             {/* Staff Selection (only for staff statement) */}
-            {activeReport === 'staff' && (
+            {activeReport === "staff" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <Users className="inline h-4 w-4 mr-1" />
@@ -452,7 +710,9 @@ const SpecialReports = () => {
           {/* Action Buttons */}
           <div className="mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-3">
-              {user?.role === 'chairman' ? 'Step 4: Generate Report' : 'Generate Report'}
+              {user?.role === "chairman"
+                ? "Step 4: Generate Report"
+                : "Generate Report"}
             </h4>
             <div className="flex gap-4">
               <button
@@ -461,7 +721,7 @@ const SpecialReports = () => {
                 className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center gap-2"
               >
                 <FileText className="h-5 w-5" />
-                {loading ? 'Generating...' : 'Generate Report'}
+                {loading ? "Generating..." : "Generate Report"}
               </button>
 
               {showPreview && (
@@ -491,10 +751,10 @@ const SpecialReports = () => {
         {showPreview && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
-            
+
             <div className="border border-gray-300 rounded-lg overflow-hidden bg-gray-100 p-4">
               {/* Loan Statement */}
-              {activeReport === 'loan' && loanData.length > 0 && (
+              {activeReport === "loan" && loanData.length > 0 && (
                 <LoanStatementPDF
                   ref={loanPdfRef}
                   loans={loanData}
@@ -505,7 +765,7 @@ const SpecialReports = () => {
               )}
 
               {/* Task Statement */}
-              {activeReport === 'task' && taskData.length > 0 && (
+              {activeReport === "task" && taskData.length > 0 && (
                 <TaskStatementPDF
                   ref={taskPdfRef}
                   tasks={taskData}
@@ -516,7 +776,7 @@ const SpecialReports = () => {
               )}
 
               {/* Pending Work */}
-              {activeReport === 'pending' && pendingData.length > 0 && (
+              {activeReport === "pending" && pendingData.length > 0 && (
                 <PendingWorkPDF
                   ref={pendingPdfRef}
                   pendingTasks={pendingData}
@@ -527,7 +787,7 @@ const SpecialReports = () => {
               )}
 
               {/* Staff Statement */}
-              {activeReport === 'staff' && staffData && (
+              {activeReport === "staff" && staffData && (
                 <StaffStatementPDF
                   ref={staffPdfRef}
                   data={staffData}
@@ -538,10 +798,10 @@ const SpecialReports = () => {
               )}
 
               {/* No Data Message */}
-              {((activeReport === 'loan' && loanData.length === 0) ||
-                (activeReport === 'task' && taskData.length === 0) ||
-                (activeReport === 'pending' && pendingData.length === 0) ||
-                (activeReport === 'staff' && !staffData)) && (
+              {((activeReport === "loan" && loanData.length === 0) ||
+                (activeReport === "task" && taskData.length === 0) ||
+                (activeReport === "pending" && pendingData.length === 0) ||
+                (activeReport === "staff" && !staffData)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
                   <p>No data available for the selected criteria</p>

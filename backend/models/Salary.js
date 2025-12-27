@@ -45,7 +45,8 @@ const salarySchema = new mongoose.Schema({
       type: Number,
       default: 1
     },
-    amount: Number
+    amount: Number,
+    paymentDate: Date, // Payment date for this specific task
   }],
   basicSalary: {
     type: Number,
