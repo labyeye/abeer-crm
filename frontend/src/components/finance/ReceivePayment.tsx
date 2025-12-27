@@ -863,11 +863,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           className="w-full px-4 py-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white"
                         >
                           <option value="">Select a client...</option>
-                          {clients.map((c) => (
-                            <option key={c._id} value={c._id}>
-                              {c.name || c.displayName || c.email || c._id}
-                            </option>
-                          ))}
+                          {[...clients]
+                            .sort((a, b) => {
+                              const nameA = (a.name || a.displayName || a.email || "").toLowerCase();
+                              const nameB = (b.name || b.displayName || b.email || "").toLowerCase();
+                              return nameA.localeCompare(nameB);
+                            })
+                            .map((c) => (
+                              <option key={c._id} value={c._id}>
+                                {c.name || c.displayName || c.email || c._id}
+                              </option>
+                            ))}
                         </select>
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
