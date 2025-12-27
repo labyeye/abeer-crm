@@ -292,9 +292,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         "Please select at least one booking for multi-select mode"
       );
     }
-    if (!multiSelectMode && !selectedBooking) {
-      return setError("Please select a booking or enable multi-select mode");
-    }
+    // In single-select mode, if no booking selected, amount will be treated as advance payment (OK)
 
     setSaving(true);
     try {
@@ -960,33 +958,42 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               disabled={!selectedClient}
                             >
                               <option value="">
-                                -- No specific booking --
+                                -- No specific booking (Advance Payment) --
                               </option>
-                              {bookings.map((b) => {
-                                const title =
-                                  b.serviceName ||
-                                  b.title ||
-                                  b.bookingNumber ||
-                                  b._id;
-                                const amt =
-                                  b.amount ||
-                                  b.pricing?.finalAmount ||
-                                  b.pricing?.totalAmount;
-                                const dateLabel = b.functionDetails?.date
-                                  ? new Date(
-                                      b.functionDetails.date
-                                    ).toLocaleDateString()
-                                  : "";
-                                return (
-                                  <option key={b._id} value={b._id}>
-                                    {title}
-                                    {dateLabel ? ` • ${dateLabel}` : ""}
-                                    {amt
-                                      ? ` • ₹${Number(amt).toLocaleString()}`
-                                      : ""}
-                                  </option>
-                                );
-                              })}
+                              {bookings
+                                .filter(
+                                  (b) =>
+                                    (b.pricing?.remainingAmount ?? 0) > 0
+                                )
+                                .map((b) => {
+                                  const title =
+                                    b.serviceName ||
+                                    b.title ||
+                                    b.bookingNumber ||
+                                    b._id;
+                                  const amt =
+                                    b.amount ||
+                                    b.pricing?.finalAmount ||
+                                    b.pricing?.totalAmount;
+                                  const remainingAmt = b.pricing?.remainingAmount ?? 0;
+                                  const dateLabel = b.functionDetails?.date
+                                    ? new Date(
+                                        b.functionDetails.date
+                                      ).toLocaleDateString()
+                                    : "";
+                                  return (
+                                    <option key={b._id} value={b._id}>
+                                      {title}
+                                      {dateLabel ? ` • ${dateLabel}` : ""}
+                                      {amt
+                                        ? ` • ₹${Number(amt).toLocaleString()}`
+                                        : ""}
+                                      {remainingAmt > 0
+                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString()})`
+                                        : ""}
+                                    </option>
+                                  );
+                                })}
                             </select>
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -1018,7 +1025,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 </tr>
                               </thead>
                               <tbody>
-                                {bookings.map((b) => {
+                                {bookings
+                                  .filter(
+                                    (b) =>
+                                      (b.pricing?.remainingAmount ?? 0) > 0
+                                  )
+                                  .map((b) => {
                                   const title =
                                     b.serviceName ||
                                     b.title ||
