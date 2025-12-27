@@ -837,8 +837,9 @@ const BookingManagement = () => {
       const osEquipMap: { [key: number]: any[] } = {};
       if (Array.isArray((booking as any).functionDetailsList)) {
         (booking as any).functionDetailsList.forEach((fd: any, i: number) => {
-          if (Array.isArray(fd.outsourceStaff) && fd.outsourceStaff.length)
+          if (Array.isArray(fd.outsourceStaff) && fd.outsourceStaff.length) {
             osStaffMap[i] = fd.outsourceStaff;
+          }
           if (
             Array.isArray(fd.outsourceEquipment) &&
             fd.outsourceEquipment.length
@@ -2686,11 +2687,34 @@ const BookingManagement = () => {
                                                   const isSelected = (
                                                     selectedOutsourceStaff || []
                                                   ).some(
-                                                    (o: any) =>
-                                                      (o.clientId ||
-                                                        o._id ||
-                                                        o.personId) ===
-                                                      client._id
+                                                    (o: any) => {
+                                                      // Priority order: personId (populated or string) > clientId > _id
+                                                      let oId;
+                                                      
+                                                      // First check personId (this is the actual client reference)
+                                                      if (o.personId) {
+                                                        if (typeof o.personId === 'object' && o.personId._id) {
+                                                          oId = o.personId._id;
+                                                        } else if (typeof o.personId === 'string') {
+                                                          oId = o.personId;
+                                                        }
+                                                      }
+                                                      
+                                                      // Fallback to clientId or _id only if personId not found
+                                                      if (!oId) {
+                                                        oId = o.clientId || o._id;
+                                                      }
+                                                      
+                                                      const match = oId === client._id;
+                                                      console.log('Checking:', { 
+                                                        clientName: client.name, 
+                                                        clientId: client._id, 
+                                                        oId, 
+                                                        match,
+                                                        outsourceItem: o 
+                                                      });
+                                                      return match;
+                                                    }
                                                   );
                                                   return (
                                                     <label
