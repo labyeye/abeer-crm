@@ -82,16 +82,12 @@ const Dashboard = () => {
     useState<number>(0);
   const [myAssignedBookings, setMyAssignedBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  // Top performers & revenue chart UI state
   const [topPerformers, setTopPerformers] = useState<any[]>([]);
   const [revenueTrend, setRevenueTrend] = useState<
     Array<{ month: string; value: number }>
   >([]);
   const [timePeriod, setTimePeriod] = useState<"7d" | "30d" | "6m">("6m");
 
-  // Generate randomized colors for stat cards
-
-  // today's date helpers: declare early so functions that run on mount can use them
   const today = new Date();
   const startOfToday = new Date(
     today.getFullYear(),
@@ -103,28 +99,22 @@ const Dashboard = () => {
     fetchDashboardStats();
   }, []);
 
-  // Listen for booking updates elsewhere in the app (create/update) and refresh dashboard
   useEffect(() => {
     const handler = () => {
       try {
         console.debug(
           "[Dashboard] booking:updated event received, refreshing stats"
         );
-      } catch (err) {
-        /* ignore */
-      }
+      } catch (err) {}
       fetchDashboardStats();
     };
     window.addEventListener("booking:updated", handler as EventListener);
-    // also refresh when loans change (repayments / updates)
     const loanHandler = () => {
       try {
         console.debug(
           "[Dashboard] loan:updated/loan:repay event received, refreshing stats"
         );
-      } catch (err) {
-        /* ignore */
-      }
+      } catch (err) {}
       fetchDashboardStats();
     };
     window.addEventListener("loan:updated", loanHandler as EventListener);
@@ -136,14 +126,11 @@ const Dashboard = () => {
     };
   }, []);
 
-  // derive top performers & revenue after data loads
   useEffect(() => {
     if (!bookingStats || !staffStats) return;
 
-    // compute assigned counts per staff from bookingStats
     const assignCounts: Record<string, number> = {};
     bookingStats.forEach((b: any) => {
-      // booking may contain assignedStaff array or functionDetailsList with assignedStaff
       if (Array.isArray(b.assignedStaff)) {
         b.assignedStaff.forEach((s: any) => {
           assignCounts[String(s)] = (assignCounts[String(s)] || 0) + 1;
@@ -163,7 +150,6 @@ const Dashboard = () => {
       }
     });
 
-    // enrich staff stats with count
     const performers = staffStats
       .map((s: any) => ({
         ...s,
@@ -173,12 +159,10 @@ const Dashboard = () => {
       .slice(0, 6);
     setTopPerformers(performers);
 
-    // revenue trend: compute based on selected time period
     const now = new Date();
     let dataPoints: Array<{ month: string; value: number }> = [];
 
     if (timePeriod === "7d") {
-      // Last 7 days
       for (let i = 6; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(d.getDate() - i);
@@ -207,7 +191,6 @@ const Dashboard = () => {
         }
       });
     } else if (timePeriod === "30d") {
-      // Last 30 days (group by weeks)
       for (let i = 3; i >= 0; i--) {
         const weekStart = new Date(now);
         weekStart.setDate(weekStart.getDate() - (i + 1) * 7);
@@ -233,7 +216,6 @@ const Dashboard = () => {
         }
       });
     } else {
-      // Last 6 months
       for (let i = 5; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const label = d.toLocaleString(undefined, { month: "short" });
@@ -264,7 +246,6 @@ const Dashboard = () => {
     setRevenueTrend(dataPoints);
   }, [bookingStats, staffStats, payments, timePeriod]);
 
-  // helper to format currency
   const fmtCurrency = (v: number) => `₹${v.toLocaleString()}`;
 
   const fetchDashboardStats = async () => {
@@ -284,7 +265,6 @@ const Dashboard = () => {
         59
       ).toISOString();
 
-      // Staff users have limited access - only fetch what they're authorized to see
       if (user?.role === "staff") {
         const [inventoryRes, bookingRes] = await Promise.all([
           inventoryAPI.getInventoryStats(),
@@ -293,7 +273,6 @@ const Dashboard = () => {
 
         setInventoryStats(inventoryRes.data);
         setBookingStats(bookingRes.data);
-        // Set empty arrays for data staff can't access
         setStaffStats([]);
         setPayments([]);
         setExpenses([]);
@@ -303,7 +282,6 @@ const Dashboard = () => {
         setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
         setReimbursements([]);
       } else {
-        // Non-staff users (chairman, admin, manager) fetch all data
         const [
           inventoryRes,
           bookingRes,
@@ -321,32 +299,28 @@ const Dashboard = () => {
           bookingAPI.getBookings({ limit: 100 }),
           staffAPI.getStaff(),
           paymentAPI.getPayments({ limit: 50 }),
-          // fetch expenses for current month
           expenseAPI.getExpenses({ startDate: monthStart, endDate: monthEnd }),
-          // analytics aggregated by branch for current month (useful for chairman)
           expenseAPI.getFinanceAnalytics({
             startDate: monthStart,
             endDate: monthEnd,
           }),
-          // fetch daily expenses for current month
           dailyExpensesAPI.getExpenses({
             startDate: monthStart,
             endDate: monthEnd,
           }),
-          // fetch this month's fixed expense total
-          fixedExpenseAPI.getMonthlyTotal(user?.branchId ? { branch: user.branchId } : {}),
-          // fetch this month's paid/unpaid status totals
-          fixedExpenseAPI.getMonthlyStatus(user?.branchId ? { branch: user.branchId } : {}),
-          // fetch approved reimbursements for current month
+          fixedExpenseAPI.getMonthlyTotal(
+            user?.branchId ? { branch: user.branchId } : {}
+          ),
+          fixedExpenseAPI.getMonthlyStatus(
+            user?.branchId ? { branch: user.branchId } : {}
+          ),
           reimbursementAPI.getReimbursements(),
-          // fetch loans for monthly due & repayments calculation
           loanAPI.listLoans({ limit: 100 }),
         ]);
 
         setInventoryStats(inventoryRes.data);
         setBookingStats(bookingRes.data);
         setStaffStats(staffRes.data);
-        // normalize payments response (some APIs return { data: [...] }, some return [...] )
         const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
         setPayments(Array.isArray(paymentsData) ? paymentsData : []);
         const expensesData = expensesRes?.data ?? expensesRes ?? [];
@@ -362,14 +336,12 @@ const Dashboard = () => {
           unpaidTotal: 0,
         };
         setFixedExpenseStatus(statusData);
-        // ensure we store the actual paid fixed expense total for the month
         setFixedPaidTotal(Number(statusData.paidTotal || 0));
         const reimbursementsData =
           reimbursementsRes?.data ?? reimbursementsRes ?? [];
         setReimbursements(
           Array.isArray(reimbursementsData) ? reimbursementsData : []
         );
-        // compute loan monthly due and repayments for current month
         try {
           const loansData = loansRes?.data ?? loansRes ?? [];
           const loansArr = Array.isArray(loansData)
@@ -380,6 +352,13 @@ const Dashboard = () => {
           const year = now.getFullYear();
           let dueTotal = 0;
           let repaymentsThisMonth = 0;
+
+          console.log("[Dashboard] Processing loans data:", {
+            loansDataStructure: typeof loansData,
+            isArray: Array.isArray(loansData),
+            loansArrLength: loansArr?.length,
+            firstLoan: loansArr?.[0],
+          });
 
           (loansArr || []).forEach((ln: any) => {
             if (!ln) return;
@@ -401,18 +380,8 @@ const Dashboard = () => {
             const reps = Array.isArray(ln.repayments) ? ln.repayments : [];
 
             reps.forEach((r: any) => {
-              // Try multiple date field possibilities
-              const d = r.date
-                ? new Date(r.date)
-                : r.createdAt
-                ? new Date(r.createdAt)
-                : r.paymentDate
-                ? new Date(r.paymentDate)
-                : r.repaymentDate
-                ? new Date(r.repaymentDate)
-                : null;
-
-              if (!d) return;
+              if (!r || !r.date) return;
+              const d = new Date(r.date);
               if (d.getMonth() === month && d.getFullYear() === year) {
                 const repAmount = Number(r.amount || 0);
                 repaymentsThisMonth += repAmount;
@@ -420,6 +389,10 @@ const Dashboard = () => {
             });
           });
 
+          console.log("[Dashboard] Loan calculations:", {
+            dueTotal,
+            repaymentsThisMonth,
+          });
           setLoanMonthlyDueTotal(Math.round(dueTotal));
           setLoanRepaymentsThisMonth(Math.round(repaymentsThisMonth));
         } catch (e) {
@@ -427,12 +400,8 @@ const Dashboard = () => {
           setLoanMonthlyDueTotal(0);
           setLoanRepaymentsThisMonth(0);
         }
-
-        // (moved) debug effect removed from here to avoid invalid hook call
       }
 
-      // Fetch staff-specific data if user is staff
-      // If current user is staff, fetch their attendance records so we can display working hours
       if (user?.role === "staff") {
         try {
           const attRes: any = await attendanceAPI.getMyAttendance({
@@ -444,7 +413,6 @@ const Dashboard = () => {
           console.debug("[Dashboard] failed to fetch my attendance", e);
           setMyAttendanceHistory([]);
         }
-        // fetch assigned bookings count for staff
         try {
           const bRes: any = await bookingAPI.getBookingsForStaff(user.id, {
             limit: 100,
@@ -469,7 +437,6 @@ const Dashboard = () => {
 
   const getStatsByRole = () => {
     if (user?.role === "staff") {
-      // compute today's working hours and status from attendance records
       const todayStr = new Date().toISOString().split("T")[0];
       const todaysRecords = myAttendanceHistory.filter((r: any) => {
         const d = r.date
@@ -484,7 +451,6 @@ const Dashboard = () => {
         (sum: number, r: any) => sum + (parseFloat(r.workingHours || "0") || 0),
         0
       );
-      // derive today's attendance status: prefer explicit status, else absent when no record
       const todaysStatusRaw =
         todaysRecords.length > 0
           ? todaysRecords[0].status || "present"
@@ -588,7 +554,6 @@ const Dashboard = () => {
 
   const stats = getStatsByRole();
 
-  // compute monthly income (current month) from received payments
   const monthlyIncome = useMemo(() => {
     if (!payments || payments.length === 0) return 0;
     const now = new Date();
@@ -603,7 +568,6 @@ const Dashboard = () => {
     }, 0);
   }, [payments]);
 
-  // if user is management, show monthly income card
   const statsWithPayments = useMemo(() => {
     const base = stats.slice();
     if (
@@ -620,7 +584,6 @@ const Dashboard = () => {
     return base;
   }, [stats, monthlyIncome, user?.role]);
 
-  // Expense computations
   const monthlyExpenseTotal = useMemo(() => {
     const expSum = (Array.isArray(expenses) ? expenses : []).reduce(
       (sum: number, e: any) => sum + (Number(e.amount) || 0),
@@ -630,10 +593,9 @@ const Dashboard = () => {
       (sum: number, d: any) => sum + (Number(d.amount) || 0),
       0
     );
-    // include only paid fixed expenses for the month (unpaid obligations shouldn't count as realized expense)
+
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
 
-    // include approved reimbursements
     const reimbursementSum = (
       Array.isArray(reimbursements) ? reimbursements : []
     ).reduce((sum: number, reimb: any) => {
@@ -649,21 +611,19 @@ const Dashboard = () => {
       );
     }, 0);
 
-    const total = 
-      expSum +
-      dailySum +
-      fixedTotal +
-      reimbursementSum +
-      Number(loanRepaymentsThisMonth || 0);
+    const loanRepayments = Number(loanRepaymentsThisMonth || 0);
 
-    console.log('[Monthly Expense Breakdown]', {
-      expSum,
-      dailySum,
-      fixedTotal,
-      reimbursementSum,
-      loanRepaymentsThisMonth,
-      total,
-      calculation: `${expSum} + ${dailySum} + ${fixedTotal} + ${reimbursementSum} + ${loanRepaymentsThisMonth} = ${total}`
+    const total =
+      expSum + dailySum + fixedTotal + reimbursementSum + loanRepayments;
+
+    console.log("[Monthly Expense Breakdown]", {
+      expenses: expSum,
+      dailyExpenses: dailySum,
+      fixedExpensePaid: fixedTotal,
+      reimbursements: reimbursementSum,
+      loanRepayments: loanRepayments,
+      total: total,
+      calculation: `${expSum} + ${dailySum} + ${fixedTotal} + ${reimbursementSum} + ${loanRepayments} = ${total}`,
     });
 
     return total;
@@ -675,7 +635,6 @@ const Dashboard = () => {
     loanRepaymentsThisMonth,
   ]);
 
-  // debug: log when monthly expense changes (helps verify loan repayments inclusion)
   useEffect(() => {
     try {
       console.debug("[Dashboard] monthlyExpenseTotal changed", {
@@ -685,7 +644,12 @@ const Dashboard = () => {
         fixedPaidTotal,
       });
     } catch (e) {}
-  }, [monthlyExpenseTotal, loanRepaymentsThisMonth, fixedExpenseTotal, fixedPaidTotal]);
+  }, [
+    monthlyExpenseTotal,
+    loanRepaymentsThisMonth,
+    fixedExpenseTotal,
+    fixedPaidTotal,
+  ]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
     if (!expenses || expenses.length === 0) return 0;
@@ -694,8 +658,6 @@ const Dashboard = () => {
       .filter((e: any) => categories.includes((e.category || "").toLowerCase()))
       .reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
   }, [expenses]);
-
-  // todaysExpenses memo removed (unused)
 
   const inventoryStatsCards = inventoryStats
     ? [
@@ -734,7 +696,6 @@ const Dashboard = () => {
       ]
     : [];
 
-  // Build a fast lookup map from inventory id -> friendly name using the already-fetched inventoryStats
   const inventoryIdToName = useMemo(() => {
     if (!inventoryStats) return new Map<string, string>();
     const arr: any[] =
@@ -961,12 +922,12 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6 page-animate">
-      {/* Stats Grid */}
+      {}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
-        {/* Combined Expense + Inventory card for management */}
+        {}
         {["chairman", "company_admin", "branch_head"].includes(
           user?.role || ""
         ) && (
@@ -988,7 +949,7 @@ const Dashboard = () => {
             changeType="neutral"
           />
         )}
-        {/* This Month Fixed Expenses */}
+        {}
         {["chairman", "company_admin", "branch_head"].includes(
           user?.role || ""
         ) && (
@@ -1004,7 +965,7 @@ const Dashboard = () => {
         )}
       </div>
 
-      {/* Graphs & Analytics Section - Management only */}
+      {}
       {["chairman", "company_admin", "branch_head"].includes(
         user?.role || ""
       ) && (
@@ -1018,7 +979,7 @@ const Dashboard = () => {
         </div>
       )}
 
-      {/* Inventory Overview - Only show for management roles */}
+      {}
       {inventoryStats &&
         ["chairman", "company_admin", "branch_head"].includes(
           user?.role || ""
@@ -1068,12 +1029,10 @@ const Dashboard = () => {
               {bookingStats && bookingStats.length > 0 ? (
                 bookingStats
                   .flatMap((b: any) => {
-                    // Exclude enquiry bookings
                     if (b.status === "enquiry") {
                       return [];
                     }
 
-                    // Get per-service entries
                     const perServiceEntries =
                       Array.isArray(b.functionDetailsList) &&
                       b.functionDetailsList.length
@@ -1086,10 +1045,8 @@ const Dashboard = () => {
                         ? b.items
                         : [];
 
-                    // Create one row per service that's missing assignments
                     return perServiceEntries
                       .map((svc: any) => {
-                        // Check assignments for this specific service
                         const hasStaff =
                           (Array.isArray(svc.assignedStaff) &&
                             svc.assignedStaff.length > 0) ||
@@ -1106,7 +1063,6 @@ const Dashboard = () => {
                           (Array.isArray(svc.outsourceEquipment) &&
                             svc.outsourceEquipment.length > 0);
 
-                        // Only include services missing staff or inventory
                         if (!hasStaff || !hasInv) {
                           const serviceName =
                             svc.service ||
@@ -1226,7 +1182,7 @@ const Dashboard = () => {
           </table>
         </div>
       </div>
-      {/* Schedule Table */}
+      {}
       <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 p-6 transform transition-all duration-300 hover:shadow-xl">
         <div className="mb-6 pb-4 border-b-2 border-gray-200">
           <div className="flex items-center justify-between">
@@ -1282,11 +1238,9 @@ const Dashboard = () => {
             </thead>
             <tbody className="divide-y divide-gray-50">
               {(() => {
-                // Determine which data to show based on user role
                 let scheduleData =
                   user?.role === "staff" ? myAssignedBookings : bookingStats;
 
-                // For branch admin, filter bookings to only show their branch
                 if (user?.role === "admin" && user?.branchId && scheduleData) {
                   scheduleData = scheduleData.filter((booking: any) => {
                     const bookingBranch =
@@ -1298,10 +1252,8 @@ const Dashboard = () => {
                 }
 
                 return scheduleData && scheduleData.length > 0 ? (
-                  // expand bookings into per-service rows - each service gets its own row with its specific date
                   [...scheduleData]
                     .flatMap((b: any) => {
-                      // Get per-service entries (functionDetailsList is authoritative)
                       const perServiceEntries =
                         Array.isArray(b.functionDetailsList) &&
                         b.functionDetailsList.length
@@ -1310,7 +1262,6 @@ const Dashboard = () => {
                           ? b.servicesSchedule
                           : b.services?.length
                           ? b.services.map((svc: any) => ({
-                              // fallback: use functionDetails date for services without individual dates
                               date:
                                 b.functionDetails?.date ||
                                 b.date ||
@@ -1343,12 +1294,10 @@ const Dashboard = () => {
                               },
                             ];
 
-                      // Create one row per service entry
                       return perServiceEntries.map((serviceEntry: any) => {
                         const rawDate = serviceEntry.date;
                         const d = rawDate ? new Date(rawDate) : null;
 
-                        // Service name for this specific entry
                         const serviceName =
                           serviceEntry.service ||
                           serviceEntry.serviceName ||
@@ -1364,7 +1313,6 @@ const Dashboard = () => {
                           ? `${serviceName} (${serviceType})`
                           : serviceName;
 
-                        // Staff for this specific service entry (include outsourced names)
                         const serviceStaffNames: string[] = [];
                         if (Array.isArray(serviceEntry.assignedStaff)) {
                           serviceEntry.assignedStaff.forEach((staffId: any) => {
@@ -1378,7 +1326,6 @@ const Dashboard = () => {
                             )
                               serviceStaffNames.push(staffId.name);
                             else if (typeof staffId === "string") {
-                              // try to resolve name from staffStats by id string
                               const s2 = staffStats.find(
                                 (s: any) => s._id === staffId
                               );
@@ -1386,7 +1333,6 @@ const Dashboard = () => {
                             }
                           });
                         }
-                        // include outsource staff entries (may be objects with name)
                         if (
                           Array.isArray(serviceEntry.outsourceStaff) &&
                           serviceEntry.outsourceStaff.length > 0
@@ -1407,7 +1353,6 @@ const Dashboard = () => {
                           });
                         }
 
-                        // Equipment names for this specific service entry (include outsourced equipment)
                         const equipmentNames: string[] = [];
                         if (Array.isArray(serviceEntry.inventorySelection)) {
                           serviceEntry.inventorySelection.forEach(
@@ -1423,7 +1368,6 @@ const Dashboard = () => {
                             }
                           );
                         }
-                        // include outsourced equipment entries (may be objects with name)
                         if (
                           Array.isArray(serviceEntry.outsourceEquipment) &&
                           serviceEntry.outsourceEquipment.length > 0
@@ -1451,7 +1395,6 @@ const Dashboard = () => {
                       if (!row.dateObj) {
                         return false;
                       }
-                      // exclude bookings dated before today (past bookings) from the Schedule
                       const dOnly = new Date(
                         row.dateObj.getFullYear(),
                         row.dateObj.getMonth(),
@@ -1460,7 +1403,6 @@ const Dashboard = () => {
                       if (dOnly < startOfToday) {
                         return false;
                       }
-                      // exclude enquiry bookings from schedule display
                       if (
                         (row.booking?.status || "").toLowerCase() === "enquiry"
                       ) {
@@ -1470,7 +1412,6 @@ const Dashboard = () => {
                       return true;
                     })
                     .sort((a, b) => {
-                      // put today's bookings first
                       const aIsToday =
                         new Date(
                           a.dateObj!.getFullYear(),
@@ -1634,10 +1575,10 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Non-staff only sections */}
+      {}
       {user?.role !== "staff" && (
         <>
-          {/* Payments Section */}
+          {}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
             <div className="mb-6">
               <h2 className="text-lg font-semibold text-gray-900">
