@@ -1496,7 +1496,7 @@ const Dashboard = () => {
                       if (aIsToday !== bIsToday) return aIsToday ? -1 : 1;
                       return a.dateObj!.getTime() - b.dateObj!.getTime();
                     })
-                    .map((row: any) => {
+                    .map((row: any, idx: number) => {
                       const isToday =
                         new Date(
                           row.dateObj.getFullYear(),
@@ -1510,7 +1510,7 @@ const Dashboard = () => {
                         ).getTime();
                       return (
                         <tr
-                          key={`${row.booking._id}-${row.service}`}
+                          key={`${row.booking._id}-${row.service}-${idx}`}
                           className={`${
                             isToday
                               ? "bg-gradient-to-r from-amber-50 to-yellow-50 border-l-4 border-l-amber-400 font-medium"
