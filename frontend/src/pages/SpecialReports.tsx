@@ -26,9 +26,12 @@ import {
   bookingAPI,
   clientAPI,
   paymentAPI,
+  expenseAPI,
+  fixedExpenseAPI,
+  inventoryAPI,
 } from "../services/api";
 
-type ReportType = "loan" | "task" | "pending" | "staff" | "client";
+type ReportType = "loan" | "task" | "pending" | "staff" | "client" | "income" | "expense";
 
 const SpecialReports = () => {
   const { user } = useAuth();
@@ -57,6 +60,17 @@ const SpecialReports = () => {
   const [clientReportRows, setClientReportRows] = useState<any[]>([]);
   const [selectedClient, setSelectedClient] = useState<any>(null);
 
+  const [incomeData, setIncomeData] = useState<any[]>([]);
+  const [expenseData, setExpenseData] = useState<any>({
+    inventory: [],
+    salary: [],
+    daily: [],
+    loan: [],
+    outsource: [],
+    fixed: [],
+    total: 0
+  });
+
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
   const [staffData, setStaffData] = useState<any>(null);
@@ -69,6 +83,8 @@ const SpecialReports = () => {
   const pendingPdfRef = useRef<HTMLDivElement>(null);
   const staffPdfRef = useRef<HTMLDivElement>(null);
   const clientPdfRef = useRef<HTMLDivElement>(null);
+  const incomePdfRef = useRef<HTMLDivElement>(null);
+  const expensePdfRef = useRef<HTMLDivElement>(null);
 
   // Load branches on mount
   useEffect(() => {
@@ -854,6 +870,361 @@ const SpecialReports = () => {
           }
           break;
         }
+
+        case "income": {
+          // Income Statement: Fetch bookings and calculate revenue
+          try {
+            const bookingsRes = await bookingAPI.getBookings({
+              branch: selectedBranchId,
+              startDate,
+              endDate,
+            });
+            const bookings = Array.isArray(bookingsRes)
+              ? bookingsRes
+              : bookingsRes?.data || bookingsRes?.bookings || [];
+
+            const incomeRows: any[] = [];
+
+            bookings.forEach((booking: any) => {
+              const fdl = Array.isArray(booking.functionDetailsList)
+                ? booking.functionDetailsList
+                : [];
+              const servicesArray = Array.isArray(booking.services)
+                ? booking.services
+                : [];
+
+              fdl.forEach((svc: any) => {
+                // Filter by date range
+                const svcDate = svc.date ? new Date(svc.date) : null;
+                const sDate = startDate ? new Date(startDate) : null;
+                const eDate = endDate ? new Date(endDate) : null;
+                if (svcDate && sDate && eDate) {
+                  if (svcDate < sDate || svcDate > eDate) return;
+                }
+
+                // Find matching service pricing
+                const matchItem = servicesArray.find(
+                  (it: any) =>
+                    (it.service || "").toLowerCase() ===
+                    String(svc.service || booking.serviceNeeded || "").toLowerCase()
+                );
+
+                incomeRows.push({
+                  date: svc.date
+                    ? new Date(svc.date).toISOString().split("T")[0]
+                    : booking.functionDetails?.date
+                    ? new Date(booking.functionDetails.date).toISOString().split("T")[0]
+                    : "",
+                  bookingNumber: booking.bookingNumber,
+                  clientName: booking.client?.name || "-",
+                  clientPhone: booking.client?.phone || "-",
+                  venue: svc.venue?.name || booking.functionDetails?.venue?.name || "-",
+                  venueAddress: svc.venue?.address || booking.functionDetails?.venue?.address || "-",
+                  serviceName: svc.service || booking.serviceNeeded || "-",
+                  serviceType: Array.isArray(svc.serviceType) ? svc.serviceType : [],
+                  price: matchItem?.amount || 0,
+                });
+              });
+            });
+
+            // Sort by date
+            incomeRows.sort((a: any, b: any) => {
+              const da = new Date(a.date || 0).getTime();
+              const db = new Date(b.date || 0).getTime();
+              return da - db;
+            });
+
+            setIncomeData(incomeRows);
+          } catch (err) {
+            console.error("Failed to generate income statement:", err);
+            setIncomeData([]);
+          }
+          break;
+        }
+
+        case "expense": {
+          // Expense Statement: Fetch all expense categories
+          try {
+            const expenseCategories: any = {
+              inventory: [],
+              salary: [],
+              daily: [],
+              loan: [],
+              outsource: [],
+              fixed: [],
+              total: 0,
+            };
+
+            // 1. Inventory Expenses
+            try {
+              const invRes = await inventoryAPI.getInventory({
+                branch: selectedBranchId,
+              });
+              const inventory = Array.isArray(invRes)
+                ? invRes
+                : invRes?.data || invRes?.inventory || [];
+              expenseCategories.inventory = inventory.map((item: any) => ({
+                name: item.name,
+                category: item.category,
+                purchasePrice: item.purchasePrice || 0,
+                quantity: item.quantity || 0,
+                total: (item.purchasePrice || 0) * (item.quantity || 0),
+              }));
+            } catch (e) {
+              console.warn("Failed to load inventory expenses:", e);
+            }
+
+            // 2. Salary Expenses
+            try {
+              const staffRes = await staffAPI.getStaff({
+                branch: selectedBranchId,
+              });
+              const staffList = Array.isArray(staffRes)
+                ? staffRes
+                : staffRes?.data || staffRes?.staff || [];
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              for (const staff of staffList) {
+                try {
+                  const salaryRes = await staffAPI.getStaffSalary(staff._id, {
+                    startDate,
+                    endDate,
+                  });
+                  const salaries = Array.isArray(salaryRes)
+                    ? salaryRes
+                    : salaryRes?.data || salaryRes?.salaries || [];
+
+                  salaries.forEach((salary: any) => {
+                    // For each salary record, show each paid task as a separate row
+                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
+                      salary.paidTasks.forEach((task: any) => {
+                        const taskDate = task.taskDate ? new Date(task.taskDate) : null;
+                        // Filter by date range
+                        if (taskDate && sDate && eDate) {
+                          if (taskDate >= sDate && taskDate <= eDate) {
+                            expenseCategories.salary.push({
+                              staffName: staff.name,
+                              staffType: staff.staffType || staff.salaryType,
+                              paymentDate: salary.paymentDate || salary.date,
+                              taskDate: task.taskDate,
+                              bookingNumber: task.bookingNumber || '-',
+                              service: task.service || '-',
+                              amount: task.amount || 0,
+                              status: salary.paymentStatus || "pending",
+                            });
+                          }
+                        } else if (!sDate || !eDate) {
+                          expenseCategories.salary.push({
+                            staffName: staff.name,
+                            staffType: staff.staffType || staff.salaryType,
+                            paymentDate: salary.paymentDate || salary.date,
+                            taskDate: task.taskDate,
+                            bookingNumber: task.bookingNumber || '-',
+                            service: task.service || '-',
+                            amount: task.amount || 0,
+                            status: salary.paymentStatus || "pending",
+                          });
+                        }
+                      });
+                    }
+                  });
+                } catch (e) {
+                  console.warn(`Failed to load salary for staff ${staff._id}:`, e);
+                }
+              }
+            } catch (e) {
+              console.warn("Failed to load staff expenses:", e);
+            }
+
+            // 3. Daily Expenses
+            try {
+              const dailyRes = await expenseAPI.getExpenses({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const daily = Array.isArray(dailyRes)
+                ? dailyRes
+                : dailyRes?.data || dailyRes?.expenses || [];
+              expenseCategories.daily = daily.map((exp: any) => ({
+                date: exp.date,
+                purpose: exp.purpose,
+                amount: exp.amount || 0,
+                category: exp.category,
+              }));
+            } catch (e) {
+              console.warn("Failed to load daily expenses:", e);
+            }
+
+            // 4. Loan Expenses
+            try {
+              const loanRes = await loanAPI.listLoans({
+                branch: selectedBranchId,
+              });
+              const loans = Array.isArray(loanRes)
+                ? loanRes
+                : loanRes?.data || loanRes?.loans || [];
+              
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              loans.forEach((loan: any) => {
+                if (Array.isArray(loan.repayments)) {
+                  loan.repayments.forEach((repay: any) => {
+                    // Filter by date range
+                    const repayDate = repay.date ? new Date(repay.date) : null;
+                    if (repayDate && sDate && eDate) {
+                      if (repayDate >= sDate && repayDate <= eDate) {
+                        expenseCategories.loan.push({
+                          loanName: loan.type === "bank" ? loan.bankName : loan.client?.name,
+                          date: repay.date,
+                          amount: repay.amount || 0,
+                        });
+                      }
+                    } else if (!sDate || !eDate) {
+                      expenseCategories.loan.push({
+                        loanName: loan.type === "bank" ? loan.bankName : loan.client?.name,
+                        date: repay.date,
+                        amount: repay.amount || 0,
+                      });
+                    }
+                  });
+                }
+              });
+            } catch (e) {
+              console.warn("Failed to load loan expenses:", e);
+            }
+
+            // 5. Outsource Expenses
+            try {
+              const bookingsRes = await bookingAPI.getBookings({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const bookings = Array.isArray(bookingsRes)
+                ? bookingsRes
+                : bookingsRes?.data || bookingsRes?.bookings || [];
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              bookings.forEach((booking: any) => {
+                const fdl = Array.isArray(booking.functionDetailsList)
+                  ? booking.functionDetailsList
+                  : [];
+
+                fdl.forEach((svc: any) => {
+                  // Filter by service date
+                  const svcDate = svc.date ? new Date(svc.date) : null;
+                  if (svcDate && sDate && eDate) {
+                    if (svcDate < sDate || svcDate > eDate) return;
+                  }
+
+                  // Outsourced Staff
+                  if (Array.isArray(svc.outsourceStaff)) {
+                    svc.outsourceStaff.forEach((staff: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Staff",
+                        booking: booking.bookingNumber,
+                        name: staff.name,
+                        phone: staff.phone,
+                        amount: staff.rentingAmount || 0,
+                        date: svc.date,
+                      });
+                    });
+                  }
+
+                  // Outsourced Equipment
+                  if (Array.isArray(svc.outsourceEquipment)) {
+                    svc.outsourceEquipment.forEach((equip: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Equipment",
+                        booking: booking.bookingNumber,
+                        name: equip.name || equip.modelNo,
+                        vendor: equip.rentingFromPersonName,
+                        amount: equip.rentingAmount || 0,
+                        date: svc.date,
+                      });
+                    });
+                  }
+                });
+              });
+            } catch (e) {
+              console.warn("Failed to load outsource expenses:", e);
+            }
+
+            // 6. Fixed Expenses (like electricity, rent, etc.)
+            try {
+              const fixedRes = await fixedExpenseAPI.getFixedExpenses({
+                branch: selectedBranchId,
+              });
+              const fixed = Array.isArray(fixedRes)
+                ? fixedRes
+                : fixedRes?.data || fixedRes?.expenses || [];
+              
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              // For each fixed expense, get payment records within date range
+              fixed.forEach((exp: any) => {
+                if (exp.payments && Array.isArray(exp.payments)) {
+                  exp.payments.forEach((payment: any) => {
+                    const paymentDate = payment.date ? new Date(payment.date) : null;
+                    // Filter by date range
+                    if (paymentDate && sDate && eDate) {
+                      if (paymentDate >= sDate && paymentDate <= eDate) {
+                        expenseCategories.fixed.push({
+                          name: exp.name,
+                          category: exp.category,
+                          amount: payment.amount || exp.amount || 0,
+                          date: payment.date,
+                          frequency: exp.frequency,
+                        });
+                      }
+                    } else if (!sDate || !eDate) {
+                      expenseCategories.fixed.push({
+                        name: exp.name,
+                        category: exp.category,
+                        amount: payment.amount || exp.amount || 0,
+                        date: payment.date,
+                        frequency: exp.frequency,
+                      });
+                    }
+                  });
+                }
+              });
+            } catch (e) {
+              console.warn("Failed to load fixed expenses:", e);
+            }
+
+            // Calculate total
+            const total =
+              expenseCategories.inventory.reduce((s: number, i: any) => s + (i.total || 0), 0) +
+              expenseCategories.salary.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
+              expenseCategories.daily.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
+              expenseCategories.loan.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
+              expenseCategories.outsource.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
+              expenseCategories.fixed.reduce((s: number, i: any) => s + (i.amount || 0), 0);
+
+            expenseCategories.total = total;
+            setExpenseData(expenseCategories);
+          } catch (err) {
+            console.error("Failed to generate expense statement:", err);
+            setExpenseData({
+              inventory: [],
+              salary: [],
+              daily: [],
+              loan: [],
+              outsource: [],
+              fixed: [],
+              total: 0,
+            });
+          }
+          break;
+        }
       }
 
       setShowPreview(true);
@@ -900,6 +1271,14 @@ const SpecialReports = () => {
           ref = clientPdfRef;
           filename = `client-report-${selectedClientId}-${startDate}-to-${endDate}.pdf`;
           break;
+        case "income":
+          ref = incomePdfRef;
+          filename = `income-statement-${startDate}-to-${endDate}.pdf`;
+          break;
+        case "expense":
+          ref = expensePdfRef;
+          filename = `expense-statement-${startDate}-to-${endDate}.pdf`;
+          break;
       }
 
       if (ref && ref.current) {
@@ -929,6 +1308,8 @@ const SpecialReports = () => {
     { id: "staff", label: "Staff Statement", icon: Users },
     { id: "loan", label: "Loan Statement", icon: IndianRupee },
     { id: "client", label: "Client Report", icon: Users },
+    { id: "income", label: "Income Statement", icon: IndianRupee },
+    { id: "expense", label: "Expense Statement", icon: IndianRupee },
   ];
 
   return (
@@ -1242,11 +1623,319 @@ const SpecialReports = () => {
 
               {/* Client Report Table - Screen Preview */}
               
+              {/* Income Statement */}
+              {activeReport === "income" && incomeData.length > 0 && (
+                <div className="overflow-x-auto bg-white rounded-lg border">
+                  <h3 className="text-lg font-semibold p-4 border-b">Income Statement</h3>
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Date</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Booking Number</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client Name</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client Phone</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Venue</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Venue Address</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Service Name</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Service Type</th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">Price</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {incomeData.map((row, idx) => (
+                        <tr key={idx} className="hover:bg-gray-50">
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.date || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.bookingNumber || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientName || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientPhone || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.venue || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.venueAddress || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.serviceName || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {Array.isArray(row.serviceType) ? row.serviceType.join(", ") : "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800 text-right">
+                            ₹{(row.price || 0).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="bg-green-50 font-bold">
+                        <td colSpan={8} className="px-4 py-3 text-sm text-right">Total Income:</td>
+                        <td className="px-4 py-3 text-sm text-right text-green-700">
+                          ₹{incomeData.reduce((sum, row) => sum + (row.price || 0), 0).toFixed(2)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Expense Statement */}
+              {activeReport === "expense" && (
+                <div className="space-y-6">
+                  <h3 className="text-lg font-semibold">Expense Statement</h3>
+
+                  {/* 1. Inventory Expenses */}
+                  {expenseData.inventory.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">1. Inventory Expenses</h4>
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Item Name</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Category</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Purchase Price</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Quantity</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Total</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {expenseData.inventory.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              <td className="px-4 py-2 text-sm">{item.name}</td>
+                              <td className="px-4 py-2 text-sm">{item.category}</td>
+                              <td className="px-4 py-2 text-sm text-right">₹{item.purchasePrice.toFixed(2)}</td>
+                              <td className="px-4 py-2 text-sm text-right">{item.quantity}</td>
+                              <td className="px-4 py-2 text-sm text-right">₹{item.total.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-blue-50 font-semibold">
+                            <td colSpan={4} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="px-4 py-2 text-sm text-right">
+                              ₹{expenseData.inventory.reduce((s: number, i: any) => s + i.total, 0).toFixed(2)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* 2. Salary Expenses */}
+                  {expenseData.salary.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">2. Salary Expenses</h4>
+                      <table className="min-w-full border-collapse border border-gray-300">
+                        <thead className="bg-gray-100">
+                          <tr>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Staff Name</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Type</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Task Date</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Booking#</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Service</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Payment Date</th>
+                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">Amount</th>
+                            <th className="border border-gray-300 px-3 py-2 text-center text-xs font-medium">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {expenseData.salary.map((item: any, idx: number) => (
+                            <tr key={idx} className="hover:bg-gray-50">
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.staffName}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.staffType}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.taskDate ? new Date(item.taskDate).toLocaleDateString() : "-"}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.bookingNumber}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.service}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.paymentDate ? new Date(item.paymentDate).toLocaleDateString() : "-"}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">₹{item.amount.toLocaleString()}/-</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm text-center">
+                                <span className={`px-2 py-1 rounded-full text-xs ${item.status === "paid" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
+                                  {item.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                          <tr className="bg-gray-50 font-bold">
+                            <td colSpan={6} className="border border-gray-300 px-3 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm text-right">
+                              ₹{expenseData.salary.reduce((s: number, i: any) => s + i.amount, 0).toLocaleString()}/-
+                            </td>
+                            <td className="border border-gray-300"></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* 3. Daily Expenses */}
+                  {expenseData.daily.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">3. Daily Expenses</h4>
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Purpose</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Category</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {expenseData.daily.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
+                              <td className="px-4 py-2 text-sm">{item.purpose}</td>
+                              <td className="px-4 py-2 text-sm">{item.category}</td>
+                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-blue-50 font-semibold">
+                            <td colSpan={3} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="px-4 py-2 text-sm text-right">
+                              ₹{expenseData.daily.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* 4. Loan Expenses */}
+                  {expenseData.loan.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">4. Loan Expenses</h4>
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Loan Name</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Amount Paid</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {expenseData.loan.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              <td className="px-4 py-2 text-sm">{item.loanName}</td>
+                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
+                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-blue-50 font-semibold">
+                            <td colSpan={2} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="px-4 py-2 text-sm text-right">
+                              ₹{expenseData.loan.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* 5. Outsource Expenses */}
+                  {expenseData.outsource.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">5. Outsource Expenses</h4>
+                      <table className="min-w-full divide-y divide-gray-200">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Type</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Booking</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Name</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {expenseData.outsource.map((item: any, idx: number) => (
+                            <tr key={idx}>
+                              <td className="px-4 py-2 text-sm">{item.type}</td>
+                              <td className="px-4 py-2 text-sm">{item.booking}</td>
+                              <td className="px-4 py-2 text-sm">{item.name}</td>
+                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
+                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-blue-50 font-semibold">
+                            <td colSpan={4} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="px-4 py-2 text-sm text-right">
+                              ₹{expenseData.outsource.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* 6. Fixed Expenses (Electricity, Rent, etc.) */}
+                  {expenseData.fixed.length > 0 && (
+                    <div className="bg-white rounded-lg border overflow-hidden">
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">6. Fixed Expenses (Electricity, Office Rent, etc.)</h4>
+                      <table className="min-w-full border-collapse border border-gray-300">
+                        <thead className="bg-gray-100">
+                          <tr>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Name</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Category</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Frequency</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Payment Date</th>
+                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {expenseData.fixed.map((item: any, idx: number) => (
+                            <tr key={idx} className="hover:bg-gray-50">
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.name}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.category}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.frequency}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">₹{item.amount.toLocaleString()}/-</td>
+                            </tr>
+                          ))}
+                          <tr className="bg-gray-50 font-bold">
+                            <td colSpan={4} className="border border-gray-300 px-3 py-2 text-sm text-right">Subtotal:</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm text-right">
+                              ₹{expenseData.fixed.reduce((s: number, i: any) => s + i.amount, 0).toLocaleString()}/-
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Summary */}
+                  <div className="bg-gradient-to-r from-red-50 to-red-100 rounded-lg border-2 border-red-300 p-6">
+                    <h4 className="text-lg font-bold mb-4 text-red-800">Total Expense Summary</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                      <div>
+                        <p className="text-gray-600">Inventory</p>
+                        <p className="font-semibold">₹{expenseData.inventory.reduce((s: number, i: any) => s + i.total, 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Salary</p>
+                        <p className="font-semibold">₹{expenseData.salary.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Daily</p>
+                        <p className="font-semibold">₹{expenseData.daily.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Loan</p>
+                        <p className="font-semibold">₹{expenseData.loan.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Outsource</p>
+                        <p className="font-semibold">₹{expenseData.outsource.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Fixed</p>
+                        <p className="font-semibold">₹{expenseData.fixed.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 pt-4 border-t-2 border-red-300">
+                      <div className="flex justify-between items-center">
+                        <p className="text-lg font-bold text-red-800">TOTAL EXPENSES:</p>
+                        <p className="text-2xl font-bold text-red-800">₹{expenseData.total.toFixed(2)}</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
                 (activeReport === "staff" && !staffData) ||
                 (activeReport === "client" &&
-                  clientReportRows.length === 0)) && (
+                  clientReportRows.length === 0) ||
+                (activeReport === "income" && incomeData.length === 0) ||
+                (activeReport === "expense" && expenseData.total === 0)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
                   <p>No data available for the selected criteria</p>
