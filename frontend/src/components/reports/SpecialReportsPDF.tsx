@@ -1042,3 +1042,220 @@ export const StaffStatementPDF = forwardRef<
 });
 
 StaffStatementPDF.displayName = "StaffStatementPDF";
+
+// ====================
+// Client Report PDF
+// ====================
+type ClientReportRow = {
+  type: string;
+  bookingNumber: string;
+  bookingDate: string;
+  invoiceDate: string;
+  serviceName: string;
+  serviceType: string[];
+  amountForService: number | null;
+  assignedBooking?: string;
+  professionalPaidAmount?: number;
+  inventoryName?: string;
+  inventoryRentAmount?: number;
+  paymentStatus?: string;
+};
+
+type ClientReportPDFProps = {
+  rows: ClientReportRow[];
+  client?: any;
+  branch?: Branch;
+  startDate?: string;
+  endDate?: string;
+};
+
+export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
+  ({ rows, client, branch, startDate, endDate }, ref) => {
+    const isProfessional = String(client?.category || "")
+      .toLowerCase()
+      .includes("professional");
+
+    return (
+      <div ref={ref} className="pdf-page bg-white p-8">
+        <style>{pageStyles}</style>
+
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6 border-b-2 border-gray-800 pb-4">
+          <div className="flex-1">
+            <img src={logo} alt="Company Logo" className="h-16 mb-2" />
+            <h1 className="text-2xl font-bold text-gray-800">Client Report</h1>
+            <p className="text-sm text-gray-600 mt-1">
+              {branch?.name || "All Branches"}
+            </p>
+          </div>
+          <div className="text-right text-sm">
+            <p className="text-gray-600">Report Date</p>
+            <p className="font-semibold">{formatDate(new Date().toISOString())}</p>
+            <p className="text-gray-600 mt-2">Period</p>
+            <p className="font-semibold">
+              {formatDate(startDate)} - {formatDate(endDate)}
+            </p>
+          </div>
+        </div>
+
+        {/* Client Info */}
+        <div className="mb-6 bg-gray-50 p-4 rounded">
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-gray-600">Client Name</p>
+              <p className="font-semibold">{client?.name || "-"}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Phone</p>
+              <p className="font-semibold">{client?.phone || "-"}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Email</p>
+              <p className="font-semibold">{client?.email || "-"}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Category</p>
+              <p className="font-semibold capitalize">{client?.category || "-"}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Report Table */}
+        <table className="w-full border-collapse border border-gray-400 text-sm">
+          <thead>
+            <tr className="bg-gray-200">
+              <th className="border border-gray-400 p-2 text-left">Booking Number</th>
+              <th className="border border-gray-400 p-2 text-left">Booking Date</th>
+              <th className="border border-gray-400 p-2 text-left">Invoice Date</th>
+              <th className="border border-gray-400 p-2 text-left">Service Name</th>
+              <th className="border border-gray-400 p-2 text-left">Service Type</th>
+              <th className="border border-gray-400 p-2 text-right">Amount</th>
+              {isProfessional && (
+                <>
+                  <th className="border border-gray-400 p-2 text-left">Assigned Booking</th>
+                  <th className="border border-gray-400 p-2 text-right">Paid to Professional</th>
+                  <th className="border border-gray-400 p-2 text-left">Inventory Name</th>
+                  <th className="border border-gray-400 p-2 text-right">Inventory Rent</th>
+                  <th className="border border-gray-400 p-2 text-center">Payment Status</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows && rows.length > 0 ? (
+              rows.map((row, idx) => (
+                <tr key={idx} className="avoid-break">
+                  <td className="border border-gray-400 p-2">{row.bookingNumber || "-"}</td>
+                  <td className="border border-gray-400 p-2">{formatDate(row.bookingDate)}</td>
+                  <td className="border border-gray-400 p-2">{row.invoiceDate ? formatDate(row.invoiceDate) : "-"}</td>
+                  <td className="border border-gray-400 p-2">{row.serviceName || "-"}</td>
+                  <td className="border border-gray-400 p-2">
+                    {Array.isArray(row.serviceType) && row.serviceType.length > 0
+                      ? row.serviceType.join(", ")
+                      : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-right">
+                    {row.amountForService != null ? `₹${row.amountForService.toFixed(2)}` : "-"}
+                  </td>
+                  {isProfessional && (
+                    <>
+                      <td className="border border-gray-400 p-2">{row.assignedBooking || "-"}</td>
+                      <td className="border border-gray-400 p-2 text-right">
+                        ₹{(row.professionalPaidAmount || 0).toFixed(2)}
+                      </td>
+                      <td className="border border-gray-400 p-2">{row.inventoryName || "-"}</td>
+                      <td className="border border-gray-400 p-2 text-right">
+                        ₹{(row.inventoryRentAmount || 0).toFixed(2)}
+                      </td>
+                      <td className="border border-gray-400 p-2 text-center">
+                        <span
+                          className={`px-2 py-1 rounded text-xs ${
+                            row.paymentStatus === "paid"
+                              ? "bg-green-200 text-green-800"
+                              : row.paymentStatus === "partial"
+                              ? "bg-yellow-200 text-yellow-800"
+                              : "bg-red-200 text-red-800"
+                          }`}
+                        >
+                          {row.paymentStatus || "pending"}
+                        </span>
+                      </td>
+                    </>
+                  )}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={isProfessional ? 11 : 6}
+                  className="border border-gray-400 p-4 text-center text-gray-500"
+                >
+                  No data found for the selected period
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+        {/* Summary if professional */}
+        {isProfessional && rows && rows.length > 0 && (
+          <div className="mt-6 bg-gray-50 p-4 rounded">
+            <h3 className="font-semibold mb-2">Summary</h3>
+            <div className="grid grid-cols-3 gap-4 text-sm">
+              <div>
+                <p className="text-gray-600">Total Assignments</p>
+                <p className="font-semibold">{rows.length}</p>
+              </div>
+              <div>
+                <p className="text-gray-600">Total Amount Paid</p>
+                <p className="font-semibold">
+                  ₹
+                  {rows
+                    .reduce((sum, r) => sum + (r.professionalPaidAmount || 0), 0)
+                    .toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <p className="text-gray-600">Total Inventory Rent</p>
+                <p className="font-semibold">
+                  ₹
+                  {rows
+                    .reduce((sum, r) => sum + (r.inventoryRentAmount || 0), 0)
+                    .toFixed(2)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
+          <img src={logo} alt="Watermark" className="w-96 h-96" />
+        </div>
+
+        <div className="mt-6 border-t border-gray-400 pt-20">
+          <div className="flex justify-between items-end">
+            <div className="text-center" style={{ width: "45%" }}>
+              <div
+                className="border-t border-gray-400 mb-1"
+                style={{ height: "24px" }}
+              ></div>
+              <p className="text-xs font-semibold mt-1">Chairman</p>
+            </div>
+            <div className="text-center" style={{ width: "45%" }}>
+              <div
+                className="border-t border-gray-400 mb-1"
+                style={{ height: "24px" }}
+              ></div>
+              <p className="text-xs font-semibold mt-1">
+                {client?.name || "Client Name"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+
+ClientReportPDF.displayName = "ClientReportPDF";
+

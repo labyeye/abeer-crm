@@ -308,7 +308,6 @@ const getClientBookings = asyncHandler(async (req, res) => {
   }
   
   const bookings = await Booking.find(query)
-    .populate('company', 'name')
     .populate('branch', 'name code')
     .sort({ 'functionDetails.date': -1 });
   

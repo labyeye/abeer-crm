@@ -15,6 +15,7 @@ import {
   LoanStatementPDF,
   TaskStatementPDF,
   StaffStatementPDF,
+  ClientReportPDF,
 } from "../components/reports/SpecialReportsPDF";
 import { generateDocumentPDF } from "../utils/pdfGenerator";
 import {
@@ -23,9 +24,11 @@ import {
   staffAPI,
   attendanceAPI,
   bookingAPI,
+  clientAPI,
+  paymentAPI,
 } from "../services/api";
 
-type ReportType = "loan" | "task" | "pending" | "staff";
+type ReportType = "loan" | "task" | "pending" | "staff" | "client";
 
 const SpecialReports = () => {
   const { user } = useAuth();
@@ -48,6 +51,12 @@ const SpecialReports = () => {
   const [staffList, setStaffList] = useState<any[]>([]);
   const [selectedStaffId, setSelectedStaffId] = useState("");
 
+  const [clientList, setClientList] = useState<any[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState("");
+
+  const [clientReportRows, setClientReportRows] = useState<any[]>([]);
+  const [selectedClient, setSelectedClient] = useState<any>(null);
+
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
   const [staffData, setStaffData] = useState<any>(null);
@@ -59,6 +68,7 @@ const SpecialReports = () => {
   const taskPdfRef = useRef<HTMLDivElement>(null);
   const pendingPdfRef = useRef<HTMLDivElement>(null);
   const staffPdfRef = useRef<HTMLDivElement>(null);
+  const clientPdfRef = useRef<HTMLDivElement>(null);
 
   // Load branches on mount
   useEffect(() => {
@@ -94,6 +104,24 @@ const SpecialReports = () => {
         }
       };
       loadStaff();
+    }
+  }, [activeReport, selectedBranchId]);
+
+  // Load clients when branch changes (for client report)
+  useEffect(() => {
+    if (activeReport === "client" && selectedBranchId) {
+      const loadClients = async () => {
+        try {
+          const res = await clientAPI.getClients({ branch: selectedBranchId });
+          const list = Array.isArray(res)
+            ? res
+            : res?.data || res?.clients || [];
+          setClientList(list);
+        } catch (err: any) {
+          console.error("Failed to load clients:", err);
+        }
+      };
+      loadClients();
     }
   }, [activeReport, selectedBranchId]);
 
@@ -135,6 +163,15 @@ const SpecialReports = () => {
       return;
     }
 
+    if (activeReport === "client" && !selectedClientId) {
+      addNotification({
+        type: "error",
+        title: "Missing Client",
+        message: "Please select a client",
+      });
+      return;
+    }
+
     setLoading(true);
     setShowPreview(false);
 
@@ -165,13 +202,13 @@ const SpecialReports = () => {
           const bookings = Array.isArray(res)
             ? res
             : res?.data || res?.bookings || [];
-          
+
           // Extract tasks from bookings' functionDetailsList
           // IMPORTANT: Filter services by date range
           const tasks: any[] = [];
           const start = startDate ? new Date(startDate) : null;
           const end = endDate ? new Date(endDate) : null;
-          
+
           bookings.forEach((booking: any) => {
             if (
               booking.functionDetailsList &&
@@ -179,15 +216,17 @@ const SpecialReports = () => {
             ) {
               booking.functionDetailsList.forEach((service: any) => {
                 // Filter service by date range
-                const serviceDate = service.date ? new Date(service.date) : null;
-                
+                const serviceDate = service.date
+                  ? new Date(service.date)
+                  : null;
+
                 // Skip services outside the date range
                 if (start && end && serviceDate) {
                   if (serviceDate < start || serviceDate > end) {
                     return; // Skip this service
                   }
                 }
-                
+
                 const serviceTypeArray =
                   service.serviceType && Array.isArray(service.serviceType)
                     ? service.serviceType
@@ -226,7 +265,7 @@ const SpecialReports = () => {
             const dateB = new Date(b.date).getTime();
             return dateA - dateB;
           });
-          
+
           setTaskData(tasks);
           console.log("Task Data Received (from Booking model):", tasks);
           break;
@@ -329,9 +368,13 @@ const SpecialReports = () => {
 
                     // Create unique key: bookingId + taskDate + serviceName
                     // This ensures each service in a booking has its own payment status
-                    const serviceDate = taskDate ? new Date(taskDate).toISOString().split('T')[0] : '';
+                    const serviceDate = taskDate
+                      ? new Date(taskDate).toISOString().split("T")[0]
+                      : "";
                     const uniqueKey = `${bookingId}-${serviceDate}`;
-                    const uniqueKeyWithNumber = bookingNumber ? `${bookingNumber}-${serviceDate}` : null;
+                    const uniqueKeyWithNumber = bookingNumber
+                      ? `${bookingNumber}-${serviceDate}`
+                      : null;
 
                     const salaryInfo = {
                       amount: paidTask.amount || 0,
@@ -381,18 +424,22 @@ const SpecialReports = () => {
                         const bookingIdStr =
                           booking._id?.toString() || booking._id;
                         const bookingNumberStr = booking.bookingNumber;
-                        const serviceDate = service.date ? new Date(service.date).toISOString().split('T')[0] : '';
-                        
+                        const serviceDate = service.date
+                          ? new Date(service.date).toISOString().split("T")[0]
+                          : "";
+
                         // Create the same unique key format as in salary map
                         const uniqueKey = `${bookingIdStr}-${serviceDate}`;
-                        const uniqueKeyWithNumber = bookingNumberStr ? `${bookingNumberStr}-${serviceDate}` : null;
+                        const uniqueKeyWithNumber = bookingNumberStr
+                          ? `${bookingNumberStr}-${serviceDate}`
+                          : null;
 
                         // Try to find salary info by unique key (booking + date)
                         let salaryInfo = salaryMap.get(uniqueKey);
                         if (!salaryInfo && uniqueKeyWithNumber) {
                           salaryInfo = salaryMap.get(uniqueKeyWithNumber);
                         }
-                        
+
                         // If no salary record found, mark as pending
                         if (!salaryInfo) {
                           salaryInfo = {
@@ -516,6 +563,297 @@ const SpecialReports = () => {
           setStaffData(reportData);
           break;
         }
+
+        case "client": {
+          // Build client report rows
+          const rows: any[] = [];
+          try {
+            // Fetch client details (to check category)
+            const clientRes = await clientAPI.getClient(selectedClientId);
+            const clientObj = clientRes?.data || clientRes;
+            setSelectedClient(clientObj);
+
+            // Fetch client's own bookings in date range
+            const ownBookingsRes = await clientAPI.getClientBookings(
+              selectedClientId,
+              { startDate, endDate }
+            );
+            const ownBookings = Array.isArray(ownBookingsRes)
+              ? ownBookingsRes
+              : ownBookingsRes?.data || ownBookingsRes?.bookings || [];
+
+            // Fetch client invoices to map invoice dates by booking
+            let invoiceDateByBooking: Record<string, string> = {};
+            try {
+              const invRes = await clientAPI.getClientInvoices(
+                selectedClientId,
+                {
+                  startDate,
+                  endDate,
+                }
+              );
+              const invoices = Array.isArray(invRes)
+                ? invRes
+                : invRes?.data || invRes?.invoices || [];
+              invoices.forEach((inv: any) => {
+                if (inv.booking && inv.invoiceDate) {
+                  const bId = inv.booking?._id || inv.booking;
+                  invoiceDateByBooking[String(bId)] = new Date(inv.invoiceDate)
+                    .toISOString()
+                    .split("T")[0];
+                }
+              });
+            } catch (e) {
+              console.warn("Failed to load client invoices:", e);
+            }
+
+            // Build rows from own bookings' functionDetailsList
+            ownBookings.forEach((booking: any) => {
+              const bookingId = booking._id?.toString() || booking._id;
+              const invoiceDate = invoiceDateByBooking[bookingId] || "";
+              const servicesArray = Array.isArray(booking.services)
+                ? booking.services
+                : [];
+              const fdl = Array.isArray(booking.functionDetailsList)
+                ? booking.functionDetailsList
+                : [];
+
+              fdl.forEach((svc: any) => {
+                // Ensure within date range
+                const svcDate = svc.date ? new Date(svc.date) : null;
+                const sDate = startDate ? new Date(startDate) : null;
+                const eDate = endDate ? new Date(endDate) : null;
+                if (svcDate && sDate && eDate) {
+                  if (svcDate < sDate || svcDate > eDate) return;
+                }
+
+                // Try to find matching priced service item
+                const matchItem = servicesArray.find(
+                  (it: any) =>
+                    (it.service || "").toLowerCase() ===
+                    String(
+                      svc.service || booking.serviceNeeded || ""
+                    ).toLowerCase()
+                );
+                // Show rate instead of amount (amount = rate × quantity)
+                const amountForService = matchItem?.rate ?? null;
+
+                rows.push({
+                  type: "own",
+                  bookingNumber: booking.bookingNumber,
+                  bookingDate: svc.date
+                    ? new Date(svc.date).toISOString().split("T")[0]
+                    : booking.functionDetails?.date
+                    ? new Date(booking.functionDetails.date)
+                        .toISOString()
+                        .split("T")[0]
+                    : "",
+                  invoiceDate,
+                  serviceName: svc.service || booking.serviceNeeded || "",
+                  serviceType: Array.isArray(svc.serviceType)
+                    ? svc.serviceType
+                    : [],
+                  amountForService,
+                  // default empty professional fields
+                  assignedBooking: "",
+                  professionalPaidAmount: 0,
+                  inventoryName: "",
+                  inventoryRentAmount: 0,
+                  paymentStatus: booking.paymentStatus || "pending",
+                });
+              });
+            });
+
+            // Additional mapping for professional clients
+            const isProfessional = String(clientObj?.category || "")
+              .toLowerCase()
+              .includes("professional");
+
+            if (isProfessional) {
+              // Fetch all bookings in branch/date range to find assignments
+              const bookingsRes = await bookingAPI.getBookings({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const allBookings = Array.isArray(bookingsRes)
+                ? bookingsRes
+                : bookingsRes?.data || bookingsRes?.bookings || [];
+
+              // Fetch payments made to this professional
+              let paymentsRes: any = [];
+              try {
+                paymentsRes = await paymentAPI.getPayments({
+                  client: selectedClientId,
+                });
+              } catch (e) {
+                console.warn("Failed to load payments for professional:", e);
+              }
+              const payments = Array.isArray(paymentsRes)
+                ? paymentsRes
+                : paymentsRes?.data || paymentsRes?.payments || [];
+
+              // Build a map of bookingId -> total paid to professional
+              const paidByBooking: Record<string, number> = {};
+              payments.forEach((p: any) => {
+                const bookingId = p.booking
+                  ? String(p.booking?._id || p.booking)
+                  : null;
+                if (bookingId) {
+                  // Prefer allocations.appliedAmount if present
+                  let appliedTotal = 0;
+                  if (
+                    Array.isArray(p.allocations) &&
+                    p.allocations.length > 0
+                  ) {
+                    p.allocations.forEach((a: any) => {
+                      if (a.booking) {
+                        const aid = String(a.booking?._id || a.booking);
+                        paidByBooking[aid] =
+                          (paidByBooking[aid] || 0) +
+                          Number(a.appliedAmount || a.amount || 0);
+                        appliedTotal += Number(
+                          a.appliedAmount || a.amount || 0
+                        );
+                      }
+                    });
+                  }
+                  if (!appliedTotal) {
+                    paidByBooking[bookingId] =
+                      (paidByBooking[bookingId] || 0) + Number(p.amount || 0);
+                  }
+                }
+              });
+
+              // For each booking, find services where this professional is assigned
+              allBookings.forEach((booking: any) => {
+                const bookingId = String(booking._id || "");
+                const fdl = Array.isArray(booking.functionDetailsList)
+                  ? booking.functionDetailsList
+                  : [];
+                const servicesArray = Array.isArray(booking.services)
+                  ? booking.services
+                  : [];
+
+                // Track remaining paid pool per booking
+                let remainingPaid = paidByBooking[bookingId] || 0;
+
+                fdl.forEach((svc: any) => {
+                  const staffAssigned = Array.isArray(svc.outsourceStaff)
+                    ? svc.outsourceStaff.some(
+                        (x: any) =>
+                          String(x.personId?._id || x.personId || "") ===
+                          selectedClientId
+                      )
+                    : false;
+                  const equipmentAssigned = Array.isArray(
+                    svc.outsourceEquipment
+                  )
+                    ? svc.outsourceEquipment.filter(
+                        (x: any) =>
+                          String(
+                            x.rentingFromPersonId?._id ||
+                              x.rentingFromPersonId ||
+                              ""
+                          ) === selectedClientId
+                      )
+                    : [];
+
+                  if (
+                    staffAssigned ||
+                    (equipmentAssigned && equipmentAssigned.length > 0)
+                  ) {
+                    // Determine renting amount for staff and equipment
+                    console.log("=== PROFESSIONAL ASSIGNMENT DEBUG ===");
+                    console.log("Booking:", booking.bookingNumber);
+                    console.log("Service:", svc.service);
+                    console.log("Selected Client ID:", selectedClientId);
+                    console.log("OutsourceStaff full array:", JSON.stringify(svc.outsourceStaff, null, 2));
+                    console.log("OutsourceEquipment full array:", JSON.stringify(svc.outsourceEquipment, null, 2));
+                    
+                    const staffRent = staffAssigned
+                      ? (svc.outsourceStaff || [])
+                          .filter(
+                            (x: any) => {
+                              const personIdStr = String(x.personId?._id || x.personId || "");
+                              console.log("Comparing personId:", personIdStr, "with selectedClientId:", selectedClientId, "Match:", personIdStr === selectedClientId);
+                              return personIdStr === selectedClientId;
+                            }
+                          )
+                          .reduce(
+                            (s: number, x: any) => {
+                              console.log("Adding rentingAmount:", x.rentingAmount, "Type:", typeof x.rentingAmount);
+                              return s + Number(x.rentingAmount || 0);
+                            },
+                            0
+                          )
+                      : 0;
+                    const equipRent = (equipmentAssigned || []).reduce(
+                      (s: number, x: any) => s + Number(x.rentingAmount || 0),
+                      0
+                    );
+                    const totalRent = staffRent + equipRent;
+                    
+                    console.log("Staff Assigned:", staffAssigned);
+                    console.log("Equipment Assigned:", equipmentAssigned);
+                    console.log("Staff Rent:", staffRent);
+                    console.log("Equipment Rent:", equipRent);
+                    console.log("Total Rent:", totalRent);
+
+                    const paidHere = Math.min(
+                      totalRent,
+                      Math.max(0, remainingPaid)
+                    );
+                    remainingPaid = Math.max(0, remainingPaid - paidHere);
+
+                    console.log("Paid Here:", paidHere);
+                    console.log("Remaining Paid Pool:", remainingPaid);
+
+                    rows.push({
+                      type: "professional",
+                      bookingNumber: booking.bookingNumber,
+                      bookingDate: svc.date
+                        ? new Date(svc.date).toISOString().split("T")[0]
+                        : booking.functionDetails?.date
+                        ? new Date(booking.functionDetails.date)
+                            .toISOString()
+                            .split("T")[0]
+                        : "",
+                      invoiceDate: "", // Not the professional's invoice; original client's invoice
+                      serviceName: svc.service || booking.serviceNeeded || "",
+                      serviceType: Array.isArray(svc.serviceType)
+                        ? svc.serviceType
+                        : [],
+                      amountForService: totalRent, // Show total rent (staff + equipment) for professional
+                      assignedBooking: booking.bookingNumber,
+                      professionalPaidAmount: totalRent, // Show total rent (staff + equipment)
+                      inventoryName:
+                        equipmentAssigned && equipmentAssigned.length > 0
+                          ? equipmentAssigned
+                              .map((x: any) => x.name || x.modelNo || x.sku)
+                              .filter(Boolean)
+                              .join(", ")
+                          : "",
+                      inventoryRentAmount: equipRent,
+                      paymentStatus: paidHere >= totalRent ? "paid" : "pending",
+                    });
+                  }
+                });
+              });
+            }
+            rows.sort((a: any, b: any) => {
+              const da = new Date(a.bookingDate || a.date || 0).getTime();
+              const db = new Date(b.bookingDate || b.date || 0).getTime();
+              return da - db;
+            });
+
+            setClientReportRows(rows);
+          } catch (err) {
+            console.error("Failed to generate client report:", err);
+            setClientReportRows([]);
+          }
+          break;
+        }
       }
 
       setShowPreview(true);
@@ -558,6 +896,10 @@ const SpecialReports = () => {
           ref = staffPdfRef;
           filename = `staff-statement-${selectedStaffId}-${startDate}-to-${endDate}.pdf`;
           break;
+        case "client":
+          ref = clientPdfRef;
+          filename = `client-report-${selectedClientId}-${startDate}-to-${endDate}.pdf`;
+          break;
       }
 
       if (ref && ref.current) {
@@ -586,6 +928,7 @@ const SpecialReports = () => {
     { id: "task", label: "Task Statement", icon: ClipboardList },
     { id: "staff", label: "Staff Statement", icon: Users },
     { id: "loan", label: "Loan Statement", icon: IndianRupee },
+    { id: "client", label: "Client Report", icon: Users },
   ];
 
   return (
@@ -608,7 +951,8 @@ const SpecialReports = () => {
         </div>
 
         {/* Branch Selection - Show first for Chairman or staff with chairman privileges */}
-        {(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && (
+        {(user?.role === "chairman" ||
+          user?.additionalRoles?.includes("chairman")) && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <div className="flex items-center gap-2 mb-4">
               <Building2 className="h-5 w-5 text-blue-600" />
@@ -642,21 +986,26 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <FileText className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
+              {user?.role === "chairman" ||
+              user?.additionalRoles?.includes("chairman")
                 ? "Step 2: Select Report Type"
                 : "Select Report Type"}
             </h3>
           </div>
-          {(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId && (
-            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-yellow-800 text-sm">
-                Please select a branch first to continue
-              </p>
-            </div>
-          )}
+          {(user?.role === "chairman" ||
+            user?.additionalRoles?.includes("chairman")) &&
+            !selectedBranchId && (
+              <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                <p className="text-yellow-800 text-sm">
+                  Please select a branch first to continue
+                </p>
+              </div>
+            )}
           <div
             className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${
-              (user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId
+              (user?.role === "chairman" ||
+                user?.additionalRoles?.includes("chairman")) &&
+              !selectedBranchId
                 ? "opacity-50 pointer-events-none"
                 : ""
             }`}
@@ -668,7 +1017,11 @@ const SpecialReports = () => {
                   setActiveReport(type.id as ReportType);
                   setShowPreview(false);
                 }}
-                disabled={(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId}
+                disabled={
+                  (user?.role === "chairman" ||
+                    user?.additionalRoles?.includes("chairman")) &&
+                  !selectedBranchId
+                }
                 className={`p-4 rounded-lg border-2 transition-all ${
                   activeReport === type.id
                     ? "border-blue-600 bg-blue-50 text-blue-700"
@@ -687,7 +1040,8 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
+              {user?.role === "chairman" ||
+              user?.additionalRoles?.includes("chairman")
                 ? "Step 3: Set Date Range & Filters"
                 : "Set Date Range & Filters"}
             </h3>
@@ -721,30 +1075,31 @@ const SpecialReports = () => {
             </div>
 
             {/* Branch Selection for non-chairman users */}
-            {user?.role !== "chairman" && !user?.additionalRoles?.includes("chairman") && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  <Building2 className="inline h-4 w-4 mr-1" />
-                  Branch
-                </label>
-                <select
-                  value={selectedBranchId}
-                  onChange={(e) => {
-                    setSelectedBranchId(e.target.value);
-                    setShowPreview(false);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  disabled={user?.branchId ? true : false}
-                >
-                  <option value="">Select Branch</option>
-                  {branches.map((branch) => (
-                    <option key={branch._id} value={branch._id}>
-                      {branch.name || branch.code}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {user?.role !== "chairman" &&
+              !user?.additionalRoles?.includes("chairman") && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <Building2 className="inline h-4 w-4 mr-1" />
+                    Branch
+                  </label>
+                  <select
+                    value={selectedBranchId}
+                    onChange={(e) => {
+                      setSelectedBranchId(e.target.value);
+                      setShowPreview(false);
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                    disabled={user?.branchId ? true : false}
+                  >
+                    <option value="">Select Branch</option>
+                    {branches.map((branch) => (
+                      <option key={branch._id} value={branch._id}>
+                        {branch.name || branch.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
             {/* Staff Selection (only for staff statement) */}
             {activeReport === "staff" && (
@@ -767,12 +1122,35 @@ const SpecialReports = () => {
                 </select>
               </div>
             )}
+
+            {/* Client Selection (only for client report) */}
+            {activeReport === "client" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <Users className="inline h-4 w-4 mr-1" />
+                  Client *
+                </label>
+                <select
+                  value={selectedClientId}
+                  onChange={(e) => setSelectedClientId(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="">Select Client</option>
+                  {clientList.map((client) => (
+                    <option key={client._id} value={client._id}>
+                      {client.name} - {client.category}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Action Buttons */}
           <div className="mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-3">
-              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
+              {user?.role === "chairman" ||
+              user?.additionalRoles?.includes("chairman")
                 ? "Step 4: Generate Report"
                 : "Generate Report"}
             </h4>
@@ -837,7 +1215,6 @@ const SpecialReports = () => {
                 />
               )}
 
-
               {/* Staff Statement */}
               {activeReport === "staff" && staffData && (
                 <StaffStatementPDF
@@ -849,10 +1226,27 @@ const SpecialReports = () => {
                 />
               )}
 
-              {/* No Data Message */}
+              {/* Client Report PDF */}
+              {activeReport === "client" &&
+                clientReportRows &&
+                clientReportRows.length > 0 && (
+                  <ClientReportPDF
+                    ref={clientPdfRef}
+                    rows={clientReportRows}
+                    client={selectedClient}
+                    branch={selectedBranch}
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                )}
+
+              {/* Client Report Table - Screen Preview */}
+              
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
-                (activeReport === "staff" && !staffData)) && (
+                (activeReport === "staff" && !staffData) ||
+                (activeReport === "client" &&
+                  clientReportRows.length === 0)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
                   <p>No data available for the selected criteria</p>
