@@ -8,14 +8,12 @@ import {
   Building2,
   Users,
   ClipboardList,
-  Briefcase,
   IndianRupee,
   Printer,
 } from "lucide-react";
 import {
   LoanStatementPDF,
   TaskStatementPDF,
-  PendingWorkPDF,
   StaffStatementPDF,
 } from "../components/reports/SpecialReportsPDF";
 import { generateDocumentPDF } from "../utils/pdfGenerator";
@@ -23,7 +21,6 @@ import {
   loanAPI,
   branchAPI,
   staffAPI,
-  taskAPI,
   attendanceAPI,
   bookingAPI,
 } from "../services/api";
@@ -53,7 +50,6 @@ const SpecialReports = () => {
 
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
-  const [pendingData, setPendingData] = useState<any[]>([]);
   const [staffData, setStaffData] = useState<any>(null);
 
   const [loading, setLoading] = useState(false);
@@ -162,32 +158,77 @@ const SpecialReports = () => {
         }
 
         case "task": {
-          const res = await taskAPI.getTasks(params);
-          const tasks = Array.isArray(res)
+          // ⚠️ IMPORTANT: Fetch from Booking model ONLY, not Task model
+          // All task data comes from booking.functionDetailsList array
+          // Fetch bookings instead of tasks - all task data comes from Booking model
+          const res = await bookingAPI.getBookings(params);
+          const bookings = Array.isArray(res)
             ? res
-            : res?.data || res?.tasks || [];
+            : res?.data || res?.bookings || [];
           
-          // Add fallback dates for tasks that don't have workStartDate
-          const processedTasks = tasks.map((task: any) => ({
-            ...task,
-            workStartDate: task.workStartDate || task.scheduledDate || task.date,
-            workEndDate: task.workEndDate || task.date,
-          }));
+          // Extract tasks from bookings' functionDetailsList
+          // IMPORTANT: Filter services by date range
+          const tasks: any[] = [];
+          const start = startDate ? new Date(startDate) : null;
+          const end = endDate ? new Date(endDate) : null;
           
-          setTaskData(processedTasks);
-          console.log("Task Data Received:", processedTasks);
-          break;
-        }
+          bookings.forEach((booking: any) => {
+            if (
+              booking.functionDetailsList &&
+              Array.isArray(booking.functionDetailsList)
+            ) {
+              booking.functionDetailsList.forEach((service: any) => {
+                // Filter service by date range
+                const serviceDate = service.date ? new Date(service.date) : null;
+                
+                // Skip services outside the date range
+                if (start && end && serviceDate) {
+                  if (serviceDate < start || serviceDate > end) {
+                    return; // Skip this service
+                  }
+                }
+                
+                const serviceTypeArray =
+                  service.serviceType && Array.isArray(service.serviceType)
+                    ? service.serviceType
+                    : [];
 
-        case "pending": {
-          const res = await taskAPI.getTasks({
-            ...params,
-            status: "pending,assigned",
+                const taskObj = {
+                  _id: `${booking._id}-${service.date}`,
+                  booking: {
+                    _id: booking._id,
+                    bookingId: booking.bookingNumber,
+                  },
+                  bookingNumber: booking.bookingNumber,
+                  client: booking.client,
+                  bookingService: service.service || booking.serviceNeeded,
+                  service: service.service || booking.serviceNeeded,
+                  serviceType: serviceTypeArray,
+                  serviceCategory: service.serviceCategory,
+                  date: service.date || booking.functionDetails?.date,
+                  time: service.time,
+                  venue: service.venue,
+                  functionDetails: booking.functionDetails,
+                  assignedStaff: service.assignedStaff || [],
+                  inventorySelection: service.inventorySelection || [],
+                  outsourceStaff: service.outsourceStaff || [],
+                  outsourceEquipment: service.outsourceEquipment || [],
+                };
+
+                tasks.push(taskObj);
+              });
+            }
           });
-          const tasks = Array.isArray(res)
-            ? res
-            : res?.data || res?.tasks || [];
-          setPendingData(tasks);
+
+          // Sort tasks by date
+          tasks.sort((a: any, b: any) => {
+            const dateA = new Date(a.date).getTime();
+            const dateB = new Date(b.date).getTime();
+            return dateA - dateB;
+          });
+          
+          setTaskData(tasks);
+          console.log("Task Data Received (from Booking model):", tasks);
           break;
         }
 
@@ -273,46 +314,49 @@ const SpecialReports = () => {
                 }
               }
 
-              // Create a map of booking ID to salary info for lookup
-              // Using just booking ID as key since we're matching per-task bookings
+              // CRITICAL FIX: Create a map using booking + service date as unique key
+              // This prevents marking all services in a booking as paid when only one is paid
               const salaryMap = new Map();
-              console.log("\n=== BUILDING SALARY MAP ===");
+              console.log("\n=== BUILDING SALARY MAP (Per Service) ===");
               salaries.forEach((salary: any) => {
                 if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                   salary.paidTasks.forEach((paidTask: any) => {
                     const bookingId =
                       paidTask.booking?.toString() || paidTask.booking;
                     const bookingNumber = paidTask.bookingNumber;
-                    const taskDate = paidTask.taskDate; // Use taskDate from paidTasks
+                    const taskDate = paidTask.taskDate; // Service date
+                    const serviceName = paidTask.service; // Service name
 
-                    // Use both booking ID and booking number as keys
-                    salaryMap.set(bookingId, {
+                    // Create unique key: bookingId + taskDate + serviceName
+                    // This ensures each service in a booking has its own payment status
+                    const serviceDate = taskDate ? new Date(taskDate).toISOString().split('T')[0] : '';
+                    const uniqueKey = `${bookingId}-${serviceDate}`;
+                    const uniqueKeyWithNumber = bookingNumber ? `${bookingNumber}-${serviceDate}` : null;
+
+                    const salaryInfo = {
                       amount: paidTask.amount || 0,
-                      paymentDate: paidTask.paymentDate, // Get paymentDate from paidTask, not salary level
+                      paymentDate: paidTask.paymentDate,
                       paymentStatus: salary.paymentStatus,
                       bookingNumber: bookingNumber,
-                      taskDate: taskDate, // Include taskDate for reference
-                    });
+                      taskDate: taskDate,
+                      service: serviceName,
+                    };
 
-                    if (bookingNumber) {
-                      salaryMap.set(bookingNumber, {
-                        amount: paidTask.amount || 0,
-                        paymentDate: paidTask.paymentDate, // Get paymentDate from paidTask, not salary level
-                        paymentStatus: salary.paymentStatus,
-                        bookingNumber: bookingNumber,
-                        taskDate: taskDate, // Include taskDate for reference
-                      });
+                    // Map by booking ID + date
+                    salaryMap.set(uniqueKey, salaryInfo);
+
+                    // Also map by booking number + date if available
+                    if (uniqueKeyWithNumber) {
+                      salaryMap.set(uniqueKeyWithNumber, salaryInfo);
                     }
 
                     console.log(
-                      `Mapped booking ${bookingId}: amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}, taskDate=${taskDate}`
+                      `Mapped service: ${uniqueKey} → amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}`
                     );
                   });
                 }
               });
               console.log("Salary Map Keys:", Array.from(salaryMap.keys()));
-
-              // Extract tasks from bookings where this staff is assigned
               const tasks: any[] = [];
               console.log("\n=== PROCESSING BOOKINGS ===");
               bookings.forEach((booking: any) => {
@@ -332,15 +376,24 @@ const SpecialReports = () => {
                       );
 
                       if (isAssigned) {
-                        // Try to find salary info by booking ID or booking number
+                        // CRITICAL FIX: Look up salary by booking + service date (unique key)
+                        // This ensures we only mark a service as paid if IT has a payment record
                         const bookingIdStr =
                           booking._id?.toString() || booking._id;
                         const bookingNumberStr = booking.bookingNumber;
+                        const serviceDate = service.date ? new Date(service.date).toISOString().split('T')[0] : '';
+                        
+                        // Create the same unique key format as in salary map
+                        const uniqueKey = `${bookingIdStr}-${serviceDate}`;
+                        const uniqueKeyWithNumber = bookingNumberStr ? `${bookingNumberStr}-${serviceDate}` : null;
 
-                        let salaryInfo = salaryMap.get(bookingIdStr);
-                        if (!salaryInfo && bookingNumberStr) {
-                          salaryInfo = salaryMap.get(bookingNumberStr);
+                        // Try to find salary info by unique key (booking + date)
+                        let salaryInfo = salaryMap.get(uniqueKey);
+                        if (!salaryInfo && uniqueKeyWithNumber) {
+                          salaryInfo = salaryMap.get(uniqueKeyWithNumber);
                         }
+                        
+                        // If no salary record found, mark as pending
                         if (!salaryInfo) {
                           salaryInfo = {
                             amount: 0,
@@ -361,6 +414,7 @@ const SpecialReports = () => {
                           serviceName: service.service,
                           serviceType: serviceTypeArray,
                           serviceDate: service.date,
+                          uniqueKey: uniqueKey,
                           hasServiceType: !!service.serviceType,
                           serviceTypeFromDb: service.serviceType,
                           salaryStatus: salaryInfo.paymentStatus,
@@ -531,7 +585,6 @@ const SpecialReports = () => {
   const reportTypes = [
     { id: "task", label: "Task Statement", icon: ClipboardList },
     { id: "staff", label: "Staff Statement", icon: Users },
-    { id: "pending", label: "Pending Work", icon: Briefcase },
     { id: "loan", label: "Loan Statement", icon: IndianRupee },
   ];
 
@@ -554,8 +607,8 @@ const SpecialReports = () => {
           </div>
         </div>
 
-        {/* Branch Selection - Show first for Chairman */}
-        {user?.role === "chairman" && (
+        {/* Branch Selection - Show first for Chairman or staff with chairman privileges */}
+        {(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <div className="flex items-center gap-2 mb-4">
               <Building2 className="h-5 w-5 text-blue-600" />
@@ -589,12 +642,12 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <FileText className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === "chairman"
+              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
                 ? "Step 2: Select Report Type"
                 : "Select Report Type"}
             </h3>
           </div>
-          {user?.role === "chairman" && !selectedBranchId && (
+          {(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId && (
             <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
               <p className="text-yellow-800 text-sm">
                 Please select a branch first to continue
@@ -603,7 +656,7 @@ const SpecialReports = () => {
           )}
           <div
             className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${
-              user?.role === "chairman" && !selectedBranchId
+              (user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId
                 ? "opacity-50 pointer-events-none"
                 : ""
             }`}
@@ -615,7 +668,7 @@ const SpecialReports = () => {
                   setActiveReport(type.id as ReportType);
                   setShowPreview(false);
                 }}
-                disabled={user?.role === "chairman" && !selectedBranchId}
+                disabled={(user?.role === "chairman" || user?.additionalRoles?.includes("chairman")) && !selectedBranchId}
                 className={`p-4 rounded-lg border-2 transition-all ${
                   activeReport === type.id
                     ? "border-blue-600 bg-blue-50 text-blue-700"
@@ -634,7 +687,7 @@ const SpecialReports = () => {
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
-              {user?.role === "chairman"
+              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
                 ? "Step 3: Set Date Range & Filters"
                 : "Set Date Range & Filters"}
             </h3>
@@ -668,7 +721,7 @@ const SpecialReports = () => {
             </div>
 
             {/* Branch Selection for non-chairman users */}
-            {user?.role !== "chairman" && (
+            {user?.role !== "chairman" && !user?.additionalRoles?.includes("chairman") && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <Building2 className="inline h-4 w-4 mr-1" />
@@ -719,7 +772,7 @@ const SpecialReports = () => {
           {/* Action Buttons */}
           <div className="mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-3">
-              {user?.role === "chairman"
+              {user?.role === "chairman" || user?.additionalRoles?.includes("chairman")
                 ? "Step 4: Generate Report"
                 : "Generate Report"}
             </h4>
@@ -784,16 +837,6 @@ const SpecialReports = () => {
                 />
               )}
 
-              {/* Pending Work */}
-              {activeReport === "pending" && pendingData.length > 0 && (
-                <PendingWorkPDF
-                  ref={pendingPdfRef}
-                  pendingTasks={pendingData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
 
               {/* Staff Statement */}
               {activeReport === "staff" && staffData && (
@@ -809,7 +852,6 @@ const SpecialReports = () => {
               {/* No Data Message */}
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
-                (activeReport === "pending" && pendingData.length === 0) ||
                 (activeReport === "staff" && !staffData)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />

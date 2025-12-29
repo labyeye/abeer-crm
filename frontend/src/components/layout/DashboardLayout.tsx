@@ -13,7 +13,6 @@ import InventoryManagement from "../inventory/InventoryManagement";
 import AttendanceManagement from "../attendance/AttendanceManagement";
 import BranchManagement from "../branch/BranchManagement";
 import SpecialReports from "../../pages/SpecialReports";
-import TaskManagement from "../tasks/TaskManagement";
 import SalaryManagement from "../staff/SalaryManagement";
 import AdvancedAnalytics from "../analytics/AdvancedAnalytics";
 import CategoryManagement from "../catalog/CategoryManagement";
@@ -126,12 +125,6 @@ const DashboardLayout = () => {
         if (!hasAccess("my-attendance", ["staff"])) return <Dashboard />;
         return <AttendanceManagement />;
 
-      // Tasks
-      case "tasks":
-        if (!hasAccess("tasks", ["chairman", "admin", "staff"]))
-          return <Dashboard />;
-        return <TaskManagement />;
-
       // Expenses - Chairman & Branch Admin
       case "daily-expenses":
         if (!hasAccess("daily-expenses", ["chairman", "admin"]))
@@ -191,7 +184,6 @@ const DashboardLayout = () => {
       "/inventory": "inventory",
       "/attendance": "attendance",
       "/my-attendance": "my-attendance",
-      "/tasks": "tasks",
       "/daily-expenses": "daily-expenses",
       "/analytics": "analytics",
       "/loans": "loans",
@@ -233,7 +225,6 @@ const DashboardLayout = () => {
       inventory: "/inventory",
       attendance: "/attendance",
       "my-attendance": "/my-attendance",
-      tasks: "/tasks",
       "daily-expenses": "/daily-expenses",
       analytics: "/analytics",
       loans: "/loans",

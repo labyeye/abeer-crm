@@ -11,7 +11,6 @@ import {
   X,
   Clock,
   FileText,
-  CheckSquare,
   Star,
   HandCoins,
   Wallet,
@@ -202,16 +201,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       permission: "own_attendance",
       roles: ["staff"],
       color: "pink",
-    },
-
-    // Tasks
-    {
-      id: "tasks",
-      name: "Tasks",
-      icon: CheckSquare,
-      permission: "tasks",
-      roles: ["chairman", "admin", "staff"],
-      color: "success",
     },
     
     // Expenses - Chairman & Branch Admin

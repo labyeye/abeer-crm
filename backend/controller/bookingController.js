@@ -62,21 +62,50 @@ const getBookings = asyncHandler(async (req, res) => {
   
   if (client && userRole === "chairman") query.client = client;
   if (status) query.status = status;
+  
+  // Date range filtering - use $and to avoid overwriting existing $or conditions
   if (startDate && endDate) {
-    query.$or = [
-      {
-        "functionDetails.date": {
-          $gte: new Date(startDate),
-          $lte: new Date(endDate),
+    // If there's already a $or condition (e.g., from staff role filtering),
+    // we need to wrap everything in $and
+    if (query.$or) {
+      const existingOr = query.$or;
+      delete query.$or;
+      query.$and = [
+        { $or: existingOr },
+        {
+          $or: [
+            {
+              "functionDetails.date": {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate),
+              },
+            },
+            {
+              "functionDetailsList.date": {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate),
+              },
+            },
+          ],
         },
-      },
-      {
-        "functionDetailsList.date": {
-          $gte: new Date(startDate),
-          $lte: new Date(endDate),
+      ];
+    } else {
+      // No existing $or, safe to add date filter
+      query.$or = [
+        {
+          "functionDetails.date": {
+            $gte: new Date(startDate),
+            $lte: new Date(endDate),
+          },
         },
-      },
-    ];
+        {
+          "functionDetailsList.date": {
+            $gte: new Date(startDate),
+            $lte: new Date(endDate),
+          },
+        },
+      ];
+    }
   }
   if (search) {
     query.$or = [
@@ -899,14 +928,55 @@ const getBookingsForStaff = asyncHandler(async (req, res) => {
   let bookings = [];
 
   if (staff) {
-    bookings = await Booking.find({
+    // Build query with date range filtering
+    const query = {
       $or: [
         { assignedStaff: staff._id },
         { "staffAssignment.staff": staff._id },
         { "functionDetailsList.assignedStaff": staff._id },
       ],
       isDeleted: false,
-    })
+    };
+
+    // Add date range filtering if provided
+    const { startDate, endDate } = req.query;
+    if (startDate || endDate) {
+      query.$and = query.$and || [];
+      if (startDate && endDate) {
+        query.$and.push({
+          $or: [
+            {
+              "functionDetailsList.date": {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate),
+              },
+            },
+            {
+              "functionDetails.date": {
+                $gte: new Date(startDate),
+                $lte: new Date(endDate),
+              },
+            },
+          ],
+        });
+      } else if (startDate) {
+        query.$and.push({
+          $or: [
+            { "functionDetailsList.date": { $gte: new Date(startDate) } },
+            { "functionDetails.date": { $gte: new Date(startDate) } },
+          ],
+        });
+      } else if (endDate) {
+        query.$and.push({
+          $or: [
+            { "functionDetailsList.date": { $lte: new Date(endDate) } },
+            { "functionDetails.date": { $lte: new Date(endDate) } },
+          ],
+        });
+      }
+    }
+
+    bookings = await Booking.find(query)
       .populate("client", "name phone email")
       .populate(
         "branch",

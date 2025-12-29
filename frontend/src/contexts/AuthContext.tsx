@@ -12,6 +12,7 @@ interface User {
   branchId?: string;
   avatar?: string;
   availableRoles?: string[];
+  additionalRoles?: string[];
   staffId?: string;
 }
 

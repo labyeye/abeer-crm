@@ -1,5 +1,19 @@
 import { forwardRef } from "react";
 import logo from "../../../src/images/logo.png";
+
+/**
+ * PDF Report Components for CRM System
+ *
+ * IMPORTANT: All task and staff assignment data comes from the Booking model,
+ * specifically from booking.functionDetailsList array. Each function detail
+ * contains assignedStaff, inventorySelection, outsourceStaff, and outsourceEquipment.
+ *
+ * Staff payments are tracked in booking.staffPayments array.
+ *
+ * DO NOT use the Task model for task listings - it's a separate tracking system.
+ * Always fetch data from Booking model's functionDetailsList.
+ */
+
 type Branch = { _id?: string; name?: string; code?: string } | null;
 
 type Repayment = {
@@ -326,155 +340,142 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       <div
         ref={ref}
         className="bg-white p-6 pdf-page"
-        style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
+        style={{ width: "210mm", minHeight: "297mm" }}
       >
         <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
-        <div className="flex justify-between items-start mb-2">
-          <div className="flex items-start">
+        <div className="flex justify-between items-start mb-4 border-b pb-3">
+          <div className="flex items-center">
             <img
               src={logo}
               alt="Company Logo"
-              className="h-20 w-20 mr-3 object-contain"
+              className="h-12 w-12 mr-3 object-contain"
             />
-            <div style={{ lineHeight: 1 }}>
-              <div className="font-bold text-[12px]">
-                Abeer Motion Picture Pvt. Ltd.
-              </div>
-              <div className="text-[9px]">
-                DRB MALL, Mothijheel, Muzaffarpur, Bihar
-              </div>
-            </div>
           </div>
-          <div className="text-right text-[10px]">
-            <div className="font-semibold">
+          <div className="text-right text-xs">
+            <p className="font-semibold">
               Prepared On: {formatDate(new Date().toISOString())}
-            </div>
-            <div>
+            </p>
+            <p>
               Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
-            </div>
-            {branch && <div>Branch: {branch.name}</div>}
+            </p>
+            {branch && <p>Branch: {branch.name}</p>}
           </div>
         </div>
 
-        <h2 className="text-center text-lg font-bold mb-4">Task Statement</h2>
+        <h2 className="text-lg font-bold text-center mb-4">Task Statement</h2>
 
-        <table
-          className="border-collapse border border-gray-400 text-xs"
-          style={{ width: "100%", tableLayout: "fixed" }}
-        >
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-1 text-xs">
-                Booking Date
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">Booking No</th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Service & Type
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">Venue</th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Venue Address
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">Start Time</th>
-              <th className="border border-gray-400 p-1 text-xs">End Time</th>
-              <th className="border border-gray-400 p-1 text-xs">Client</th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Internal Staff
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Outsource Staff
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Internal Inventory
-              </th>
-              <th className="border border-gray-400 p-1 text-xs">
-                Outsource Inventory
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks && tasks.length > 0 ? (
-              tasks.map((task) => {
-                const internalStaff =
-                  task.assignedTo
-                    ?.filter(
-                      (a: any) => a.staffType === "internal" || !a.staffType
-                    )
-                    ?.map((a: any) => a.staff?.name || a.name)
-                    .join(", ") || "-";
-                const outsourceStaff =
-                  task.assignedTo
-                    ?.filter((a: any) => a.staffType === "outsource")
-                    ?.map((a: any) => a.staff?.name || a.name)
-                    .join(", ") || "-";
-                const internalInventory =
-                  task.requirements?.equipment
-                    ?.filter(
-                      (eq: any) =>
-                        eq.inventoryType === "internal" || !eq.inventoryType
-                    )
-                    ?.map((eq: any) => eq.equipment?.name || eq.name)
-                    .join(", ") || "-";
-                const outsourceInventory =
-                  task.requirements?.equipment
-                    ?.filter((eq: any) => eq.inventoryType === "outsource")
-                    ?.map((eq: any) => eq.equipment?.name || eq.name)
-                    .join(", ") || "-";
-                const serviceTypeStr = Array.isArray(task.serviceType)
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse border border-gray-400 text-xs">
+            <thead>
+              <tr className="bg-gray-100">
+                <th className="border border-gray-400 p-1.5">Date</th>
+                <th className="border border-gray-400 p-1.5">Booking No</th>
+                                <th className="border border-gray-400 p-1.5">Client</th>
+
+                <th className="border border-gray-400 p-1.5">Service & Type</th>
+                <th className="border border-gray-400 p-1.5">
+                  Venue & Address
+                </th>
+                <th className="border border-gray-400 p-1.5">Time</th>
+                <th className="border border-gray-400 p-1.5">Internal Staff</th>
+                <th className="border border-gray-400 p-1.5">
+                  Internal Inventory
+                </th>
+                <th className="border border-gray-400 p-1.5">
+                  Professional Staff
+                </th>
+                
+                <th className="border border-gray-400 p-1.5">
+                  Rent Inventory
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {tasks.map((task) => {
+                const venue = task.venue || task.functionDetails?.venue || {};
+                const timeStart =
+                  task.time?.start || task.functionDetails?.time?.start || "–";
+                const timeEnd =
+                  task.time?.end || task.functionDetails?.time?.end || "–";
+                const serviceType = Array.isArray(task.serviceType)
                   ? task.serviceType.join(", ")
-                  : task.serviceType || "-";
+                  : "–";
+
+                const internalStaff =
+                  task.assignedStaff
+                    ?.filter((s: any) => s && typeof s === "object" && s.name)
+                    .map((s: any) => s.name)
+                    .join(", ") || "–";
+                const outsourceStaff =
+                  task.outsourceStaff
+                    ?.filter((s: any) => s && s.name)
+                    .map((s: any) => s.name)
+                    .join(", ") || "–";
+
+                const internalInventory =
+                  task.inventorySelection
+                    ?.filter((i: any) => i && typeof i === "object" && i.name)
+                    .map((i: any) => i.name)
+                    .join(", ") || "–";
+                const outsourceInventory =
+                  task.outsourceEquipment
+                    ?.filter((e: any) => e && e.name)
+                    .map((e: any) => e.name)
+                    .join(", ") || "–";
 
                 return (
                   <tr key={task._id}>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {formatDate(task.booking?.bookingDate || task.date)}
+                    <td className="border border-gray-400 p-1.5">
+                      {formatDate(
+                        task.date || task.workStartDate || task.scheduledDate
+                      )}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {task.booking?.bookingId || task.bookingId || "-"}
+                    <td className="border border-gray-400 p-1.5">
+                      {task.bookingNumber ||
+                        task.booking?.bookingId ||
+                        task.booking?._id ||
+                        "–"}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {task.bookingService}{" "}
-                      {serviceTypeStr !== "-" && `(${serviceTypeStr})`}
+                    <td className="border border-gray-400 p-1.5">
+                      {task.client?.name || task.booking?.client?.name || "–"}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {task.booking?.venue?.name || task.venue || "-"}
+                    <td className="border border-gray-400 p-1.5">
+                      <div className="font-medium">
+                        {task.bookingService || task.service || "–"}
+                      </div>
+                      {serviceType !== "–" && (
+                        <div className="text-gray-600">{serviceType}</div>
+                      )}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {task.booking?.venue?.address || task.venueAddress || "-"}
+                    <td className="border border-gray-400 p-1.5">
+                      <div className="font-medium">{venue.name || "–"}</div>
+                      {venue.address && (
+                        <div className="text-gray-600">{venue.address}</div>
+                      )}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {formatTime(task.workStartDate || task.startTime)}
+                    <td className="border border-gray-400 p-1.5 whitespace-nowrap">
+                      {timeStart} - {timeEnd}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {formatTime(task.workEndDate || task.endTime)}
-                    </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {task.booking?.client?.name || task.clientName || "-"}
-                    </td>
-                    <td className="border border-gray-400 p-1 text-xs">
+                    
+                    <td className="border border-gray-400 p-1.5">
                       {internalStaff}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
-                      {outsourceStaff}
-                    </td>
-                    <td className="border border-gray-400 p-1 text-xs">
+
+                    <td className="border border-gray-400 p-1.5">
                       {internalInventory}
                     </td>
-                    <td className="border border-gray-400 p-1 text-xs">
+                    <td className="border border-gray-400 p-1.5">
+                      {outsourceStaff}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
                       {outsourceInventory}
                     </td>
                   </tr>
                 );
-              })
-            ) : (
-              <tr>
-                <td colSpan={12} className="border border-gray-400 p-4 text-center text-gray-500">
-                  No task records found
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
           <img src={logo} alt="Watermark" className="w-96 h-96" />
@@ -495,15 +496,19 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
     return (
       <div
         ref={ref}
-        className="bg-white p-8 pdf-page"
+        className="bg-white p-6 pdf-page"
         style={{ width: "210mm", minHeight: "297mm" }}
       >
         <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
-        <div className="flex justify-between items-start mb-8 border-b pb-4">
+        <div className="flex justify-between items-start mb-4 border-b pb-3">
           <div className="flex items-center">
-            <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
+            <img
+              src={logo}
+              alt="Company Logo"
+              className="h-12 w-12 mr-3 object-contain"
+            />
           </div>
-          <div className="text-right text-sm">
+          <div className="text-right text-xs">
             <p className="font-semibold">
               Prepared On: {formatDate(new Date().toISOString())}
             </p>
@@ -514,49 +519,96 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
           </div>
         </div>
 
-        <h2 className="text-xl font-bold text-center mb-6">Pending Work</h2>
+        <h2 className="text-lg font-bold text-center mb-4">Pending Work</h2>
 
-        <table className="w-full border-collapse border border-gray-400">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-sm">Date</th>
-              <th className="border border-gray-400 p-2 text-sm">note</th>
-              <th className="border border-gray-400 p-2 text-sm">Service</th>
-              <th className="border border-gray-400 p-2 text-sm">Inventory</th>
-              <th className="border border-gray-400 p-2 text-sm">Staff</th>
-              <th className="border border-gray-400 p-2 text-sm">Remark</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pendingTasks.map((task: any) => (
-              <tr key={task._id}>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {formatDate(task.date)}
-                </td>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {task.client?.name || "-"}
-                  <br />
-                  Invoice No.: {task.booking?.bookingId || "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {task.bookingService}
-                </td>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {task.requirements?.equipment
-                    ?.map((eq: any) => eq.equipment.name)
-                    .join(", ") || "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {task.assignedTo?.map((a: any) => a.staff.name).join(", ") ||
-                    "-"}
-                </td>
-                <td className="border border-gray-400 p-2 text-sm">
-                  {task.notes || ""}
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse border border-gray-400 text-xs">
+            <thead>
+              <tr className="bg-gray-100">
+                <th className="border border-gray-400 p-1.5">Date</th>
+                <th className="border border-gray-400 p-1.5">Booking No</th>
+                <th className="border border-gray-400 p-1.5">Client</th>
+                <th className="border border-gray-400 p-1.5">Service & Type</th>
+                <th className="border border-gray-400 p-1.5">Venue</th>
+                <th className="border border-gray-400 p-1.5">Staff</th>
+                <th className="border border-gray-400 p-1.5">Inventory</th>
+                <th className="border border-gray-400 p-1.5">Remark</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {pendingTasks.map((task: any) => {
+                const venue = task.venue || task.functionDetails?.venue || {};
+                const serviceType = Array.isArray(task.serviceType)
+                  ? task.serviceType.join(", ")
+                  : "–";
+
+                const staffNames =
+                  task.assignedTo
+                    ?.filter(
+                      (a: any) =>
+                        a && typeof a === "object" && (a.staff?.name || a.name)
+                    )
+                    .map((a: any) => a.staff?.name || a.name)
+                    .join(", ") ||
+                  task.assignedStaff
+                    ?.filter((s: any) => s && typeof s === "object" && s.name)
+                    .map((s: any) => s.name)
+                    .join(", ") ||
+                  "–";
+
+                const inventoryNames =
+                  task.requirements?.equipment
+                    ?.map((eq: any) => eq.equipment?.name || eq.name)
+                    .filter(Boolean)
+                    .join(", ") ||
+                  task.inventorySelection
+                    ?.filter((i: any) => i && typeof i === "object" && i.name)
+                    .map((i: any) => i.name)
+                    .join(", ") ||
+                  "–";
+
+                return (
+                  <tr key={task._id}>
+                    <td className="border border-gray-400 p-1.5">
+                      {formatDate(
+                        task.date || task.workStartDate || task.scheduledDate
+                      )}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {task.bookingNumber ||
+                        task.booking?.bookingId ||
+                        task.booking?._id ||
+                        "–"}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {task.client?.name || task.booking?.client?.name || "–"}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      <div className="font-medium">
+                        {task.bookingService || task.service || "–"}
+                      </div>
+                      {serviceType !== "–" && (
+                        <div className="text-gray-600">{serviceType}</div>
+                      )}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {venue.name || "–"}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {staffNames}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {inventoryNames}
+                    </td>
+                    <td className="border border-gray-400 p-1.5">
+                      {task.notes || task.completionNotes || ""}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
         <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
           <img src={logo} alt="Watermark" className="w-96 h-96" />
@@ -639,10 +691,7 @@ export const StaffStatementPDF = forwardRef<
 
       {isPerTask && (
         <>
-          <table
-            className="border-collapse border border-gray-400 mb-4"
-            style={{ width: "100%", tableLayout: "fixed" }}
-          >
+          <table className="w-full border-collapse border border-gray-400 mb-4">
             <thead>
               <tr className="bg-gray-100">
                 <th className="border border-gray-400 p-2 text-xs">Date</th>
@@ -742,32 +791,40 @@ export const StaffStatementPDF = forwardRef<
                 data?.staff?.salaryPerTask ||
                 0;
 
+              // IMPORTANT: A task is considered "paid" ONLY if it has a salary entry
+              // Tasks without salary entries must be "pending" regardless of task status
               const paidTasks = data.tasks.filter(
-                (task: any) => task.paymentStatus === "paid"
-              );
-              const partialTasks = data.tasks.filter(
-                (task: any) => task.paymentStatus === "partial"
+                (task: any) =>
+                  task.paymentStatus === "paid" &&
+                  (task.salaryPaid > 0 || task.paymentDate)
               );
               const pendingTasks = data.tasks.filter(
-                (task: any) => task.paymentStatus === "pending"
+                (task: any) =>
+                  task.paymentStatus !== "paid" ||
+                  (task.paymentStatus === "paid" &&
+                    !task.salaryPaid &&
+                    !task.paymentDate)
               );
 
               const totalPayment = data.tasks.length * staffSalaryPerTask;
 
-              const amountReceived =
-                paidTasks.length * staffSalaryPerTask +
-                partialTasks.reduce(
-                  (total: number, task: any) => total + (task.partialPaid || 0),
-                  0
-                );
+              const amountReceived = paidTasks.reduce(
+                (total: number, task: any) =>
+                  total + (task.salaryPaid || staffSalaryPerTask),
+                0
+              );
 
-              const pendingAmount =
-                pendingTasks.length * staffSalaryPerTask +
-                partialTasks.reduce(
-                  (total: number, task: any) =>
-                    total + (staffSalaryPerTask - (task.partialPaid || 0)),
-                  0
-                );
+              const pendingAmount = pendingTasks.reduce(
+                (total: number, task: any) => {
+                  if (task.paymentStatus === "partial") {
+                    const partialPaid =
+                      task.salaryPaid || task.partialPaid || 0;
+                    return total + (staffSalaryPerTask - partialPaid);
+                  }
+                  return total + staffSalaryPerTask;
+                },
+                0
+              );
 
               return (
                 <div className="mb-6 p-4 bg-gray-50 border-2 border-gray-300">
