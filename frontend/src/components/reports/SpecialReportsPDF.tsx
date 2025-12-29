@@ -57,6 +57,21 @@ const formatDate = (dateStr?: string) => {
   });
 };
 
+const pageStyles = `
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  html, body { height: 100%; }
+  .pdf-page { width: 210mm; min-height: 297mm; box-sizing: border-box; }
+  .pdf-page * { -webkit-print-color-adjust: exact; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  .avoid-break { page-break-inside: avoid; }
+}
+@media screen {
+  .pdf-page { box-shadow: none; }
+}
+`;
+
 const formatTime = (timeStr?: string) => {
   if (!timeStr) return "-";
   const time = new Date(timeStr);
@@ -95,9 +110,10 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
     return (
       <div
         ref={ref}
-        className="bg-white p-6"
+        className="bg-white p-6 pdf-page"
         style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
       >
+        <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
         <div className="flex justify-between items-start mb-2">
           <div className="flex items-start">
             <img
@@ -240,9 +256,10 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
     return (
       <div
         ref={ref}
-        className="bg-white p-8"
+        className="bg-white p-8 pdf-page"
         style={{ width: "210mm", minHeight: "297mm" }}
       >
+        <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
         <div className="flex justify-between items-start mb-8 border-b pb-4">
           <div className="flex items-center">
             <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
@@ -319,9 +336,10 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
     return (
       <div
         ref={ref}
-        className="bg-white p-8"
+        className="bg-white p-8 pdf-page"
         style={{ width: "210mm", minHeight: "297mm" }}
       >
+        <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
         <div className="flex justify-between items-start mb-8 border-b pb-4">
           <div className="flex items-center">
             <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
@@ -408,9 +426,10 @@ export const StaffStatementPDF = forwardRef<
   return (
     <div
       ref={ref}
-      className="bg-white p-8"
+      className="bg-white p-8 pdf-page"
       style={{ width: "210mm", minHeight: "297mm" }}
     >
+      <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
       <div className="flex justify-between items-start mb-8 border-b pb-4">
         <div className="flex items-center">
           <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
@@ -428,7 +447,7 @@ export const StaffStatementPDF = forwardRef<
 
       <h2 className="text-xl font-bold text-center mb-6">Staff Statement</h2>
 
-      <div className="mb-6 text-sm">
+      <div className="mb-6 text-xs">
         <p>
           <strong>Employ ID:</strong>{" "}
           {data?.staff?.employeeId || data?.staff?._id}
@@ -462,82 +481,182 @@ export const StaffStatementPDF = forwardRef<
 
       {/* Per Task Staff Table */}
       {isPerTask && (
-        <table className="w-full border-collapse border border-gray-400 mb-4">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-xs">Date</th>
-              <th className="border border-gray-400 p-2 text-xs">Booking No</th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Work / Service
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">Service Type</th>
-              <th className="border border-gray-400 p-2 text-xs">Amount</th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Payment Status
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Payment Date
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {Array.isArray(data?.tasks) && data.tasks.length > 0 ? (
-              data.tasks.map((task: any, idx: number) => (
-                <tr key={idx}>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(task.scheduledDate || task.date)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {task.booking?.bookingId || task.bookingId || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {task.title || task.bookingService || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {Array.isArray(task.serviceType) && task.serviceType.length > 0
-                      ? task.serviceType.join(", ")
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {task.salaryPaid && task.salaryPaid > 0
-                      ? `${task.salaryPaid.toLocaleString()}/-`
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    <span
-                      className={`px-2 py-1 rounded text-xs font-semibold ${
-                        task.paymentStatus === "paid"
-                          ? "bg-green-100 text-green-800"
-                          : task.paymentStatus === "partial"
-                          ? "bg-yellow-100 text-yellow-800"
-                          : "bg-red-100 text-red-800"
-                      }`}
-                    >
-                      {task.paymentStatus
-                        ? task.paymentStatus.charAt(0).toUpperCase() +
-                          task.paymentStatus.slice(1)
-                        : "Pending"}
-                    </span>
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {task.paymentStatus === 'paid' && task.paymentDate 
-                      ? formatDate(task.paymentDate) 
-                      : "-"}
+        <>
+          <table className="w-full border-collapse border border-gray-400 mb-4">
+            <thead>
+              <tr className="bg-gray-100">
+                <th className="border border-gray-400 p-2 text-xs">Date</th>
+                <th className="border border-gray-400 p-2 text-xs">
+                  Booking No
+                </th>
+                <th className="border border-gray-400 p-2 text-xs">
+                  Work / Service
+                </th>
+                <th className="border border-gray-400 p-2 text-xs">
+                  Service Type
+                </th>
+                <th className="border border-gray-400 p-2 text-xs">Amount</th>
+                <th className="border border-gray-400 p-2 text-xs">
+                  Payment Status
+                </th>
+                <th className="border border-gray-400 p-2 text-xs">
+                  Payment Date
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.isArray(data?.tasks) && data.tasks.length > 0 ? (
+                data.tasks.map((task: any, idx: number) => (
+                  <tr key={idx}>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      {formatDate(task.scheduledDate || task.date)}
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      {task.booking?.bookingId || task.bookingId || "-"}
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      {task.title || task.bookingService || "-"}
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      {Array.isArray(task.serviceType) &&
+                      task.serviceType.length > 0
+                        ? task.serviceType.join(", ")
+                        : "-"}
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs text-right">
+                      {(data?.staff?.salary ||
+                        data?.staff?.perTaskSalary ||
+                        data?.staff?.salaryPerTask ||
+                        task.salaryPaid ||
+                        0) > 0
+                        ? `${(
+                            data?.staff?.salary ||
+                            data?.staff?.perTaskSalary ||
+                            data?.staff?.salaryPerTask ||
+                            task.salaryPaid ||
+                            0
+                          ).toLocaleString()}/-`
+                        : "-"}
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      <span
+                        className={`px-2 py-1 rounded text-xs font-semibold ${
+                          task.paymentStatus === "paid"
+                            ? "bg-green-100 text-green-800"
+                            : task.paymentStatus === "partial"
+                            ? "bg-yellow-100 text-yellow-800"
+                            : "bg-red-100 text-red-800"
+                        }`}
+                      >
+                        {task.paymentStatus
+                          ? task.paymentStatus.charAt(0).toUpperCase() +
+                            task.paymentStatus.slice(1)
+                          : "Pending"}
+                      </span>
+                    </td>
+                    <td className="border border-gray-400 p-2 text-xs">
+                      {task.paymentStatus === "paid" && task.paymentDate
+                        ? formatDate(task.paymentDate)
+                        : "-"}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="border border-gray-400 p-4 text-center text-gray-500"
+                  >
+                    No task records found
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="border border-gray-400 p-4 text-center text-gray-500"
-                >
-                  No task records found
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+
+          {/* Per Task Summary Section */}
+          {Array.isArray(data?.tasks) &&
+            data.tasks.length > 0 &&
+            (() => {
+              const staffSalaryPerTask =
+                data?.staff?.salary ||
+                data?.staff?.perTaskSalary ||
+                data?.staff?.salaryPerTask ||
+                0;
+
+              // Calculate totals based on payment status
+              const paidTasks = data.tasks.filter(
+                (task: any) => task.paymentStatus === "paid"
+              );
+              const pendingTasks = data.tasks.filter(
+                (task: any) =>
+                  task.paymentStatus === "pending" ||
+                  task.paymentStatus === "partial"
+              );
+
+              // Total Payment = all tasks × salary per task
+              const totalPayment = data.tasks.length * staffSalaryPerTask;
+
+              // Amount Received = sum of paid tasks salary + partial paid amounts
+              const amountReceived =
+                paidTasks.reduce(
+                  (total: number, task: any) =>
+                    total + (task.salaryPaid || staffSalaryPerTask),
+                  0
+                ) +
+                pendingTasks.reduce(
+                  (total: number, task: any) => total + (task.partialPaid || 0),
+                  0
+                );
+
+              // Pending Amount = unpaid tasks × salary per task + remaining from partial payments
+              const pendingAmount = pendingTasks.reduce(
+                (total: number, task: any) => {
+                  if (task.paymentStatus === "partial") {
+                    return (
+                      total + (staffSalaryPerTask - (task.partialPaid || 0))
+                    );
+                  }
+                  return total + staffSalaryPerTask;
+                },
+                0
+              );
+
+              return (
+                <div className="mb-6 p-4 bg-gray-50 border-2 border-gray-300">
+                  <h3 className="text-sm font-bold mb-3">Payment Summary</h3>
+                  <table className="w-full border-collapse border border-gray-400">
+                    <tbody>
+                      <tr className="bg-blue-50">
+                        <td className="border border-gray-400 p-3 text-sm font-semibold">
+                          Total Payment (All Tasks × Salary per Task)
+                        </td>
+                        <td className="border border-gray-400 p-3 text-sm font-bold text-right text-blue-700">
+                          {totalPayment.toLocaleString()}/-
+                        </td>
+                      </tr>
+                      <tr className="bg-green-50">
+                        <td className="border border-gray-400 p-3 text-sm font-semibold">
+                          Amount Received (Paid Tasks)
+                        </td>
+                        <td className="border border-gray-400 p-3 text-sm font-bold text-right text-green-700">
+                          {amountReceived.toLocaleString()}/-
+                        </td>
+                      </tr>
+                      <tr className="bg-red-50">
+                        <td className="border border-gray-400 p-3 text-sm font-semibold">
+                          Pending Amount (Unpaid/Partial Tasks)
+                        </td>
+                        <td className="border border-gray-400 p-3 text-sm font-bold text-right text-red-700">
+                          {pendingAmount.toLocaleString()}/-
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+        </>
       )}
 
       {/* Per Day Staff Table */}
@@ -692,50 +811,29 @@ export const StaffStatementPDF = forwardRef<
         </table>
       )}
 
-      <div className="text-xs mb-4 p-2 border border-gray-400">
-        <p className="italic">
-          If monthly, please include the gross salary amount.
-        </p>
-      </div>
-
-      <table className="w-full border-collapse border border-gray-400 mb-6">
-        <tbody>
-          <tr className="font-bold">
-            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
-              Total Detect Salary & allowance:{" "}
-              {data?.totalDetect?.toLocaleString() || 0}/-
-            </td>
-            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
-              Total Paid Salary: {data?.totalPaid?.toLocaleString() || 0}/-
-            </td>
-          </tr>
-          <tr>
-            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
-              Outstanding Salary & Allowance
-            </td>
-            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
-              {data?.outstandingSalary?.toLocaleString() || 0}/-
-            </td>
-          </tr>
-          <tr>
-            <td className="border border-gray-400 p-2 text-sm" colSpan={4}>
-              Overpayment Salary & Allowance:
-            </td>
-            <td className="border border-gray-400 p-2 text-sm" colSpan={5}>
-              {data?.overpayment > 0
-                ? `${data.overpayment.toLocaleString()}/-`
-                : "-"}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
       <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
         <img src={logo} alt="Watermark" className="w-96 h-96" />
       </div>
 
-      <div className="absolute bottom-8 right-8 text-right">
-        <p className="text-sm italic">Authorized Signature</p>
+      <div className="mt-6 border-t border-gray-400 pt-20">
+        <div className="flex justify-between items-end">
+          <div className="text-center" style={{ width: "45%" }}>
+            <div
+              className="border-t border-gray-400 mb-1"
+              style={{ height: "24px" }}
+            ></div>
+            <p className="text-xs font-semibold mt-1">Chairman</p>
+          </div>
+          <div className="text-center" style={{ width: "45%" }}>
+            <div
+              className="border-t border-gray-400 mb-1"
+              style={{ height: "24px" }}
+            ></div>
+            <p className="text-xs font-semibold mt-1">
+              {data?.staff?.name || "Staff Name"}
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

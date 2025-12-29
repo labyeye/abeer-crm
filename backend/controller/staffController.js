@@ -528,7 +528,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   }
 
   // If email/password/name/phone provided, update the linked User document
-  if (req.body.email || req.body.password || req.body.name || req.body.phone) {
+  if (req.body.email || req.body.password || req.body.name || req.body.phone || req.body.additionalRoles) {
     try {
       const userDoc = await User.findById(staff.user).select('+password');
       if (userDoc) {
@@ -543,7 +543,41 @@ const updateStaff = asyncHandler(async (req, res, next) => {
         if (req.body.password) userDoc.password = req.body.password;
         if (req.body.name) userDoc.name = req.body.name;
         if (req.body.phone) userDoc.phone = req.body.phone;
+        
+        // CRITICAL FIX: When promoting staff to an administrative role, update User.role
+        // Priority: If additionalRoles contains 'chairman', promote User role to 'chairman'
+        if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
+          const validAdminRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
+          const hasAdminRole = req.body.additionalRoles.some(role => 
+            validAdminRoles.includes(String(role || '').toLowerCase())
+          );
+          
+          if (hasAdminRole) {
+            // Promote to the first valid admin role (prefer 'chairman')
+            if (req.body.additionalRoles.includes('chairman')) {
+              userDoc.role = 'chairman';
+              console.log(`[ROLE UPDATE] User ${userDoc._id} promoted to chairman role`);
+            } else {
+              const firstAdminRole = req.body.additionalRoles.find(role => 
+                validAdminRoles.includes(String(role || '').toLowerCase())
+              );
+              if (firstAdminRole) {
+                userDoc.role = firstAdminRole;
+                console.log(`[ROLE UPDATE] User ${userDoc._id} promoted to ${firstAdminRole} role`);
+              }
+            }
+            
+            // For admin/chairman, branch field is optional (they see all branches)
+            // Clear it if they're being promoted to a company-wide role
+            if (userDoc.role === 'chairman' || userDoc.role === 'company_admin') {
+              userDoc.branch = null;
+              console.log(`[BRANCH UPDATE] Cleared branch for ${userDoc.role} user ${userDoc._id}`);
+            }
+          }
+        }
+        
         await userDoc.save();
+        console.log(`[USER UPDATE] User document saved for ${userDoc._id}`);
       }
     } catch (e) {
       console.error('Failed to update linked User record:', e);

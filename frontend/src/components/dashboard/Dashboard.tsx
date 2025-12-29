@@ -282,6 +282,16 @@ const Dashboard = () => {
         setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
         setReimbursements([]);
       } else {
+        const fixedExpenseParams: Record<string, string> = {};
+        const isAdminRole = [
+          "chairman",
+          "company_admin",
+          "branch_head",
+        ].includes(user?.role || "");
+
+        if (!isAdminRole && user?.branchId) {
+          fixedExpenseParams.branch = user.branchId;
+        }
         const [
           inventoryRes,
           bookingRes,
@@ -308,12 +318,8 @@ const Dashboard = () => {
             startDate: monthStart,
             endDate: monthEnd,
           }),
-          fixedExpenseAPI.getMonthlyTotal(
-            user?.branchId ? { branch: user.branchId } : {}
-          ),
-          fixedExpenseAPI.getMonthlyStatus(
-            user?.branchId ? { branch: user.branchId } : {}
-          ),
+          fixedExpenseAPI.getMonthlyTotal(fixedExpenseParams),
+          fixedExpenseAPI.getMonthlyStatus(fixedExpenseParams),
           reimbursementAPI.getReimbursements(),
           loanAPI.listLoans({ limit: 100 }),
         ]);
