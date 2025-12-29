@@ -166,7 +166,16 @@ const SpecialReports = () => {
           const tasks = Array.isArray(res)
             ? res
             : res?.data || res?.tasks || [];
-          setTaskData(tasks);
+          
+          // Add fallback dates for tasks that don't have workStartDate
+          const processedTasks = tasks.map((task: any) => ({
+            ...task,
+            workStartDate: task.workStartDate || task.scheduledDate || task.date,
+            workEndDate: task.workEndDate || task.date,
+          }));
+          
+          setTaskData(processedTasks);
+          console.log("Task Data Received:", processedTasks);
           break;
         }
 

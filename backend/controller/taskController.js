@@ -47,10 +47,20 @@ const getAllTasks = asyncHandler(async (req, res, next) => {
   }
 
   if (startDate && endDate) {
-    query.workStartDate = {
-      $gte: new Date(startDate),
-      $lte: new Date(endDate)
-    };
+    query.$or = [
+      {
+        workStartDate: {
+          $gte: new Date(startDate),
+          $lte: new Date(endDate)
+        }
+      },
+      {
+        scheduledDate: {
+          $gte: new Date(startDate),
+          $lte: new Date(endDate)
+        }
+      }
+    ];
   }
   
   const tasks = await Task.find(query)
