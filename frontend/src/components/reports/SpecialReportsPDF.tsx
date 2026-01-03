@@ -61,6 +61,7 @@ type TaskStatementProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  orientation?: "portrait" | "landscape";
 };
 
 type PendingWorkProps = {
@@ -127,7 +128,6 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
       (s, l) => s + (l.remainingAmount || 0),
       0
     );
-    const totalPaying = totalLoanAmount - totalOutstanding + totalInterest;
 
     return (
       <div
@@ -173,9 +173,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                 ? (loan.tenure || 0) * 12
                 : loan.tenure || 0;
             const paidAmount = (loan.amount || 0) - (loan.remainingAmount || 0);
-            const outstandingMonths = emi
-              ? Math.ceil((loan.remainingAmount || 0) / emi)
-              : 0;
+
             const loanName =
               loan.type === "bank" ? loan.bankName : loan.client?.name;
             const repayments = Array.isArray(loan.repayments)
@@ -320,10 +318,6 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
           </tfoot>
         </table>
 
-        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-          <img src={logo} alt="Watermark" className="w-96 h-96" />
-        </div>
-
         <div className="absolute bottom-8 right-8 text-right">
           <p className="text-sm italic">Authorized Signature</p>
         </div>
@@ -335,20 +329,33 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
 LoanStatementPDF.displayName = "LoanStatementPDF";
 
 export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
-  ({ tasks = [], branch, startDate, endDate }, ref) => {
+  (
+    { tasks = [], branch, startDate, endDate, orientation = "landscape" },
+    ref
+  ) => {
+    const isLandscape = orientation === "landscape";
+    const width = isLandscape ? "297mm" : "210mm";
+    const minHeight = isLandscape ? "210mm" : "297mm";
+
+    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${
+      isLandscape ? "landscape" : "portrait"
+    }; margin: 6mm 8mm 8mm 8mm; } } .task-pdf *{font-size:9px;} tr.avoid-break{page-break-inside:avoid;}`;
+
     return (
       <div
         ref={ref}
-        className="bg-white p-6 pdf-page"
-        style={{ width: "210mm", minHeight: "297mm" }}
+        className={`bg-white p-3 pdf-page ${
+          isLandscape ? "pdf-landscape" : ""
+        } task-pdf`}
+        style={{ width, minHeight, fontSize: '9px' }}
       >
-        <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
+        <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
         <div className="flex justify-between items-start mb-4 border-b pb-3">
           <div className="flex items-center">
             <img
               src={logo}
               alt="Company Logo"
-              className="h-12 w-12 mr-3 object-contain"
+              className="h-16 w-16 mr-3 object-contain"
             />
           </div>
           <div className="text-right text-xs">
@@ -362,15 +369,15 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
           </div>
         </div>
 
-        <h2 className="text-lg font-bold text-center mb-4">Task Statement</h2>
+        <h2 className="text-base font-bold text-center mb-3">Task Statement</h2>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-gray-400 text-xs">
+          <table className="w-full border-collapse border border-gray-400 text-[9px]">
             <thead>
               <tr className="bg-gray-100">
                 <th className="border border-gray-400 p-1.5">Date</th>
                 <th className="border border-gray-400 p-1.5">Booking No</th>
-                                <th className="border border-gray-400 p-1.5">Client</th>
+                <th className="border border-gray-400 p-1.5">Client</th>
 
                 <th className="border border-gray-400 p-1.5">Service & Type</th>
                 <th className="border border-gray-400 p-1.5">
@@ -384,10 +391,8 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                 <th className="border border-gray-400 p-1.5">
                   Professional Staff
                 </th>
-                
-                <th className="border border-gray-400 p-1.5">
-                  Rent Inventory
-                </th>
+
+                <th className="border border-gray-400 p-1.5">Rent Inventory</th>
               </tr>
             </thead>
             <tbody>
@@ -424,7 +429,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                     .join(", ") || "–";
 
                 return (
-                  <tr key={task._id}>
+                  <tr key={task._id} className="avoid-break">
                     <td className="border border-gray-400 p-1.5">
                       {formatDate(
                         task.date || task.workStartDate || task.scheduledDate
@@ -456,7 +461,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                     <td className="border border-gray-400 p-1.5 whitespace-nowrap">
                       {timeStart} - {timeEnd}
                     </td>
-                    
+
                     <td className="border border-gray-400 p-1.5">
                       {internalStaff}
                     </td>
@@ -477,12 +482,8 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
           </table>
         </div>
 
-        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-          <img src={logo} alt="Watermark" className="w-96 h-96" />
-        </div>
-
-        <div className="absolute bottom-8 right-8 text-right">
-          <p className="text-sm italic">Authorized Signature</p>
+        <div className="mt-4 text-right">
+          <p className="text-xs italic">Authorized Signature</p>
         </div>
       </div>
     );
@@ -608,10 +609,6 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
               })}
             </tbody>
           </table>
-        </div>
-
-        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-          <img src={logo} alt="Watermark" className="w-96 h-96" />
         </div>
 
         <div className="absolute bottom-8 right-8 text-right">
@@ -1013,10 +1010,6 @@ export const StaffStatementPDF = forwardRef<
         </table>
       )}
 
-      <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-        <img src={logo} alt="Watermark" className="w-96 h-96" />
-      </div>
-
       <div className="mt-6 border-t border-gray-400 pt-20">
         <div className="flex justify-between items-end">
           <div className="text-center" style={{ width: "45%" }}>
@@ -1090,7 +1083,9 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </div>
           <div className="text-right text-sm">
             <p className="text-gray-600">Report Date</p>
-            <p className="font-semibold">{formatDate(new Date().toISOString())}</p>
+            <p className="font-semibold">
+              {formatDate(new Date().toISOString())}
+            </p>
             <p className="text-gray-600 mt-2">Period</p>
             <p className="font-semibold">
               {formatDate(startDate)} - {formatDate(endDate)}
@@ -1115,7 +1110,9 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             </div>
             <div>
               <p className="text-gray-600">Category</p>
-              <p className="font-semibold capitalize">{client?.category || "-"}</p>
+              <p className="font-semibold capitalize">
+                {client?.category || "-"}
+              </p>
             </div>
           </div>
         </div>
@@ -1124,19 +1121,39 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         <table className="w-full border-collapse border border-gray-400 text-sm">
           <thead>
             <tr className="bg-gray-200">
-              <th className="border border-gray-400 p-2 text-left">Booking Number</th>
-              <th className="border border-gray-400 p-2 text-left">Booking Date</th>
-              <th className="border border-gray-400 p-2 text-left">Invoice Date</th>
-              <th className="border border-gray-400 p-2 text-left">Service Name</th>
-              <th className="border border-gray-400 p-2 text-left">Service Type</th>
+              <th className="border border-gray-400 p-2 text-left">
+                Booking Number
+              </th>
+              <th className="border border-gray-400 p-2 text-left">
+                Booking Date
+              </th>
+              <th className="border border-gray-400 p-2 text-left">
+                Invoice Date
+              </th>
+              <th className="border border-gray-400 p-2 text-left">
+                Service Name
+              </th>
+              <th className="border border-gray-400 p-2 text-left">
+                Service Type
+              </th>
               <th className="border border-gray-400 p-2 text-right">Amount</th>
               {isProfessional && (
                 <>
-                  <th className="border border-gray-400 p-2 text-left">Assigned Booking</th>
-                  <th className="border border-gray-400 p-2 text-right">Paid to Professional</th>
-                  <th className="border border-gray-400 p-2 text-left">Inventory Name</th>
-                  <th className="border border-gray-400 p-2 text-right">Inventory Rent</th>
-                  <th className="border border-gray-400 p-2 text-center">Payment Status</th>
+                  <th className="border border-gray-400 p-2 text-left">
+                    Assigned Booking
+                  </th>
+                  <th className="border border-gray-400 p-2 text-right">
+                    Paid to Professional
+                  </th>
+                  <th className="border border-gray-400 p-2 text-left">
+                    Inventory Name
+                  </th>
+                  <th className="border border-gray-400 p-2 text-right">
+                    Inventory Rent
+                  </th>
+                  <th className="border border-gray-400 p-2 text-center">
+                    Payment Status
+                  </th>
                 </>
               )}
             </tr>
@@ -1145,25 +1162,40 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             {rows && rows.length > 0 ? (
               rows.map((row, idx) => (
                 <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2">{row.bookingNumber || "-"}</td>
-                  <td className="border border-gray-400 p-2">{formatDate(row.bookingDate)}</td>
-                  <td className="border border-gray-400 p-2">{row.invoiceDate ? formatDate(row.invoiceDate) : "-"}</td>
-                  <td className="border border-gray-400 p-2">{row.serviceName || "-"}</td>
                   <td className="border border-gray-400 p-2">
-                    {Array.isArray(row.serviceType) && row.serviceType.length > 0
+                    {row.bookingNumber || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {formatDate(row.bookingDate)}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {row.invoiceDate ? formatDate(row.invoiceDate) : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {row.serviceName || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {Array.isArray(row.serviceType) &&
+                    row.serviceType.length > 0
                       ? row.serviceType.join(", ")
                       : "-"}
                   </td>
                   <td className="border border-gray-400 p-2 text-right">
-                    {row.amountForService != null ? `₹${row.amountForService.toFixed(2)}` : "-"}
+                    {row.amountForService != null
+                      ? `₹${row.amountForService.toFixed(2)}`
+                      : "-"}
                   </td>
                   {isProfessional && (
                     <>
-                      <td className="border border-gray-400 p-2">{row.assignedBooking || "-"}</td>
+                      <td className="border border-gray-400 p-2">
+                        {row.assignedBooking || "-"}
+                      </td>
                       <td className="border border-gray-400 p-2 text-right">
                         ₹{(row.professionalPaidAmount || 0).toFixed(2)}
                       </td>
-                      <td className="border border-gray-400 p-2">{row.inventoryName || "-"}</td>
+                      <td className="border border-gray-400 p-2">
+                        {row.inventoryName || "-"}
+                      </td>
                       <td className="border border-gray-400 p-2 text-right">
                         ₹{(row.inventoryRentAmount || 0).toFixed(2)}
                       </td>
@@ -1211,7 +1243,10 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 <p className="font-semibold">
                   ₹
                   {rows
-                    .reduce((sum, r) => sum + (r.professionalPaidAmount || 0), 0)
+                    .reduce(
+                      (sum, r) => sum + (r.professionalPaidAmount || 0),
+                      0
+                    )
                     .toFixed(2)}
                 </p>
               </div>
@@ -1227,10 +1262,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             </div>
           </div>
         )}
-
-        <div className="fixed inset-0 flex items-center justify-center pointer-events-none opacity-10">
-          <img src={logo} alt="Watermark" className="w-96 h-96" />
-        </div>
 
         <div className="mt-6 border-t border-gray-400 pt-20">
           <div className="flex justify-between items-end">
@@ -1258,4 +1289,3 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
 );
 
 ClientReportPDF.displayName = "ClientReportPDF";
-

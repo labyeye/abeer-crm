@@ -747,11 +747,7 @@ const SpecialReports = () => {
                 const fdl = Array.isArray(booking.functionDetailsList)
                   ? booking.functionDetailsList
                   : [];
-                const servicesArray = Array.isArray(booking.services)
-                  ? booking.services
-                  : [];
-
-                // Track remaining paid pool per booking
+                
                 let remainingPaid = paidByBooking[bookingId] || 0;
 
                 fdl.forEach((svc: any) => {
@@ -1282,7 +1278,8 @@ const SpecialReports = () => {
       }
 
       if (ref && ref.current) {
-        await generateDocumentPDF(ref, filename);
+        const orientation = activeReport === 'task' ? 'landscape' : 'portrait';
+        await generateDocumentPDF(ref, filename, orientation);
         addNotification({
           type: "success",
           title: "PDF Downloaded",
@@ -1299,8 +1296,46 @@ const SpecialReports = () => {
     }
   };
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    try {
+      const { printDocument } = await import('../utils/pdfGenerator');
+
+      let ref: React.RefObject<HTMLDivElement> | null = null;
+      switch (activeReport) {
+        case 'loan':
+          ref = loanPdfRef;
+          break;
+        case 'task':
+          ref = taskPdfRef;
+          break;
+        case 'pending':
+          ref = pendingPdfRef;
+          break;
+        case 'staff':
+          ref = staffPdfRef;
+          break;
+        case 'client':
+          ref = clientPdfRef;
+          break;
+        case 'income':
+          ref = incomePdfRef;
+          break;
+        case 'expense':
+          ref = expensePdfRef;
+          break;
+      }
+
+      if (ref && ref.current) {
+        const orientation = activeReport === 'task' ? 'landscape' : 'portrait';
+        printDocument(ref, orientation);
+      } else {
+        // fallback to printing full page
+        window.print();
+      }
+    } catch (err) {
+      console.error('Print failed:', err);
+      window.print();
+    }
   };
 
   const reportTypes = [
@@ -1573,7 +1608,7 @@ const SpecialReports = () => {
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
 
-            <div className="border border-gray-300 rounded-lg overflow-hidden bg-gray-100 p-4">
+            <div className="border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
               {/* Loan Statement */}
               {activeReport === "loan" && loanData.length > 0 && (
                 <LoanStatementPDF

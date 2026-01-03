@@ -26,19 +26,17 @@ const getAllStaff = asyncHandler(async (req, res) => {
   let query = {};
 
   // RBAC: Role-based filtering
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
-  console.log("🔍 getAllStaff called");
-  console.log("👤 User role:", userRole);
-  console.log("📋 Query params:", req.query);
-  console.log("🆔 User ID:", req.user._id);
-  console.log("📧 User email:", req.user.email);
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Staff role: Only return their own record
   if (userRole === "staff") {
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (!staffRecord) {
-      return res.status(403).json({ success: false, message: "Staff record not found" });
+      return res
+        .status(403)
+        .json({ success: false, message: "Staff record not found" });
     }
     return res.status(200).json({
       success: true,
@@ -46,31 +44,35 @@ const getAllStaff = asyncHandler(async (req, res) => {
       data: [staffRecord],
     });
   }
-  
+
   // Client role: No access to staff list
   if (userRole === "client") {
-    return res.status(403).json({ success: false, message: "Clients cannot view staff data" });
+    return res
+      .status(403)
+      .json({ success: false, message: "Clients cannot view staff data" });
   }
 
   // Branch Admin: Only their branch staff
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (userBranch) {
       query.branch = userBranch._id;
-      console.log("Branch admin filtering staff for branch:", userBranch._id);
     } else {
-      return res.status(403).json({ success: false, message: "Branch not found for admin" });
+      return res
+        .status(403)
+        .json({ success: false, message: "Branch not found for admin" });
     }
   }
 
   // Chairman: Can filter by branch or see all
   if (userRole === "chairman") {
-    console.log("✅ Chairman detected - no default branch filter");
     if (branch) {
-      console.log("🏢 Chairman filtering by branch:", branch);
       query.branch = branch;
     } else {
-      console.log("🌍 Chairman seeing ALL staff (no branch filter)");
     }
   }
 
@@ -84,15 +86,10 @@ const getAllStaff = asyncHandler(async (req, res) => {
       { department: { $regex: search, $options: "i" } },
     ];
   }
-
-  console.log("🔎 Final MongoDB query:", JSON.stringify(query, null, 2));
-
   const staff = await Staff.find(query)
     .populate("user", "name email phone")
     .populate("branch", "name code companyName")
     .sort({ createdAt: -1 });
-
-  console.log("📊 Staff found:", staff.length);
 
   res.status(200).json({
     success: true,
@@ -111,25 +108,46 @@ const getStaff = asyncHandler(async (req, res, next) => {
   }
 
   // RBAC: Role-based access control
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Staff can only view their own record
   if (userRole === "staff") {
     if (staff.user._id.toString() !== req.user._id.toString()) {
-      return next(new ErrorResponse("Access denied: You can only view your own profile", 403));
+      return next(
+        new ErrorResponse(
+          "Access denied: You can only view your own profile",
+          403
+        )
+      );
     }
   }
-  
+
   // Client cannot view staff
   if (userRole === "client") {
-    return next(new ErrorResponse("Access denied: Clients cannot view staff data", 403));
+    return next(
+      new ErrorResponse("Access denied: Clients cannot view staff data", 403)
+    );
   }
-  
+
   // Branch Admin can only view staff in their branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user.id });
-    if (!userBranch || staff.branch._id.toString() !== userBranch._id.toString()) {
-      return next(new ErrorResponse("Access denied: You can only view staff in your branch", 403));
+    if (
+      !userBranch ||
+      staff.branch._id.toString() !== userBranch._id.toString()
+    ) {
+      return next(
+        new ErrorResponse(
+          "Access denied: You can only view staff in your branch",
+          403
+        )
+      );
     }
   }
 
@@ -166,18 +184,24 @@ const createStaff = asyncHandler(async (req, res, next) => {
     contacts,
     referredBy,
   } = req.body;
-  
+
   // RBAC: Only Chairman and Branch Admin can create staff
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   if (userRole === "staff") {
-    return next(new ErrorResponse("Access denied: Staff cannot create other staff", 403));
+    return next(
+      new ErrorResponse("Access denied: Staff cannot create other staff", 403)
+    );
   }
-  
+
   if (userRole === "client") {
-    return next(new ErrorResponse("Access denied: Clients cannot create staff", 403));
+    return next(
+      new ErrorResponse("Access denied: Clients cannot create staff", 403)
+    );
   }
-  
+
   // accept structured experience array if provided
   let experience = req.body.experience;
   if (experience && Array.isArray(experience)) {
@@ -288,14 +312,14 @@ const createStaff = asyncHandler(async (req, res, next) => {
   let branchId = branch;
 
   // RBAC: Branch Admin can only add staff to their own branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (userBranch) {
       branchId = userBranch._id;
-      console.log(
-        "Branch admin auto-assigning staff to branch:",
-        userBranch._id
-      );
     } else {
       return next(new ErrorResponse("Branch not found for admin user", 400));
     }
@@ -351,8 +375,10 @@ const createStaff = asyncHandler(async (req, res, next) => {
 
   // Handle additional roles (e.g., chairman, company_admin)
   if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
-    const validRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
-    staffData.additionalRoles = req.body.additionalRoles.filter(role => validRoles.includes(role));
+    const validRoles = ["chairman", "company_admin", "branch_head", "admin"];
+    staffData.additionalRoles = req.body.additionalRoles.filter((role) =>
+      validRoles.includes(role)
+    );
   }
 
   // allow avatarUrl (base64 or remote url) to be set from the frontend
@@ -378,39 +404,51 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   }
 
   // RBAC: Role-based access control
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Staff can only update their own profile (limited fields)
   if (userRole === "staff") {
     if (staff.user.toString() !== req.user._id.toString()) {
-      return next(new ErrorResponse("Access denied: You can only update your own profile", 403));
+      return next(
+        new ErrorResponse(
+          "Access denied: You can only update your own profile",
+          403
+        )
+      );
     }
     // Staff can only update specific fields
-    const allowedFields = ['phone', 'address', 'avatarUrl'];
+    const allowedFields = ["phone", "address", "avatarUrl"];
     const updates = {};
-    allowedFields.forEach(field => {
+    allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) {
         updates[field] = req.body[field];
       }
     });
-    const updatedStaff = await Staff.findByIdAndUpdate(
-      req.params.id,
-      updates,
-      { new: true, runValidators: true }
-    );
+    const updatedStaff = await Staff.findByIdAndUpdate(req.params.id, updates, {
+      new: true,
+      runValidators: true,
+    });
     return res.status(200).json({
       success: true,
       data: updatedStaff,
     });
   }
-  
+
   // Client cannot update staff
   if (userRole === "client") {
-    return next(new ErrorResponse("Access denied: Clients cannot update staff data", 403));
+    return next(
+      new ErrorResponse("Access denied: Clients cannot update staff data", 403)
+    );
   }
 
   // Branch Admin can only update staff in their branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
       return next(
@@ -523,65 +561,79 @@ const updateStaff = asyncHandler(async (req, res, next) => {
 
   // Handle additional roles update
   if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
-    const validRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
-    safePayload.additionalRoles = req.body.additionalRoles.filter(role => validRoles.includes(role));
+    const validRoles = ["chairman", "company_admin", "branch_head", "admin"];
+    safePayload.additionalRoles = req.body.additionalRoles.filter((role) =>
+      validRoles.includes(role)
+    );
   }
 
   // If email/password/name/phone provided, update the linked User document
-  if (req.body.email || req.body.password || req.body.name || req.body.phone || req.body.additionalRoles) {
+  if (
+    req.body.email ||
+    req.body.password ||
+    req.body.name ||
+    req.body.phone ||
+    req.body.additionalRoles
+  ) {
     try {
-      const userDoc = await User.findById(staff.user).select('+password');
+      const userDoc = await User.findById(staff.user).select("+password");
       if (userDoc) {
         // handle email change: ensure uniqueness
         if (req.body.email && req.body.email !== userDoc.email) {
           const existing = await User.findOne({ email: req.body.email });
           if (existing && existing._id.toString() !== userDoc._id.toString()) {
-            return next(new ErrorResponse('User email already exists', 400));
+            return next(new ErrorResponse("User email already exists", 400));
           }
           userDoc.email = req.body.email;
         }
         if (req.body.password) userDoc.password = req.body.password;
         if (req.body.name) userDoc.name = req.body.name;
         if (req.body.phone) userDoc.phone = req.body.phone;
-        
+
         // CRITICAL FIX: When promoting staff to an administrative role, update User.role
         // Priority: If additionalRoles contains 'chairman', promote User role to 'chairman'
-        if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
-          const validAdminRoles = ['chairman', 'company_admin', 'branch_head', 'admin'];
-          const hasAdminRole = req.body.additionalRoles.some(role => 
-            validAdminRoles.includes(String(role || '').toLowerCase())
+        if (
+          req.body.additionalRoles &&
+          Array.isArray(req.body.additionalRoles)
+        ) {
+          const validAdminRoles = [
+            "chairman",
+            "company_admin",
+            "branch_head",
+            "admin",
+          ];
+          const hasAdminRole = req.body.additionalRoles.some((role) =>
+            validAdminRoles.includes(String(role || "").toLowerCase())
           );
-          
+
           if (hasAdminRole) {
             // Promote to the first valid admin role (prefer 'chairman')
-            if (req.body.additionalRoles.includes('chairman')) {
-              userDoc.role = 'chairman';
-              console.log(`[ROLE UPDATE] User ${userDoc._id} promoted to chairman role`);
+            if (req.body.additionalRoles.includes("chairman")) {
+              userDoc.role = "chairman";
             } else {
-              const firstAdminRole = req.body.additionalRoles.find(role => 
-                validAdminRoles.includes(String(role || '').toLowerCase())
+              const firstAdminRole = req.body.additionalRoles.find((role) =>
+                validAdminRoles.includes(String(role || "").toLowerCase())
               );
               if (firstAdminRole) {
                 userDoc.role = firstAdminRole;
-                console.log(`[ROLE UPDATE] User ${userDoc._id} promoted to ${firstAdminRole} role`);
               }
             }
-            
+
             // For admin/chairman, branch field is optional (they see all branches)
             // Clear it if they're being promoted to a company-wide role
-            if (userDoc.role === 'chairman' || userDoc.role === 'company_admin') {
+            if (
+              userDoc.role === "chairman" ||
+              userDoc.role === "company_admin"
+            ) {
               userDoc.branch = null;
-              console.log(`[BRANCH UPDATE] Cleared branch for ${userDoc.role} user ${userDoc._id}`);
             }
           }
         }
-        
+
         await userDoc.save();
-        console.log(`[USER UPDATE] User document saved for ${userDoc._id}`);
       }
     } catch (e) {
-      console.error('Failed to update linked User record:', e);
-      return next(new ErrorResponse('Failed to update linked user', 500));
+      return next(new ErrorResponse("Failed to update linked user", 500));
     }
 
     // remove user-specific fields so they are not written into Staff document
@@ -713,39 +765,51 @@ const getAllSalaries = asyncHandler(async (req, res) => {
   const { year, limit = 100 } = req.query;
 
   let query = {};
-  
+
   // RBAC: Role-based filtering
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Staff: Only their own salary records
   if (userRole === "staff") {
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (!staffRecord) {
-      return res.status(403).json({ success: false, message: "Staff record not found" });
+      return res
+        .status(403)
+        .json({ success: false, message: "Staff record not found" });
     }
     query.staff = staffRecord._id;
   }
-  
+
   // Client: No access
   if (userRole === "client") {
-    return res.status(403).json({ success: false, message: "Clients cannot view salary data" });
+    return res
+      .status(403)
+      .json({ success: false, message: "Clients cannot view salary data" });
   }
-  
+
   // Branch Admin: Only salaries for staff in their branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (!userBranch) {
-      return res.status(403).json({ success: false, message: "Branch not found" });
+      return res
+        .status(403)
+        .json({ success: false, message: "Branch not found" });
     }
     query.branch = userBranch._id;
   }
-  
+
   if (year) {
     query.year = parseInt(year);
   }
 
   const salaries = await Salary.find(query)
-    .populate('staff', 'name designation staffType')
+    .populate("staff", "name designation staffType")
     .sort({ year: -1, month: -1, createdAt: -1 })
     .limit(parseInt(limit));
 
@@ -760,31 +824,49 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
   const { year } = req.query;
 
   // RBAC: Access control
-  const userRole = String(req.user.role || "").trim().toLowerCase();
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
   const staffId = req.params.id;
-  
+
   // Staff can only view their own salary
   if (userRole === "staff") {
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (!staffRecord || staffRecord._id.toString() !== staffId) {
-      return next(new ErrorResponse("Access denied: You can only view your own salary", 403));
+      return next(
+        new ErrorResponse(
+          "Access denied: You can only view your own salary",
+          403
+        )
+      );
     }
   }
-  
+
   // Client cannot view salary
   if (userRole === "client") {
-    return next(new ErrorResponse("Access denied: Clients cannot view salary data", 403));
+    return next(
+      new ErrorResponse("Access denied: Clients cannot view salary data", 403)
+    );
   }
-  
+
   // Branch Admin: Can only view salary for staff in their branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const staff = await Staff.findById(staffId);
     if (!staff) {
       return next(new ErrorResponse("Staff not found", 404));
     }
     const userBranch = await Branch.findOne({ admin: req.user.id });
     if (!userBranch || staff.branch.toString() !== userBranch._id.toString()) {
-      return next(new ErrorResponse("Access denied: Can only view salary for staff in your branch", 403));
+      return next(
+        new ErrorResponse(
+          "Access denied: Can only view salary for staff in your branch",
+          403
+        )
+      );
     }
   }
 
@@ -810,9 +892,6 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     return next(new ErrorResponse("Staff not found", 404));
   }
 
-  console.log("=== createStaffSalary REQUEST BODY ===");
-  console.log("Full req.body:", JSON.stringify(req.body, null, 2));
-
   const companyId = req.user.company || req.user.companyId || undefined;
 
   // Accept either a full salary object or a minimal payment/advance record
@@ -831,9 +910,10 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Date is required for daily salary" });
   }
   if (!isDaily && (!payload.month || !payload.year)) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Month and year are required for monthly salary" });
+    return res.status(400).json({
+      success: false,
+      message: "Month and year are required for monthly salary",
+    });
   }
 
   // Prevent creating duplicate salary records
@@ -863,15 +943,15 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       staff: staffId,
       date: { $gte: dateStart, $lte: dateEnd },
       isDeleted: false,
-      'checkIn.time': { $exists: true },
-      'checkOut.time': { $exists: true }
+      "checkIn.time": { $exists: true },
+      "checkOut.time": { $exists: true },
     });
 
     if (!attendance) {
       // If caller explicitly requested to create an advance despite no attendance,
       // create Advance and return success. Otherwise return a warning flag.
       if (payload.forceAdvance) {
-        const Advance = require('../models/Advance');
+        const Advance = require("../models/Advance");
         const adv = await Advance.create({
           company: companyId,
           branch: staff.branch,
@@ -879,30 +959,33 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           amount: paymentAmount,
           remaining: paymentAmount,
           date: new Date(),
-          notes: payload.notes || 'Recorded as advance: staff absent on date',
+          notes: payload.notes || "Recorded as advance: staff absent on date",
           createdBy: req.user.id,
         });
-        return res.status(200).json({ success: true, data: adv, createdAsAdvance: true });
+        return res
+          .status(200)
+          .json({ success: true, data: adv, createdAsAdvance: true });
       }
 
       return res.status(400).json({
         success: false,
-        code: 'NO_ATTENDANCE',
-        message: 'Attendance not found for the provided date',
-        canCreateAdvance: true
+        code: "NO_ATTENDANCE",
+        message: "Attendance not found for the provided date",
+        canCreateAdvance: true,
       });
     }
   }
   if (existingSalary) {
-    if (existingSalary.paymentStatus === "paid" && existingSalary.basicSalary >= expected) {
+    if (
+      existingSalary.paymentStatus === "paid" &&
+      existingSalary.basicSalary >= expected
+    ) {
       // Signal to frontend so it can offer advance-for-next-month flow
-      return res
-        .status(409)
-        .json({
-          success: false,
-          code: "ALREADY_PAID",
-          message: "Salary already paid for this month",
-        });
+      return res.status(409).json({
+        success: false,
+        code: "ALREADY_PAID",
+        message: "Salary already paid for this month",
+      });
     }
     // Update the existing salary record with incoming payload (marking paid or updating amounts)
     try {
@@ -913,7 +996,10 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           remaining: { $gt: 0 },
           isDeleted: false,
         }).sort({ date: 1 });
-        let totalOutstanding = outstandingAdvances.reduce((s, a) => s + (a.remaining || 0), 0);
+        let totalOutstanding = outstandingAdvances.reduce(
+          (s, a) => s + (a.remaining || 0),
+          0
+        );
         const deductable = Math.min(salaryToAdd, totalOutstanding);
         let remainingToDeduct = deductable;
         const incomingDeductions = payload.deductions || {};
@@ -926,23 +1012,35 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             await adv.save();
           }
           // ensure advance deduction is included in incoming deductions
-          incomingDeductions.advance = (incomingDeductions.advance || 0) + deductable;
+          incomingDeductions.advance =
+            (incomingDeductions.advance || 0) + deductable;
         }
         // attach modified incomingDeductions back to payload so later calculations include it
         payload.deductions = incomingDeductions;
       } catch (e) {
-        console.error('Advance auto-deduction failed:', e.message || e);
+        console.error("Advance auto-deduction failed:", e.message || e);
       }
 
       // merge amounts by adding for partial payments
-      existingSalary.basicSalary = Number(existingSalary.basicSalary || 0) + salaryToAdd;
-      existingSalary.allowances = Number(payload.allowances ?? existingSalary.allowances ?? 0);
+      existingSalary.basicSalary =
+        Number(existingSalary.basicSalary || 0) + salaryToAdd;
+      existingSalary.allowances = Number(
+        payload.allowances ?? existingSalary.allowances ?? 0
+      );
       const incomingDeductions = payload.deductions || {};
       existingSalary.deductions = {
-        loan: Number(existingSalary.deductions?.loan || 0) + Number(incomingDeductions.loan || 0),
-        emi: Number(existingSalary.deductions?.emi || 0) + Number(incomingDeductions.emi || 0),
-        advance: Number(existingSalary.deductions?.advance || 0) + Number(incomingDeductions.advance || 0),
-        other: Number(existingSalary.deductions?.other || 0) + Number(incomingDeductions.other || 0),
+        loan:
+          Number(existingSalary.deductions?.loan || 0) +
+          Number(incomingDeductions.loan || 0),
+        emi:
+          Number(existingSalary.deductions?.emi || 0) +
+          Number(incomingDeductions.emi || 0),
+        advance:
+          Number(existingSalary.deductions?.advance || 0) +
+          Number(incomingDeductions.advance || 0),
+        other:
+          Number(existingSalary.deductions?.other || 0) +
+          Number(incomingDeductions.other || 0),
         total: 0,
       };
       existingSalary.deductions.total =
@@ -961,12 +1059,12 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       existingSalary.paymentStatus =
         payload.paymentStatus || existingSalary.paymentStatus || "pending";
       if (existingSalary.basicSalary >= expected) {
-        existingSalary.paymentStatus = 'paid';
+        existingSalary.paymentStatus = "paid";
       }
       // Always set paymentDate if provided in payload
       existingSalary.paymentDate = payload.paymentDate
         ? new Date(payload.paymentDate)
-        : existingSalary.paymentDate || 
+        : existingSalary.paymentDate ||
           (existingSalary.paymentStatus === "paid" ? new Date() : null);
       existingSalary.advanceSchedule = payload.advanceSchedule ||
         existingSalary.advanceSchedule || { total: 0, months: 0, monthly: 0 };
@@ -979,8 +1077,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       existingSalary.notes = payload.notes || existingSalary.notes || "";
       await existingSalary.save();
       // Create advance if excess payment (skip for per_task staff)
-      if (advanceToAdd > 0 && sType !== 'per_task') {
-        const Advance = require('../models/Advance');
+      if (advanceToAdd > 0 && sType !== "per_task") {
+        const Advance = require("../models/Advance");
         await Advance.create({
           company: companyId,
           branch: staff.branch,
@@ -988,20 +1086,18 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           amount: advanceToAdd,
           remaining: advanceToAdd,
           date: new Date(),
-          notes: 'Auto-recorded advance from salary payment',
+          notes: "Auto-recorded advance from salary payment",
           createdBy: req.user.id,
         });
       }
       return res.status(200).json({ success: true, data: existingSalary });
     } catch (err) {
       console.error("Failed to update existing salary:", err);
-      return res
-        .status(500)
-        .json({
-          success: false,
-          message: "Failed to update existing salary",
-          details: err.message,
-        });
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update existing salary",
+        details: err.message,
+      });
     }
   }
 
@@ -1014,7 +1110,10 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       remaining: { $gt: 0 },
       isDeleted: false,
     }).sort({ date: 1 });
-    let totalOutstanding = outstandingAdvances.reduce((s, a) => s + (a.remaining || 0), 0);
+    let totalOutstanding = outstandingAdvances.reduce(
+      (s, a) => s + (a.remaining || 0),
+      0
+    );
     const deductable = Math.min(basicSalary, totalOutstanding);
     let remainingToDeduct = deductable;
     if (deductable > 0) {
@@ -1027,10 +1126,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       }
       // ensure the payload's deductions include the auto-deduction
       payload.deductions = payload.deductions || {};
-      payload.deductions.advance = (payload.deductions.advance || 0) + deductable;
+      payload.deductions.advance =
+        (payload.deductions.advance || 0) + deductable;
     }
   } catch (e) {
-    console.error('Advance auto-deduction failed:', e.message || e);
+    console.error("Advance auto-deduction failed:", e.message || e);
   }
   const allowances = Number(payload.allowances ?? 0);
   const deductions = payload.deductions || {
@@ -1066,23 +1166,15 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     : payload.paymentStatus === "paid"
     ? new Date()
     : null; // Use null instead of undefined for consistency
-
-  console.log("DEBUG createStaffSalary:", {
-    sType: sType,
-    payloadPaymentDate: payload.paymentDate,
-    payloadPaymentStatus: payload.paymentStatus,
-    computedPaymentDateValue: paymentDateValue,
-    hasPaidTasks: payload.paidTasks && Array.isArray(payload.paidTasks),
-    paidTasksCount: payload.paidTasks?.length || 0,
-  });
-
   let salaryDoc;
   try {
     const salaryData = {
       company: companyId,
       branch: staff.branch,
       staff: staffId,
-      ...(isDaily ? { date: new Date(payload.date) } : { month: Number(payload.month), year: Number(payload.year) }),
+      ...(isDaily
+        ? { date: new Date(payload.date) }
+        : { month: Number(payload.month), year: Number(payload.year) }),
       basicSalary,
       allowances,
       overtime: payload.overtime || { hours: 0, rate: 0, amount: 0 },
@@ -1110,12 +1202,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     };
 
     // For per_task staff, include paidTasks if provided
-    if (sType === 'per_task' && payload.paidTasks && Array.isArray(payload.paidTasks)) {
-      console.log("Creating paidTasks for per_task staff:", {
-        paymentDateValue: paymentDateValue,
-        taskCount: payload.paidTasks.length,
-      });
-      
+    if (
+      sType === "per_task" &&
+      payload.paidTasks &&
+      Array.isArray(payload.paidTasks)
+    ) {
       salaryData.paidTasks = payload.paidTasks.map((task, idx) => {
         const taskObj = {
           booking: task.bookingId,
@@ -1128,7 +1219,6 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           amount: Number(task.amount || 0),
           paymentDate: paymentDateValue, // Set payment date for each task
         };
-        console.log(`Task ${idx}:`, { taskObj });
         return taskObj;
       });
     }
@@ -1145,23 +1235,21 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         .status(400)
         .json({ success: false, message: "Salary validation failed", details });
     }
-    return res
-      .status(500)
-      .json({
-        success: false,
-        message: err.message || "Failed to create salary",
-      });
+    return res.status(500).json({
+      success: false,
+      message: err.message || "Failed to create salary",
+    });
   }
   // Adjust paymentStatus based on expected
   if (salaryDoc.basicSalary >= expected) {
-    salaryDoc.paymentStatus = 'paid';
+    salaryDoc.paymentStatus = "paid";
   } else {
-    salaryDoc.paymentStatus = 'partial';
+    salaryDoc.paymentStatus = "partial";
   }
   await salaryDoc.save();
   // Create advance if excess payment (skip for per_task staff)
-  if (advanceToAdd > 0 && sType !== 'per_task') {
-    const Advance = require('../models/Advance');
+  if (advanceToAdd > 0 && sType !== "per_task") {
+    const Advance = require("../models/Advance");
     await Advance.create({
       company: companyId,
       branch: staff.branch,
@@ -1169,7 +1257,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       amount: advanceToAdd,
       remaining: advanceToAdd,
       date: new Date(),
-      notes: 'Auto-recorded advance from salary payment',
+      notes: "Auto-recorded advance from salary payment",
       createdBy: req.user.id,
     });
   }
@@ -1177,9 +1265,13 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   try {
     const advToConsume = Number(salaryDoc.deductions?.advance || 0);
     if (advToConsume > 0) {
-      const Advance = require('../models/Advance');
+      const Advance = require("../models/Advance");
       // fetch advances oldest-first which have remaining > 0
-      const advs = await Advance.find({ staff: staffId, isDeleted: false, remaining: { $gt: 0 } }).sort({ createdAt: 1 });
+      const advs = await Advance.find({
+        staff: staffId,
+        isDeleted: false,
+        remaining: { $gt: 0 },
+      }).sort({ createdAt: 1 });
       let applied = 0;
       for (const a of advs) {
         if (applied >= advToConsume) break;
@@ -1187,12 +1279,12 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         if (canTake <= 0) continue;
         a.remaining = Number(a.remaining) - Number(canTake);
         applied += canTake;
-        a.repaymentStatus = a.remaining <= 0 ? 'paid' : 'partial';
+        a.repaymentStatus = a.remaining <= 0 ? "paid" : "partial";
         await a.save();
       }
     }
   } catch (e) {
-    console.error('Failed to apply advance deduction to advances:', e);
+    console.error("Failed to apply advance deduction to advances:", e);
     // non-fatal: continue
   }
 
@@ -1400,12 +1492,10 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
   }
 
   // Return details of what was paid and advance adjustments
-  res
-    .status(200)
-    .json({
-      success: true,
-      data: { totalAmount, processedBookings, advanceUpdates, salary: sal },
-    });
+  res.status(200).json({
+    success: true,
+    data: { totalAmount, processedBookings, advanceUpdates, salary: sal },
+  });
 });
 
 // Return unpaid bookings for a staff member (bookings where staff hasn't been fully paid for assigned tasks)
@@ -1555,18 +1645,16 @@ const getStaffPaymentSummary = asyncHandler(async (req, res) => {
 
   const toPayNow = Math.max(0, totalAssigned - totalAdvanceRemaining);
 
-  res
-    .status(200)
-    .json({
-      success: true,
-      data: {
-        totalAssigned,
-        totalGiven,
-        totalAdvanceTaken,
-        totalAdvanceRemaining,
-        toPayNow,
-      },
-    });
+  res.status(200).json({
+    success: true,
+    data: {
+      totalAssigned,
+      totalGiven,
+      totalAdvanceTaken,
+      totalAdvanceRemaining,
+      toPayNow,
+    },
+  });
 });
 
 const getStaffDailySalaries = asyncHandler(async (req, res) => {
@@ -1581,12 +1669,16 @@ const getStaffDailySalaries = asyncHandler(async (req, res) => {
   const sType = (staff.staffType || "").toString().toLowerCase();
   const isDaily = /daily|per_day|per-day|day/.test(sType);
   if (!isDaily) {
-    return res.status(400).json({ success: false, message: "Staff is not daily wage staff" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Staff is not daily wage staff" });
   }
 
   const dailyRate = Number(staff.dailyRate || getExpectedSalaryForStaff(staff));
   if (dailyRate <= 0) {
-    return res.status(400).json({ success: false, message: "Daily rate not set" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Daily rate not set" });
   }
 
   const start = new Date(startDate);
@@ -1598,52 +1690,52 @@ const getStaffDailySalaries = asyncHandler(async (req, res) => {
     staff: staffId,
     date: { $gte: start, $lte: end },
     isDeleted: false,
-    'checkIn.time': { $exists: true },
-    'checkOut.time': { $exists: true }
+    "checkIn.time": { $exists: true },
+    "checkOut.time": { $exists: true },
   });
 
   // Get all paid salaries in the range
   const paidSalaries = await Salary.find({
     staff: staffId,
     date: { $gte: start, $lte: end },
-    paymentStatus: 'paid',
-    isDeleted: false
+    paymentStatus: "paid",
+    isDeleted: false,
   });
 
-  const paidDates = new Set(paidSalaries.map(s => s.date.toISOString().split('T')[0]));
+  const paidDates = new Set(
+    paidSalaries.map((s) => s.date.toISOString().split("T")[0])
+  );
 
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    const dateStr = d.toISOString().split('T')[0];
-    const attendance = attendances.find(a => a.date.toISOString().split('T')[0] === dateStr);
+    const dateStr = d.toISOString().split("T")[0];
+    const attendance = attendances.find(
+      (a) => a.date.toISOString().split("T")[0] === dateStr
+    );
     const isPaid = paidDates.has(dateStr);
     const salary = attendance && !isPaid ? dailyRate : 0;
     days.push({
       date: dateStr,
       attendance: !!attendance,
       salary: salary,
-      paid: isPaid
+      paid: isPaid,
     });
   }
 
   res.status(200).json({
     success: true,
     data: days,
-    dailyRate: dailyRate
+    dailyRate: dailyRate,
   });
 });
 
 // Get unpaid tasks/services for per_task staff with payment details
 const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
-  console.log('🔍 getUnpaidTasksForStaff called for staff ID:', staffId);
-  
+
   const staff = await Staff.findById(staffId);
   if (!staff) {
-    console.log('❌ Staff not found');
     return res.status(404).json({ success: false, message: "Staff not found" });
   }
-  
-  console.log('✅ Staff found:', staff.name, '- Type:', staff.staffType);
 
   // Get staff's per-task rate from salary field
   const taskRate = Number(
@@ -1651,41 +1743,32 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
       ? staff.salary.basic || staff.salary.rate || 0
       : staff.salary || staff.rate || 0
   );
-  console.log('💰 Task rate:', taskRate);
 
   // Get all bookings where this staff is assigned
   const Booking = require("../models/Booking");
   const bookings = await Booking.find({
-    $or: [
-      { "functionDetailsList.assignedStaff": staff._id }
-    ],
+    $or: [{ "functionDetailsList.assignedStaff": staff._id }],
     isDeleted: false,
   })
     .populate("client", "name phone")
     .populate("branch", "name code")
     .sort({ "functionDetails.date": -1 });
 
-  console.log('📋 Found bookings count:', bookings.length);
-  console.log('📋 Bookings:', bookings.map(b => ({ 
-    number: b.bookingNumber, 
-    detailsListLength: b.functionDetailsList?.length 
-  })));
-
   // Get all salary records for this staff to find already paid tasks
   const paidTaskIds = new Set();
   const salaryRecords = await Salary.find({
     staff: staffId,
     isDeleted: false,
-    "paidTasks.0": { $exists: true }
+    "paidTasks.0": { $exists: true },
   });
-  
-  console.log('💳 Paid salary records with tasks:', salaryRecords.length);
 
-  salaryRecords.forEach(sal => {
+  salaryRecords.forEach((sal) => {
     if (sal.paidTasks && Array.isArray(sal.paidTasks)) {
-      sal.paidTasks.forEach(task => {
+      sal.paidTasks.forEach((task) => {
         if (task.booking) {
-          const key = `${task.booking.toString()}_${task.service}_${task.taskDate ? task.taskDate.toISOString() : ''}`;
+          const key = `${task.booking.toString()}_${task.service}_${
+            task.taskDate ? task.taskDate.toISOString() : ""
+          }`;
           paidTaskIds.add(key);
         }
       });
@@ -1694,20 +1777,22 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
 
   // Build task list
   const tasks = [];
-  bookings.forEach(booking => {
-    if (booking.functionDetailsList && Array.isArray(booking.functionDetailsList)) {
-      console.log(`📦 Processing booking ${booking.bookingNumber} with ${booking.functionDetailsList.length} function details`);
-      booking.functionDetailsList.forEach(fd => {
-        console.log(`   - Function detail: ${fd.service}, assignedStaff:`, fd.assignedStaff?.map(s => s._id?.toString()));
+  bookings.forEach((booking) => {
+    if (
+      booking.functionDetailsList &&
+      Array.isArray(booking.functionDetailsList)
+    ) {
+      booking.functionDetailsList.forEach((fd) => {
         if (fd.assignedStaff && Array.isArray(fd.assignedStaff)) {
           const isAssigned = fd.assignedStaff.some(
-            s => s._id && s._id.toString() === staffId.toString()
+            (s) => s._id && s._id.toString() === staffId.toString()
           );
-          console.log(`   - Is staff ${staffId} assigned?`, isAssigned);
           if (isAssigned) {
-            const taskKey = `${booking._id.toString()}_${fd.service}_${fd.date ? fd.date.toISOString() : ''}`;
+            const taskKey = `${booking._id.toString()}_${fd.service}_${
+              fd.date ? fd.date.toISOString() : ""
+            }`;
             const isPaid = paidTaskIds.has(taskKey);
-            
+
             tasks.push({
               bookingId: booking._id,
               bookingNumber: booking.bookingNumber,
@@ -1719,23 +1804,18 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
               taskRate: taskRate,
               amount: taskRate,
               isPaid: isPaid,
-              taskKey: taskKey
+              taskKey: taskKey,
             });
-            console.log('   ✅ Task added:', taskKey);
           }
         }
       });
     }
   });
-  
-  console.log('📊 Total tasks found:', tasks.length);
-  console.log('📊 Tasks:', tasks);
-
   res.status(200).json({
     success: true,
     count: tasks.length,
     data: tasks,
-    taskRate: taskRate
+    taskRate: taskRate,
   });
 });
 

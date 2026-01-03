@@ -173,11 +173,6 @@ exports.getMonthlyFixedExpensesTotal = asyncHandler(async (req, res) => {
     if (userBranch) q.branch = userBranch;
   }
 
-  console.log(
-    `[FIXED EXPENSE] getMonthlyTotal query - Role: ${userRole}, Branch: ${userBranch}, Query:`,
-    q
-  );
-
   const list = await FixedExpense.find(q);
   const total = list.reduce((s, f) => s + (Number(f.amount) || 0), 0);
   res.status(200).json({ success: true, data: { total, count: list.length } });
@@ -251,11 +246,6 @@ exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   } else {
     if (userBranch) q.branch = userBranch;
   }
-
-  console.log(
-    `[FIXED EXPENSE] getMonthlyStatus query - Role: ${userRole}, Branch: ${userBranch}, Query:`,
-    q
-  );
 
   const list = await FixedExpense.find(q);
 
