@@ -1,10 +1,7 @@
-// Utility to randomly assign colors from the custom palette to StatCards
-// Using only the 6 colors from the brand palette:
-// Blues: #1I224D, #193A6F, #2C599D, #5B84C4
-// Oranges: #F98125, #FB9B50
+
 export type StatCardColor =
-  | "primary"    // Navy blue #1I224D
-  | "secondary"; // Orange #F98125
+  | "primary"    
+  | "secondary"; 
 
 const paletteColors: StatCardColor[] = [
   "primary",
@@ -15,7 +12,6 @@ const paletteColors: StatCardColor[] = [
   "secondary",
 ];
 
-// Shuffle array helper
 function shuffleArray<T>(array: T[]): T[] {
   const arr = [...array];
   for (let i = arr.length - 1; i > 0; i--) {
@@ -25,7 +21,6 @@ function shuffleArray<T>(array: T[]): T[] {
   return arr;
 }
 
-// Get randomized colors for stat cards
 export function getRandomizedColors(count: number): StatCardColor[] {
   const colors: StatCardColor[] = [];
   const shuffled = shuffleArray(paletteColors);
@@ -37,7 +32,6 @@ export function getRandomizedColors(count: number): StatCardColor[] {
   return colors;
 }
 
-// Get a single random color
 export function getRandomColor(): StatCardColor {
   return paletteColors[Math.floor(Math.random() * paletteColors.length)];
 }

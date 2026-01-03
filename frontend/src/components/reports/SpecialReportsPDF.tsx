@@ -347,7 +347,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
         className={`bg-white p-3 pdf-page ${
           isLandscape ? "pdf-landscape" : ""
         } task-pdf`}
-        style={{ width, minHeight, fontSize: '9px' }}
+        style={{ width, minHeight, fontSize: "9px" }}
       >
         <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
         <div className="flex justify-between items-start mb-4 border-b pb-3">
@@ -355,7 +355,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
             <img
               src={logo}
               alt="Company Logo"
-              className="h-16 w-16 mr-3 object-contain"
+              className="h-24 w-24 mr-3 object-contain"
             />
           </div>
           <div className="text-right text-xs">
@@ -482,8 +482,8 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
           </table>
         </div>
 
-        <div className="mt-4 text-right">
-          <p className="text-xs italic">Authorized Signature</p>
+        <div className="mt-18 text-right">
+          <p className="text-xs italic">Chairman</p>
         </div>
       </div>
     );
@@ -623,8 +623,16 @@ PendingWorkPDF.displayName = "PendingWorkPDF";
 
 export const StaffStatementPDF = forwardRef<
   HTMLDivElement,
-  StaffStatementProps
->(({ data, branch, startDate, endDate }, ref) => {
+  StaffStatementProps & { orientation?: "portrait" | "landscape" }
+>(({ data, branch, startDate, endDate, orientation = "landscape" }, ref) => {
+  const isLandscape = orientation === "landscape";
+  const width = isLandscape ? "297mm" : "210mm";
+  const minHeight = isLandscape ? "210mm" : "297mm";
+
+  const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${
+    isLandscape ? "landscape" : ""
+  }; margin: 6mm 8mm 8mm 8mm; } }`;
+
   const salaryType =
     data?.staff?.staffType || data?.staff?.salaryType || "Per Day";
   const isPerTask = salaryType.toLowerCase().includes("task");
@@ -633,10 +641,10 @@ export const StaffStatementPDF = forwardRef<
   return (
     <div
       ref={ref}
-      className="bg-white p-8 pdf-page"
-      style={{ width: "210mm", minHeight: "297mm" }}
+      className={`bg-white p-3 pdf-page ${isLandscape ? "pdf-landscape" : ""} staff-pdf`}
+      style={{ width, minHeight, fontSize: "10px" }}
     >
-      <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
+      <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
       <div className="flex justify-between items-start mb-8 border-b pb-4">
         <div className="flex items-center">
           <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
@@ -654,7 +662,7 @@ export const StaffStatementPDF = forwardRef<
 
       <h2 className="text-xl font-bold text-center mb-6">Staff Statement</h2>
 
-      <div className="mb-6 text-xs">
+      <div className="mb-6 text-xs grid grid-cols-2 gap-x-8 gap-y-2">
         <p>
           <strong>Employ ID:</strong>{" "}
           {data?.staff?.employeeId || data?.staff?._id}
@@ -680,9 +688,6 @@ export const StaffStatementPDF = forwardRef<
             : isMonthly
             ? "Monthly"
             : salaryType}
-        </p>
-        <p>
-          <strong>Email:</strong> {data?.staff?.email || ""}
         </p>
       </div>
 
