@@ -1436,8 +1436,11 @@ const BookingManagement = () => {
       },
       items,
       total: totalAmount,
-      advanceAmount: b.pricing?.advanceAmount || "-",
+      totalFormatted: `₹${Number(totalAmount || 0).toLocaleString('en-IN')}`,
+      advanceAmount: Number(b.pricing?.advanceAmount || 0),
+      advanceAmountFormatted: `₹${Number(b.pricing?.advanceAmount || 0).toLocaleString('en-IN')}`,
       balanceAmount: totalAmount - (b.pricing?.advanceAmount || 0),
+      balanceAmountFormatted: `₹${Number(totalAmount - (b.pricing?.advanceAmount || 0)).toLocaleString('en-IN')}`,
       event: b.event,
       videoOutput: b.videoOutput,
       photoOutput: b.photoOutput,
@@ -1737,7 +1740,7 @@ const BookingManagement = () => {
                           + GST ({(booking.pricing as any).gstRate}%): ₹
                           {(
                             (booking.pricing as any).gstAmount || 0
-                          ).toLocaleString()}
+                          ).toLocaleString('en-IN')}
                         </div>
                       ) : null}
                     </div>
@@ -1805,7 +1808,7 @@ const BookingManagement = () => {
                           Remaining: ₹
                           {Number(
                             (booking as any).pricing.remainingAmount
-                          ).toLocaleString()}
+                          ).toLocaleString('en-IN')}
                         </span>
                       ) : null}
                     </div>
@@ -1813,19 +1816,19 @@ const BookingManagement = () => {
                   <td className="px-4 py-2 whitespace-nowrap text-right">
                     {typeof booking.pricing?.totalAmount === "number" &&
                     booking.pricing.totalAmount > 0
-                      ? `₹${booking.pricing.totalAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.totalAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </td>
                   <td className="px-4 py-2 whitespace-nowrap text-right">
                     {typeof booking.pricing?.advanceAmount === "number" &&
                     booking.pricing.advanceAmount > 0
-                      ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.advanceAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </td>
                   <td className="px-4 py-2 whitespace-nowrap text-right">
                     {typeof booking.pricing?.remainingAmount === "number" &&
                     booking.pricing.remainingAmount > 0
-                      ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.remainingAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </td>
                   <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
@@ -2022,7 +2025,7 @@ const BookingManagement = () => {
                   <div className="text-sm font-semibold text-gray-900">
                     {typeof booking.pricing?.totalAmount === "number" &&
                     booking.pricing.totalAmount > 0
-                      ? `₹${booking.pricing.totalAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.totalAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </div>
                 </div>
@@ -2031,7 +2034,7 @@ const BookingManagement = () => {
                   <div className="text-sm font-semibold text-green-600">
                     {typeof booking.pricing?.advanceAmount === "number" &&
                     booking.pricing.advanceAmount > 0
-                      ? `₹${booking.pricing.advanceAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.advanceAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </div>
                 </div>
@@ -2040,7 +2043,7 @@ const BookingManagement = () => {
                   <div className="text-sm font-semibold text-orange-600">
                     {typeof booking.pricing?.remainingAmount === "number" &&
                     booking.pricing.remainingAmount > 0
-                      ? `₹${booking.pricing.remainingAmount.toLocaleString()}`
+                      ? `₹${booking.pricing.remainingAmount.toLocaleString('en-IN')}`
                       : "-"}
                   </div>
                 </div>
@@ -2050,7 +2053,7 @@ const BookingManagement = () => {
               {(booking.pricing as any)?.gstAmount ? (
                 <div className="mb-3 text-xs text-gray-500">
                   GST ({(booking.pricing as any).gstRate}%): ₹
-                  {((booking.pricing as any).gstAmount || 0).toLocaleString()}
+                  {((booking.pricing as any).gstAmount || 0).toLocaleString('en-IN')}
                 </div>
               ) : null}
 
@@ -3766,7 +3769,7 @@ const BookingManagement = () => {
                       <div>
                         <div className="text-xs text-gray-500">GST Amount</div>
                         <div className="mt-2 text-sm text-gray-900 font-medium">
-                          ₹{(formData.gstAmount || 0).toLocaleString()}
+                          ₹{(formData.gstAmount || 0).toLocaleString('en-IN')}
                         </div>
                       </div>
                       <div>

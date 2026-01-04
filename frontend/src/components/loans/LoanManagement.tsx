@@ -309,8 +309,8 @@ const LoanManagement: React.FC = () => {
       fetchLoans();
       // notify global listeners (dashboard) to refresh
       try {
-        window.dispatchEvent(new Event('loan:repay'));
-        window.dispatchEvent(new Event('loan:updated'));
+        window.dispatchEvent(new Event("loan:repay"));
+        window.dispatchEvent(new Event("loan:updated"));
       } catch (e) {}
       closeModal();
     } catch (e: any) {
@@ -339,8 +339,8 @@ const LoanManagement: React.FC = () => {
       fetchLoans();
       // notify global listeners (dashboard) to refresh
       try {
-        window.dispatchEvent(new Event('loan:repay'));
-        window.dispatchEvent(new Event('loan:updated'));
+        window.dispatchEvent(new Event("loan:repay"));
+        window.dispatchEvent(new Event("loan:updated"));
       } catch (e) {}
       closeModal();
     } catch (e: any) {
@@ -447,7 +447,7 @@ const LoanManagement: React.FC = () => {
 
         <StatCard
           title="Total Taken"
-          value={`₹${(summary.totalTaken || 0).toLocaleString()}`}
+          value={`₹${(summary.totalTaken || 0).toLocaleString("en-IN")}`}
           icon={CreditCard}
           iconColor="text-white"
           color={"bg-primary"}
@@ -456,7 +456,7 @@ const LoanManagement: React.FC = () => {
 
         <StatCard
           title="This Month EMI"
-          value={`₹${(summary.thisMonthEMI || 0).toLocaleString()}`}
+          value={`₹${(summary.thisMonthEMI || 0).toLocaleString("en-IN")}`}
           icon={Calendar}
           iconColor="text-white"
           color={"bg-secondary"}
@@ -465,7 +465,7 @@ const LoanManagement: React.FC = () => {
 
         <StatCard
           title="Total Paid"
-          value={`₹${(summary.totalPaid || 0).toLocaleString()}`}
+          value={`₹${(summary.totalPaid || 0).toLocaleString("en-IN")}`}
           icon={CheckCircle}
           color={"bg-primary"}
           gradient
@@ -683,10 +683,10 @@ const LoanManagement: React.FC = () => {
                       {l.type === "bank" ? l.bankName : l.client?.name}
                     </td>
                     <td className="py-3 px-3 font-medium">
-                      ₹{(l.amount || 0).toLocaleString()}
+                      ₹{(l.amount || 0).toLocaleString("en-IN")}
                     </td>
                     <td className="py-3 px-3 font-medium">
-                      ₹{(l.remainingAmount || 0).toLocaleString()}
+                      ₹{(l.remainingAmount || 0).toLocaleString("en-IN")}
                     </td>
                     <td className="py-3 px-3">
                       <span className={getStatusBadgeClasses(status)}>
@@ -933,7 +933,7 @@ const LoanManagement: React.FC = () => {
                         modalLoan.remainingAmount ||
                         modalLoan.amount ||
                         0
-                      ).toLocaleString()}
+                      ).toLocaleString("en-IN")}
                     </strong>
                   </div>
                   <div>
@@ -959,12 +959,14 @@ const LoanManagement: React.FC = () => {
                         <div>
                           Interest:{" "}
                           <strong>
-                            ₹{preview.appliedInterest.toLocaleString()}
+                            ₹{preview.appliedInterest.toLocaleString("en-IN")}
                           </strong>
                         </div>
                         <div>
                           Total to pay:{" "}
-                          <strong>₹{preview.total.toLocaleString()}</strong>
+                          <strong>
+                            ₹{preview.total.toLocaleString("en-IN")}
+                          </strong>
                         </div>
                       </div>
                     );
@@ -1038,16 +1040,16 @@ const LoanManagement: React.FC = () => {
                             {new Date(s.date).toLocaleDateString()}
                           </td>
                           <td className="py-2 px-3 font-medium">
-                            ₹{(s.principalPart || 0).toLocaleString()}
+                            ₹{(s.principalPart || 0).toLocaleString("en-IN")}
                           </td>
                           <td className="py-2 px-3 font-medium">
-                            ₹{(s.interest || 0).toLocaleString()}
+                            ₹{(s.interest || 0).toLocaleString("en-IN")}
                           </td>
                           <td className="py-2 px-3 font-medium">
-                            ₹{(s.amount || 0).toLocaleString()}
+                            ₹{(s.amount || 0).toLocaleString("en-IN")}
                           </td>
                           <td className="py-2 px-3 font-medium">
-                            ₹{(s.outstanding || 0).toLocaleString()}
+                            ₹{(s.outstanding || 0).toLocaleString("en-IN")}
                           </td>
                         </tr>
                       ))}
@@ -1060,13 +1062,22 @@ const LoanManagement: React.FC = () => {
                               Totals
                             </td>
                             <td className="py-2 px-3">
-                              ₹{(totals.totalPrincipal || 0).toLocaleString()}
+                              ₹
+                              {(totals.totalPrincipal || 0).toLocaleString(
+                                "en-IN"
+                              )}
                             </td>
                             <td className="py-2 px-3">
-                              ₹{(totals.totalInterest || 0).toLocaleString()}
+                              ₹
+                              {(totals.totalInterest || 0).toLocaleString(
+                                "en-IN"
+                              )}
                             </td>
                             <td className="py-2 px-3">
-                              ₹{(totals.totalPayable || 0).toLocaleString()}
+                              ₹
+                              {(totals.totalPayable || 0).toLocaleString(
+                                "en-IN"
+                              )}
                             </td>
                             <td className="py-2 px-3"></td>
                           </tr>
@@ -1100,7 +1111,7 @@ const LoanManagement: React.FC = () => {
                               {new Date(r.date).toLocaleDateString()}
                             </td>
                             <td className="py-2 px-3 font-medium">
-                              ₹{(r.amount || 0).toLocaleString()}
+                              ₹{(r.amount || 0).toLocaleString("en-IN")}
                             </td>
                             <td className="py-2 px-3">
                               <span className={getStatusBadgeClasses("paid")}>

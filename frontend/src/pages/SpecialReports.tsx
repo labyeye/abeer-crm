@@ -31,7 +31,14 @@ import {
   inventoryAPI,
 } from "../services/api";
 
-type ReportType = "loan" | "task" | "pending" | "staff" | "client" | "income" | "expense";
+type ReportType =
+  | "loan"
+  | "task"
+  | "pending"
+  | "staff"
+  | "client"
+  | "income"
+  | "expense";
 
 const SpecialReports = () => {
   const { user } = useAuth();
@@ -68,7 +75,7 @@ const SpecialReports = () => {
     loan: [],
     outsource: [],
     fixed: [],
-    total: 0
+    total: 0,
   });
 
   const [loanData, setLoanData] = useState<any[]>([]);
@@ -747,7 +754,7 @@ const SpecialReports = () => {
                 const fdl = Array.isArray(booking.functionDetailsList)
                   ? booking.functionDetailsList
                   : [];
-                
+
                 let remainingPaid = paidByBooking[bookingId] || 0;
 
                 fdl.forEach((svc: any) => {
@@ -780,32 +787,47 @@ const SpecialReports = () => {
                     console.log("Booking:", booking.bookingNumber);
                     console.log("Service:", svc.service);
                     console.log("Selected Client ID:", selectedClientId);
-                    console.log("OutsourceStaff full array:", JSON.stringify(svc.outsourceStaff, null, 2));
-                    console.log("OutsourceEquipment full array:", JSON.stringify(svc.outsourceEquipment, null, 2));
-                    
+                    console.log(
+                      "OutsourceStaff full array:",
+                      JSON.stringify(svc.outsourceStaff, null, 2)
+                    );
+                    console.log(
+                      "OutsourceEquipment full array:",
+                      JSON.stringify(svc.outsourceEquipment, null, 2)
+                    );
+
                     const staffRent = staffAssigned
                       ? (svc.outsourceStaff || [])
-                          .filter(
-                            (x: any) => {
-                              const personIdStr = String(x.personId?._id || x.personId || "");
-                              console.log("Comparing personId:", personIdStr, "with selectedClientId:", selectedClientId, "Match:", personIdStr === selectedClientId);
-                              return personIdStr === selectedClientId;
-                            }
-                          )
-                          .reduce(
-                            (s: number, x: any) => {
-                              console.log("Adding rentingAmount:", x.rentingAmount, "Type:", typeof x.rentingAmount);
-                              return s + Number(x.rentingAmount || 0);
-                            },
-                            0
-                          )
+                          .filter((x: any) => {
+                            const personIdStr = String(
+                              x.personId?._id || x.personId || ""
+                            );
+                            console.log(
+                              "Comparing personId:",
+                              personIdStr,
+                              "with selectedClientId:",
+                              selectedClientId,
+                              "Match:",
+                              personIdStr === selectedClientId
+                            );
+                            return personIdStr === selectedClientId;
+                          })
+                          .reduce((s: number, x: any) => {
+                            console.log(
+                              "Adding rentingAmount:",
+                              x.rentingAmount,
+                              "Type:",
+                              typeof x.rentingAmount
+                            );
+                            return s + Number(x.rentingAmount || 0);
+                          }, 0)
                       : 0;
                     const equipRent = (equipmentAssigned || []).reduce(
                       (s: number, x: any) => s + Number(x.rentingAmount || 0),
                       0
                     );
                     const totalRent = staffRent + equipRent;
-                    
+
                     console.log("Staff Assigned:", staffAssigned);
                     console.log("Equipment Assigned:", equipmentAssigned);
                     console.log("Staff Rent:", staffRent);
@@ -902,22 +924,34 @@ const SpecialReports = () => {
                 const matchItem = servicesArray.find(
                   (it: any) =>
                     (it.service || "").toLowerCase() ===
-                    String(svc.service || booking.serviceNeeded || "").toLowerCase()
+                    String(
+                      svc.service || booking.serviceNeeded || ""
+                    ).toLowerCase()
                 );
 
                 incomeRows.push({
                   date: svc.date
                     ? new Date(svc.date).toISOString().split("T")[0]
                     : booking.functionDetails?.date
-                    ? new Date(booking.functionDetails.date).toISOString().split("T")[0]
+                    ? new Date(booking.functionDetails.date)
+                        .toISOString()
+                        .split("T")[0]
                     : "",
                   bookingNumber: booking.bookingNumber,
                   clientName: booking.client?.name || "-",
                   clientPhone: booking.client?.phone || "-",
-                  venue: svc.venue?.name || booking.functionDetails?.venue?.name || "-",
-                  venueAddress: svc.venue?.address || booking.functionDetails?.venue?.address || "-",
+                  venue:
+                    svc.venue?.name ||
+                    booking.functionDetails?.venue?.name ||
+                    "-",
+                  venueAddress:
+                    svc.venue?.address ||
+                    booking.functionDetails?.venue?.address ||
+                    "-",
                   serviceName: svc.service || booking.serviceNeeded || "-",
-                  serviceType: Array.isArray(svc.serviceType) ? svc.serviceType : [],
+                  serviceType: Array.isArray(svc.serviceType)
+                    ? svc.serviceType
+                    : [],
                   price: matchItem?.amount || 0,
                 });
               });
@@ -996,7 +1030,9 @@ const SpecialReports = () => {
                     // For each salary record, show each paid task as a separate row
                     if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                       salary.paidTasks.forEach((task: any) => {
-                        const taskDate = task.taskDate ? new Date(task.taskDate) : null;
+                        const taskDate = task.taskDate
+                          ? new Date(task.taskDate)
+                          : null;
                         // Filter by date range
                         if (taskDate && sDate && eDate) {
                           if (taskDate >= sDate && taskDate <= eDate) {
@@ -1005,8 +1041,8 @@ const SpecialReports = () => {
                               staffType: staff.staffType || staff.salaryType,
                               paymentDate: salary.paymentDate || salary.date,
                               taskDate: task.taskDate,
-                              bookingNumber: task.bookingNumber || '-',
-                              service: task.service || '-',
+                              bookingNumber: task.bookingNumber || "-",
+                              service: task.service || "-",
                               amount: task.amount || 0,
                               status: salary.paymentStatus || "pending",
                             });
@@ -1017,8 +1053,8 @@ const SpecialReports = () => {
                             staffType: staff.staffType || staff.salaryType,
                             paymentDate: salary.paymentDate || salary.date,
                             taskDate: task.taskDate,
-                            bookingNumber: task.bookingNumber || '-',
-                            service: task.service || '-',
+                            bookingNumber: task.bookingNumber || "-",
+                            service: task.service || "-",
                             amount: task.amount || 0,
                             status: salary.paymentStatus || "pending",
                           });
@@ -1027,7 +1063,10 @@ const SpecialReports = () => {
                     }
                   });
                 } catch (e) {
-                  console.warn(`Failed to load salary for staff ${staff._id}:`, e);
+                  console.warn(
+                    `Failed to load salary for staff ${staff._id}:`,
+                    e
+                  );
                 }
               }
             } catch (e) {
@@ -1062,7 +1101,7 @@ const SpecialReports = () => {
               const loans = Array.isArray(loanRes)
                 ? loanRes
                 : loanRes?.data || loanRes?.loans || [];
-              
+
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
@@ -1074,14 +1113,20 @@ const SpecialReports = () => {
                     if (repayDate && sDate && eDate) {
                       if (repayDate >= sDate && repayDate <= eDate) {
                         expenseCategories.loan.push({
-                          loanName: loan.type === "bank" ? loan.bankName : loan.client?.name,
+                          loanName:
+                            loan.type === "bank"
+                              ? loan.bankName
+                              : loan.client?.name,
                           date: repay.date,
                           amount: repay.amount || 0,
                         });
                       }
                     } else if (!sDate || !eDate) {
                       expenseCategories.loan.push({
-                        loanName: loan.type === "bank" ? loan.bankName : loan.client?.name,
+                        loanName:
+                          loan.type === "bank"
+                            ? loan.bankName
+                            : loan.client?.name,
                         date: repay.date,
                         amount: repay.amount || 0,
                       });
@@ -1160,7 +1205,7 @@ const SpecialReports = () => {
               const fixed = Array.isArray(fixedRes)
                 ? fixedRes
                 : fixedRes?.data || fixedRes?.expenses || [];
-              
+
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
@@ -1168,7 +1213,9 @@ const SpecialReports = () => {
               fixed.forEach((exp: any) => {
                 if (exp.payments && Array.isArray(exp.payments)) {
                   exp.payments.forEach((payment: any) => {
-                    const paymentDate = payment.date ? new Date(payment.date) : null;
+                    const paymentDate = payment.date
+                      ? new Date(payment.date)
+                      : null;
                     // Filter by date range
                     if (paymentDate && sDate && eDate) {
                       if (paymentDate >= sDate && paymentDate <= eDate) {
@@ -1198,12 +1245,30 @@ const SpecialReports = () => {
 
             // Calculate total
             const total =
-              expenseCategories.inventory.reduce((s: number, i: any) => s + (i.total || 0), 0) +
-              expenseCategories.salary.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
-              expenseCategories.daily.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
-              expenseCategories.loan.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
-              expenseCategories.outsource.reduce((s: number, i: any) => s + (i.amount || 0), 0) +
-              expenseCategories.fixed.reduce((s: number, i: any) => s + (i.amount || 0), 0);
+              expenseCategories.inventory.reduce(
+                (s: number, i: any) => s + (i.total || 0),
+                0
+              ) +
+              expenseCategories.salary.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0
+              ) +
+              expenseCategories.daily.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0
+              ) +
+              expenseCategories.loan.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0
+              ) +
+              expenseCategories.outsource.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0
+              ) +
+              expenseCategories.fixed.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0
+              );
 
             expenseCategories.total = total;
             setExpenseData(expenseCategories);
@@ -1278,7 +1343,7 @@ const SpecialReports = () => {
       }
 
       if (ref && ref.current) {
-        const orientation = activeReport === 'task' ? 'landscape' : 'portrait';
+        const orientation = activeReport === "task" ? "landscape" : "portrait";
         await generateDocumentPDF(ref, filename, orientation);
         addNotification({
           type: "success",
@@ -1298,42 +1363,42 @@ const SpecialReports = () => {
 
   const handlePrint = async () => {
     try {
-      const { printDocument } = await import('../utils/pdfGenerator');
+      const { printDocument } = await import("../utils/pdfGenerator");
 
       let ref: React.RefObject<HTMLDivElement> | null = null;
       switch (activeReport) {
-        case 'loan':
+        case "loan":
           ref = loanPdfRef;
           break;
-        case 'task':
+        case "task":
           ref = taskPdfRef;
           break;
-        case 'pending':
+        case "pending":
           ref = pendingPdfRef;
           break;
-        case 'staff':
+        case "staff":
           ref = staffPdfRef;
           break;
-        case 'client':
+        case "client":
           ref = clientPdfRef;
           break;
-        case 'income':
+        case "income":
           ref = incomePdfRef;
           break;
-        case 'expense':
+        case "expense":
           ref = expensePdfRef;
           break;
       }
 
       if (ref && ref.current) {
-        const orientation = activeReport === 'task' ? 'landscape' : 'portrait';
+        const orientation = activeReport === "task" ? "landscape" : "portrait";
         printDocument(ref, orientation);
       } else {
         // fallback to printing full page
         window.print();
       }
     } catch (err) {
-      console.error('Print failed:', err);
+      console.error("Print failed:", err);
       window.print();
     }
   };
@@ -1657,37 +1722,73 @@ const SpecialReports = () => {
                 )}
 
               {/* Client Report Table - Screen Preview */}
-              
+
               {/* Income Statement */}
               {activeReport === "income" && incomeData.length > 0 && (
                 <div className="overflow-x-auto bg-white rounded-lg border">
-                  <h3 className="text-lg font-semibold p-4 border-b">Income Statement</h3>
+                  <h3 className="text-lg font-semibold p-4 border-b">
+                    Income Statement
+                  </h3>
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Date</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Booking Number</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client Name</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client Phone</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Venue</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Venue Address</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Service Name</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Service Type</th>
-                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">Price</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Date
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Booking Number
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Client Name
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Client Phone
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Venue
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Venue Address
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Service Name
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Service Type
+                        </th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">
+                          Price
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {incomeData.map((row, idx) => (
                         <tr key={idx} className="hover:bg-gray-50">
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.date || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.bookingNumber || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientName || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientPhone || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.venue || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.venueAddress || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.serviceName || "-"}</td>
                           <td className="px-4 py-2 text-sm text-gray-800">
-                            {Array.isArray(row.serviceType) ? row.serviceType.join(", ") : "-"}
+                            {row.date || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.bookingNumber || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.clientName || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.clientPhone || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.venue || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.venueAddress || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.serviceName || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {Array.isArray(row.serviceType)
+                              ? row.serviceType.join(", ")
+                              : "-"}
                           </td>
                           <td className="px-4 py-2 text-sm text-gray-800 text-right">
                             ₹{(row.price || 0).toFixed(2)}
@@ -1695,9 +1796,17 @@ const SpecialReports = () => {
                         </tr>
                       ))}
                       <tr className="bg-green-50 font-bold">
-                        <td colSpan={8} className="px-4 py-3 text-sm text-right">Total Income:</td>
+                        <td
+                          colSpan={8}
+                          className="px-4 py-3 text-sm text-right"
+                        >
+                          Total Income:
+                        </td>
                         <td className="px-4 py-3 text-sm text-right text-green-700">
-                          ₹{incomeData.reduce((sum, row) => sum + (row.price || 0), 0).toFixed(2)}
+                          ₹
+                          {incomeData
+                            .reduce((sum, row) => sum + (row.price || 0), 0)
+                            .toFixed(2)}
                         </td>
                       </tr>
                     </tbody>
@@ -1713,31 +1822,63 @@ const SpecialReports = () => {
                   {/* 1. Inventory Expenses */}
                   {expenseData.inventory.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">1. Inventory Expenses</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        1. Inventory Expenses
+                      </h4>
                       <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Item Name</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Category</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Purchase Price</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Quantity</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Total</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Item Name
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Category
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Purchase Price
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Quantity
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Total
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {expenseData.inventory.map((item: any, idx: number) => (
-                            <tr key={idx}>
-                              <td className="px-4 py-2 text-sm">{item.name}</td>
-                              <td className="px-4 py-2 text-sm">{item.category}</td>
-                              <td className="px-4 py-2 text-sm text-right">₹{item.purchasePrice.toFixed(2)}</td>
-                              <td className="px-4 py-2 text-sm text-right">{item.quantity}</td>
-                              <td className="px-4 py-2 text-sm text-right">₹{item.total.toFixed(2)}</td>
-                            </tr>
-                          ))}
+                          {expenseData.inventory.map(
+                            (item: any, idx: number) => (
+                              <tr key={idx}>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.name}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.category}
+                                </td>
+                                <td className="px-4 py-2 text-sm text-right">
+                                  ₹{item.purchasePrice.toFixed(2)}
+                                </td>
+                                <td className="px-4 py-2 text-sm text-right">
+                                  {item.quantity}
+                                </td>
+                                <td className="px-4 py-2 text-sm text-right">
+                                  ₹{item.total.toFixed(2)}
+                                </td>
+                              </tr>
+                            )
+                          )}
                           <tr className="bg-blue-50 font-semibold">
-                            <td colSpan={4} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={4}
+                              className="px-4 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="px-4 py-2 text-sm text-right">
-                              ₹{expenseData.inventory.reduce((s: number, i: any) => s + i.total, 0).toFixed(2)}
+                              ₹
+                              {expenseData.inventory
+                                .reduce((s: number, i: any) => s + i.total, 0)
+                                .toFixed(2)}
                             </td>
                           </tr>
                         </tbody>
@@ -1748,41 +1889,94 @@ const SpecialReports = () => {
                   {/* 2. Salary Expenses */}
                   {expenseData.salary.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">2. Salary Expenses</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        2. Salary Expenses
+                      </h4>
                       <table className="min-w-full border-collapse border border-gray-300">
                         <thead className="bg-gray-100">
                           <tr>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Staff Name</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Type</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Task Date</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Booking#</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Service</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Payment Date</th>
-                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">Amount</th>
-                            <th className="border border-gray-300 px-3 py-2 text-center text-xs font-medium">Status</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Staff Name
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Type
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Task Date
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Booking#
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Service
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Payment Date
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">
+                              Amount
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-center text-xs font-medium">
+                              Status
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
                           {expenseData.salary.map((item: any, idx: number) => (
                             <tr key={idx} className="hover:bg-gray-50">
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.staffName}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.staffType}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.taskDate ? new Date(item.taskDate).toLocaleDateString() : "-"}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.bookingNumber}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.service}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.paymentDate ? new Date(item.paymentDate).toLocaleDateString() : "-"}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">₹{item.amount.toLocaleString()}/-</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.staffName}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.staffType}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.taskDate
+                                  ? new Date(item.taskDate).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.bookingNumber}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.service}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.paymentDate
+                                  ? new Date(
+                                      item.paymentDate
+                                    ).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">
+                                ₹{item.amount.toLocaleString("en-IN")}/-
+                              </td>
                               <td className="border border-gray-300 px-3 py-2 text-sm text-center">
-                                <span className={`px-2 py-1 rounded-full text-xs ${item.status === "paid" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
+                                <span
+                                  className={`px-2 py-1 rounded-full text-xs ${
+                                    item.status === "paid"
+                                      ? "bg-green-100 text-green-700"
+                                      : "bg-yellow-100 text-yellow-700"
+                                  }`}
+                                >
                                   {item.status}
                                 </span>
                               </td>
                             </tr>
                           ))}
                           <tr className="bg-gray-50 font-bold">
-                            <td colSpan={6} className="border border-gray-300 px-3 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={6}
+                              className="border border-gray-300 px-3 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="border border-gray-300 px-3 py-2 text-sm text-right">
-                              ₹{expenseData.salary.reduce((s: number, i: any) => s + i.amount, 0).toLocaleString()}/-
+                              ₹
+                              {expenseData.salary
+                                .reduce((s: number, i: any) => s + i.amount, 0)
+                                .toLocaleString("en-IN")}
+                              /-
                             </td>
                             <td className="border border-gray-300"></td>
                           </tr>
@@ -1794,29 +1988,57 @@ const SpecialReports = () => {
                   {/* 3. Daily Expenses */}
                   {expenseData.daily.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">3. Daily Expenses</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        3. Daily Expenses
+                      </h4>
                       <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Purpose</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Category</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Amount</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Date
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Purpose
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Category
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Amount
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                           {expenseData.daily.map((item: any, idx: number) => (
                             <tr key={idx}>
-                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
-                              <td className="px-4 py-2 text-sm">{item.purpose}</td>
-                              <td className="px-4 py-2 text-sm">{item.category}</td>
-                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.date
+                                  ? new Date(item.date).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.purpose}
+                              </td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.category}
+                              </td>
+                              <td className="px-4 py-2 text-sm text-right">
+                                ₹{item.amount.toFixed(2)}
+                              </td>
                             </tr>
                           ))}
                           <tr className="bg-blue-50 font-semibold">
-                            <td colSpan={3} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={3}
+                              className="px-4 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="px-4 py-2 text-sm text-right">
-                              ₹{expenseData.daily.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                              ₹
+                              {expenseData.daily
+                                .reduce((s: number, i: any) => s + i.amount, 0)
+                                .toFixed(2)}
                             </td>
                           </tr>
                         </tbody>
@@ -1827,27 +2049,51 @@ const SpecialReports = () => {
                   {/* 4. Loan Expenses */}
                   {expenseData.loan.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">4. Loan Expenses</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        4. Loan Expenses
+                      </h4>
                       <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Loan Name</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Amount Paid</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Loan Name
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Date
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Amount Paid
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                           {expenseData.loan.map((item: any, idx: number) => (
                             <tr key={idx}>
-                              <td className="px-4 py-2 text-sm">{item.loanName}</td>
-                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
-                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.loanName}
+                              </td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.date
+                                  ? new Date(item.date).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="px-4 py-2 text-sm text-right">
+                                ₹{item.amount.toFixed(2)}
+                              </td>
                             </tr>
                           ))}
                           <tr className="bg-blue-50 font-semibold">
-                            <td colSpan={2} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={2}
+                              className="px-4 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="px-4 py-2 text-sm text-right">
-                              ₹{expenseData.loan.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                              ₹
+                              {expenseData.loan
+                                .reduce((s: number, i: any) => s + i.amount, 0)
+                                .toFixed(2)}
                             </td>
                           </tr>
                         </tbody>
@@ -1858,31 +2104,65 @@ const SpecialReports = () => {
                   {/* 5. Outsource Expenses */}
                   {expenseData.outsource.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">5. Outsource Expenses</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        5. Outsource Expenses
+                      </h4>
                       <table className="min-w-full divide-y divide-gray-200">
                         <thead className="bg-gray-50">
                           <tr>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Type</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Booking</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Name</th>
-                            <th className="px-4 py-2 text-left text-xs font-medium">Date</th>
-                            <th className="px-4 py-2 text-right text-xs font-medium">Amount</th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Type
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Booking
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Name
+                            </th>
+                            <th className="px-4 py-2 text-left text-xs font-medium">
+                              Date
+                            </th>
+                            <th className="px-4 py-2 text-right text-xs font-medium">
+                              Amount
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {expenseData.outsource.map((item: any, idx: number) => (
-                            <tr key={idx}>
-                              <td className="px-4 py-2 text-sm">{item.type}</td>
-                              <td className="px-4 py-2 text-sm">{item.booking}</td>
-                              <td className="px-4 py-2 text-sm">{item.name}</td>
-                              <td className="px-4 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
-                              <td className="px-4 py-2 text-sm text-right">₹{item.amount.toFixed(2)}</td>
-                            </tr>
-                          ))}
+                          {expenseData.outsource.map(
+                            (item: any, idx: number) => (
+                              <tr key={idx}>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.type}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.booking}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.name}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.date
+                                    ? new Date(item.date).toLocaleDateString()
+                                    : "-"}
+                                </td>
+                                <td className="px-4 py-2 text-sm text-right">
+                                  ₹{item.amount.toFixed(2)}
+                                </td>
+                              </tr>
+                            )
+                          )}
                           <tr className="bg-blue-50 font-semibold">
-                            <td colSpan={4} className="px-4 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={4}
+                              className="px-4 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="px-4 py-2 text-sm text-right">
-                              ₹{expenseData.outsource.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}
+                              ₹
+                              {expenseData.outsource
+                                .reduce((s: number, i: any) => s + i.amount, 0)
+                                .toFixed(2)}
                             </td>
                           </tr>
                         </tbody>
@@ -1893,31 +2173,64 @@ const SpecialReports = () => {
                   {/* 6. Fixed Expenses (Electricity, Rent, etc.) */}
                   {expenseData.fixed.length > 0 && (
                     <div className="bg-white rounded-lg border overflow-hidden">
-                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">6. Fixed Expenses (Electricity, Office Rent, etc.)</h4>
+                      <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
+                        6. Fixed Expenses (Electricity, Office Rent, etc.)
+                      </h4>
                       <table className="min-w-full border-collapse border border-gray-300">
                         <thead className="bg-gray-100">
                           <tr>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Name</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Category</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Frequency</th>
-                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Payment Date</th>
-                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">Amount</th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Name
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Category
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Frequency
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                              Payment Date
+                            </th>
+                            <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">
+                              Amount
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
                           {expenseData.fixed.map((item: any, idx: number) => (
                             <tr key={idx} className="hover:bg-gray-50">
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.name}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.category}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.frequency}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">{item.date ? new Date(item.date).toLocaleDateString() : "-"}</td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">₹{item.amount.toLocaleString()}/-</td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.name}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.category}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.frequency}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm">
+                                {item.date
+                                  ? new Date(item.date).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">
+                                ₹{item.amount.toLocaleString("en-IN")}/-
+                              </td>
                             </tr>
                           ))}
                           <tr className="bg-gray-50 font-bold">
-                            <td colSpan={4} className="border border-gray-300 px-3 py-2 text-sm text-right">Subtotal:</td>
+                            <td
+                              colSpan={4}
+                              className="border border-gray-300 px-3 py-2 text-sm text-right"
+                            >
+                              Subtotal:
+                            </td>
                             <td className="border border-gray-300 px-3 py-2 text-sm text-right">
-                              ₹{expenseData.fixed.reduce((s: number, i: any) => s + i.amount, 0).toLocaleString()}/-
+                              ₹
+                              {expenseData.fixed
+                                .reduce((s: number, i: any) => s + i.amount, 0)
+                                .toLocaleString("en-IN")}
+                              /-
                             </td>
                           </tr>
                         </tbody>
@@ -1927,48 +2240,83 @@ const SpecialReports = () => {
 
                   {/* Summary */}
                   <div className="bg-gradient-to-r from-red-50 to-red-100 rounded-lg border-2 border-red-300 p-6">
-                    <h4 className="text-lg font-bold mb-4 text-red-800">Total Expense Summary</h4>
+                    <h4 className="text-lg font-bold mb-4 text-red-800">
+                      Total Expense Summary
+                    </h4>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
                       <div>
                         <p className="text-gray-600">Inventory</p>
-                        <p className="font-semibold">₹{expenseData.inventory.reduce((s: number, i: any) => s + i.total, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.inventory
+                            .reduce((s: number, i: any) => s + i.total, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-gray-600">Salary</p>
-                        <p className="font-semibold">₹{expenseData.salary.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.salary
+                            .reduce((s: number, i: any) => s + i.amount, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-gray-600">Daily</p>
-                        <p className="font-semibold">₹{expenseData.daily.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.daily
+                            .reduce((s: number, i: any) => s + i.amount, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-gray-600">Loan</p>
-                        <p className="font-semibold">₹{expenseData.loan.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.loan
+                            .reduce((s: number, i: any) => s + i.amount, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-gray-600">Outsource</p>
-                        <p className="font-semibold">₹{expenseData.outsource.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.outsource
+                            .reduce((s: number, i: any) => s + i.amount, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                       <div>
                         <p className="text-gray-600">Fixed</p>
-                        <p className="font-semibold">₹{expenseData.fixed.reduce((s: number, i: any) => s + i.amount, 0).toFixed(2)}</p>
+                        <p className="font-semibold">
+                          ₹
+                          {expenseData.fixed
+                            .reduce((s: number, i: any) => s + i.amount, 0)
+                            .toFixed(2)}
+                        </p>
                       </div>
                     </div>
                     <div className="mt-4 pt-4 border-t-2 border-red-300">
                       <div className="flex justify-between items-center">
-                        <p className="text-lg font-bold text-red-800">TOTAL EXPENSES:</p>
-                        <p className="text-2xl font-bold text-red-800">₹{expenseData.total.toFixed(2)}</p>
+                        <p className="text-lg font-bold text-red-800">
+                          TOTAL EXPENSES:
+                        </p>
+                        <p className="text-2xl font-bold text-red-800">
+                          ₹{expenseData.total.toFixed(2)}
+                        </p>
                       </div>
                     </div>
                   </div>
                 </div>
               )}
-              
+
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
                 (activeReport === "staff" && !staffData) ||
-                (activeReport === "client" &&
-                  clientReportRows.length === 0) ||
+                (activeReport === "client" && clientReportRows.length === 0) ||
                 (activeReport === "income" && incomeData.length === 0) ||
                 (activeReport === "expense" && expenseData.total === 0)) && (
                 <div className="text-center py-12 text-gray-500">

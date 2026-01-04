@@ -54,9 +54,7 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
 
   const rendered = format
     ? format(Math.round(display))
-    : (locale
-        ? Math.round(display).toLocaleString(locale)
-        : Math.round(display).toLocaleString());
+    : Math.round(display).toLocaleString(locale || "en-IN");
 
   return (
     <span>

@@ -189,7 +189,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                       <td className="text-xs">{loanName}</td>
                       <td className="text-xs font-semibold">Amount:</td>
                       <td className="text-xs text-right">
-                        {(loan.amount || 0).toLocaleString()}/-
+                        {(loan.amount || 0).toLocaleString("en-IN")}/-
                       </td>
                       <td className="text-xs font-semibold">Date Received:</td>
                       <td className="text-xs text-right">
@@ -246,13 +246,13 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                               {formatDate(payment.date)}
                             </td>
                             <td className="border border-gray-300 p-1 text-right">
-                              {amountPaid.toLocaleString()}/-
+                              {amountPaid.toLocaleString("en-IN")}/-
                             </td>
                             <td className="border border-gray-300 p-1 text-right">
-                              {totalPaidSoFar.toLocaleString()}/-
+                              {totalPaidSoFar.toLocaleString("en-IN")}/-
                             </td>
                             <td className="border border-gray-300 p-1 text-right">
-                              {remainingAfterPayment.toLocaleString()}/-
+                              {remainingAfterPayment.toLocaleString("en-IN")}/-
                             </td>
                           </tr>
                         );
@@ -272,10 +272,10 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                         Total Paid:
                       </td>
                       <td className="border border-gray-300 p-1 text-right">
-                        {paidAmount.toLocaleString()}/-
+                        {paidAmount.toLocaleString("en-IN")}/-
                       </td>
                       <td className="border border-gray-300 p-1 text-right font-semibold text-red-600">
-                        {(loan.remainingAmount || 0).toLocaleString()}/-
+                        {(loan.remainingAmount || 0).toLocaleString("en-IN")}/-
                       </td>
                     </tr>
                   </tbody>
@@ -289,7 +289,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
           <tfoot>
             <tr className="font-bold bg-gray-50">
               <td colSpan={2} className="border border-gray-400 p-2 text-sm">
-                Total Loan Amount {totalLoanAmount.toLocaleString()}/-
+                Total Loan Amount {totalLoanAmount.toLocaleString("en-IN")}/-
               </td>
               <td colSpan={3} className="border border-gray-400 p-2 text-sm">
                 Total Interest Amount:{" "}
@@ -312,7 +312,8 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                 /-
               </td>
               <td colSpan={2} className="border border-gray-400 p-2 text-sm">
-                Total Outstanding Amount: {totalOutstanding.toLocaleString()}/-
+                Total Outstanding Amount:{" "}
+                {totalOutstanding.toLocaleString("en-IN")}/-
               </td>
             </tr>
           </tfoot>
@@ -641,7 +642,9 @@ export const StaffStatementPDF = forwardRef<
   return (
     <div
       ref={ref}
-      className={`bg-white p-3 pdf-page ${isLandscape ? "pdf-landscape" : ""} staff-pdf`}
+      className={`bg-white p-3 pdf-page ${
+        isLandscape ? "pdf-landscape" : ""
+      } staff-pdf`}
       style={{ width, minHeight, fontSize: "10px" }}
     >
       <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
@@ -746,7 +749,7 @@ export const StaffStatementPDF = forwardRef<
                             data?.staff?.salaryPerTask ||
                             task.salaryPaid ||
                             0
-                          ).toLocaleString()}/-`
+                          ).toLocaleString("en-IN")}/-`
                         : "-"}
                     </td>
                     <td className="border border-gray-400 p-2 text-xs">
@@ -838,7 +841,7 @@ export const StaffStatementPDF = forwardRef<
                           Total Payment (All Tasks × Salary per Task)
                         </td>
                         <td className="border border-gray-400 p-3 text-sm font-bold text-right text-blue-700">
-                          {totalPayment.toLocaleString()}/-
+                          {totalPayment.toLocaleString("en-IN")}/-
                         </td>
                       </tr>
                       <tr className="bg-green-50">
@@ -846,7 +849,7 @@ export const StaffStatementPDF = forwardRef<
                           Amount Received (Paid Tasks)
                         </td>
                         <td className="border border-gray-400 p-3 text-sm font-bold text-right text-green-700">
-                          {amountReceived.toLocaleString()}/-
+                          {amountReceived.toLocaleString("en-IN")}/-
                         </td>
                       </tr>
                       <tr className="bg-red-50">
@@ -854,7 +857,7 @@ export const StaffStatementPDF = forwardRef<
                           Pending Amount (Unpaid/Partial Tasks)
                         </td>
                         <td className="border border-gray-400 p-3 text-sm font-bold text-right text-red-700">
-                          {pendingAmount.toLocaleString()}/-
+                          {pendingAmount.toLocaleString("en-IN")}/-
                         </td>
                       </tr>
                     </tbody>
@@ -921,7 +924,7 @@ export const StaffStatementPDF = forwardRef<
                   </td>
                   <td className="border border-gray-400 p-2 text-xs text-right">
                     {att.salaryPaid
-                      ? `${att.salaryPaid.toLocaleString()}/-`
+                      ? `${att.salaryPaid.toLocaleString("en-IN")}/-`
                       : "-"}
                   </td>
                 </tr>
@@ -996,7 +999,7 @@ export const StaffStatementPDF = forwardRef<
                   </td>
                   <td className="border border-gray-400 p-2 text-xs text-right">
                     {att.salaryPaid
-                      ? `${att.salaryPaid.toLocaleString()}/-`
+                      ? `${att.salaryPaid.toLocaleString("en-IN")}/-`
                       : "-"}
                   </td>
                 </tr>

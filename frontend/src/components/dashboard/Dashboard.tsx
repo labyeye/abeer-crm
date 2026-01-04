@@ -246,7 +246,8 @@ const Dashboard = () => {
     setRevenueTrend(dataPoints);
   }, [bookingStats, staffStats, payments, timePeriod]);
 
-  const fmtCurrency = (v: number) => `₹${v.toLocaleString()}`;
+  const fmtCurrency = (v: number) => `₹${v.toLocaleString('en-IN')}`;
+  
 
   const fetchDashboardStats = async () => {
     try {
@@ -479,7 +480,7 @@ const Dashboard = () => {
         {
           title: "Assigned Bookings",
           value: myAssignedBookingsCount
-            ? myAssignedBookingsCount.toString()
+            ? myAssignedBookingsCount.toLocaleString('en-IN')
             : "0",
           change: "Bookings assigned to you",
           changeType: "neutral" as const,
@@ -511,7 +512,7 @@ const Dashboard = () => {
     return [
       {
         title: "Total Bookings",
-        value: bookingStats ? bookingStats.length.toString() : "0",
+        value: bookingStats ? bookingStats.length.toLocaleString('en-IN') : "0",
         icon: Calendar,
         iconColor: "text-white",
         color: "bg-primary",
@@ -524,7 +525,7 @@ const Dashboard = () => {
                 (b: BookingStat) =>
                   b.status === "in_progress" || b.status === "confirmed"
               )
-              .length.toString()
+              .length.toLocaleString('en-IN')
           : "0",
         icon: Camera,
         iconColor: "text-white",
@@ -540,7 +541,7 @@ const Dashboard = () => {
                   sum + (b.pricing?.totalAmount || 0),
                 0
               )
-              .toLocaleString()}`
+              .toLocaleString('en-IN')}`
           : "₹0",
         changeType: "increase" as const,
         icon: IndianRupee,
@@ -549,7 +550,7 @@ const Dashboard = () => {
       },
       {
         title: "Team Members",
-        value: staffStats ? staffStats.length.toString() : "0",
+        value: staffStats ? staffStats.length.toLocaleString('en-IN') : "0",
         changeType: "increase" as const,
         icon: Users,
         iconColor: "text-white",
@@ -581,7 +582,7 @@ const Dashboard = () => {
     ) {
       base.splice(2, 0, {
         title: "Monthly Income",
-        value: `₹${monthlyIncome.toLocaleString()}`,
+        value: `₹${monthlyIncome.toLocaleString('en-IN')}`,
         icon: IndianRupee,
         iconColor: "text-white",
         color: "bg-primary",
@@ -669,14 +670,14 @@ const Dashboard = () => {
     ? [
         {
           title: "Total Inventory Items",
-          value: inventoryStats.overview.totalItems.toString(),
+          value: inventoryStats.overview.totalItems.toLocaleString('en-IN'),
           icon: Package,
           iconColor: "text-white",
           color: "bg-secondary",
         },
         {
           title: "Total Quantity",
-          value: inventoryStats.overview.totalQuantity.toString(),
+          value: inventoryStats.overview.totalQuantity.toLocaleString('en-IN'),
           icon: Package,
           iconColor: "text-white",
           color: "bg-primary",
@@ -684,17 +685,17 @@ const Dashboard = () => {
         {
           title: "Inventory Value",
           value: `₹${
-            inventoryStats.overview.totalValue
-              ? inventoryStats.overview.totalValue.toLocaleString()
-              : "0"
-          }`,
+              inventoryStats.overview.totalValue
+                ? inventoryStats.overview.totalValue.toLocaleString('en-IN')
+                : "0"
+            }`,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-secondary",
         },
         {
           title: "Low Stock Alert",
-          value: inventoryStats.overview.lowStockItems.toString(),
+          value: inventoryStats.overview.lowStockItems.toLocaleString('en-IN'),
           icon: AlertTriangle,
           iconColor: "text-white",
           color: "bg-primary",
@@ -777,7 +778,7 @@ const Dashboard = () => {
                       {s.department || "-"}
                     </div>
                     <div className="text-sm text-gray-600 truncate">
-                      ₹ {s.salary || "-"} /{" "}
+                      ₹ {s.salary ? Number(s.salary).toLocaleString('en-IN') : "-"} /{" "}
                       {s.staffType.replace("_", " ") || "-"}
                     </div>
                   </div>
@@ -943,13 +944,13 @@ const Dashboard = () => {
                 ? "Monthly Expenses"
                 : "Monthly Expenses"
             }
-            value={`₹${monthlyExpenseTotal.toLocaleString()}`}
+            value={`₹${monthlyExpenseTotal.toLocaleString('en-IN')}`}
             icon={TrendingUp}
             color={"bg-secondary"}
             iconColor="text-white"
             change={
               inventoryPurchasesThisMonth > 0
-                ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString()}`
+                ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString('en-IN')}`
                 : undefined
             }
             changeType="neutral"
@@ -963,7 +964,7 @@ const Dashboard = () => {
             title={"This Month Fixed"}
             value={`₹${(
               fixedExpenseTotal + Number(loanMonthlyDueTotal || 0)
-            ).toLocaleString()}`}
+            ).toLocaleString('en-IN')}`}
             icon={IndianRupee}
             color={"bg-primary"}
             iconColor="text-white"
@@ -1591,7 +1592,7 @@ const Dashboard = () => {
                 Recent Payments
               </h2>
               <p className="text-sm text-gray-500 mt-1">
-                Payments received (latest {payments ? payments.length : 0})
+                Payments received (latest {payments ? payments.length.toLocaleString('en-IN') : 0})
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -1642,7 +1643,7 @@ const Dashboard = () => {
                                 : "—")}
                           </td>
                           <td className="px-4 py-3 text-sm text-right text-gray-900">
-                            ₹{(Number(p.amount) || 0).toLocaleString()}
+                            ₹{(Number(p.amount) || 0).toLocaleString('en-IN')}
                           </td>
                         </tr>
                       ))

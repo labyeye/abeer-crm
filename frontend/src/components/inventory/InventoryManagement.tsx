@@ -837,7 +837,7 @@ const InventoryManagement = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div>
                         <div className="text-sm font-medium text-gray-900">
-                          ₹{item.purchasePrice.toLocaleString()}
+                          ₹{Number(item.purchasePrice).toLocaleString('en-IN')}
                         </div>
                         <div className="text-sm text-gray-500">
                           {item.supplier.name}
@@ -861,8 +861,8 @@ const InventoryManagement = () => {
                         {item.buyingMethod === "emi" && item.emiDetails && (
                           <div className="text-xs text-gray-500">
                             <div>{item.emiDetails.months} months</div>
-                            <div>₹{item.emiDetails.monthlyAmount}/month</div>
-                            <div>Down: ₹{item.emiDetails.downPayment}</div>
+                            <div>₹{Number(item.emiDetails.monthlyAmount).toLocaleString('en-IN')}/month</div>
+                            <div>Down: ₹{Number(item.emiDetails.downPayment).toLocaleString('en-IN')}</div>
                           </div>
                         )}
                       </div>

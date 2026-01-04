@@ -603,7 +603,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   Total Payments: {allPayments.length} | Total Amount: ₹
                   {allPayments
                     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
-                    .toLocaleString()}
+                    .toLocaleString('en-IN')}
                 </div>
               </div>
               {allPaymentsLoading ? (
@@ -642,7 +642,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               {new Date(p.date).toLocaleDateString("en-IN")}
                             </td>
                             <td className="px-3 py-3 font-medium">
-                              ₹{Number(p.amount).toLocaleString()}
+                              ₹{Number(p.amount).toLocaleString('en-IN')}
                             </td>
                             <td className="px-3 py-3">
                               <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
@@ -986,10 +986,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       {title}
                                       {dateLabel ? ` • ${dateLabel}` : ""}
                                       {amt
-                                        ? ` • ₹${Number(amt).toLocaleString()}`
+                                        ? ` • ₹${Number(amt).toLocaleString('en-IN')}`
                                         : ""}
                                       {remainingAmt > 0
-                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString()})`
+                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString('en-IN')})`
                                         : ""}
                                     </option>
                                   );
@@ -1089,10 +1089,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                         </div>
                                       </td>
                                       <td className="px-3 py-2 align-middle">
-                                        ₹{Number(totalAmt).toLocaleString()}
+                                        ₹{Number(totalAmt).toLocaleString('en-IN')}
                                       </td>
                                       <td className="px-3 py-2 align-middle">
-                                        ₹{Number(remainingAmt).toLocaleString()}
+                                        ₹{Number(remainingAmt).toLocaleString('en-IN')}
                                       </td>
                                       <td className="px-3 py-2 align-middle">
                                         <input
@@ -1128,7 +1128,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                           Left: ₹
                                           {Number(
                                             remainingAmt - (rowValue || 0) || 0
-                                          ).toLocaleString()}
+                                          ).toLocaleString('en-IN')}
                                         </div>
                                       </td>
                                     </tr>
@@ -1142,7 +1142,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               </div>
                               <div className="text-sm font-semibold">
                                 Total Entered: ₹
-                                {Number(totalSelectedAmount).toLocaleString()}
+                                {Number(totalSelectedAmount).toLocaleString('en-IN')}
                               </div>
                             </div>
                           </div>
@@ -1386,7 +1386,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 </div>
                                 <div className="px-3 py-1 bg-yellow-50 text-yellow-800 rounded font-semibold">
                                   {remaining != null
-                                    ? `₹${Number(remaining).toLocaleString()}`
+                                    ? `₹${Number(remaining).toLocaleString('en-IN')}`
                                     : "—"}
                                 </div>
                                 <div className="text-xs text-gray-500">
