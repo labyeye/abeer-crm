@@ -61,7 +61,7 @@ interface StaffStat {
 const Dashboard = () => {
   const { user } = useAuth();
   const [inventoryStats, setInventoryStats] = useState<any>(null);
-  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]);
+    const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); // Initialize bookingStats
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -95,9 +95,12 @@ const Dashboard = () => {
     today.getDate()
   ).getTime();
 
-  useEffect(() => {
-    fetchDashboardStats();
-  }, []);
+  const hasRole = (role: string) =>
+    user?.role === role || (Array.isArray(user?.additionalRoles) && user?.additionalRoles.includes(role));
+
+  const hasAnyRole = (roles: string[]) => roles.some((r) => hasRole(r));
+
+  useEffect(() => { fetchDashboardStats(); }, []);
 
   useEffect(() => {
     const handler = () => {
@@ -130,12 +133,108 @@ const Dashboard = () => {
     if (!bookingStats || !staffStats) return;
 
     const assignCounts: Record<string, number> = {};
+    const staffEarnings: Record<string, number> = {};
+    const staffPaidTaskCount: Record<string, number> = {};
+
+    // build per-staff per-task rate lookup from staff model
+    const staffRateMap: Record<string, number> = {};
+    (staffStats || []).forEach((st: any) => {
+      const rate =
+        Number(
+          st.taskRate ||
+            st.rate ||
+            st.perTaskRate ||
+            st.per_task_rate ||
+            st.salary ||
+            0
+        ) || 0;
+      if (st._id) staffRateMap[String(st._id)] = rate;
+    });
+
     bookingStats.forEach((b: any) => {
       if (Array.isArray(b.assignedStaff)) {
         b.assignedStaff.forEach((s: any) => {
           assignCounts[String(s)] = (assignCounts[String(s)] || 0) + 1;
         });
       }
+
+      const perServiceEntries =
+        Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
+          ? b.functionDetailsList
+          : b.servicesSchedule?.length
+          ? b.servicesSchedule
+          : b.services?.length
+          ? b.services
+          : b.items?.length
+          ? b.items
+          : [];
+
+      perServiceEntries.forEach((svc: any) => {
+        const svcAssigned = svc.assignedStaff || svc.staffAssignment || [];
+        if (Array.isArray(svcAssigned) && svcAssigned.length > 0) {
+          svcAssigned.forEach((s: any) => {
+            assignCounts[String(s)] = (assignCounts[String(s)] || 0) + 1;
+          });
+        }
+
+        const qty = Number(svc.quantity || svc.qty || svc.count || 1) || 1;
+        const amount =
+          Number(
+            svc.amount ||
+              svc.totalAmount ||
+              svc.rate ||
+              svc.price ||
+              svc.taskRate ||
+              0
+          ) || 0;
+
+        // consider task completed/paid if marked or has amount
+        const isCompleted = !!(
+          svc.status === "completed" ||
+          svc.completed === true ||
+          svc.isCompleted === true
+        );
+        const isPaid = !!(
+          svc.paid === true ||
+          svc.isPaid === true ||
+          svc.paymentStatus === "paid"
+        );
+        const considerPaidTask = isPaid || isCompleted || amount > 0;
+
+        if (Array.isArray(svcAssigned) && svcAssigned.length > 0) {
+          svcAssigned.forEach((s: any) => {
+            const id = String(s._id || s);
+            const staffRate = staffRateMap[id] || 0;
+            if (staffRate > 0) {
+              staffEarnings[id] = (staffEarnings[id] || 0) + staffRate * qty;
+            } else if (amount > 0) {
+              const share = (amount * qty) / svcAssigned.length;
+              staffEarnings[id] = (staffEarnings[id] || 0) + share;
+            }
+            if (considerPaidTask) {
+              staffPaidTaskCount[id] = (staffPaidTaskCount[id] || 0) + qty;
+            }
+          });
+        } else if (
+          Array.isArray(b.assignedStaff) &&
+          b.assignedStaff.length > 0
+        ) {
+          b.assignedStaff.forEach((s: any) => {
+            const id = String(s._id || s);
+            const staffRate = staffRateMap[id] || 0;
+            if (staffRate > 0) {
+              staffEarnings[id] = (staffEarnings[id] || 0) + staffRate * qty;
+            } else if (amount > 0) {
+              const share = (amount * qty) / b.assignedStaff.length;
+              staffEarnings[id] = (staffEarnings[id] || 0) + share;
+            }
+            if (considerPaidTask) {
+              staffPaidTaskCount[id] = (staffPaidTaskCount[id] || 0) + qty;
+            }
+          });
+        }
+      });
+
       if (Array.isArray(b.functionDetailsList)) {
         b.functionDetailsList.forEach((fd: any) => {
           if (Array.isArray(fd.assignedStaff))
@@ -154,6 +253,8 @@ const Dashboard = () => {
       .map((s: any) => ({
         ...s,
         assignedCount: assignCounts[s._id] || 0,
+        paidTaskCount: staffPaidTaskCount[s._id] || 0,
+        earned: Math.round(staffEarnings[s._id] || 0),
       }))
       .sort((a: any, b: any) => b.assignedCount - a.assignedCount)
       .slice(0, 6);
@@ -246,17 +347,10 @@ const Dashboard = () => {
     setRevenueTrend(dataPoints);
   }, [bookingStats, staffStats, payments, timePeriod]);
 
-  const fmtCurrency = (v: number) => `₹${v.toLocaleString('en-IN')}`;
-  
+  const fmtCurrency = (v: number) => `₹${v.toLocaleString("en-IN")}`;
 
   const fetchDashboardStats = async () => {
-    try {
-      setLoading(true);
-      const monthStart = new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        1
-      ).toISOString();
+    try { setLoading(true); const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString();
       const monthEnd = new Date(
         today.getFullYear(),
         today.getMonth() + 1,
@@ -266,7 +360,7 @@ const Dashboard = () => {
         59
       ).toISOString();
 
-      if (user?.role === "staff") {
+      if (user?.role === "staff" && !hasRole("chairman")) {
         const [inventoryRes, bookingRes] = await Promise.all([
           inventoryAPI.getInventoryStats(),
           bookingAPI.getBookings({ limit: 100 }),
@@ -284,11 +378,11 @@ const Dashboard = () => {
         setReimbursements([]);
       } else {
         const fixedExpenseParams: Record<string, string> = {};
-        const isAdminRole = [
+        const isAdminRole = hasAnyRole([
           "chairman",
           "company_admin",
           "branch_head",
-        ].includes(user?.role || "");
+        ]);
 
         if (!isAdminRole && user?.branchId) {
           fixedExpenseParams.branch = user.branchId;
@@ -443,16 +537,7 @@ const Dashboard = () => {
   };
 
   const getStatsByRole = () => {
-    if (user?.role === "staff") {
-      const todayStr = new Date().toISOString().split("T")[0];
-      const todaysRecords = myAttendanceHistory.filter((r: any) => {
-        const d = r.date
-          ? typeof r.date === "string"
-            ? r.date.split("T")[0]
-            : new Date(r.date).toISOString().split("T")[0]
-          : null;
-        return d === todayStr;
-      });
+    if (user?.role === "staff") { const todayStr = new Date().toISOString().split("T")[0]; const todaysRecords = myAttendanceHistory.filter((r: any) => { const d = r.date ? typeof r.date === "string" ? r.date.split("T")[0] : new Date(r.date).toISOString().split("T")[0] : null; return d === todayStr; });
 
       const todaysHours = todaysRecords.reduce(
         (sum: number, r: any) => sum + (parseFloat(r.workingHours || "0") || 0),
@@ -480,7 +565,7 @@ const Dashboard = () => {
         {
           title: "Assigned Bookings",
           value: myAssignedBookingsCount
-            ? myAssignedBookingsCount.toLocaleString('en-IN')
+            ? myAssignedBookingsCount.toLocaleString("en-IN")
             : "0",
           change: "Bookings assigned to you",
           changeType: "neutral" as const,
@@ -512,7 +597,7 @@ const Dashboard = () => {
     return [
       {
         title: "Total Bookings",
-        value: bookingStats ? bookingStats.length.toLocaleString('en-IN') : "0",
+        value: bookingStats ? bookingStats.length.toLocaleString("en-IN") : "0",
         icon: Calendar,
         iconColor: "text-white",
         color: "bg-primary",
@@ -525,7 +610,7 @@ const Dashboard = () => {
                 (b: BookingStat) =>
                   b.status === "in_progress" || b.status === "confirmed"
               )
-              .length.toLocaleString('en-IN')
+              .length.toLocaleString("en-IN")
           : "0",
         icon: Camera,
         iconColor: "text-white",
@@ -541,7 +626,7 @@ const Dashboard = () => {
                   sum + (b.pricing?.totalAmount || 0),
                 0
               )
-              .toLocaleString('en-IN')}`
+              .toLocaleString("en-IN")}`
           : "₹0",
         changeType: "increase" as const,
         icon: IndianRupee,
@@ -550,7 +635,7 @@ const Dashboard = () => {
       },
       {
         title: "Team Members",
-        value: staffStats ? staffStats.length.toLocaleString('en-IN') : "0",
+        value: staffStats ? staffStats.length.toLocaleString("en-IN") : "0",
         changeType: "increase" as const,
         icon: Users,
         iconColor: "text-white",
@@ -561,45 +646,15 @@ const Dashboard = () => {
 
   const stats = getStatsByRole();
 
-  const monthlyIncome = useMemo(() => {
-    if (!payments || payments.length === 0) return 0;
-    const now = new Date();
-    const month = now.getMonth();
-    const year = now.getFullYear();
-    return payments.reduce((sum: number, p: any) => {
-      const d = p.date ? new Date(p.date) : null;
-      if (!d) return sum;
-      if (d.getMonth() === month && d.getFullYear() === year)
-        return sum + (Number(p.amount) || 0);
-      return sum;
-    }, 0);
+  const monthlyIncome = useMemo(() => { if (!payments || payments.length === 0) return 0; const now = new Date(); const month = now.getMonth(); const year = now.getFullYear(); return payments.reduce((sum: number, p: any) => { const d = p.date ? new Date(p.date) : null; if (!d) return sum; if (d.getMonth() === month && d.getFullYear() === year) return sum + (Number(p.amount) || 0); return sum; }, 0);
   }, [payments]);
 
   const statsWithPayments = useMemo(() => {
-    const base = stats.slice();
-    if (
-      ["chairman", "company_admin", "branch_head"].includes(user?.role || "")
-    ) {
-      base.splice(2, 0, {
-        title: "Monthly Income",
-        value: `₹${monthlyIncome.toLocaleString('en-IN')}`,
-        icon: IndianRupee,
-        iconColor: "text-white",
-        color: "bg-primary",
-      });
-    }
-    return base;
-  }, [stats, monthlyIncome, user?.role]);
+    const base = stats.slice(); if (hasAnyRole(["chairman", "company_admin", "branch_head"])) { base.splice(2, 0, { title: "Monthly Income", value: `₹${monthlyIncome.toLocaleString("en-IN")}`, icon: IndianRupee, iconColor: "text-white", color: "bg-primary", }); } return base;
+  }, [stats, monthlyIncome, user?.role, user?.additionalRoles]);
 
   const monthlyExpenseTotal = useMemo(() => {
-    const expSum = (Array.isArray(expenses) ? expenses : []).reduce(
-      (sum: number, e: any) => sum + (Number(e.amount) || 0),
-      0
-    );
-    const dailySum = (Array.isArray(dailyExpenses) ? dailyExpenses : []).reduce(
-      (sum: number, d: any) => sum + (Number(d.amount) || 0),
-      0
-    );
+    const expSum = (Array.isArray(expenses) ? expenses : []).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0); const dailySum = (Array.isArray(dailyExpenses) ? dailyExpenses : []).reduce((sum: number, d: any) => sum + (Number(d.amount) || 0), 0);
 
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
 
@@ -659,25 +714,21 @@ const Dashboard = () => {
   ]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
-    if (!expenses || expenses.length === 0) return 0;
-    const categories = ["equipment", "office_supplies"];
-    return expenses
-      .filter((e: any) => categories.includes((e.category || "").toLowerCase()))
-      .reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
+    if (!expenses || expenses.length === 0) return 0; const categories = ["equipment", "office_supplies"]; return expenses.filter((e: any) => categories.includes((e.category || "").toLowerCase())).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
   }, [expenses]);
 
   const inventoryStatsCards = inventoryStats
     ? [
         {
           title: "Total Inventory Items",
-          value: inventoryStats.overview.totalItems.toLocaleString('en-IN'),
+          value: inventoryStats.overview.totalItems.toLocaleString("en-IN"),
           icon: Package,
           iconColor: "text-white",
           color: "bg-secondary",
         },
         {
           title: "Total Quantity",
-          value: inventoryStats.overview.totalQuantity.toLocaleString('en-IN'),
+          value: inventoryStats.overview.totalQuantity.toLocaleString("en-IN"),
           icon: Package,
           iconColor: "text-white",
           color: "bg-primary",
@@ -685,17 +736,17 @@ const Dashboard = () => {
         {
           title: "Inventory Value",
           value: `₹${
-              inventoryStats.overview.totalValue
-                ? inventoryStats.overview.totalValue.toLocaleString('en-IN')
-                : "0"
-            }`,
+            inventoryStats.overview.totalValue
+              ? inventoryStats.overview.totalValue.toLocaleString("en-IN")
+              : "0"
+          }`,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-secondary",
         },
         {
           title: "Low Stock Alert",
-          value: inventoryStats.overview.lowStockItems.toLocaleString('en-IN'),
+          value: inventoryStats.overview.lowStockItems.toLocaleString("en-IN"),
           icon: AlertTriangle,
           iconColor: "text-white",
           color: "bg-primary",
@@ -778,8 +829,17 @@ const Dashboard = () => {
                       {s.department || "-"}
                     </div>
                     <div className="text-sm text-gray-600 truncate">
-                      ₹ {s.salary ? Number(s.salary).toLocaleString('en-IN') : "-"} /{" "}
-                      {s.staffType.replace("_", " ") || "-"}
+                      ₹{" "}
+                      {s.salary
+                        ? Number(s.salary).toLocaleString("en-IN")
+                        : "-"}{" "}
+                      / {s.staffType?.replace("_", " ") || "-"}
+                    </div>
+                    <div className="text-sm text-gray-600 mt-1">
+                      Earned:{" "}
+                      {s.earned
+                        ? `₹${Number(s.earned).toLocaleString("en-IN")}`
+                        : "₹0"}
                     </div>
                   </div>
                 </div>
@@ -788,7 +848,7 @@ const Dashboard = () => {
                   <div className="bg-primary rounded-lg py-2 px-3 text-center">
                     <div className="text-lg font-bold text-white">
                       <AnimatedNumber
-                        value={Number(s.assignedCount || 0)}
+                        value={Number(s.paidTaskCount || s.assignedCount || 0)}
                         duration={700}
                       />
                     </div>
@@ -935,36 +995,32 @@ const Dashboard = () => {
           <StatCard key={index} {...stat} />
         ))}
         {}
-        {["chairman", "company_admin", "branch_head"].includes(
-          user?.role || ""
-        ) && (
+        {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
           <StatCard
             title={
-              user?.role === "chairman"
-                ? "Monthly Expenses"
-                : "Monthly Expenses"
+              hasRole("chairman") ? "Monthly Expenses" : "Monthly Expenses"
             }
-            value={`₹${monthlyExpenseTotal.toLocaleString('en-IN')}`}
+            value={`₹${monthlyExpenseTotal.toLocaleString("en-IN")}`}
             icon={TrendingUp}
             color={"bg-secondary"}
             iconColor="text-white"
             change={
               inventoryPurchasesThisMonth > 0
-                ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString('en-IN')}`
+                ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString(
+                    "en-IN"
+                  )}`
                 : undefined
             }
             changeType="neutral"
           />
         )}
         {}
-        {["chairman", "company_admin", "branch_head"].includes(
-          user?.role || ""
-        ) && (
+        {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
           <StatCard
             title={"This Month Fixed"}
             value={`₹${(
               fixedExpenseTotal + Number(loanMonthlyDueTotal || 0)
-            ).toLocaleString('en-IN')}`}
+            ).toLocaleString("en-IN")}`}
             icon={IndianRupee}
             color={"bg-primary"}
             iconColor="text-white"
@@ -973,9 +1029,7 @@ const Dashboard = () => {
       </div>
 
       {}
-      {["chairman", "company_admin", "branch_head"].includes(
-        user?.role || ""
-      ) && (
+      {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div>
             <RevenueChart />
@@ -987,10 +1041,7 @@ const Dashboard = () => {
       )}
 
       {}
-      {inventoryStats &&
-        ["chairman", "company_admin", "branch_head"].includes(
-          user?.role || ""
-        ) && (
+      {inventoryStats && hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
           <>
             <div className="mt-8">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">
@@ -1592,7 +1643,8 @@ const Dashboard = () => {
                 Recent Payments
               </h2>
               <p className="text-sm text-gray-500 mt-1">
-                Payments received (latest {payments ? payments.length.toLocaleString('en-IN') : 0})
+                Payments received (latest{" "}
+                {payments ? payments.length.toLocaleString("en-IN") : 0})
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -1643,7 +1695,7 @@ const Dashboard = () => {
                                 : "—")}
                           </td>
                           <td className="px-4 py-3 text-sm text-right text-gray-900">
-                            ₹{(Number(p.amount) || 0).toLocaleString('en-IN')}
+                            ₹{(Number(p.amount) || 0).toLocaleString("en-IN")}
                           </td>
                         </tr>
                       ))
