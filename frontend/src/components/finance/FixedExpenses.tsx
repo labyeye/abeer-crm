@@ -108,9 +108,9 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
 
   const handleTogglePayment = async (fxId: string, paid: boolean) => {
     try {
-      // use current month start
+      // use current month start in UTC to avoid timezone shifts between client/server
       const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+      const monthStart = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1)).toISOString();
       // include amount where possible (send fx amount to help backend record exact value)
       const fx = list.find(l => l._id === fxId) || {};
       const amountToSend = Number(fx.amount || fx.emiDetails?.monthlyAmount || 0) || undefined;
@@ -127,10 +127,12 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   const isPaidThisMonth = (f: any) => {
     try {
       const now = new Date();
-      const month = now.getMonth();
+      const month = now.getUTCMonth();
+      const year = now.getUTCFullYear();
       const p = (f.payments || []).find((pp: any) => {
         if (!pp || !pp.month) return false;
-        return new Date(pp.month).getMonth() === month;
+        const d = new Date(pp.month);
+        return d.getUTCMonth() === month && d.getUTCFullYear() === year;
       });
       return !!(p && p.paid);
     } catch (e) {

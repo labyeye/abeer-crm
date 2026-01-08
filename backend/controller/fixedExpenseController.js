@@ -98,12 +98,10 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
   // If not EMI and overrides are not provided, bail
   const isEMI = (inv.buyingMethod || "").toString().toLowerCase() === "emi";
   if (!isEMI && !months && !monthlyAmount) {
-    return res
-      .status(200)
-      .json({
-        success: true,
-        message: "No EMI details and no overrides provided",
-      });
+    return res.status(200).json({
+      success: true,
+      message: "No EMI details and no overrides provided",
+    });
   }
 
   // If a fixed expense already exists for this inventory, return it
@@ -191,14 +189,19 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
       .status(404)
       .json({ success: false, message: "Fixed expense not found" });
 
-  const monthStart = new Date(month);
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
+  // Normalize incoming month to the UTC month-start to avoid timezone shifts
+  // Accept flexible inputs (ISO string or Date). Use UTC year/month so
+  // stored month is consistent across clients/servers in different zones.
+  const parsed = new Date(month);
+  const y = parsed.getUTCFullYear();
+  const m = parsed.getUTCMonth();
+  const monthStart = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
 
   // find existing payment entry
-  let p = (fx.payments || []).find(
-    (pp) => pp.month && new Date(pp.month).getTime() === monthStart.getTime()
-  );
+  let p = (fx.payments || []).find((pp) => {
+    if (!pp || !pp.month) return false;
+    return new Date(pp.month).getTime() === monthStart.getTime();
+  });
   if (p) {
     p.paid = !!paid;
     if (typeof amount !== "undefined") p.amount = Number(amount) || p.amount;
@@ -253,14 +256,15 @@ exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   let unpaidTotal = 0;
 
   list.forEach((f) => {
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
+    // compare using UTC month/year to avoid timezone-related month shifts
+    const currentMonth = now.getUTCMonth();
+    const currentYear = now.getUTCFullYear();
     const payment = (f.payments || []).find((pp) => {
       if (!pp || !pp.month) return false;
       const paymentDate = new Date(pp.month);
       return (
-        paymentDate.getMonth() === currentMonth &&
-        paymentDate.getFullYear() === currentYear
+        paymentDate.getUTCMonth() === currentMonth &&
+        paymentDate.getUTCFullYear() === currentYear
       );
     });
     if (payment && payment.paid)
@@ -268,10 +272,8 @@ exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
     else unpaidTotal += Number(f.amount || 0);
   });
 
-  res
-    .status(200)
-    .json({
-      success: true,
-      data: { paidTotal, unpaidTotal, count: list.length },
-    });
+  res.status(200).json({
+    success: true,
+    data: { paidTotal, unpaidTotal, count: list.length },
+  });
 });
