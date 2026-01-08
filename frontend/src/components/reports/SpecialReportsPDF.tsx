@@ -1,19 +1,6 @@
 import { forwardRef } from "react";
 import logo from "../../../src/images/logo.png";
 
-/**
- * PDF Report Components for CRM System
- *
- * IMPORTANT: All task and staff assignment data comes from the Booking model,
- * specifically from booking.functionDetailsList array. Each function detail
- * contains assignedStaff, inventorySelection, outsourceStaff, and outsourceEquipment.
- *
- * Staff payments are tracked in booking.staffPayments array.
- *
- * DO NOT use the Task model for task listings - it's a separate tracking system.
- * Always fetch data from Booking model's functionDetailsList.
- */
-
 type Branch = { _id?: string; name?: string; code?: string } | null;
 
 type Repayment = {
@@ -96,14 +83,53 @@ const pageStyles = `
 }
 `;
 
-const formatTime = (timeStr?: string) => {
-  if (!timeStr) return "-";
-  const time = new Date(timeStr);
-  return time.toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+const formatTime = (timeInput?: any) => {
+  if (!timeInput) return "-";
+
+  let t: any = timeInput;
+  if (typeof timeInput === "object") {
+    if (timeInput.start) t = timeInput.start;
+    else if (timeInput.time) t = timeInput.time;
+    else return "-";
+  }
+
+  if (!t) return "-";
+
+  try {
+    if (
+      typeof t === "string" &&
+      (t.includes("T") || /[Z\+\-]\d{2}:?\d{2}$/.test(t))
+    ) {
+      const d = new Date(t);
+      if (!isNaN(d.getTime()))
+        return d.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+    }
+
+    if (typeof t === "string" && /^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(t)) {
+      const parts = t.split(":");
+      let hour = parseInt(parts[0], 10) || 0;
+      const minute = parts[1] || "00";
+      const ampm = hour >= 12 ? "PM" : "AM";
+      hour = hour % 12 === 0 ? 12 : hour % 12;
+      return `${hour.toString().padStart(2, "0")}:${minute}${
+        ampm ? " " + ampm : ""
+      }`;
+    }
+
+    const d2 = new Date(t);
+    if (!isNaN(d2.getTime()))
+      return d2.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+  } catch (e) {}
+
+  return String(t);
 };
 
 const calculateEMI = (loan: Loan) => {
@@ -242,11 +268,13 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
 
                         return (
                           <tr key={idx}>
-                            <td className="border border-gray-300 p-1">
-                              {formatDate(payment.date)}
+                            <td className="border border-gray-400 p-2">
+                              {payment.date ? formatDate(payment.date) : "-"}
                             </td>
-                            <td className="border border-gray-300 p-1 text-right">
-                              {amountPaid.toLocaleString("en-IN")}/-
+                            <td className="border border-gray-400 p-2 text-right">
+                              {amountPaid
+                                ? `${amountPaid.toLocaleString("en-IN")}/-`
+                                : "-"}
                             </td>
                             <td className="border border-gray-300 p-1 text-right">
                               {totalPaidSoFar.toLocaleString("en-IN")}/-
@@ -796,8 +824,6 @@ export const StaffStatementPDF = forwardRef<
                 data?.staff?.salaryPerTask ||
                 0;
 
-              // IMPORTANT: A task is considered "paid" ONLY if it has a salary entry
-              // Tasks without salary entries must be "pending" regardless of task status
               const paidTasks = data.tasks.filter(
                 (task: any) =>
                   task.paymentStatus === "paid" &&
@@ -1044,14 +1070,10 @@ export const StaffStatementPDF = forwardRef<
 
 StaffStatementPDF.displayName = "StaffStatementPDF";
 
-// ====================
-// Client Report PDF
-// ====================
 type ClientReportRow = {
   type: string;
   bookingNumber: string;
   bookingDate: string;
-  invoiceDate: string;
   serviceName: string;
   serviceType: string[];
   amountForService: number | null;
@@ -1060,6 +1082,13 @@ type ClientReportRow = {
   inventoryName?: string;
   inventoryRentAmount?: number;
   paymentStatus?: string;
+  venueName?: string;
+  venueAddress?: string;
+  startTime?: string;
+  endTime?: string;
+  venue?: any;
+  booking?: any;
+  time?: any;
 };
 
 type ClientReportPDFProps = {
@@ -1068,10 +1097,11 @@ type ClientReportPDFProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  payments?: any[];
 };
 
 export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
-  ({ rows, client, branch, startDate, endDate }, ref) => {
+  ({ rows, client, branch, startDate, endDate, payments = [] }, ref) => {
     const isProfessional = String(client?.category || "")
       .toLowerCase()
       .includes("professional");
@@ -1080,7 +1110,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       <div ref={ref} className="pdf-page bg-white p-8">
         <style>{pageStyles}</style>
 
-        {/* Header */}
         <div className="flex items-center justify-between mb-6 border-b-2 border-gray-800 pb-4">
           <div className="flex-1">
             <img src={logo} alt="Company Logo" className="h-16 mb-2" />
@@ -1101,7 +1130,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </div>
         </div>
 
-        {/* Client Info */}
         <div className="mb-6 bg-gray-50 p-4 rounded">
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
@@ -1124,19 +1152,18 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             </div>
           </div>
         </div>
+        <div>
+          <h2 className="text-lg font-bold text-center my-6">
+            Service Details
+          </h2>
+        </div>
 
-        {/* Report Table */}
         <table className="w-full border-collapse border border-gray-400 text-sm">
           <thead>
             <tr className="bg-gray-200">
+              <th className="border border-gray-400 p-2 text-left">Date</th>
               <th className="border border-gray-400 p-2 text-left">
                 Booking Number
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Booking Date
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Invoice Date
               </th>
               <th className="border border-gray-400 p-2 text-left">
                 Service Name
@@ -1144,9 +1171,93 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               <th className="border border-gray-400 p-2 text-left">
                 Service Type
               </th>
+              <th className="border border-gray-400 p-2 text-left">Venue</th>
+              <th className="border border-gray-400 p-2 text-left">
+                Venue Address
+              </th>
+              <th className="border border-gray-400 p-2 text-left">
+                Start Time
+              </th>
+              <th className="border border-gray-400 p-2 text-left">End Time</th>
               <th className="border border-gray-400 p-2 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows && rows.length > 0 ? (
+              rows.map((row, idx) => (
+                <tr key={idx} className="avoid-break">
+                  <td className="border border-gray-400 p-2">
+                    {formatDate(row.bookingDate)}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {row.bookingNumber || "-"}
+                  </td>
+
+                  <td className="border border-gray-400 p-2">
+                    {row.serviceName || "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {Array.isArray(row.serviceType) &&
+                    row.serviceType.length > 0
+                      ? row.serviceType.join(", ")
+                      : "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {row.venueName ||
+                      (typeof row.venue === "string"
+                        ? row.venue
+                        : row.venue?.name) ||
+                      row.booking?.venue?.name ||
+                      "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {row.venueAddress ||
+                      row.venue?.address ||
+                      row.venue?.location ||
+                      row.booking?.venue?.address ||
+                      "-"}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {formatTime(
+                      row.startTime ||
+                        row.time?.start ||
+                        row.booking?.time?.start ||
+                        row.time
+                    )}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {formatTime(
+                      row.endTime || row.time?.end || row.booking?.time?.end
+                    )}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-right">
+                    {row.amountForService != null
+                      ? `₹${row.amountForService.toFixed(2)}`
+                      : "-"}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={isProfessional ? 8 : 5}
+                  className="border border-gray-400 p-4 text-center text-gray-500"
+                >
+                  No data found for the selected period
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <div className="w-max-full bg-red  ">
+          <h2 className="text-lg font-bold text-center my-6">Hiring Details</h2>
+        </div>
+        <table className="w-full border-collapse border border-gray-400 text-sm mt-10">
+          <thead>
+            <tr className="bg-gray-200">
               {isProfessional && (
                 <>
+                  <th className="border border-gray-400 p-2 text-left">Date</th>
                   <th className="border border-gray-400 p-2 text-left">
                     Assigned Booking
                   </th>
@@ -1170,31 +1281,11 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             {rows && rows.length > 0 ? (
               rows.map((row, idx) => (
                 <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2">
-                    {row.bookingNumber || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2">
-                    {formatDate(row.bookingDate)}
-                  </td>
-                  <td className="border border-gray-400 p-2">
-                    {row.invoiceDate ? formatDate(row.invoiceDate) : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2">
-                    {row.serviceName || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2">
-                    {Array.isArray(row.serviceType) &&
-                    row.serviceType.length > 0
-                      ? row.serviceType.join(", ")
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-right">
-                    {row.amountForService != null
-                      ? `₹${row.amountForService.toFixed(2)}`
-                      : "-"}
-                  </td>
                   {isProfessional && (
                     <>
+                      <td className="border border-gray-400 p-2">
+                        {row.bookingDate || "-"}
+                      </td>
                       <td className="border border-gray-400 p-2">
                         {row.assignedBooking || "-"}
                       </td>
@@ -1227,7 +1318,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             ) : (
               <tr>
                 <td
-                  colSpan={isProfessional ? 11 : 6}
+                  colSpan={5}
                   className="border border-gray-400 p-4 text-center text-gray-500"
                 >
                   No data found for the selected period
@@ -1237,7 +1328,267 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </tbody>
         </table>
 
-        {/* Summary if professional */}
+        <div className="w-full mt-10">
+          <h2 className="text-lg font-bold text-center my-6">
+            Receiving Details
+          </h2>
+        </div>
+
+        <table className="w-full border-collapse border border-gray-400 text-sm">
+          <thead>
+            <tr className="bg-gray-200">
+              <th className="border border-gray-400 p-2 text-left">Date</th>
+              <th className="border border-gray-400 p-2 text-left">
+                Booking Number
+              </th>
+              <th className="border border-gray-400 p-2 text-right">
+                Total Amount
+              </th>
+              <th className="border border-gray-400 p-2 text-right">
+                Amount Received
+              </th>
+              <th className="border border-gray-400 p-2 text-right">
+                Remaining Amount
+              </th>
+              <th className="border border-gray-400 p-2 text-center">
+                Payment Method
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {(() => {
+              const bookingMap = new Map();
+
+              rows?.forEach((row) => {
+                const bookingNum = row.bookingNumber;
+                if (!bookingNum || bookingMap.has(bookingNum)) return;
+
+                const totalAmount =
+                  row.booking?.totalAmount ||
+                  row.booking?.grandTotal ||
+                  row.booking?.finalAmount ||
+                  row.booking?.total ||
+                  0;
+
+                const bookingId = row.booking?._id;
+                
+                let bookingPayments = [];
+                if (payments && payments.length > 0) {
+                   bookingPayments = payments.filter((p: any) => {
+                       const pBooking = p.booking;
+                       return (pBooking?._id === bookingId) || 
+                              (pBooking === bookingId) || 
+                              (p.bookingNumber === bookingNum) ||
+                              (pBooking?.bookingId === bookingNum);
+                   });
+                }
+                
+                if (bookingPayments.length === 0) {
+                    bookingPayments = row.booking?.payments || [];
+                }
+
+                const amountReceived = bookingPayments.reduce(
+                      (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                      0
+                    );
+
+                const paymentMethods =
+                  Array.isArray(bookingPayments) && bookingPayments.length > 0
+                    ? [
+                        ...new Set(
+                          bookingPayments.map((p: any) => p.method).filter(Boolean)
+                        ),
+                      ].join(", ")
+                    : "-";
+
+                const remaining = Number(totalAmount) - Number(amountReceived);
+
+                bookingMap.set(bookingNum, {
+                  bookingNumber: bookingNum,
+                  bookingDate: row.bookingDate || row.booking?.bookingDate,
+                  totalAmount: Number(totalAmount),
+                  amountReceived: Number(amountReceived),
+                  remainingAmount: remaining,
+                  paymentMethod: paymentMethods,
+                });
+              });
+
+              const bookingPayments = Array.from(bookingMap.values());
+
+              if (bookingPayments.length === 0) {
+                return (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="border border-gray-400 p-4 text-center text-gray-500"
+                    >
+                      No payment data found for the selected period
+                    </td>
+                  </tr>
+                );
+              }
+
+              return bookingPayments.map((payment, idx) => (
+                <tr key={idx} className="avoid-break">
+                  <td className="border border-gray-400 p-2">
+                    {formatDate(payment.bookingDate)}
+                  </td>
+                  <td className="border border-gray-400 p-2">
+                    {payment.bookingNumber}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-right font-semibold">
+                    ₹
+                    {payment.totalAmount.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-right font-semibold text-green-700">
+                    ₹
+                    {payment.amountReceived.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-right font-semibold text-red-700">
+                    ₹
+                    {payment.remainingAmount.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="border border-gray-400 p-2 text-center capitalize">
+                    {payment.paymentMethod}
+                  </td>
+                </tr>
+              ));
+            })()}
+          </tbody>
+          <tfoot>
+            <tr className="bg-gray-100 font-bold">
+              <td colSpan={2} className="border border-gray-400 p-2 text-right">
+                Grand Total:
+              </td>
+              <td className="border border-gray-400 p-2 text-right">
+                ₹
+                {(() => {
+                  const bookingMap = new Map();
+                  rows?.forEach((row) => {
+                    const bookingNum = row.bookingNumber;
+                    if (!bookingNum || bookingMap.has(bookingNum)) return;
+                    const totalAmount =
+                      row.booking?.totalAmount ||
+                      row.booking?.grandTotal ||
+                      row.booking?.finalAmount ||
+                      row.booking?.total ||
+                      0;
+                    bookingMap.set(bookingNum, Number(totalAmount));
+                  });
+                  const total = Array.from(bookingMap.values()).reduce(
+                    (sum, amt) => sum + amt,
+                    0
+                  );
+                  return total.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+              <td className="border border-gray-400 p-2 text-right text-green-700">
+                ₹
+                {(() => {
+                  const bookingMap = new Map();
+                  rows?.forEach((row) => {
+                    const bookingNum = row.bookingNumber;
+                    if (!bookingNum || bookingMap.has(bookingNum)) return;
+                    
+                    const bookingId = row.booking?._id;
+                    let bookingPayments = [];
+                    if (payments && payments.length > 0) {
+                       bookingPayments = payments.filter((p: any) => {
+                           const pBooking = p.booking;
+                           return (pBooking?._id === bookingId) || 
+                                  (pBooking === bookingId) || 
+                                  (p.bookingNumber === bookingNum) ||
+                                  (pBooking?.bookingId === bookingNum);
+                       });
+                    }
+                    
+                    if (bookingPayments.length === 0) {
+                        bookingPayments = row.booking?.payments || [];
+                    }
+                    
+                    const amountReceived = bookingPayments.reduce(
+                          (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                          0
+                        );
+                    
+                    bookingMap.set(bookingNum, Number(amountReceived));
+                  });
+                  const total = Array.from(bookingMap.values()).reduce(
+                    (sum, amt) => sum + amt,
+                    0
+                  );
+                  return total.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+              <td className="border border-gray-400 p-2 text-right text-red-700">
+                ₹
+                {(() => {
+                  const bookingMap = new Map();
+                  rows?.forEach((row) => {
+                    const bookingNum = row.bookingNumber;
+                    if (!bookingNum || bookingMap.has(bookingNum)) return;
+                    const totalAmount =
+                      row.booking?.totalAmount ||
+                      row.booking?.grandTotal ||
+                      row.booking?.finalAmount ||
+                      row.booking?.total ||
+                      0;
+                      
+                    const bookingId = row.booking?._id;
+                    let bookingPayments = [];
+                    if (payments && payments.length > 0) {
+                       bookingPayments = payments.filter((p: any) => {
+                           const pBooking = p.booking;
+                           return (pBooking?._id === bookingId) || 
+                                  (pBooking === bookingId) || 
+                                  (p.bookingNumber === bookingNum) ||
+                                  (pBooking?.bookingId === bookingNum);
+                       });
+                    }
+                    
+                    if (bookingPayments.length === 0) {
+                        bookingPayments = row.booking?.payments || [];
+                    }
+                    
+                    const amountReceived = bookingPayments.reduce(
+                          (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                          0
+                        );
+                        
+                    const remaining =
+                      Number(totalAmount) - Number(amountReceived);
+                    bookingMap.set(bookingNum, remaining);
+                  });
+                  const total = Array.from(bookingMap.values()).reduce(
+                    (sum, amt) => sum + amt,
+                    0
+                  );
+                  return total.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+              <td className="border border-gray-400 p-2"></td>
+            </tr>
+          </tfoot>
+        </table>
+
         {isProfessional && rows && rows.length > 0 && (
           <div className="mt-6 bg-gray-50 p-4 rounded">
             <h3 className="font-semibold mb-2">Summary</h3>

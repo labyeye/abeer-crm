@@ -677,6 +677,21 @@ const SpecialReports = () => {
                     ? svc.serviceType
                     : [],
                   amountForService,
+                  // include venue/time details from service or booking.functionDetails
+                  venueName:
+                    (typeof svc.venue === "string"
+                      ? svc.venue
+                      : svc.venue?.name) ||
+                    (typeof booking.functionDetails?.venue === "string"
+                      ? booking.functionDetails?.venue
+                      : booking.functionDetails?.venue?.name) ||
+                    "",
+                  venueAddress:
+                    svc.venue?.address || svc.venue?.location || booking.functionDetails?.venue?.address || "",
+                  startTime:
+                    svc.startTime || svc.time?.start || booking.functionDetails?.time?.start || svc.time || "",
+                  endTime:
+                    svc.endTime || svc.time?.end || booking.functionDetails?.time?.end || "",
                   // default empty professional fields
                   assignedBooking: "",
                   professionalPaidAmount: 0,
@@ -870,6 +885,19 @@ const SpecialReports = () => {
                           : "",
                       inventoryRentAmount: equipRent,
                       paymentStatus: paidHere >= totalRent ? "paid" : "pending",
+                      // include venue/time for professional rows as well (robust fallbacks)
+                      venueName:
+                        (typeof svc.venue === "string" ? svc.venue : svc.venue?.name) ||
+                        (typeof booking.functionDetails?.venue === "string"
+                          ? booking.functionDetails?.venue
+                          : booking.functionDetails?.venue?.name) ||
+                        "",
+                      venueAddress:
+                        svc.venue?.address || svc.venue?.location || booking.functionDetails?.venue?.address || "",
+                      startTime:
+                        svc.startTime || svc.time?.start || booking.functionDetails?.time?.start || svc.time || "",
+                      endTime:
+                        svc.endTime || svc.time?.end || booking.functionDetails?.time?.end || "",
                     });
                   }
                 });
