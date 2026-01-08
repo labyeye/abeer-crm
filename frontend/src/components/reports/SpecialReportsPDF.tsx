@@ -1,5 +1,6 @@
-import { forwardRef } from "react";
+import React, { forwardRef, useEffect, useState } from "react";
 import logo from "../../../src/images/logo.png";
+import { dailyExpensesAPI } from "../../services/api";
 
 type Branch = { _id?: string; name?: string; code?: string } | null;
 
@@ -1106,6 +1107,37 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       .toLowerCase()
       .includes("professional");
 
+    const [clientExpenses, setClientExpenses] = useState<any[]>([]);
+
+    useEffect(() => {
+      const loadClientExpenses = async () => {
+        if (!client) return setClientExpenses([]);
+        try {
+          const res = await dailyExpensesAPI.getExpenses({
+            branch: branch?._id || undefined,
+            startDate,
+            endDate,
+          });
+          const list = Array.isArray(res) ? res : res?.data || res || [];
+          const filtered = (list || []).filter((exp: any) =>
+            String(exp.client?._id || exp.client || "") === String(client._id || client || "")
+          );
+          const rows = filtered.map((exp: any) => ({
+            date: exp.date ? new Date(exp.date).toISOString().split("T")[0] : "",
+            purpose: exp.purpose || exp.description || "",
+            category: exp.category || "",
+            amount: exp.amount || 0,
+            paymentMethod: exp.paymentMethod || "",
+            notes: exp.notes || "",
+          }));
+          setClientExpenses(rows);
+        } catch (e) {
+          setClientExpenses([]);
+        }
+      };
+      loadClientExpenses();
+    }, [client, branch, startDate, endDate]);
+
     return (
       <div ref={ref} className="pdf-page bg-white p-8">
         <style>{pageStyles}</style>
@@ -1364,6 +1396,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 if (!bookingNum || bookingMap.has(bookingNum)) return;
 
                 const totalAmount =
+                  row.booking?.pricing?.totalAmount ||
                   row.booking?.totalAmount ||
                   row.booking?.grandTotal ||
                   row.booking?.finalAmount ||
@@ -1388,7 +1421,32 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 }
 
                 const amountReceived = bookingPayments.reduce(
-                      (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                      (sum: number, p: any) => {
+                        let appliedForThisBooking = 0;
+                        // Prefer allocations (which contain per-booking appliedAmount)
+                        if (Array.isArray(p.allocations) && p.allocations.length) {
+                          p.allocations.forEach((al: any) => {
+                            const aBooking = al.booking || al.bookingId;
+                            if (
+                              String(aBooking) === String(bookingId) ||
+                              String(aBooking) === String(bookingNum) ||
+                              (aBooking && aBooking._id && String(aBooking._id) === String(bookingId))
+                            ) {
+                              appliedForThisBooking += Number(al.appliedAmount ?? al.applied ?? al.amount ?? 0);
+                            }
+                          });
+                        } else {
+                          // Fallback: if this payment is directly tied to the booking
+                          const pBooking = p.booking;
+                          if (
+                            pBooking &&
+                            (String(pBooking._id || pBooking) === String(bookingId) || String(p.bookingNumber) === String(bookingNum))
+                          ) {
+                            appliedForThisBooking += Number(p.amount || 0);
+                          }
+                        }
+                        return sum + appliedForThisBooking;
+                      },
                       0
                     );
 
@@ -1477,6 +1535,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     const bookingNum = row.bookingNumber;
                     if (!bookingNum || bookingMap.has(bookingNum)) return;
                     const totalAmount =
+                      row.booking?.pricing?.totalAmount ||
                       row.booking?.totalAmount ||
                       row.booking?.grandTotal ||
                       row.booking?.finalAmount ||
@@ -1519,7 +1578,30 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     }
                     
                     const amountReceived = bookingPayments.reduce(
-                          (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                          (sum: number, p: any) => {
+                            let appliedForThisBooking = 0;
+                            if (Array.isArray(p.allocations) && p.allocations.length) {
+                              p.allocations.forEach((al: any) => {
+                                const aBooking = al.booking || al.bookingId;
+                                if (
+                                  String(aBooking) === String(bookingId) ||
+                                  String(aBooking) === String(bookingNum) ||
+                                  (aBooking && aBooking._id && String(aBooking._id) === String(bookingId))
+                                ) {
+                                  appliedForThisBooking += Number(al.appliedAmount ?? al.applied ?? al.amount ?? 0);
+                                }
+                              });
+                            } else {
+                              const pBooking = p.booking;
+                              if (
+                                pBooking &&
+                                (String(pBooking._id || pBooking) === String(bookingId) || String(p.bookingNumber) === String(bookingNum))
+                              ) {
+                                appliedForThisBooking += Number(p.amount || 0);
+                              }
+                            }
+                            return sum + appliedForThisBooking;
+                          },
                           0
                         );
                     
@@ -1543,6 +1625,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     const bookingNum = row.bookingNumber;
                     if (!bookingNum || bookingMap.has(bookingNum)) return;
                     const totalAmount =
+                      row.booking?.pricing?.totalAmount ||
                       row.booking?.totalAmount ||
                       row.booking?.grandTotal ||
                       row.booking?.finalAmount ||
@@ -1566,7 +1649,30 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     }
                     
                     const amountReceived = bookingPayments.reduce(
-                          (sum: number, p: any) => sum + (Number(p.amount) || 0),
+                          (sum: number, p: any) => {
+                            let appliedForThisBooking = 0;
+                            if (Array.isArray(p.allocations) && p.allocations.length) {
+                              p.allocations.forEach((al: any) => {
+                                const aBooking = al.booking || al.bookingId;
+                                if (
+                                  String(aBooking) === String(bookingId) ||
+                                  String(aBooking) === String(bookingNum) ||
+                                  (aBooking && aBooking._id && String(aBooking._id) === String(bookingId))
+                                ) {
+                                  appliedForThisBooking += Number(al.appliedAmount ?? al.applied ?? al.amount ?? 0);
+                                }
+                              });
+                            } else {
+                              const pBooking = p.booking;
+                              if (
+                                pBooking &&
+                                (String(pBooking._id || pBooking) === String(bookingId) || String(p.bookingNumber) === String(bookingNum))
+                              ) {
+                                appliedForThisBooking += Number(p.amount || 0);
+                              }
+                            }
+                            return sum + appliedForThisBooking;
+                          },
                           0
                         );
                         
@@ -1589,36 +1695,145 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </tfoot>
         </table>
 
+        {/* Client Expenses Table (fetched here and shown after Receiving Details) */}
+        {clientExpenses && clientExpenses.length > 0 && (
+          <div className="w-full mt-6">
+            <h2 className="text-lg font-bold text-center my-4">Client Expenses</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border border-gray-400 text-sm mb-4">
+                <thead>
+                  <tr className="bg-gray-100">
+                    <th className="border border-gray-400 p-2 text-left">Date</th>
+                    <th className="border border-gray-400 p-2 text-left">Purpose</th>
+                    <th className="border border-gray-400 p-2 text-left">Category</th>
+                    <th className="border border-gray-400 p-2 text-right">Amount</th>
+                    <th className="border border-gray-400 p-2 text-left">Payment Method</th>
+                    <th className="border border-gray-400 p-2 text-left">Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {clientExpenses.map((exp: any, idx: number) => (
+                    <tr key={idx} className="avoid-break">
+                      <td className="border border-gray-400 p-2 text-xs">{exp.date}</td>
+                      <td className="border border-gray-400 p-2 text-xs">{exp.purpose}</td>
+                      <td className="border border-gray-400 p-2 text-xs">{exp.category}</td>
+                      <td className="border border-gray-400 p-2 text-right text-xs">₹{(exp.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                      <td className="border border-gray-400 p-2 text-xs">{exp.paymentMethod}</td>
+                      <td className="border border-gray-400 p-2 text-xs">{exp.notes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-gray-100 font-bold">
+                    <td colSpan={3} className="border border-gray-400 p-2 text-right">Total</td>
+                    <td className="border border-gray-400 p-2 text-right">₹{clientExpenses.reduce((s: number, e: any) => s + (Number(e.amount) || 0), 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
+                    <td colSpan={2} className="border border-gray-400 p-2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        )}
+
         {isProfessional && rows && rows.length > 0 && (
           <div className="mt-6 bg-gray-50 p-4 rounded">
             <h3 className="font-semibold mb-2">Summary</h3>
-            <div className="grid grid-cols-3 gap-4 text-sm">
-              <div>
-                <p className="text-gray-600">Total Assignments</p>
-                <p className="font-semibold">{rows.length}</p>
-              </div>
-              <div>
-                <p className="text-gray-600">Total Amount Paid</p>
-                <p className="font-semibold">
-                  ₹
-                  {rows
-                    .reduce(
-                      (sum, r) => sum + (r.professionalPaidAmount || 0),
-                      0
-                    )
-                    .toFixed(2)}
-                </p>
-              </div>
-              <div>
-                <p className="text-gray-600">Total Inventory Rent</p>
-                <p className="font-semibold">
-                  ₹
-                  {rows
-                    .reduce((sum, r) => sum + (r.inventoryRentAmount || 0), 0)
-                    .toFixed(2)}
-                </p>
-              </div>
-            </div>
+            {(() => {
+              // Build unique booking map to compute booking totals
+              const bookingMap = new Map();
+              rows?.forEach((row) => {
+                const bookingNum = row.bookingNumber;
+                const bookingId = row.booking?._id;
+                if (!bookingNum || bookingMap.has(bookingNum)) return;
+                const totalAmount =
+                  row.booking?.pricing?.totalAmount ||
+                  row.booking?.totalAmount ||
+                  row.booking?.grandTotal ||
+                  row.booking?.finalAmount ||
+                  row.booking?.total ||
+                  0;
+                bookingMap.set(bookingNum, {
+                  bookingId,
+                  bookingNum,
+                  totalAmount: Number(totalAmount),
+                });
+              });
+
+              // Compute received per booking from payments prop
+              const receivedByBooking: Record<string, number> = {};
+              const paidByBooking: Record<string, number> = {};
+              (payments || []).forEach((p: any) => {
+                if (Array.isArray(p.allocations) && p.allocations.length) {
+                  p.allocations.forEach((al: any) => {
+                    const aBooking = String(al.booking || al.bookingId || "");
+                    if (!aBooking) return;
+                    const applied = Number(al.appliedAmount ?? al.applied ?? al.amount ?? 0);
+                    receivedByBooking[aBooking] = (receivedByBooking[aBooking] || 0) + applied;
+                    // Treat applied as potential payable to professional as well
+                    paidByBooking[aBooking] = (paidByBooking[aBooking] || 0) + applied;
+                  });
+                } else if (p.booking) {
+                  const bId = String(p.booking?._id || p.booking || "");
+                  if (!bId) return;
+                  receivedByBooking[bId] = (receivedByBooking[bId] || 0) + Number(p.amount || 0);
+                  paidByBooking[bId] = (paidByBooking[bId] || 0) + Number(p.amount || 0);
+                }
+              });
+
+              // Sum professional rent requested per booking
+              const professionalRentByBooking: Record<string, number> = {};
+              rows.forEach((r: any) => {
+                if (r.type === "professional" && r.assignedBooking) {
+                  const key = String(r.assignedBooking || r.booking?._id || "");
+                  professionalRentByBooking[key] = (professionalRentByBooking[key] || 0) + Number(r.professionalPaidAmount || 0);
+                }
+              });
+
+              const totalBookingAmount = Array.from(bookingMap.values()).reduce(
+                (s, b: any) => s + (Number(b.totalAmount) || 0),
+                0
+              );
+              const totalStaffRent = Object.values(professionalRentByBooking).reduce((s, v) => s + (v || 0), 0);
+              const totalInventoryRent = rows.reduce((s: number, r: any) => s + (r.inventoryRentAmount || 0), 0);
+              const totalReceived = Object.keys(receivedByBooking).reduce((s, k) => s + (receivedByBooking[k] || 0), 0);
+
+              // Use client expenses total as the amount given to professionals
+              const totalGiven = (clientExpenses || []).reduce(
+                (s: number, e: any) => s + (Number(e.amount) || 0),
+                0
+              );
+
+              const totalRemaining = Math.max(0, totalBookingAmount - totalReceived);
+
+              return (
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <p className="text-gray-600">Total Booking Amount</p>
+                    <p className="font-semibold">₹{totalBookingAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Total Staff (Assigned) Rent</p>
+                    <p className="font-semibold">₹{totalStaffRent.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Total Inventory Rent</p>
+                    <p className="font-semibold">₹{totalInventoryRent.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Amount Received</p>
+                    <p className="font-semibold text-green-700">₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Amount Given to Professionals</p>
+                    <p className="font-semibold">₹{totalGiven.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                  <div>
+                    <p className="text-gray-600">Total Remaining</p>
+                    <p className="font-semibold text-red-700">₹{totalRemaining.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 

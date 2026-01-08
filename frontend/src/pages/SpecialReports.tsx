@@ -65,6 +65,7 @@ const SpecialReports = () => {
   const [selectedClientId, setSelectedClientId] = useState("");
 
   const [clientReportRows, setClientReportRows] = useState<any[]>([]);
+  const [clientPayments, setClientPayments] = useState<any[]>([]);
   const [selectedClient, setSelectedClient] = useState<any>(null);
 
   const [incomeData, setIncomeData] = useState<any[]>([]);
@@ -596,14 +597,19 @@ const SpecialReports = () => {
             const clientObj = clientRes?.data || clientRes;
             setSelectedClient(clientObj);
 
-            // Fetch client's own bookings in date range
-            const ownBookingsRes = await clientAPI.getClientBookings(
-              selectedClientId,
-              { startDate, endDate }
+            // Fetch all bookings in branch/date range and filter by booking.client === selectedClientId
+            const bookingsRes = await bookingAPI.getBookings({
+              branch: selectedBranchId,
+              startDate,
+              endDate,
+            });
+            const allBookings = Array.isArray(bookingsRes)
+              ? bookingsRes
+              : bookingsRes?.data || bookingsRes?.bookings || [];
+
+            const ownBookings = allBookings.filter((b: any) =>
+              String(b.client?._id || b.client || "") === String(selectedClientId)
             );
-            const ownBookings = Array.isArray(ownBookingsRes)
-              ? ownBookingsRes
-              : ownBookingsRes?.data || ownBookingsRes?.bookings || [];
 
             // Fetch client invoices to map invoice dates by booking
             let invoiceDateByBooking: Record<string, string> = {};
@@ -662,6 +668,7 @@ const SpecialReports = () => {
                 const amountForService = matchItem?.rate ?? null;
 
                 rows.push({
+                  booking: booking,
                   type: "own",
                   bookingNumber: booking.bookingNumber,
                   bookingDate: svc.date
@@ -687,11 +694,21 @@ const SpecialReports = () => {
                       : booking.functionDetails?.venue?.name) ||
                     "",
                   venueAddress:
-                    svc.venue?.address || svc.venue?.location || booking.functionDetails?.venue?.address || "",
+                    svc.venue?.address ||
+                    svc.venue?.location ||
+                    booking.functionDetails?.venue?.address ||
+                    "",
                   startTime:
-                    svc.startTime || svc.time?.start || booking.functionDetails?.time?.start || svc.time || "",
+                    svc.startTime ||
+                    svc.time?.start ||
+                    booking.functionDetails?.time?.start ||
+                    svc.time ||
+                    "",
                   endTime:
-                    svc.endTime || svc.time?.end || booking.functionDetails?.time?.end || "",
+                    svc.endTime ||
+                    svc.time?.end ||
+                    booking.functionDetails?.time?.end ||
+                    "",
                   // default empty professional fields
                   assignedBooking: "",
                   professionalPaidAmount: 0,
@@ -701,6 +718,21 @@ const SpecialReports = () => {
                 });
               });
             });
+
+            // Fetch payments for this client (used by receiving details)
+            try {
+              const paymentsRes = await paymentAPI.getPayments({
+                client: selectedClientId,
+                limit: 1000,
+              });
+              const payments = Array.isArray(paymentsRes)
+                ? paymentsRes
+                : paymentsRes?.data || paymentsRes?.payments || [];
+              setClientPayments(payments);
+            } catch (e) {
+              console.warn("Failed to load payments for client:", e);
+              setClientPayments([]);
+            }
 
             // Additional mapping for professional clients
             const isProfessional = String(clientObj?.category || "")
@@ -730,6 +762,7 @@ const SpecialReports = () => {
               const payments = Array.isArray(paymentsRes)
                 ? paymentsRes
                 : paymentsRes?.data || paymentsRes?.payments || [];
+              // payments already stored above; keep local `payments` variable for map-building
 
               // Build a map of bookingId -> total paid to professional
               const paidByBooking: Record<string, number> = {};
@@ -859,6 +892,7 @@ const SpecialReports = () => {
                     console.log("Remaining Paid Pool:", remainingPaid);
 
                     rows.push({
+                      booking: booking,
                       type: "professional",
                       bookingNumber: booking.bookingNumber,
                       bookingDate: svc.date
@@ -887,17 +921,29 @@ const SpecialReports = () => {
                       paymentStatus: paidHere >= totalRent ? "paid" : "pending",
                       // include venue/time for professional rows as well (robust fallbacks)
                       venueName:
-                        (typeof svc.venue === "string" ? svc.venue : svc.venue?.name) ||
+                        (typeof svc.venue === "string"
+                          ? svc.venue
+                          : svc.venue?.name) ||
                         (typeof booking.functionDetails?.venue === "string"
                           ? booking.functionDetails?.venue
                           : booking.functionDetails?.venue?.name) ||
                         "",
                       venueAddress:
-                        svc.venue?.address || svc.venue?.location || booking.functionDetails?.venue?.address || "",
+                        svc.venue?.address ||
+                        svc.venue?.location ||
+                        booking.functionDetails?.venue?.address ||
+                        "",
                       startTime:
-                        svc.startTime || svc.time?.start || booking.functionDetails?.time?.start || svc.time || "",
+                        svc.startTime ||
+                        svc.time?.start ||
+                        booking.functionDetails?.time?.start ||
+                        svc.time ||
+                        "",
                       endTime:
-                        svc.endTime || svc.time?.end || booking.functionDetails?.time?.end || "",
+                        svc.endTime ||
+                        svc.time?.end ||
+                        booking.functionDetails?.time?.end ||
+                        "",
                     });
                   }
                 });
@@ -918,7 +964,6 @@ const SpecialReports = () => {
         }
 
         case "income": {
-          // Income Statement: Fetch bookings and calculate revenue
           try {
             const bookingsRes = await bookingAPI.getBookings({
               branch: selectedBranchId,
@@ -1746,12 +1791,11 @@ const SpecialReports = () => {
                     branch={selectedBranch}
                     startDate={startDate}
                     endDate={endDate}
+                    payments={clientPayments}
                   />
                 )}
 
-              {/* Client Report Table - Screen Preview */}
-
-              {/* Income Statement */}
+              
               {activeReport === "income" && incomeData.length > 0 && (
                 <div className="overflow-x-auto bg-white rounded-lg border">
                   <h3 className="text-lg font-semibold p-4 border-b">
