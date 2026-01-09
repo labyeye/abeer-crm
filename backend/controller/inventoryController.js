@@ -1,14 +1,13 @@
 const Inventory = require("../models/Inventory");
 const asyncHandler = require("../utils/asyncHandler");
-const fixedExpenseHelper = require('./fixedExpenseController');
-
-
-
+const fixedExpenseHelper = require("./fixedExpenseController");
 
 exports.getInventory = asyncHandler(async (req, res, next) => {
   // RBAC: Enhanced role-based access control
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Staff and Client cannot view inventory
   if (userRole === "staff") {
     return res.status(403).json({
@@ -16,7 +15,7 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
       message: "Access denied. Staff cannot view inventory.",
     });
   }
-  
+
   if (userRole === "client") {
     return res.status(403).json({
       success: false,
@@ -31,14 +30,20 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
     category,
     status,
     lowStock,
-    branch
+    branch,
+    startDate,
+    endDate,
   } = req.query;
 
   let query = {};
-  
+
   // Branch Admin: Only inventory in their branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
-    const Branch = require('../models/Branch');
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
+    const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (userBranch) {
       query.branch = userBranch._id;
@@ -49,7 +54,6 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
       query.branch = branch;
     }
   }
-  
 
   if (search) {
     query.$text = { $search: search };
@@ -65,6 +69,13 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
 
   if (lowStock === "true") {
     query.$expr = { $lte: ["$quantity", "$minQuantity"] };
+  }
+
+  // Filter by purchase date if provided
+  if (startDate && endDate) {
+    const sd = new Date(startDate);
+    const ed = new Date(endDate);
+    query.purchaseDate = { $gte: sd, $lte: ed };
   }
 
   const options = {
@@ -86,11 +97,7 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.getInventoryItem = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -116,11 +123,7 @@ exports.getInventoryItem = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.createInventoryItem = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -129,38 +132,54 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
     });
   }
 
-  
   req.body.createdBy = req.user.id;
 
   // If requester is admin/manager (branch-scoped), ensure the inventory is tied to their branch
-  if (req.user.role === 'admin' || req.user.role === 'manager') {
+  if (req.user.role === "admin" || req.user.role === "manager") {
     if (!req.user.branch) {
-      return res.status(400).json({ success: false, message: 'Branch not found for user' });
+      return res
+        .status(400)
+        .json({ success: false, message: "Branch not found for user" });
     }
     req.body.branch = req.user.branch;
-  } else if (req.user.role === 'chairman') {
+  } else if (req.user.role === "chairman") {
     // chairman may pass branch id or branch code
-    if (req.body.branch && req.body.branch.length && !require('mongoose').Types.ObjectId.isValid(req.body.branch)) {
-      const Branch = require('../models/Branch');
+    if (
+      req.body.branch &&
+      req.body.branch.length &&
+      !require("mongoose").Types.ObjectId.isValid(req.body.branch)
+    ) {
+      const Branch = require("../models/Branch");
       const branchDoc = await Branch.findOne({ code: req.body.branch });
-      if (!branchDoc) return res.status(400).json({ success: false, message: 'Branch not found for provided code' });
+      if (!branchDoc)
+        return res
+          .status(400)
+          .json({
+            success: false,
+            message: "Branch not found for provided code",
+          });
       req.body.branch = branchDoc._id;
     }
   } else if (!req.body.branch) {
     // For unexpected roles, require explicit branch or fail
-    return res.status(400).json({ success: false, message: 'Branch is required' });
+    return res
+      .status(400)
+      .json({ success: false, message: "Branch is required" });
   }
 
   const inventory = await Inventory.create(req.body);
 
   // If this inventory was purchased on EMI, ensure a fixed expense exists
   try {
-    if (inventory && inventory.buyingMethod === 'emi') {
+    if (inventory && inventory.buyingMethod === "emi") {
       // createFromInventoryIfEMI returns the fixed expense or null
       await fixedExpenseHelper.createFromInventoryIfEMI(inventory._id);
     }
   } catch (err) {
-    console.warn('Failed to auto-create fixed expense from inventory EMI', err && err.message ? err.message : err);
+    console.warn(
+      "Failed to auto-create fixed expense from inventory EMI",
+      err && err.message ? err.message : err
+    );
   }
 
   res.status(201).json({
@@ -169,11 +188,7 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -195,19 +210,24 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === '' || v === undefined) return; // skip empty values which often cause cast errors
+    if (v === "" || v === undefined) return; // skip empty values which often cause cast errors
     payload[k] = v;
   });
 
   // Prevent non-chairman from changing branch
-  if (req.user.role !== 'chairman' && payload.branch) delete payload.branch;
+  if (req.user.role !== "chairman" && payload.branch) delete payload.branch;
 
   // Coerce numeric fields if present
-  if (payload.quantity !== undefined) payload.quantity = Number(payload.quantity);
-  if (payload.minQuantity !== undefined) payload.minQuantity = Number(payload.minQuantity);
-  if (payload.maxQuantity !== undefined) payload.maxQuantity = Number(payload.maxQuantity);
-  if (payload.purchasePrice !== undefined) payload.purchasePrice = Number(payload.purchasePrice);
-  if (payload.sellingPrice !== undefined) payload.sellingPrice = Number(payload.sellingPrice);
+  if (payload.quantity !== undefined)
+    payload.quantity = Number(payload.quantity);
+  if (payload.minQuantity !== undefined)
+    payload.minQuantity = Number(payload.minQuantity);
+  if (payload.maxQuantity !== undefined)
+    payload.maxQuantity = Number(payload.maxQuantity);
+  if (payload.purchasePrice !== undefined)
+    payload.purchasePrice = Number(payload.purchasePrice);
+  if (payload.sellingPrice !== undefined)
+    payload.sellingPrice = Number(payload.sellingPrice);
 
   // Apply to document and save (runs schema validators and pre-save hooks)
   Object.assign(inventory, payload);
@@ -219,11 +239,7 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.deleteInventoryItem = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -249,11 +265,7 @@ exports.deleteInventoryItem = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.updateQuantity = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -319,11 +331,7 @@ exports.updateQuantity = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.getInventoryStats = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -344,9 +352,9 @@ exports.getInventoryStats = asyncHandler(async (req, res, next) => {
           $sum: {
             $multiply: [
               { $toDouble: { $ifNull: ["$quantity", 0] } },
-              { $toDouble: { $ifNull: ["$purchasePrice", 0] } }
-            ]
-          }
+              { $toDouble: { $ifNull: ["$purchasePrice", 0] } },
+            ],
+          },
         },
         lowStockItems: {
           $sum: {
@@ -372,9 +380,9 @@ exports.getInventoryStats = asyncHandler(async (req, res, next) => {
           $sum: {
             $multiply: [
               { $toDouble: { $ifNull: ["$quantity", 0] } },
-              { $toDouble: { $ifNull: ["$purchasePrice", 0] } }
-            ]
-          }
+              { $toDouble: { $ifNull: ["$purchasePrice", 0] } },
+            ],
+          },
         },
       },
     },
@@ -415,11 +423,7 @@ exports.getInventoryStats = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.searchInventory = asyncHandler(async (req, res, next) => {
-  
   if (!["chairman", "admin", "manager"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
