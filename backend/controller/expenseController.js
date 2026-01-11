@@ -145,6 +145,10 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
       reimbursements: Number(v.totalReimbursements || 0),
     },
   }));
+  const dateFilter =
+    startDate && endDate
+      ? { start: new Date(startDate), end: new Date(endDate) }
+      : null;
 
   const bookingMatch = { isDeleted: false };
   if (company) bookingMatch.company = company;
@@ -170,10 +174,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
   const bookingsAgg = await Booking.aggregate(pipeline);
 
   // Build per-category detailed lists for expense statement (frontend expects these keys)
-  const dateFilter =
-    startDate && endDate
-      ? { start: new Date(startDate), end: new Date(endDate) }
-      : null;
 
   // 1) Inventory purchases within date window
   let inventoryList = [];

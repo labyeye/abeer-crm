@@ -17,6 +17,7 @@ import {
   StaffStatementPDF,
   ClientReportPDF,
 } from "../components/reports/SpecialReportsPDF";
+import logo from "../images/logo.png";
 import { generateDocumentPDF } from "../utils/pdfGenerator";
 import {
   loanAPI,
@@ -1051,86 +1052,40 @@ const SpecialReports = () => {
 
         case "income": {
           try {
-            const bookingsRes = await bookingAPI.getBookings({
+            const paymentsRes = await paymentAPI.getPayments({
               branch: selectedBranchId,
               startDate,
               endDate,
+              limit: 1000,
             });
-            const bookings = Array.isArray(bookingsRes)
-              ? bookingsRes
-              : bookingsRes?.data || bookingsRes?.bookings || [];
+            const payments = Array.isArray(paymentsRes)
+              ? paymentsRes
+              : paymentsRes?.data || paymentsRes || [];
 
-            const incomeRows: any[] = [];
-
-            bookings.forEach((booking: any) => {
-              const fdl = Array.isArray(booking.functionDetailsList)
-                ? booking.functionDetailsList
-                : [];
-              const servicesArray = Array.isArray(booking.services)
-                ? booking.services
-                : [];
-
-              fdl.forEach((svc: any) => {
-                // Filter by date range
-                const svcDate = svc.date ? new Date(svc.date) : null;
-                const sDate = startDate ? new Date(startDate) : null;
-                const eDate = endDate ? new Date(endDate) : null;
-                if (svcDate && sDate && eDate) {
-                  if (svcDate < sDate || svcDate > eDate) return;
-                }
-
-                // Find matching service pricing
-                const matchItem = servicesArray.find((it: any) => {
-                  const svcName = String(
-                    svc.service || booking.serviceNeeded || ""
-                  ).toLowerCase();
-                  const itName = String(it.service || "").toLowerCase();
-                  if (itName !== svcName) return false;
-                  const svcType = Array.isArray(svc.serviceType)
-                    ? String(svc.serviceType[0] || "").toLowerCase()
-                    : String(svc.serviceType || "").toLowerCase();
-                  const itType = Array.isArray(it.serviceType)
-                    ? String(it.serviceType[0] || "").toLowerCase()
-                    : String(it.serviceType || "").toLowerCase();
-                  if (svcType && itType) {
-                    return svcType === itType;
-                  }
-                  return true;
+            const incomeRows = (payments || []).map((p: any) => {
+              const bookingNumbers: string[] = [];
+              if (Array.isArray(p.allocations)) {
+                p.allocations.forEach((a: any) => {
+                  if (a.booking && typeof a.booking === "object") {
+                    bookingNumbers.push(a.booking.bookingNumber || a.booking._id);
+                  } else if (a.booking) bookingNumbers.push(String(a.booking));
                 });
+              }
+              if (p.booking && p.booking.bookingNumber) {
+                bookingNumbers.push(p.booking.bookingNumber);
+              }
 
-                incomeRows.push({
-                  date: svc.date
-                    ? new Date(svc.date).toISOString().split("T")[0]
-                    : booking.functionDetails?.date
-                    ? new Date(booking.functionDetails.date)
-                        .toISOString()
-                        .split("T")[0]
-                    : "",
-                  bookingNumber: booking.bookingNumber,
-                  clientName: booking.client?.name || "-",
-                  clientPhone: booking.client?.phone || "-",
-                  venue:
-                    svc.venue?.name ||
-                    booking.functionDetails?.venue?.name ||
-                    "-",
-                  venueAddress:
-                    svc.venue?.address ||
-                    booking.functionDetails?.venue?.address ||
-                    "-",
-                  serviceName: svc.service || booking.serviceNeeded || "-",
-                  serviceType: Array.isArray(svc.serviceType)
-                    ? svc.serviceType
-                    : [],
-                  price: matchItem?.amount || 0,
-                });
-              });
-            });
-
-            // Sort by date
-            incomeRows.sort((a: any, b: any) => {
-              const da = new Date(a.date || 0).getTime();
-              const db = new Date(b.date || 0).getTime();
-              return da - db;
+              return {
+                date: p.date ? new Date(p.date).toISOString().split("T")[0] : "",
+                receiptNumber: p.receiptNumber || "",
+                clientName: p.client?.name || "-",
+                clientPhone: p.client?.phone || "-",
+                amount: Number(p.amount || 0),
+                method: p.method || "",
+                reference: p.reference || "",
+                notes: p.notes || "",
+                bookings: bookingNumbers.filter(Boolean).join(", "),
+              };
             });
 
             setIncomeData(incomeRows);
@@ -1895,89 +1850,53 @@ const SpecialReports = () => {
                 )}
 
               {activeReport === "income" && incomeData.length > 0 && (
-                <div className="overflow-x-auto bg-white rounded-lg border">
-                  <h3 className="text-lg font-semibold p-4 border-b">
-                    Income Statement
-                  </h3>
+                <div className="overflow-x-auto bg-white rounded-lg border p-4">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex items-start">
+                      <img src={logo} alt="Logo" className="h-16 w-16 mr-3 object-contain" />
+                      <div>
+                        <div className="font-bold">Abeer Motion Picture Pvt. Ltd.</div>
+                        <div className="text-sm">Income Statement</div>
+                      </div>
+                    </div>
+                    <div className="text-right text-sm">
+                      <div className="font-semibold">Prepared On: {new Date().toLocaleDateString()}</div>
+                      <div>Statement Period: {startDate} to {endDate}</div>
+                      {selectedBranch && <div>Branch: {selectedBranch.name}</div>}
+                    </div>
+                  </div>
+
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Date
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Booking Number
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Client Name
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Client Phone
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Venue
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Venue Address
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Service Name
-                        </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
-                          Service Type
-                        </th>
-                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">
-                          Price
-                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Date</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Receipt#</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Phone</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Bookings</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Method</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Reference</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Notes</th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">Amount</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {incomeData.map((row, idx) => (
                         <tr key={idx} className="hover:bg-gray-50">
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.date || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.bookingNumber || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.clientName || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.clientPhone || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.venue || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.venueAddress || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {row.serviceName || "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800">
-                            {Array.isArray(row.serviceType)
-                              ? row.serviceType.join(", ")
-                              : "-"}
-                          </td>
-                          <td className="px-4 py-2 text-sm text-gray-800 text-right">
-                            ₹{(row.price || 0).toFixed(2)}
-                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.date || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.receiptNumber || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientName || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientPhone || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.bookings || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.method || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.reference || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">{row.notes || "-"}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800 text-right">₹{(row.amount || 0).toFixed(2)}</td>
                         </tr>
                       ))}
                       <tr className="bg-green-50 font-bold">
-                        <td
-                          colSpan={8}
-                          className="px-4 py-3 text-sm text-right"
-                        >
-                          Total Income:
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right text-green-700">
-                          ₹
-                          {incomeData
-                            .reduce((sum, row) => sum + (row.price || 0), 0)
-                            .toFixed(2)}
-                        </td>
+                        <td colSpan={8} className="px-4 py-3 text-sm text-right">Total Received:</td>
+                        <td className="px-4 py-3 text-sm text-right text-green-700">₹{incomeData.reduce((s:any,r:any)=>s+(r.amount||0),0).toFixed(2)}</td>
                       </tr>
                     </tbody>
                   </table>

@@ -311,7 +311,7 @@ router.get(
   "/",
   authorize("chairman", "admin", "manager"),
   asyncHandler(async (req, res) => {
-    const { client, limit = 100, branch } = req.query;
+    const { client, limit = 100, branch, startDate, endDate } = req.query;
     const q = {};
 
     // RBAC: Role-based filtering
@@ -349,6 +349,26 @@ router.get(
     }
 
     if (client) q.client = client;
+
+    // Date range filtering for payments
+    if (startDate || endDate) {
+      q.date = {};
+      if (startDate) {
+        const s = new Date(startDate);
+        if (!isNaN(s.getTime())) q.date.$gte = s;
+      }
+      if (endDate) {
+        const e = new Date(endDate);
+        if (!isNaN(e.getTime())) {
+          // include entire day for endDate
+          e.setHours(23, 59, 59, 999);
+          q.date.$lte = e;
+        }
+      }
+      // remove empty date if both conversions failed
+      if (Object.keys(q.date).length === 0) delete q.date;
+    }
+
     const payments = await Payment.find(q)
       .sort({ date: -1 })
       .limit(Number(limit))
