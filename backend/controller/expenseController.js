@@ -315,8 +315,11 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     if (req.query.branch) dailyQuery.branch = req.query.branch;
     if (dateFilter)
       dailyQuery.date = { $gte: dateFilter.start, $lte: dateFilter.end };
+    // Include notes and paidBy; populate references so frontend can display names
     dailyList = await DailyExpense.find(dailyQuery)
-      .select("date purpose category amount branch")
+      .select("date purpose amount notes paidBy branch")
+      .populate("paidBy", "name")
+      .populate("branch", "name")
       .lean();
   } catch (e) {
     dailyList = [];

@@ -100,6 +100,16 @@ const SpecialReports = () => {
     })}`;
   };
 
+  const formatDateDMY = (d?: any) => {
+    if (!d) return "--";
+    const dt = new Date(d);
+    if (isNaN(dt.getTime())) return String(d);
+    const dd = String(dt.getDate()).padStart(2, "0");
+    const mm = String(dt.getMonth() + 1).padStart(2, "0");
+    const yyyy = dt.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  };
+
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
   const [staffData, setStaffData] = useState<any>(null);
@@ -954,7 +964,11 @@ const SpecialReports = () => {
                             })
                             .map(
                               (x: any) =>
-                                x.personId?.name || x.personId?.personName || x.name || x.personName || String(x.personId || "")
+                                x.personId?.name ||
+                                x.personId?.personName ||
+                                x.name ||
+                                x.personName ||
+                                String(x.personId || "")
                             )
                             .filter(Boolean)
                             .join(", ")
@@ -1067,7 +1081,9 @@ const SpecialReports = () => {
               if (Array.isArray(p.allocations)) {
                 p.allocations.forEach((a: any) => {
                   if (a.booking && typeof a.booking === "object") {
-                    bookingNumbers.push(a.booking.bookingNumber || a.booking._id);
+                    bookingNumbers.push(
+                      a.booking.bookingNumber || a.booking._id
+                    );
                   } else if (a.booking) bookingNumbers.push(String(a.booking));
                 });
               }
@@ -1076,7 +1092,9 @@ const SpecialReports = () => {
               }
 
               return {
-                date: p.date ? new Date(p.date).toISOString().split("T")[0] : "",
+                date: p.date
+                  ? new Date(p.date).toISOString().split("T")[0]
+                  : "",
                 receiptNumber: p.receiptNumber || "",
                 clientName: p.client?.name || "-",
                 clientPhone: p.client?.phone || "-",
@@ -1115,17 +1133,70 @@ const SpecialReports = () => {
                 branch: selectedBranchId,
                 startDate,
                 endDate,
+                limit: 1000, // request larger page so report includes all items (default backend limit is 10)
               });
-              const inventory = Array.isArray(invRes)
-                ? invRes
-                : invRes?.data || invRes?.inventory || [];
-              expenseCategories.inventory = inventory.map((item: any) => ({
-                name: item.name,
-                category: item.category,
-                purchasePrice: item.purchasePrice || 0,
-                quantity: item.quantity || 0,
-                total: (item.purchasePrice || 0) * (item.quantity || 0),
-              }));
+              // normalize paginated or plain responses
+              const invCandidates =
+                Array.isArray(invRes) && invRes
+                  ? invRes
+                  : invRes?.data?.docs ||
+                    invRes?.data?.items ||
+                    invRes?.data ||
+                    invRes?.docs ||
+                    invRes?.inventory ||
+                    [];
+              const invArray = Array.isArray(invCandidates)
+                ? invCandidates
+                : [];
+
+              expenseCategories.inventory = invArray
+                .map((item: any) => ({
+                  name: item.name,
+                  category: item.category,
+                  purchasePrice: item.purchasePrice || 0,
+                  quantity: item.quantity || 0,
+                  purchaseDate: item.purchaseDate || item.date || null,
+                  total: (item.purchasePrice || 0) * (item.quantity || 0),
+                  buyingMethod: item.buyingMethod || item.purchaseMethod || "",
+                  supplier: item.supplier || null,
+                  supplierName:
+                    (item.supplier &&
+                      (item.supplier.name || item.supplierName)) ||
+                    item.supplierName ||
+                    "",
+                  supplierContact:
+                    (item.supplier &&
+                      (item.supplier.contact ||
+                        item.supplier.phone ||
+                        item.supplier.mobile)) ||
+                    item.supplierContact ||
+                    "",
+                }))
+                .sort((a: any, b: any) => {
+                  const da = a.purchaseDate
+                    ? new Date(a.purchaseDate).getTime()
+                    : 0;
+                  const db = b.purchaseDate
+                    ? new Date(b.purchaseDate).getTime()
+                    : 0;
+                  return da - db; // sort by purchaseDate ascending
+                });
+                // Ensure client-side date filtering as a fallback if backend didn't filter
+                try {
+                  const s = startDate ? new Date(startDate) : null;
+                  const e = endDate ? new Date(endDate) : null;
+                  if (s && e) {
+                    expenseCategories.inventory = expenseCategories.inventory.filter((it: any) => {
+                      const pd = it.purchaseDate ? new Date(it.purchaseDate) : null;
+                      if (!pd) return false;
+                      // include full end day
+                      e.setHours(23, 59, 59, 999);
+                      return pd >= s && pd <= e;
+                    });
+                  }
+                } catch (err) {
+                  // ignore filtering errors and keep inventory as-is
+                }
             } catch (e) {
               console.warn("Failed to load inventory expenses:", e);
             }
@@ -1201,19 +1272,30 @@ const SpecialReports = () => {
 
             // 3. Daily Expenses
             try {
-              const dailyRes = await expenseAPI.getExpenses({
+              // Use Finance Analytics endpoint which returns expenseCategories including daily expenses
+              const analyticsRes = await expenseAPI.getFinanceAnalytics({
                 branch: selectedBranchId,
                 startDate,
                 endDate,
               });
-              const daily = Array.isArray(dailyRes)
-                ? dailyRes
-                : dailyRes?.data || dailyRes?.expenses || [];
-              expenseCategories.daily = daily.map((exp: any) => ({
+              const dailyCandidates =
+                analyticsRes?.data?.expenseCategories?.daily ||
+                analyticsRes?.expenseCategories?.daily ||
+                analyticsRes?.data?.daily ||
+                analyticsRes?.daily ||
+                [];
+              const dailyArray = Array.isArray(dailyCandidates)
+                ? dailyCandidates
+                : [];
+              expenseCategories.daily = dailyArray.map((exp: any) => ({
                 date: exp.date,
                 purpose: exp.purpose,
                 amount: exp.amount || 0,
                 category: exp.category,
+                // include populated refs if available; keep raw id/object as fallback
+                paidBy: exp.paidBy || exp.paidByName || exp.paidById || null,
+                branch: exp.branch || exp.branchName || exp.branchId || null,
+                notes: exp.notes || exp.note || exp.description || "",
               }));
             } catch (e) {
               console.warn("Failed to load daily expenses:", e);
@@ -1328,42 +1410,81 @@ const SpecialReports = () => {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
                 branch: selectedBranchId,
               });
-              const fixed = Array.isArray(fixedRes)
+              let fixed = Array.isArray(fixedRes)
                 ? fixedRes
                 : fixedRes?.data || fixedRes?.expenses || [];
+
+              // debug: log raw response when running in dev to help tracing
+              try {
+                // eslint-disable-next-line no-console
+                console.debug("fixedRes (raw)", fixedRes);
+                // eslint-disable-next-line no-console
+                console.debug("fixed (parsed)", fixed?.map ? fixed.map((f: any) => f.title || f.name || f._id) : fixed);
+              } catch (err) {}
+
+              // Fallback: if backend returned unexpectedly few items, try fetching without branch and/or with active flag
+              try {
+                if ((!Array.isArray(fixed) || fixed.length < 2) && selectedBranchId) {
+                  const tryAll = await fixedExpenseAPI.getFixedExpenses({ active: true });
+                  const maybeAll = Array.isArray(tryAll) ? tryAll : tryAll?.data || tryAll?.expenses || [];
+                  if (Array.isArray(maybeAll) && maybeAll.length > (fixed?.length || 0)) {
+                    fixed = maybeAll;
+                    // eslint-disable-next-line no-console
+                    console.debug("fixed fallback: used active=true result", fixed.map((f: any) => f.title || f.name || f._id));
+                  }
+                }
+              } catch (err) {
+                // ignore fallback errors
+              }
 
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
-              // For each fixed expense, get payment records within date range
+              // Aggregate fixed expenses into rows with full payment history and EMI details
               fixed.forEach((exp: any) => {
-                if (exp.payments && Array.isArray(exp.payments)) {
-                  exp.payments.forEach((payment: any) => {
-                    const paymentDate = payment.date
-                      ? new Date(payment.date)
-                      : null;
-                    // Filter by date range
-                    if (paymentDate && sDate && eDate) {
-                      if (paymentDate >= sDate && paymentDate <= eDate) {
-                        expenseCategories.fixed.push({
-                          name: exp.name,
-                          category: exp.category,
-                          amount: payment.amount || exp.amount || 0,
-                          date: payment.date,
-                          frequency: exp.frequency,
-                        });
-                      }
-                    } else if (!sDate || !eDate) {
-                      expenseCategories.fixed.push({
-                        name: exp.name,
-                        category: exp.category,
-                        amount: payment.amount || exp.amount || 0,
-                        date: payment.date,
-                        frequency: exp.frequency,
-                      });
+                const payments = Array.isArray(exp.payments) ? exp.payments : [];
+                const normalized = payments.map((p: any) => ({
+                  date: p.month || p.paidAt || null,
+                  amount: p.amount || exp.amount || 0,
+                  paid: !!p.paid,
+                  paidAt: p.paidAt || null,
+                }));
+
+                // Filter payments to those that have a date and are within range
+                const inRange = normalized.filter((p: any) => {
+                  if (!p.date) return false;
+                  const pd = new Date(p.date);
+                  if (sDate && eDate) return pd >= sDate && pd <= eDate;
+                  return true;
+                });
+
+                // Build row object including full payments array and emi details
+                const row: any = {
+                  name: exp.title || exp.name,
+                  category: exp.category,
+                  frequency: exp.recurrence || exp.frequency,
+                  emiDetails: exp.emiDetails || exp.emiDetail || null,
+                  payments: normalized,
+                  paymentDates: inRange.map((p: any) => p.date),
+                  paid: inRange.some((p: any) => p.paid === true),
+                  amount: inRange.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0),
+                };
+
+                // If there were no payments in range, still show the fixed expense if it falls in the date window
+                if (row.paymentDates.length === 0) {
+                  const expDate = exp.startDate || exp.createdAt || null;
+                  if (expDate) {
+                    const d = new Date(expDate);
+                    if (!sDate || !eDate || (d >= sDate && d <= eDate)) {
+                      row.date = expDate;
+                      row.amount = exp.amount || row.amount || 0;
                     }
-                  });
+                  }
                 }
+
+                // Always include the fixed expense row (so user can see recurring fixed items)
+                // but mark payments present for the selected window
+                expenseCategories.fixed.push(row);
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
@@ -1469,7 +1590,10 @@ const SpecialReports = () => {
       }
 
       if (ref && ref.current) {
-        const orientation = activeReport === "task" ? "landscape" : "portrait";
+        const orientation =
+          activeReport === "task" || activeReport === "expense"
+            ? "landscape"
+            : "portrait";
         await generateDocumentPDF(ref, filename, orientation);
         addNotification({
           type: "success",
@@ -1517,7 +1641,10 @@ const SpecialReports = () => {
       }
 
       if (ref && ref.current) {
-        const orientation = activeReport === "task" ? "landscape" : "portrait";
+        const orientation =
+          activeReport === "task" || activeReport === "expense"
+            ? "landscape"
+            : "portrait";
         printDocument(ref, orientation);
       } else {
         // fallback to printing full page
@@ -1853,50 +1980,108 @@ const SpecialReports = () => {
                 <div className="overflow-x-auto bg-white rounded-lg border p-4">
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-start">
-                      <img src={logo} alt="Logo" className="h-16 w-16 mr-3 object-contain" />
+                      <img
+                        src={logo}
+                        alt="Logo"
+                        className="h-16 w-16 mr-3 object-contain"
+                      />
                       <div>
-                        <div className="font-bold">Abeer Motion Picture Pvt. Ltd.</div>
+                        <div className="font-bold">
+                          Abeer Motion Picture Pvt. Ltd.
+                        </div>
                         <div className="text-sm">Income Statement</div>
                       </div>
                     </div>
                     <div className="text-right text-sm">
-                      <div className="font-semibold">Prepared On: {new Date().toLocaleDateString()}</div>
-                      <div>Statement Period: {startDate} to {endDate}</div>
-                      {selectedBranch && <div>Branch: {selectedBranch.name}</div>}
+                      <div className="font-semibold">
+                        Prepared On: {new Date().toLocaleDateString()}
+                      </div>
+                      <div>
+                        Statement Period: {startDate} to {endDate}
+                      </div>
+                      {selectedBranch && (
+                        <div>Branch: {selectedBranch.name}</div>
+                      )}
                     </div>
                   </div>
 
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Date</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Receipt#</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Client</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Phone</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Bookings</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Method</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Reference</th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">Notes</th>
-                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">Amount</th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Date
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Receipt#
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Client
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Phone
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Bookings
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Method
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Reference
+                        </th>
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-700">
+                          Notes
+                        </th>
+                        <th className="px-4 py-2 text-right text-xs font-medium text-gray-700">
+                          Amount
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                       {incomeData.map((row, idx) => (
                         <tr key={idx} className="hover:bg-gray-50">
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.date || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.receiptNumber || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientName || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.clientPhone || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.bookings || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.method || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.reference || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800">{row.notes || "-"}</td>
-                          <td className="px-4 py-2 text-sm text-gray-800 text-right">₹{(row.amount || 0).toFixed(2)}</td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.date || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.receiptNumber || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.clientName || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.clientPhone || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.bookings || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.method || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.reference || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800">
+                            {row.notes || "-"}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-gray-800 text-right">
+                            ₹{(row.amount || 0).toFixed(2)}
+                          </td>
                         </tr>
                       ))}
                       <tr className="bg-green-50 font-bold">
-                        <td colSpan={8} className="px-4 py-3 text-sm text-right">Total Received:</td>
-                        <td className="px-4 py-3 text-sm text-right text-green-700">₹{incomeData.reduce((s:any,r:any)=>s+(r.amount||0),0).toFixed(2)}</td>
+                        <td
+                          colSpan={8}
+                          className="px-4 py-3 text-sm text-right"
+                        >
+                          Total Received:
+                        </td>
+                        <td className="px-4 py-3 text-sm text-right text-green-700">
+                          ₹
+                          {incomeData
+                            .reduce((s: any, r: any) => s + (r.amount || 0), 0)
+                            .toFixed(2)}
+                        </td>
                       </tr>
                     </tbody>
                   </table>
@@ -1920,7 +2105,19 @@ const SpecialReports = () => {
                             Item Name
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium">
+                            Purchase Date
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
                             Category
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
+                            Buying Method
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
+                            Supplier
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
+                            Supplier Contact
                           </th>
                           <th className="px-4 py-2 text-right text-xs font-medium">
                             Purchase Price
@@ -1938,6 +2135,10 @@ const SpecialReports = () => {
                           <tr>
                             <td className="px-4 py-2 text-sm">--</td>
                             <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
                             <td className="px-4 py-2 text-sm text-right">--</td>
                             <td className="px-4 py-2 text-sm text-right">--</td>
                             <td className="px-4 py-2 text-sm text-right">--</td>
@@ -1950,7 +2151,30 @@ const SpecialReports = () => {
                                   {item.name || "--"}
                                 </td>
                                 <td className="px-4 py-2 text-sm">
+                                  {item.purchaseDate
+                                    ? formatDateDMY(item.purchaseDate)
+                                    : "--"}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
                                   {item.category || "--"}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {item.buyingMethod || "--"}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {(item.supplier &&
+                                    (item.supplier.name ||
+                                      item.supplierName)) ||
+                                    item.supplierName ||
+                                    "--"}
+                                </td>
+                                <td className="px-4 py-2 text-sm">
+                                  {(item.supplier &&
+                                    (item.supplier.phone ||
+                                      item.supplier.contact ||
+                                      item.supplier.mobile)) ||
+                                    item.supplierContact ||
+                                    "--"}
                                 </td>
                                 <td className="px-4 py-2 text-sm text-right">
                                   {renderAmount(item.purchasePrice)}
@@ -1970,7 +2194,7 @@ const SpecialReports = () => {
                         )}
                         <tr className="bg-blue-50 font-semibold">
                           <td
-                            colSpan={4}
+                            colSpan={8}
                             className="px-4 py-2 text-sm text-right"
                           >
                             Subtotal:
@@ -1989,6 +2213,34 @@ const SpecialReports = () => {
                         </tr>
                       </tbody>
                     </table>
+
+                    {/* Inventory Category Summary */}
+                    {Array.isArray(expenseData.inventory) &&
+                      expenseData.inventory.length > 0 && (
+                        <div className="mt-4 p-4 bg-gray-50 rounded">
+                          <h5 className="font-semibold mb-2">
+                            Inventory Category Summary
+                          </h5>
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            {(() => {
+                              const map: Record<string, number> = {};
+                              expenseData.inventory.forEach((it: any) => {
+                                const key = it.category || "Unspecified";
+                                map[key] =
+                                  (map[key] || 0) + Number(it.total || 0);
+                              });
+                              return Object.keys(map).map((k) => (
+                                <div
+                                  key={k}
+                                  className="bg-white border px-3 py-1 rounded"
+                                >
+                                  <strong>{k}:</strong> ₹{map[k].toFixed(2)}
+                                </div>
+                              ));
+                            })()}
+                          </div>
+                        </div>
+                      )}
                   </div>
 
                   {/* 2. Salary Expenses */}
@@ -2015,14 +2267,15 @@ const SpecialReports = () => {
                             Service
                           </th>
                           <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
-                            Payment Date
+                            Payment Dates
+                          </th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
+                            Status
                           </th>
                           <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">
                             Amount
                           </th>
-                          <th className="border border-gray-300 px-3 py-2 text-center text-xs font-medium">
-                            Status
-                          </th>
+
                         </tr>
                       </thead>
                       <tbody>
@@ -2126,6 +2379,7 @@ const SpecialReports = () => {
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       3. Daily Expenses
                     </h4>
+
                     <table className="min-w-full divide-y divide-gray-200">
                       <thead className="bg-gray-50">
                         <tr>
@@ -2136,7 +2390,13 @@ const SpecialReports = () => {
                             Purpose
                           </th>
                           <th className="px-4 py-2 text-left text-xs font-medium">
-                            Category
+                            Paid By
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
+                            Branch
+                          </th>
+                          <th className="px-4 py-2 text-left text-xs font-medium">
+                            Notes
                           </th>
                           <th className="px-4 py-2 text-right text-xs font-medium">
                             Amount
@@ -2149,21 +2409,37 @@ const SpecialReports = () => {
                             <td className="px-4 py-2 text-sm">--</td>
                             <td className="px-4 py-2 text-sm">--</td>
                             <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
+                            <td className="px-4 py-2 text-sm">--</td>
                             <td className="px-4 py-2 text-sm text-right">--</td>
                           </tr>
                         ) : (
                           expenseData.daily.map((item: any, idx: number) => (
                             <tr key={idx}>
                               <td className="px-4 py-2 text-sm">
-                                {item.date
-                                  ? new Date(item.date).toLocaleDateString()
-                                  : "--"}
+                                {item.date ? formatDateDMY(item.date) : "--"}
                               </td>
                               <td className="px-4 py-2 text-sm">
-                                {item.purpose || "--"}
+                                <span className="inline-block bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-xs font-medium">
+                                  {item.purpose || "--"}
+                                </span>
                               </td>
                               <td className="px-4 py-2 text-sm">
-                                {item.category || "--"}
+                                {(item.paidBy &&
+                                  (item.paidBy.name || item.paidBy)) ||
+                                  "-"}
+                              </td>
+                              <td className="px-4 py-2 text-sm">
+                                {(item.branch &&
+                                  (item.branch.name || item.branch)) ||
+                                  branches.find(
+                                    (b) => String(b._id) === String(item.branch)
+                                  )?.name ||
+                                  "-"}
+                              </td>
+                              <td className="px-4 py-2 text-sm">
+                                {item.notes || item.note || "-"}
                               </td>
                               <td className="px-4 py-2 text-sm text-right">
                                 {renderAmount(item.amount)}
@@ -2173,7 +2449,7 @@ const SpecialReports = () => {
                         )}
                         <tr className="bg-blue-50 font-semibold">
                           <td
-                            colSpan={3}
+                            colSpan={5}
                             className="px-4 py-2 text-sm text-right"
                           >
                             Subtotal:
@@ -2192,6 +2468,33 @@ const SpecialReports = () => {
                         </tr>
                       </tbody>
                     </table>
+                    {/* Purpose summary at bottom */}
+                    {Array.isArray(expenseData.daily) &&
+                      expenseData.daily.length > 0 && (
+                        <div className="mt-4 p-4 bg-gray-50 rounded">
+                          <h5 className="font-semibold mb-2">
+                            Purpose Summary
+                          </h5>
+                          <div className="flex flex-wrap gap-4 text-sm">
+                            {(() => {
+                              const map: Record<string, number> = {};
+                              expenseData.daily.forEach((it: any) => {
+                                const key = it.purpose || "Unspecified";
+                                map[key] =
+                                  (map[key] || 0) + Number(it.amount || 0);
+                              });
+                              return Object.keys(map).map((k) => (
+                                <div
+                                  key={k}
+                                  className="bg-white border px-3 py-1 rounded"
+                                >
+                                  <strong>{k}:</strong> ₹{map[k].toFixed(2)}
+                                </div>
+                              ));
+                            })()}
+                          </div>
+                        </div>
+                      )}
                   </div>
 
                   {/* 4. Loan Expenses */}
@@ -2350,81 +2653,94 @@ const SpecialReports = () => {
                     <table className="min-w-full border-collapse border border-gray-300">
                       <thead className="bg-gray-100">
                         <tr>
-                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
-                            Name
-                          </th>
-                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
-                            Category
-                          </th>
-                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
-                            Frequency
-                          </th>
-                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">
-                            Payment Date
-                          </th>
-                          <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">
-                            Amount
-                          </th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Name</th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Category</th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Frequency</th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">EMI Details</th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Payment Date</th>
+                          <th className="border border-gray-300 px-3 py-2 text-left text-xs font-medium">Status</th>
+                          <th className="border border-gray-300 px-3 py-2 text-right text-xs font-medium">Amount</th>
                         </tr>
                       </thead>
                       <tbody>
                         {isPlaceholder(expenseData.fixed) ? (
                           <tr>
-                            <td className="border border-gray-300 px-3 py-2 text-sm">
-                              --
-                            </td>
-                            <td className="border border-gray-300 px-3 py-2 text-sm">
-                              --
-                            </td>
-                            <td className="border border-gray-300 px-3 py-2 text-sm">
-                              --
-                            </td>
-                            <td className="border border-gray-300 px-3 py-2 text-sm">
-                              --
-                            </td>
-                            <td className="border border-gray-300 px-3 py-2 text-sm text-right">
-                              --
-                            </td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm">--</td>
+                            <td className="border border-gray-300 px-3 py-2 text-sm text-right">--</td>
                           </tr>
                         ) : (
-                          expenseData.fixed.map((item: any, idx: number) => (
-                            <tr key={idx} className="hover:bg-gray-50">
-                              <td className="border border-gray-300 px-3 py-2 text-sm">
-                                {item.name || "--"}
-                              </td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">
-                                {item.category || "--"}
-                              </td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">
-                                {item.frequency || "--"}
-                              </td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm">
-                                {item.date
-                                  ? new Date(item.date).toLocaleDateString()
-                                  : "--"}
-                              </td>
-                              <td className="border border-gray-300 px-3 py-2 text-sm text-right">
-                                {renderAmount(item.amount)}
-                              </td>
-                            </tr>
-                          ))
+                          expenseData.fixed.map((item: any, idx: number) => {
+                            const paymentsToShow = Array.isArray(item.payments)
+                              ? item.payments.filter((p: any) => {
+                                  // determine relevant payment date: prefer paidAt (actual paid datetime), else month/date
+                                  const raw = p.paidAt || p.date || p.month || null;
+                                  if (!raw) return false;
+                                  const pd = new Date(raw);
+                                  if (isNaN(pd.getTime())) return false;
+                                  const s = startDate ? new Date(startDate) : null;
+                                  const e = endDate ? new Date(endDate) : null;
+                                  if (s) s.setHours(0, 0, 0, 0);
+                                  if (e) e.setHours(23, 59, 59, 999);
+                                  if (s && e) return pd >= s && pd <= e;
+                                  return true;
+                                })
+                              : [];
+
+                            return (
+                              <tr key={idx} className="hover:bg-gray-50">
+                                <td className="border border-gray-300 px-3 py-2 text-sm">{item.name || "--"}</td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm">{item.category || "--"}</td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm">{item.frequency || "--"}</td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm">
+                                  {item.emiDetails ? (
+                                    <div className="text-sm">
+                                      {item.emiDetails.months !== undefined && <div>Months: {item.emiDetails.months}</div>}
+                                      {item.emiDetails.monthlyAmount !== undefined && <div>Monthly: {renderAmount(item.emiDetails.monthlyAmount)}</div>}
+                                      {item.emiDetails.downPayment !== undefined && <div>Down: {renderAmount(item.emiDetails.downPayment)}</div>}
+                                    </div>
+                                  ) : (
+                                    "--"
+                                  )}
+                                </td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm">
+                                  {paymentsToShow.length > 0 ? (
+                                    <div className="flex flex-col gap-1">
+                                      {paymentsToShow.map((p: any, i: number) => (
+                                        <span key={i} className="text-sm">
+                                          {formatDateDMY(p.date)} — {renderAmount(p.amount)} {p.paid ? <span className="text-green-700">(Paid{p.paidAt ? ` ${formatDateDMY(p.paidAt)}` : ""})</span> : <span className="text-amber-700">(Unpaid)</span>}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : item.date ? (
+                                    <span>{formatDateDMY(item.date)}</span>
+                                  ) : (
+                                    "--"
+                                  )}
+                                </td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm">
+                                  {item.paid ? (
+                                    <span className="text-green-700 font-semibold">Paid</span>
+                                  ) : (
+                                    <span className="text-amber-700">Unpaid</span>
+                                  )}
+                                </td>
+                                <td className="border border-gray-300 px-3 py-2 text-sm text-right">{renderAmount(item.amount)}</td>
+                              </tr>
+                            );
+                          })
                         )}
                         <tr className="bg-gray-50 font-bold">
-                          <td
-                            colSpan={4}
-                            className="border border-gray-300 px-3 py-2 text-sm text-right"
-                          >
-                            Subtotal:
-                          </td>
+                          <td colSpan={6} className="border border-gray-300 px-3 py-2 text-sm text-right">Subtotal:</td>
                           <td className="border border-gray-300 px-3 py-2 text-sm text-right">
                             {isPlaceholder(expenseData.fixed)
                               ? "--"
                               : `₹${expenseData.fixed
-                                  .reduce(
-                                    (s: number, i: any) =>
-                                      s + (Number(i.amount) || 0),
-                                    0
-                                  )
+                                  .reduce((s: number, i: any) => s + (Number(i.amount) || 0), 0)
                                   .toLocaleString("en-IN")}`}
                           </td>
                         </tr>
