@@ -9,7 +9,6 @@ import {
   Users,
   ClipboardList,
   IndianRupee,
-  Printer,
 } from "lucide-react";
 import {
   LoanStatementPDF,
@@ -1595,10 +1594,17 @@ const SpecialReports = () => {
             ? "landscape"
             : "portrait";
         await generateDocumentPDF(ref, filename, orientation);
+        console.debug("PDF generated and saved:", filename, orientation);
         addNotification({
           type: "success",
           title: "PDF Downloaded",
           message: "Report has been downloaded successfully",
+        });
+      } else {
+        addNotification({
+          type: "error",
+          title: "No Preview",
+          message: "No preview available to download. Generate the report and open Preview first.",
         });
       }
     } catch (err: any) {
@@ -1611,50 +1617,6 @@ const SpecialReports = () => {
     }
   };
 
-  const handlePrint = async () => {
-    try {
-      const { printDocument } = await import("../utils/pdfGenerator");
-
-      let ref: React.RefObject<HTMLDivElement> | null = null;
-      switch (activeReport) {
-        case "loan":
-          ref = loanPdfRef;
-          break;
-        case "task":
-          ref = taskPdfRef;
-          break;
-        case "pending":
-          ref = pendingPdfRef;
-          break;
-        case "staff":
-          ref = staffPdfRef;
-          break;
-        case "client":
-          ref = clientPdfRef;
-          break;
-        case "income":
-          ref = incomePdfRef;
-          break;
-        case "expense":
-          ref = expensePdfRef;
-          break;
-      }
-
-      if (ref && ref.current) {
-        const orientation =
-          activeReport === "task" || activeReport === "expense"
-            ? "landscape"
-            : "portrait";
-        printDocument(ref, orientation);
-      } else {
-        // fallback to printing full page
-        window.print();
-      }
-    } catch (err) {
-      console.error("Print failed:", err);
-      window.print();
-    }
-  };
 
   const reportTypes = [
     { id: "task", label: "Task Statement", icon: ClipboardList },
@@ -1907,14 +1869,6 @@ const SpecialReports = () => {
                     <Download className="h-5 w-5" />
                     Download PDF
                   </button>
-
-                  <button
-                    onClick={handlePrint}
-                    className="px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 flex items-center gap-2"
-                  >
-                    <Printer className="h-5 w-5" />
-                    Print
-                  </button>
                 </>
               )}
             </div>
@@ -1977,7 +1931,7 @@ const SpecialReports = () => {
                 )}
 
               {activeReport === "income" && incomeData.length > 0 && (
-                <div className="overflow-x-auto bg-white rounded-lg border p-4">
+                <div ref={incomePdfRef} className="overflow-x-auto bg-white rounded-lg border p-4">
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-start">
                       <img
@@ -2090,8 +2044,25 @@ const SpecialReports = () => {
 
               {/* Expense Statement */}
               {activeReport === "expense" && (
-                <div className="space-y-6">
-                  <h3 className="text-lg font-semibold">Expense Statement</h3>
+                <div ref={expensePdfRef} className="space-y-6">
+                  <div className="flex justify-between items-start mb-4">
+                    <div className="flex items-start">
+                      <img
+                        src={logo}
+                        alt="Logo"
+                        className="h-16 w-16 mr-3 object-contain"
+                      />
+                      <div>
+                        <div className="font-bold">Abeer Motion Picture Pvt. Ltd.</div>
+                        <div className="text-sm">Expense Statement</div>
+                      </div>
+                    </div>
+                    <div className="text-right text-sm">
+                      <div className="font-semibold">Prepared On: {new Date().toLocaleDateString()}</div>
+                      <div>Statement Period: {startDate} to {endDate}</div>
+                      {selectedBranch && <div>Branch: {selectedBranch.name}</div>}
+                    </div>
+                  </div>
 
                   {/* 1. Inventory Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">

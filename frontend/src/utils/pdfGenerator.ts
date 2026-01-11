@@ -118,6 +118,15 @@ export const generateDocumentPDF = async (
 
   try {
     const rootEl = elementRef.current;
+    try {
+      console.debug("PDF Debug: root element rect", rootEl.getBoundingClientRect());
+      console.debug("PDF Debug: root scrollHeight/Width", {
+        scrollHeight: rootEl.scrollHeight,
+        scrollWidth: rootEl.scrollWidth,
+        clientHeight: rootEl.clientHeight,
+        clientWidth: rootEl.clientWidth,
+      });
+    } catch (e) {}
     const table = rootEl.querySelector("table");
 
     let tableWrapper: HTMLElement | null = table;
@@ -128,6 +137,7 @@ export const generateDocumentPDF = async (
     }
 
     if (!table || !tableWrapper) {
+      console.debug("PDF Debug: no table detected, using full-root canvas path");
       const canvas = await html2canvas(rootEl, {
         useCORS: true,
         allowTaint: false,
@@ -181,6 +191,7 @@ export const generateDocumentPDF = async (
       });
 
       const headerHeightPx = tempHeaderContainer.offsetHeight;
+      console.debug("PDF Debug: headerHeightPx", headerHeightPx);
       document.body.removeChild(tempHeaderContainer);
 
       const thead = table.querySelector("thead");
@@ -190,6 +201,7 @@ export const generateDocumentPDF = async (
         : Array.from(table.querySelectorAll("tr")).filter(
             (row) => row.parentElement?.tagName !== "THEAD"
           );
+      console.debug("PDF Debug: total table rows", allRows.length);
 
       const tableHeaderHeight = thead ? (thead as HTMLElement).offsetHeight : 0;
 
@@ -226,6 +238,13 @@ export const generateDocumentPDF = async (
       const standardPageMaxContentHeight =
         FULL_PAGE_HEIGHT_PX - tableHeaderHeight;
 
+      console.debug("PDF Debug: page limits", {
+        FULL_PAGE_HEIGHT_PX,
+        tableHeaderHeight,
+        firstPageMaxContentHeight,
+        standardPageMaxContentHeight,
+      });
+
       let currentContentHeight = 0;
       let currentPageRows: HTMLElement[] = [];
       const allPagesRows: HTMLElement[][] = [];
@@ -241,6 +260,11 @@ export const generateDocumentPDF = async (
         rowClone.style.boxSizing = "border-box";
 
         const rowHeight = rowClone.offsetHeight;
+        if (!rowHeight || rowHeight <= 0) {
+          console.debug("PDF Debug: row with zero height detected; sample:", {
+            html: (rowClone.outerHTML || "").slice(0, 200),
+          });
+        }
 
         const currentLimit = isFirstPage
           ? firstPageMaxContentHeight
@@ -262,6 +286,8 @@ export const generateDocumentPDF = async (
       if (currentPageRows.length > 0) {
         allPagesRows.push(currentPageRows);
       }
+
+      console.debug("PDF Debug: total pages to render", allPagesRows.length);
 
       document.body.removeChild(tempContainer);
 
@@ -348,7 +374,7 @@ export const generateDocumentPDF = async (
           const pageCanvas = await html2canvas(pageContainer, {
             useCORS: true,
             allowTaint: false,
-            background: "#ffffff",
+            backgroundColor: "#ffffff",
             logging: false,
             scale: scale,
             windowWidth: renderWidthPx,
@@ -357,6 +383,14 @@ export const generateDocumentPDF = async (
           const pageImgData = pageCanvas.toDataURL("image/png");
           const pageImgHeightMm = pageCanvas.height / scale / MM_TO_PX;
           const pageImgWidthMm = renderWidthMm;
+          console.debug("PDF Debug: page render", {
+            pageIndex,
+            canvasWidth: pageCanvas.width,
+            canvasHeight: pageCanvas.height,
+            pageImgWidthMm,
+            pageImgHeightMm,
+            rowsOnPage: pageRows.length,
+          });
 
           if (pageIndex > 0) {
             pdf.addPage();
@@ -382,6 +416,13 @@ export const generateDocumentPDF = async (
     elementRef.current.style.boxSizing = originalBoxSizing;
     elementRef.current.style.overflow = originalOverflow;
 
+    try {
+      // debug: log page count if available
+      const pageCount = (pdf as any).internal?.getNumberOfPages
+        ? (pdf as any).internal.getNumberOfPages()
+        : undefined;
+      console.debug("Saving PDF", { filename, usedOrientation, pageCount });
+    } catch (e) {}
     pdf.save(filename);
     return true;
   } catch (error) {
