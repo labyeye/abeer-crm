@@ -3,7 +3,6 @@ const Staff = require('../models/Staff');
 const asyncHandler = require('../utils/asyncHandler');
 const ErrorResponse = require('../utils/ErrorResponse');
 
-// Create an advance record for a staff member
 const createAdvance = asyncHandler(async (req, res) => {
   const staffId = req.params.staffId || req.body.staff;
   if (!staffId) return res.status(400).json({ success: false, message: 'Staff id required' });
@@ -156,4 +155,35 @@ const listAdvances = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, count: advs.length, data: advs });
 });
 
-module.exports = { createAdvance, listAdvances };
+// Update an advance (remaining, repaymentStatus, notes, amount)
+const updateAdvance = asyncHandler(async (req, res) => {
+  const advId = req.params.id;
+  if (!advId) return res.status(400).json({ success: false, message: 'Advance id required' });
+  const adv = await Advance.findById(advId);
+  if (!adv) return res.status(404).json({ success: false, message: 'Advance not found' });
+
+  // RBAC: staff can only update their own advances
+  const userRole = String(req.user.role || '').toLowerCase();
+  if (userRole === 'staff') {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || adv.staff.toString() !== staffRecord._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+  }
+
+  // apply updates
+  if (req.body.remaining !== undefined) adv.remaining = Number(req.body.remaining) || 0;
+  if (req.body.repaymentStatus) adv.repaymentStatus = req.body.repaymentStatus;
+  if (req.body.notes !== undefined) adv.notes = req.body.notes;
+  if (req.body.amount !== undefined) adv.amount = Number(req.body.amount) || adv.amount;
+
+  // normalize repaymentStatus based on remaining
+  if (adv.remaining <= 0) adv.repaymentStatus = 'paid';
+  else if (adv.remaining < adv.amount) adv.repaymentStatus = 'partial';
+  else adv.repaymentStatus = adv.repaymentStatus || 'not_repaid';
+
+  await adv.save();
+  res.status(200).json({ success: true, data: adv });
+});
+
+module.exports = { createAdvance, listAdvances, updateAdvance };

@@ -8,6 +8,7 @@ const mongoose = require("mongoose");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
 const { updateBranchEmployeeCount } = require("../utils/branchUtils");
+const util = require("util");
 
 const getExpectedSalaryForStaff = (staff) => {
   if (!staff) return 0;
@@ -885,55 +886,68 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
 });
 
 // Create a salary/payment record for a staff member (mark salary as paid or record advance)
+// Replace the createStaffSalary function in staffController.js with this fixed version
+
 const createStaffSalary = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
   const staff = await Staff.findById(staffId);
   if (!staff || staff.isDeleted) {
-    return next(new ErrorResponse("Staff not found", 404));
+    return res.status(404).json({ success: false, message: "Staff not found" });
   }
 
   const companyId = req.user.company || req.user.companyId || undefined;
-
-  // Accept either a full salary object or a minimal payment/advance record
   const payload = req.body || {};
 
   const sType = (staff.staffType || "").toString().toLowerCase();
   const isDaily = /daily|per_day|per-day|day/.test(sType);
+  const isPerTask = sType === "per_task" || sType.includes("task");
 
-  // Accept either a full salary object or a minimal payment/advance record
   const paymentAmount = Number(payload.basicSalary || 0);
 
-  // For daily staff, require date; for monthly, require month and year
+  // Validation: For daily staff, require date; for monthly, require month and year
   if (isDaily && !payload.date) {
-    return res
-      .status(400)
-      .json({ success: false, message: "Date is required for daily salary" });
+    return res.status(400).json({
+      success: false,
+      message: "Date is required for daily salary",
+    });
   }
-  if (!isDaily && (!payload.month || !payload.year)) {
+  if (!isDaily && !isPerTask && (!payload.month || !payload.year)) {
     return res.status(400).json({
       success: false,
       message: "Month and year are required for monthly salary",
     });
   }
 
-  // Prevent creating duplicate salary records
+  // For per_task staff: Use month/year if provided, otherwise use current month
+  const month = Number(payload.month) || new Date().getMonth() + 1;
+  const year = Number(payload.year) || new Date().getFullYear();
+
+  // Check for existing salary record
   let existingQuery = { staff: staffId, isDeleted: false };
   if (isDaily) {
-    existingQuery.date = new Date(payload.date);
+    const dateStart = new Date(payload.date);
+    dateStart.setHours(0, 0, 0, 0);
+    const dateEnd = new Date(payload.date);
+    dateEnd.setHours(23, 59, 59, 999);
+    existingQuery.date = { $gte: dateStart, $lte: dateEnd };
   } else {
-    existingQuery.month = Number(payload.month);
-    existingQuery.year = Number(payload.year);
+    existingQuery.month = month;
+    existingQuery.year = year;
   }
+
   const existingSalary = await Salary.findOne(existingQuery);
   const expected = getExpectedSalaryForStaff(staff);
-  const currentPaid = existingSalary ? existingSalary.basicSalary : 0;
-  const remaining = Math.max(0, expected - currentPaid);
-  const salaryToAdd = Math.min(paymentAmount, remaining);
-  const advanceToAdd = Math.max(0, paymentAmount - remaining);
 
-  // If this is a daily salary, ensure attendance exists for that date. If not,
-  // return a warning flag so the frontend can prompt the user. If the frontend
-  // sends `forceAdvance: true`, create an Advance record instead.
+  // For per_task staff, expected salary is 0 (they get paid per task)
+  const effectiveExpected = isPerTask ? 0 : expected;
+  const currentPaid = existingSalary ? existingSalary.basicSalary : 0;
+  const remaining = Math.max(0, effectiveExpected - currentPaid);
+  const salaryToAdd = isPerTask
+    ? paymentAmount
+    : Math.min(paymentAmount, remaining);
+  const advanceToAdd = isPerTask ? 0 : Math.max(0, paymentAmount - remaining);
+
+  // Daily staff: Check attendance
   if (isDaily) {
     const dateStart = new Date(payload.date);
     dateStart.setHours(0, 0, 0, 0);
@@ -948,10 +962,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     });
 
     if (!attendance) {
-      // If caller explicitly requested to create an advance despite no attendance,
-      // create Advance and return success. Otherwise return a warning flag.
       if (payload.forceAdvance) {
-        const Advance = require("../models/Advance");
         const adv = await Advance.create({
           company: companyId,
           branch: staff.branch,
@@ -962,9 +973,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           notes: payload.notes || "Recorded as advance: staff absent on date",
           createdBy: req.user.id,
         });
-        return res
-          .status(200)
-          .json({ success: true, data: adv, createdAsAdvance: true });
+        return res.status(200).json({
+          success: true,
+          data: adv,
+          createdAsAdvance: true,
+        });
       }
 
       return res.status(400).json({
@@ -975,59 +988,102 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       });
     }
   }
+
+  // Handle existing salary record
   if (existingSalary) {
+    // For per_task: Always allow adding more tasks to the same month
+    // For other types: Check if already fully paid
     if (
+      !isPerTask &&
       existingSalary.paymentStatus === "paid" &&
       existingSalary.basicSalary >= expected
     ) {
-      // Signal to frontend so it can offer advance-for-next-month flow
       return res.status(409).json({
         success: false,
         code: "ALREADY_PAID",
         message: "Salary already paid for this month",
       });
     }
-    // Update the existing salary record with incoming payload (marking paid or updating amounts)
+
     try {
-      // Auto-deduct outstanding advances against the salary portion being paid
-      try {
+      // Auto-deduct advances
+      const incomingDeductions = payload.deductions || {};
+
+      if (
+        Array.isArray(payload.selectedAdvances) &&
+        payload.selectedAdvances.length > 0
+      ) {
+        const sel = payload.selectedAdvances;
+        const totalRequested = sel.reduce(
+          (s, a) => s + (Number(a.amount || 0) || 0),
+          0
+        );
+        const toDeduct = Math.min(salaryToAdd, totalRequested);
+        let remainingToDeduct = toDeduct;
+        let actuallyDeducted = 0;
+
+        for (const sa of sel) {
+          if (remainingToDeduct <= 0) break;
+          const advId = sa.id || sa._id || sa.advanceId;
+          if (!advId) continue;
+
+          const adv = await Advance.findById(advId);
+          if (!adv || !adv.staff || adv.staff.toString() !== staffId.toString())
+            continue;
+
+          const deductAmount = Math.min(
+            Number(sa.amount || 0) || 0,
+            adv.remaining || 0,
+            remainingToDeduct
+          );
+          if (deductAmount <= 0) continue;
+
+          adv.remaining = Number(adv.remaining || 0) - deductAmount;
+          adv.remaining = Math.round(adv.remaining * 100) / 100;
+          remainingToDeduct -= deductAmount;
+          actuallyDeducted += deductAmount;
+          adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
+          await adv.save();
+        }
+
+        incomingDeductions.advance =
+          (incomingDeductions.advance || 0) + actuallyDeducted;
+      } else {
+        // Fallback: auto-deduct oldest-first
         const outstandingAdvances = await Advance.find({
           staff: staffId,
           remaining: { $gt: 0 },
           isDeleted: false,
         }).sort({ date: 1 });
-        let totalOutstanding = outstandingAdvances.reduce(
+
+        const totalOutstanding = outstandingAdvances.reduce(
           (s, a) => s + (a.remaining || 0),
           0
         );
         const deductable = Math.min(salaryToAdd, totalOutstanding);
         let remainingToDeduct = deductable;
-        const incomingDeductions = payload.deductions || {};
+
         if (deductable > 0) {
           for (const adv of outstandingAdvances) {
             if (remainingToDeduct <= 0) break;
             const deduct = Math.min(remainingToDeduct, adv.remaining || 0);
             adv.remaining = (adv.remaining || 0) - deduct;
             remainingToDeduct -= deduct;
+            adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
             await adv.save();
           }
-          // ensure advance deduction is included in incoming deductions
           incomingDeductions.advance =
             (incomingDeductions.advance || 0) + deductable;
         }
-        // attach modified incomingDeductions back to payload so later calculations include it
-        payload.deductions = incomingDeductions;
-      } catch (e) {
-        console.error("Advance auto-deduction failed:", e.message || e);
       }
 
-      // merge amounts by adding for partial payments
+      payload.deductions = incomingDeductions;
+
+      // Update existing salary
       existingSalary.basicSalary =
         Number(existingSalary.basicSalary || 0) + salaryToAdd;
-      existingSalary.allowances = Number(
-        payload.allowances ?? existingSalary.allowances ?? 0
-      );
-      const incomingDeductions = payload.deductions || {};
+      existingSalary.allowances = 0;
+
       existingSalary.deductions = {
         loan:
           Number(existingSalary.deductions?.loan || 0) +
@@ -1043,31 +1099,41 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           Number(incomingDeductions.other || 0),
         total: 0,
       };
+
       existingSalary.deductions.total =
         Number(existingSalary.deductions.loan || 0) +
         Number(existingSalary.deductions.emi || 0) +
         Number(existingSalary.deductions.advance || 0) +
         Number(existingSalary.deductions.other || 0);
+
       existingSalary.performance =
         payload.performance || existingSalary.performance || {};
+
       existingSalary.netSalary =
-        Number(existingSalary.basicSalary || 0) +
-        Number(existingSalary.allowances || 0) -
+        Number(existingSalary.basicSalary || 0) -
         Number(existingSalary.deductions.total || 0) +
         Number(existingSalary.performance?.bonus || 0) -
         Number(existingSalary.performance?.penalty || 0);
+
       existingSalary.paymentStatus =
         payload.paymentStatus || existingSalary.paymentStatus || "pending";
-      if (existingSalary.basicSalary >= expected) {
+
+      if (!isPerTask && existingSalary.basicSalary >= expected) {
         existingSalary.paymentStatus = "paid";
       }
-      // Always set paymentDate if provided in payload
+
       existingSalary.paymentDate = payload.paymentDate
         ? new Date(payload.paymentDate)
         : existingSalary.paymentDate ||
           (existingSalary.paymentStatus === "paid" ? new Date() : null);
+
       existingSalary.advanceSchedule = payload.advanceSchedule ||
-        existingSalary.advanceSchedule || { total: 0, months: 0, monthly: 0 };
+        existingSalary.advanceSchedule || {
+          total: 0,
+          months: 0,
+          monthly: 0,
+        };
+
       existingSalary.paymentMethod =
         payload.paymentMethod ||
         existingSalary.paymentMethod ||
@@ -1075,10 +1141,32 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       existingSalary.paymentReference =
         payload.paymentReference || existingSalary.paymentReference || "";
       existingSalary.notes = payload.notes || existingSalary.notes || "";
+
+      // For per_task: Append new paid tasks
+      if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
+        existingSalary.paidTasks = existingSalary.paidTasks || [];
+
+        payload.paidTasks.forEach((task) => {
+          existingSalary.paidTasks.push({
+            booking: task.bookingId,
+            bookingNumber: task.bookingNumber,
+            service: task.service,
+            serviceType: task.serviceType,
+            taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
+            taskRate: Number(task.taskRate || 0),
+            taskCount: Number(task.taskCount || 1),
+            amount: Number(task.amount || 0),
+            paymentDate: payload.paymentDate
+              ? new Date(payload.paymentDate)
+              : new Date(),
+          });
+        });
+      }
+
       await existingSalary.save();
+
       // Create advance if excess payment (skip for per_task staff)
-      if (advanceToAdd > 0 && sType !== "per_task") {
-        const Advance = require("../models/Advance");
+      if (advanceToAdd > 0 && !isPerTask) {
         await Advance.create({
           company: companyId,
           branch: staff.branch,
@@ -1090,9 +1178,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           createdBy: req.user.id,
         });
       }
+
       return res.status(200).json({ success: true, data: existingSalary });
     } catch (err) {
-      console.error("Failed to update existing salary:", err);
+      console.error("Failed to update existing salary:", err.message || err);
+      console.error(err.stack || err);
       return res.status(500).json({
         success: false,
         message: "Failed to update existing salary",
@@ -1101,38 +1191,84 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     }
   }
 
-  // Basic fields
+  // Create new salary record
   const basicSalary = salaryToAdd;
-  // Auto-deduct any outstanding advances against the salary portion
+
+  // Auto-deduct advances
   try {
-    const outstandingAdvances = await Advance.find({
-      staff: staffId,
-      remaining: { $gt: 0 },
-      isDeleted: false,
-    }).sort({ date: 1 });
-    let totalOutstanding = outstandingAdvances.reduce(
-      (s, a) => s + (a.remaining || 0),
-      0
-    );
-    const deductable = Math.min(basicSalary, totalOutstanding);
-    let remainingToDeduct = deductable;
-    if (deductable > 0) {
-      for (const adv of outstandingAdvances) {
+    if (
+      Array.isArray(payload.selectedAdvances) &&
+      payload.selectedAdvances.length > 0
+    ) {
+      const sel = payload.selectedAdvances;
+      const totalRequested = sel.reduce(
+        (s, a) => s + (Number(a.amount || 0) || 0),
+        0
+      );
+      const toDeduct = Math.min(basicSalary, totalRequested);
+      let remainingToDeduct = toDeduct;
+      let actuallyDeducted = 0;
+
+      for (const sa of sel) {
         if (remainingToDeduct <= 0) break;
-        const deduct = Math.min(remainingToDeduct, adv.remaining || 0);
-        adv.remaining = (adv.remaining || 0) - deduct;
-        remainingToDeduct -= deduct;
+        const advId = sa.id || sa._id || sa.advanceId;
+        if (!advId) continue;
+
+        const adv = await Advance.findById(advId);
+        if (!adv || !adv.staff || adv.staff.toString() !== staffId.toString())
+          continue;
+
+        const deductAmount = Math.min(
+          Number(sa.amount || 0) || 0,
+          adv.remaining || 0,
+          remainingToDeduct
+        );
+        if (deductAmount <= 0) continue;
+
+        adv.remaining = Number(adv.remaining || 0) - deductAmount;
+        remainingToDeduct -= deductAmount;
+        actuallyDeducted += deductAmount;
+        adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
         await adv.save();
       }
-      // ensure the payload's deductions include the auto-deduction
+
       payload.deductions = payload.deductions || {};
       payload.deductions.advance =
-        (payload.deductions.advance || 0) + deductable;
+        (payload.deductions.advance || 0) + actuallyDeducted;
+    } else {
+      const outstandingAdvances = await Advance.find({
+        staff: staffId,
+        remaining: { $gt: 0 },
+        isDeleted: false,
+      }).sort({ date: 1 });
+
+      const totalOutstanding = outstandingAdvances.reduce(
+        (s, a) => s + (a.remaining || 0),
+        0
+      );
+      const deductable = Math.min(basicSalary, totalOutstanding);
+      let remainingToDeduct = deductable;
+
+      if (deductable > 0) {
+        for (const adv of outstandingAdvances) {
+          if (remainingToDeduct <= 0) break;
+          const deduct = Math.min(remainingToDeduct, adv.remaining || 0);
+          adv.remaining = (adv.remaining || 0) - deduct;
+          adv.remaining = Math.round(adv.remaining * 100) / 100;
+          remainingToDeduct -= deduct;
+          adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
+          await adv.save();
+        }
+
+        payload.deductions = payload.deductions || {};
+        payload.deductions.advance =
+          (payload.deductions.advance || 0) + deductable;
+      }
     }
   } catch (e) {
     console.error("Advance auto-deduction failed:", e.message || e);
   }
-  const allowances = Number(payload.allowances ?? 0);
+
   const deductions = payload.deductions || {
     advance: 0,
     loan: 0,
@@ -1146,37 +1282,41 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     Number(deductions.emi || 0) +
     Number(deductions.other || 0);
 
-  const netSalary =
-    basicSalary +
-    Number(allowances || 0) -
+  // For per_task staff, netSalary is the sum of paidTasks amounts
+  // For other staff, netSalary is basicSalary minus deductions
+  let netSalary =
+    basicSalary -
     totalDeductions +
     Number(payload.performance?.bonus || 0) -
     Number(payload.performance?.penalty || 0);
+  if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
+    netSalary = payload.paidTasks.reduce(
+      (s, t) => s + (Number(t.amount || 0) || 0),
+      0
+    );
+  }
 
   const periodStr = isDaily
     ? new Date(payload.date).toLocaleDateString()
-    : `${new Date(
-        Number(payload.year),
-        Number(payload.month) - 1
-      ).toLocaleString("default", { month: "long" })} ${payload.year}`;
+    : `${new Date(year, month - 1).toLocaleString("default", {
+        month: "long",
+      })} ${year}`;
 
-  // If paymentDate is provided, use it. Otherwise, only set to now if status is "paid"
   const paymentDateValue = payload.paymentDate
     ? new Date(payload.paymentDate)
     : payload.paymentStatus === "paid"
     ? new Date()
-    : null; // Use null instead of undefined for consistency
+    : null;
+
   let salaryDoc;
   try {
     const salaryData = {
       company: companyId,
       branch: staff.branch,
       staff: staffId,
-      ...(isDaily
-        ? { date: new Date(payload.date) }
-        : { month: Number(payload.month), year: Number(payload.year) }),
+      ...(isDaily ? { date: new Date(payload.date) } : { month, year }),
       basicSalary,
-      allowances,
+      allowances: 0,
       overtime: payload.overtime || { hours: 0, rate: 0, amount: 0 },
       deductions: {
         loan: Number(deductions.loan || 0),
@@ -1201,55 +1341,55 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       notes: payload.notes || "",
     };
 
-    // For per_task staff, include paidTasks if provided
-    if (
-      sType === "per_task" &&
-      payload.paidTasks &&
-      Array.isArray(payload.paidTasks)
-    ) {
-      salaryData.paidTasks = payload.paidTasks.map((task, idx) => {
-        const taskObj = {
-          booking: task.bookingId,
-          bookingNumber: task.bookingNumber,
-          service: task.service,
-          serviceType: task.serviceType,
-          taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
-          taskRate: Number(task.taskRate || 0),
-          taskCount: Number(task.taskCount || 1),
-          amount: Number(task.amount || 0),
-          paymentDate: paymentDateValue, // Set payment date for each task
-        };
-        return taskObj;
-      });
+    // For per_task staff, include paidTasks
+    if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
+      salaryData.paidTasks = payload.paidTasks.map((task) => ({
+        booking: task.bookingId,
+        bookingNumber: task.bookingNumber,
+        service: task.service,
+        serviceType: task.serviceType,
+        taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
+        taskRate: Number(task.taskRate || 0),
+        taskCount: Number(task.taskCount || 1),
+        amount: Number(task.amount || 0),
+        paymentDate: paymentDateValue || new Date(),
+      }));
     }
 
     salaryDoc = await Salary.create(salaryData);
   } catch (err) {
-    console.error("Salary.create failed:", err);
+    console.error("Salary.create failed:", err.message || err);
+    console.error(err.stack || err);
+
     if (err.name === "ValidationError") {
       const details = Object.keys(err.errors || {}).reduce((acc, k) => {
         acc[k] = err.errors[k].message;
         return acc;
       }, {});
-      return res
-        .status(400)
-        .json({ success: false, message: "Salary validation failed", details });
+      return res.status(400).json({
+        success: false,
+        message: "Salary validation failed",
+        details,
+      });
     }
+
     return res.status(500).json({
       success: false,
       message: err.message || "Failed to create salary",
     });
   }
-  // Adjust paymentStatus based on expected
-  if (salaryDoc.basicSalary >= expected) {
+
+  // Adjust payment status based on expected
+  if (!isPerTask && salaryDoc.basicSalary >= expected) {
     salaryDoc.paymentStatus = "paid";
-  } else {
+  } else if (!isPerTask) {
     salaryDoc.paymentStatus = "partial";
   }
+
   await salaryDoc.save();
+
   // Create advance if excess payment (skip for per_task staff)
-  if (advanceToAdd > 0 && sType !== "per_task") {
-    const Advance = require("../models/Advance");
+  if (advanceToAdd > 0 && !isPerTask) {
     await Advance.create({
       company: companyId,
       branch: staff.branch,
@@ -1260,32 +1400,6 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       notes: "Auto-recorded advance from salary payment",
       createdBy: req.user.id,
     });
-  }
-  // If the salary included an advance deduction, consume outstanding advances
-  try {
-    const advToConsume = Number(salaryDoc.deductions?.advance || 0);
-    if (advToConsume > 0) {
-      const Advance = require("../models/Advance");
-      // fetch advances oldest-first which have remaining > 0
-      const advs = await Advance.find({
-        staff: staffId,
-        isDeleted: false,
-        remaining: { $gt: 0 },
-      }).sort({ createdAt: 1 });
-      let applied = 0;
-      for (const a of advs) {
-        if (applied >= advToConsume) break;
-        const canTake = Math.min(a.remaining, advToConsume - applied);
-        if (canTake <= 0) continue;
-        a.remaining = Number(a.remaining) - Number(canTake);
-        applied += canTake;
-        a.repaymentStatus = a.remaining <= 0 ? "paid" : "partial";
-        await a.save();
-      }
-    }
-  } catch (e) {
-    console.error("Failed to apply advance deduction to advances:", e);
-    // non-fatal: continue
   }
 
   res.status(201).json({ success: true, data: salaryDoc });

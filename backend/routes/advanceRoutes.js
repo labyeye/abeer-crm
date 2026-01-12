@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { createAdvance, listAdvances } = require('../controller/advanceController');
+const { createAdvance, listAdvances, updateAdvance } = require('../controller/advanceController');
 const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
@@ -8,6 +8,9 @@ router.use(protect);
 router.route('/staff/:staffId')
   .post(authorize('chairman','admin','manager','staff'), createAdvance)
   .get(authorize('chairman','admin','manager','staff','client'), listAdvances);
+
+router.route('/:id')
+  .put(authorize('chairman','admin','manager','staff'), updateAdvance);
 
 router.route('/')
   .get(authorize('chairman','admin','manager','client'), listAdvances);
