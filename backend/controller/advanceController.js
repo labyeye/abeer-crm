@@ -45,6 +45,8 @@ const createAdvance = asyncHandler(async (req, res) => {
     amount,
     remaining: amount,
     notes: req.body.notes || '',
+    // accept a provided date from the client when creating an advance
+    date: req.body.date ? new Date(req.body.date) : undefined,
     createdBy: req.user.id
   });
 
@@ -176,6 +178,13 @@ const updateAdvance = asyncHandler(async (req, res) => {
   if (req.body.repaymentStatus) adv.repaymentStatus = req.body.repaymentStatus;
   if (req.body.notes !== undefined) adv.notes = req.body.notes;
   if (req.body.amount !== undefined) adv.amount = Number(req.body.amount) || adv.amount;
+  if (req.body.date !== undefined) {
+    try {
+      adv.date = req.body.date ? new Date(req.body.date) : undefined;
+    } catch (e) {
+      // ignore invalid date formats
+    }
+  }
 
   // normalize repaymentStatus based on remaining
   if (adv.remaining <= 0) adv.repaymentStatus = 'paid';
@@ -186,4 +195,25 @@ const updateAdvance = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: adv });
 });
 
-module.exports = { createAdvance, listAdvances, updateAdvance };
+// Soft-delete an advance
+const deleteAdvance = asyncHandler(async (req, res) => {
+  const advId = req.params.id;
+  if (!advId) return res.status(400).json({ success: false, message: 'Advance id required' });
+  const adv = await Advance.findById(advId);
+  if (!adv) return res.status(404).json({ success: false, message: 'Advance not found' });
+
+  // RBAC: staff can only delete their own advances
+  const userRole = String(req.user.role || '').toLowerCase();
+  if (userRole === 'staff') {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || adv.staff.toString() !== staffRecord._id.toString()) {
+      return res.status(403).json({ success: false, message: 'Access denied' });
+    }
+  }
+
+  adv.isDeleted = true;
+  await adv.save();
+  res.status(200).json({ success: true, message: 'Advance deleted' });
+});
+
+module.exports = { createAdvance, listAdvances, updateAdvance, deleteAdvance };

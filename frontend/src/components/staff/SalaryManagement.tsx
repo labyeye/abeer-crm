@@ -17,6 +17,7 @@ const SalaryManagement = () => {
 
   // Advance modal state (moved above functions that reference them)
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
+  const [editAdvanceId, setEditAdvanceId] = useState<string | null>(null);
   const [advanceForm, setAdvanceForm] = useState({
     staffId: "",
     amount: 0,
@@ -70,11 +71,20 @@ const SalaryManagement = () => {
     }
     try {
       setLoading(true);
-      await advanceAPI.createAdvanceForStaff(sid, {
-        amount: Number(advanceForm.amount || 0),
-        date: advanceForm.date,
-        notes: advanceForm.notes,
-      });
+      if (editAdvanceId) {
+        // update existing advance
+        await advanceAPI.updateAdvance(editAdvanceId, {
+          amount: Number(advanceForm.amount || 0),
+          date: advanceForm.date,
+          notes: advanceForm.notes,
+        });
+      } else {
+        await advanceAPI.createAdvanceForStaff(sid, {
+          amount: Number(advanceForm.amount || 0),
+          date: advanceForm.date,
+          notes: advanceForm.notes,
+        });
+      }
       addNotification({
         type: "success",
         title: "Saved",
@@ -88,6 +98,7 @@ const SalaryManagement = () => {
       setAdvances(advs);
       setModalAdvances((advs || []).filter((a: any) => (a.remaining || 0) > 0));
       setShowAdvanceModal(false);
+      setEditAdvanceId(null);
     } catch (err: any) {
       addNotification({
         type: "error",
@@ -1575,8 +1586,240 @@ const SalaryManagement = () => {
                 Showing recent entries
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-5">
+              <div className="bg-white p-4 rounded-lg shadow-sm mt-4">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Recent Advances</h4>
+                </div>
+                <div className="overflow-x-auto">
+                  {advances.length === 0 ? (
+                    <div className="text-sm text-gray-500 py-4 text-center">
+                      No advances found
+                    </div>
+                  ) : (
+                    <table className="w-full text-sm divide-y divide-gray-100">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500">
+                          <th className="py-2">Staff</th>
+                          <th className="py-2">Date</th>
+                          <th className="py-2">Amount</th>
+                          <th className="py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {advances.slice(0, 6).map((a: any, i: number) => {
+                          const staffName = a.staff
+                            ? a.staff.name || a.staff
+                            : staffList.find(
+                                (st) =>
+                                  st._id === (a.staffId || selectedStaffId)
+                              )?.name || "-";
+                          const statusText =
+                            a.applyToSalary || a.repaymentStatus === "paid"
+                              ? "applied"
+                              : "pending";
+                          return (
+                            <tr key={i} className="hover:bg-gray-50">
+                              <td className="py-2">{staffName}</td>
+                              <td className="py-2">
+                                {a.createdAt
+                                  ? new Date(a.createdAt).toLocaleDateString()
+                                  : a.date
+                                  ? new Date(a.date).toLocaleDateString()
+                                  : "-"}
+                              </td>
+                              <td className="py-2 font-medium">
+                                ₹{(a.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={getStatusBadgeClasses(statusText)}
+                                >
+                                  {statusText}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
 
-            {/* Salary Tables by Staff Type */}
+              <div className="bg-white p-4 rounded-lg shadow-sm">
+                <h3 className="font-medium mb-3">Advance History</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm divide-y divide-gray-100">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-600">
+                        <th className="py-2">Staff Name</th>
+                        <th className="py-2">Date</th>
+                        <th className="py-2">Amount</th>
+                        <th className="py-2">Notes</th>
+                        <th className="py-2">Status</th>
+                        <th className="py-2 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {advances.map((a: any) => {
+                        const staffObj = a.staff
+                          ? typeof a.staff === "object"
+                            ? a.staff
+                            : staffList.find((st) => st._id === a.staff)
+                          : staffList.find(
+                              (st) => st._id === (a.staffId || selectedStaffId)
+                            );
+                        const staffName =
+                          staffObj?.name || staffObj?.staffName || "-";
+                        const statusText =
+                          a.repaymentStatus === "paid"
+                            ? "applied"
+                            : a.repaymentStatus === "partial"
+                            ? "partial"
+                            : "pending";
+                        return (
+                          <tr key={a._id} className="border-t hover:bg-gray-50">
+                            <td className="py-2 font-medium">{staffName}</td>
+                            <td className="py-2">
+                              {new Date(
+                                a.date || a.createdAt
+                              ).toLocaleDateString()}
+                            </td>
+                            <td className="py-2 font-medium">
+                              ₹{(a.amount || 0).toLocaleString()}
+                            </td>
+                            <td className="py-2 text-gray-600">
+                              {a.notes || "-"}
+                            </td>
+                            <td className="py-2">
+                              <span
+                                className={getStatusBadgeClasses(statusText)}
+                              >
+                                {statusText}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right">
+                              <div className="flex items-center justify-end space-x-2">
+                                <select
+                                  value={a.repaymentStatus || "not_repaid"}
+                                  onChange={async (e) => {
+                                    const status = e.target.value;
+                                    try {
+                                      setLoading(true);
+                                      await advanceAPI.updateAdvance(a._id, {
+                                        repaymentStatus: status,
+                                      });
+                                      // refresh
+                                      const advRes: any =
+                                        await advanceAPI.listAdvancesForStaff(
+                                          selectedStaffId
+                                        );
+                                      const advs = Array.isArray(advRes)
+                                        ? advRes
+                                        : advRes.data ||
+                                          advRes.data?.data ||
+                                          [];
+                                      setAdvances(advs);
+                                    } catch (err: any) {
+                                      addNotification({
+                                        type: "error",
+                                        title: "Error",
+                                        message:
+                                          err?.response?.data?.message ||
+                                          err?.message ||
+                                          "Failed to update advance",
+                                      });
+                                    } finally {
+                                      setLoading(false);
+                                    }
+                                  }}
+                                  className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
+                                >
+                                  <option value="not_repaid">Not Done</option>
+                                  <option value="partial">Partial</option>
+                                  <option value="paid">Done</option>
+                                </select>
+
+                                {/* Edit button */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    // open advance modal in edit mode
+                                    setEditAdvanceId(a._id);
+                                    setAdvanceForm((f) => ({
+                                      ...f,
+                                      staffId:
+                                        a.staff?._id || a.staff || f.staffId,
+                                      amount: a.amount || 0,
+                                      date: a.date
+                                        ? new Date(a.date)
+                                            .toISOString()
+                                            .slice(0, 10)
+                                        : a.createdAt
+                                        ? new Date(a.createdAt)
+                                            .toISOString()
+                                            .slice(0, 10)
+                                        : new Date().toISOString().slice(0, 10),
+                                      notes: a.notes || "",
+                                    }));
+                                    setShowAdvanceModal(true);
+                                  }}
+                                  className="px-2 py-1 border rounded text-xs bg-white hover:bg-gray-50"
+                                >
+                                  Edit
+                                </button>
+
+                                {/* Delete button */}
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!confirm("Delete this advance?"))
+                                      return;
+                                    try {
+                                      setLoading(true);
+                                      await advanceAPI.deleteAdvance(a._id);
+                                      const advRes: any =
+                                        await advanceAPI.listAdvancesForStaff(
+                                          selectedStaffId
+                                        );
+                                      const advs = Array.isArray(advRes)
+                                        ? advRes
+                                        : advRes.data ||
+                                          advRes.data?.data ||
+                                          [];
+                                      setAdvances(advs);
+                                      addNotification({
+                                        type: "success",
+                                        title: "Deleted",
+                                        message: "Advance removed",
+                                      });
+                                    } catch (err: any) {
+                                      addNotification({
+                                        type: "error",
+                                        title: "Error",
+                                        message:
+                                          err?.message ||
+                                          "Failed to delete advance",
+                                      });
+                                    } finally {
+                                      setLoading(false);
+                                    }
+                                  }}
+                                  className="px-2 py-1 border rounded text-xs text-red-600 bg-white hover:bg-red-50"
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
             <div className="space-y-4 mt-4">
               {/* Monthly Staff Salaries */}
               <div className="bg-white rounded-lg shadow border border-gray-200">
@@ -1981,159 +2224,8 @@ const SalaryManagement = () => {
             </div>
 
             {/* Recent Advances */}
-            <div className="bg-white p-4 rounded-lg shadow-sm mt-4">
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium">Recent Advances</h4>
-              </div>
-              <div className="overflow-x-auto">
-                {advances.length === 0 ? (
-                  <div className="text-sm text-gray-500 py-4 text-center">
-                    No advances found
-                  </div>
-                ) : (
-                  <table className="w-full text-sm divide-y divide-gray-100">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500">
-                        <th className="py-2">Staff</th>
-                        <th className="py-2">Date</th>
-                        <th className="py-2">Amount</th>
-                        <th className="py-2">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {advances.slice(0, 6).map((a: any, i: number) => {
-                        const staffName = a.staff
-                          ? a.staff.name || a.staff
-                          : staffList.find(
-                              (st) => st._id === (a.staffId || selectedStaffId)
-                            )?.name || "-";
-                        const statusText =
-                          a.applyToSalary || a.repaymentStatus === "paid"
-                            ? "applied"
-                            : "pending";
-                        return (
-                          <tr key={i} className="hover:bg-gray-50">
-                            <td className="py-2">{staffName}</td>
-                            <td className="py-2">
-                              {a.createdAt
-                                ? new Date(a.createdAt).toLocaleDateString()
-                                : a.date
-                                ? new Date(a.date).toLocaleDateString()
-                                : "-"}
-                            </td>
-                            <td className="py-2 font-medium">
-                              ₹{(a.amount || 0).toLocaleString()}
-                            </td>
-                            <td className="py-2">
-                              <span
-                                className={getStatusBadgeClasses(statusText)}
-                              >
-                                {statusText}
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
           </div>
         )}
-
-        <div className="bg-white p-4 rounded-lg shadow-sm">
-          <h3 className="font-medium mb-3">Advance History</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm divide-y divide-gray-100">
-              <thead>
-                <tr className="text-left text-xs text-gray-600">
-                  <th className="py-2">Staff Name</th>
-                  <th className="py-2">Date</th>
-                  <th className="py-2">Amount</th>
-                  <th className="py-2">Notes</th>
-                  <th className="py-2">Status</th>
-                  <th className="py-2 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {advances.map((a: any) => {
-                  const staffObj = a.staff
-                    ? typeof a.staff === "object"
-                      ? a.staff
-                      : staffList.find((st) => st._id === a.staff)
-                    : staffList.find(
-                        (st) => st._id === (a.staffId || selectedStaffId)
-                      );
-                  const staffName =
-                    staffObj?.name || staffObj?.staffName || "-";
-                  const statusText =
-                    a.repaymentStatus === "paid"
-                      ? "applied"
-                      : a.repaymentStatus === "partial"
-                      ? "partial"
-                      : "pending";
-                  return (
-                    <tr key={a._id} className="border-t hover:bg-gray-50">
-                      <td className="py-2 font-medium">{staffName}</td>
-                      <td className="py-2">
-                        {new Date(a.date || a.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-2 font-medium">
-                        ₹{(a.amount || 0).toLocaleString()}
-                      </td>
-                      <td className="py-2 text-gray-600">{a.notes || "-"}</td>
-                      <td className="py-2">
-                        <span className={getStatusBadgeClasses(statusText)}>
-                          {statusText}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right">
-                        <select
-                          value={a.repaymentStatus || "not_repaid"}
-                          onChange={async (e) => {
-                            const status = e.target.value;
-                            try {
-                              setLoading(true);
-                              await advanceAPI.updateAdvance(a._id, {
-                                repaymentStatus: status,
-                              });
-                              // refresh
-                              const advRes: any =
-                                await advanceAPI.listAdvancesForStaff(
-                                  selectedStaffId
-                                );
-                              const advs = Array.isArray(advRes)
-                                ? advRes
-                                : advRes.data || advRes.data?.data || [];
-                              setAdvances(advs);
-                            } catch (err: any) {
-                              addNotification({
-                                type: "error",
-                                title: "Error",
-                                message:
-                                  err?.response?.data?.message ||
-                                  err?.message ||
-                                  "Failed to update advance",
-                              });
-                            } finally {
-                              setLoading(false);
-                            }
-                          }}
-                          className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
-                        >
-                          <option value="not_repaid">Not Done</option>
-                          <option value="partial">Partial</option>
-                          <option value="paid">Done</option>
-                        </select>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
       </div>
 
       {/* Payment Modal */}

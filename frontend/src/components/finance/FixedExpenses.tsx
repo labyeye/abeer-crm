@@ -8,6 +8,8 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   const [list, setList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const [paymentDates, setPaymentDates] = useState<Record<string, string>>({});
+
   const [form, setForm] = useState<any>({
     title: "",
     amount: "",
@@ -140,22 +142,29 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
     }
   };
 
-  const handleTogglePayment = async (fxId: string, paid: boolean) => {
+  const handleTogglePayment = async (
+    fxId: string,
+    paid: boolean,
+    selectedDate?: string
+  ) => {
     try {
       // use current month start in UTC to avoid timezone shifts between client/server
-      const now = new Date();
+      const baseDate = selectedDate ? new Date(selectedDate) : new Date();
+
       const monthStart = new Date(
-        Date.UTC(now.getFullYear(), now.getMonth(), 1)
+        Date.UTC(baseDate.getFullYear(), baseDate.getMonth(), 1)
       ).toISOString();
-      // include amount where possible (send fx amount to help backend record exact value)
+      
       const fx = list.find((l) => l._id === fxId) || {};
       const amountToSend =
         Number(fx.amount || fx.emiDetails?.monthlyAmount || 0) || undefined;
       await fixedExpenseAPI.markPayment(fxId, {
         month: monthStart,
-        paid,
+        paid: paid, 
+        paidAt: selectedDate, 
         amount: amountToSend,
       });
+
       addNotification({
         type: "success",
         title: "Updated",
@@ -329,12 +338,32 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                     )}
                   </div>
                   <div className="ml-4 flex items-center space-x-2">
-                    {/* current month payment status */}
+                    {/* payment date */}
+                    <input
+                      type="date"
+                      value={
+                        paymentDates[f._id] ||
+                        new Date().toISOString().slice(0, 10)
+                      }
+                      onChange={(e) =>
+                        setPaymentDates((p) => ({
+                          ...p,
+                          [f._id]: e.target.value,
+                        }))
+                      }
+                      className="p-1 border rounded text-sm"
+                    />
+
+                    {/* payment status */}
                     <select
                       value={isPaidThisMonth(f) ? "paid" : "unpaid"}
                       onChange={(e) => {
-                        const val = e.target.value === "paid";
-                        handleTogglePayment(f._id, val);
+                        const paid = e.target.value === "paid";
+                        const selectedDate =
+                          paymentDates[f._id] ||
+                          new Date().toISOString().slice(0, 10);
+
+                        handleTogglePayment(f._id, paid, selectedDate);
                       }}
                       className="p-1 border rounded text-sm"
                     >

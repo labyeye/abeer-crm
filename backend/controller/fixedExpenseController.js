@@ -178,7 +178,7 @@ exports.getMonthlyFixedExpensesTotal = asyncHandler(async (req, res) => {
 
 exports.markPaymentStatus = asyncHandler(async (req, res) => {
   const { id } = req.params;
-  const { month, paid, amount } = req.body || {};
+  const { month, paid, paidAt, amount } = req.body || {};
   if (!id || !month)
     return res
       .status(400)
@@ -205,14 +205,14 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
   if (p) {
     p.paid = !!paid;
     if (typeof amount !== "undefined") p.amount = Number(amount) || p.amount;
-    p.paidAt = paid ? new Date() : undefined;
+    p.paidAt = paid ? (paidAt ? new Date(paidAt) : new Date()) : undefined;
   } else {
     fx.payments = fx.payments || [];
     fx.payments.push({
       month: monthStart,
       amount: Number(amount || fx.amount || 0),
       paid: !!paid,
-      paidAt: paid ? new Date() : undefined,
+      paidAt: paid ? (paidAt ? new Date(paidAt) : new Date()) : undefined,
     });
   }
 
