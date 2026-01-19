@@ -52,14 +52,14 @@ app.post("/api/staff", (req, res, next) => {
       Object.keys(req.headers).reduce((acc, k) => {
         acc[k] = req.headers[k];
         return acc;
-      }, {})
+      }, {}),
     );
     console.log("DEBUG /api/staff cookies:", req.cookies);
     console.log("DEBUG /api/staff query token:", req.query && req.query.token);
   } catch (e) {
     console.warn(
       "DEBUG logger for /api/staff failed",
-      e && e.message ? e.message : e
+      e && e.message ? e.message : e,
     );
   }
   next();
@@ -133,8 +133,8 @@ const server = app.listen(
   console.log(
     `Server running in ${
       process.env.NODE_ENV || "development"
-    } mode on port ${PORT}`.yellow.bold
-  )
+    } mode on port ${PORT}`.yellow.bold,
+  ),
 );
 
 process.on("unhandledRejection", (err, promise) => {

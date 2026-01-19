@@ -28,6 +28,9 @@ interface BookingData {
   advanceAmount?: number;
   balanceAmount?: number;
   discountAmount?: number;
+  applyGST?: boolean;
+  gstRate?: number;
+  gstAmount?: number;
   termsAndConditions?: string[];
   validTill?: string;
   receivedAmount?: number;
@@ -154,20 +157,13 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       );
     };
 
-    // Calculate subtotal, GST, and total
-    const subtotal =
-      data.schedule?.reduce((sum, item) => {
-        const amount = item.amount || 0;
-        return sum + amount;
-      }, 0) || data.total;
-
-    // Extract GST information from data if available
-    const gstRate = 18; // Default GST rate
-    const gstAmount = subtotal * (gstRate / 100);
-    const totalWithGST = subtotal + gstAmount;
+    // Use GST information from booking data (not hardcoded)
+    const applyGST = data.applyGST || false;
+    const gstRate = data.gstRate || 0;
+    const gstAmount = data.gstAmount || 0;
 
     // Use provided total or calculated total
-    const finalTotal = data.total || totalWithGST;
+    const finalTotal = data.total;
     const amountInWords = numberToWords(Math.floor(finalTotal)) + " Only";
 
     // Format date
@@ -188,118 +184,120 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       >
         {/* Header Section */}
         <div className="mb-3">
-          <div className="text-center">
+          <div className="text-center mb-2">
             <h1 className="text-xl font-bold">{documentType}</h1>
           </div>
 
-          <div className="flex">
-            {/* Company Info */}
-            <div className="flex items-start w-1/2 pr-3">
-              <img
-                src={logo}
-                alt="Company Logo"
-                className="w-16 h-16 mr-0 object-contain"
-              />
-              <div className="text-[9px] leading-tight">
-                <div className="font-bold text-[11px] mb-1">
-                  {data.company?.name}
+          <div className="border-2 border-black">
+            <div className="flex">
+              {/* Company Info */}
+              <div className="flex items-start w-1/2 p-3 border-r-2 border-black">
+                <img
+                  src={logo}
+                  alt="Company Logo"
+                  className="w-16 h-16 mr-2 object-contain"
+                />
+                <div className="text-[9px] leading-tight">
+                  <div className="font-bold text-[11px] mb-1">
+                    {data.company?.name}
+                  </div>
+                  <div className="mb-0.5">
+                    Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001,
+                    INDIA
+                  </div>
+                  <div className="mb-0.5">
+                    Mobile:+91 9835654377 +91 9939392175
+                  </div>
+                  <div className="mb-0.5">
+                    Email: reportabeermotionpicture@gmail.com
+                  </div>
+                  <div className="mb-0.5">CIN: U59111BR2024TTC070910</div>
+                  <div className="mb-0.5">GSTIN: 10ABBCA2108A1ZX</div>
+
+                  <div className="mb-0.5">Bank: HDFC Bank</div>
+                  <div className="mb-0.5">A/c No: 50200101348320</div>
+                  <div className="mb-0.5">IFSC: HDFC0003716</div>
                 </div>
-                <div className="mb-0.5">
-                  Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001,
-                  INDIA
-                </div>
-                <div className="mb-0.5">
-                  Mobile:+91 9835654377 +91 9939392175
-                </div>
-                <div className="mb-0.5">
-                  Email: reportabeermotionpicture@gmail.com
-                </div>
-                <div className="mb-0.5">CIN: U59111BR2024TTC070910</div>
-                <div className="mb-0.5">GSTIN: 10ABBCA2108A1ZX</div>
-
-                <div className="mb-0.5">Bank: HDFC Bank</div>
-                <div className="mb-0.5">A/c No: 50200101348320</div>
-                <div className="mb-0.5">IFSC: HDFC0003716</div>
-              </div>
-            </div>
-
-            {/* Invoice Details */}
-            <div className="w-1/2 pl-3 border-l-2 border-black text-[9px]">
-              <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
-                <div className="font-semibold">Name:</div>
-                <div className="font-semibold">{data.client.name}</div>
-                {data.client.address && (
-                  <>
-                    <div>Address:</div>
-                    <div>{data.client.address}</div>
-                  </>
-                )}
-
-                {data.client.phone && (
-                  <>
-                    <div>Phone:</div>
-                    <div>{data.client.phone}</div>
-                  </>
-                )}
-                {data.client.email && (
-                  <>
-                    <div>Email:</div>
-                    <div>{data.client.email}</div>
-                  </>
-                )}
-                <div>{documentLabel}:</div>
-                <div>{data.bookingNumber}</div>
-                {data.branch?.name && (
-                  <>
-                    <div>Branch:</div>
-                    <div>{data.branch.name}</div>
-                  </>
-                )}
-                <div>
-                  {documentType === "INVOICE" ? "Invoice" : "Quotation"} Date:
-                </div>
-
-                <div>{formatDate(data.date)}</div>
-
-                {data.client.gstin && (
-                  <>
-                    <div>GSTIN:</div>
-                    <div>{data.client.gstin}</div>
-                  </>
-                )}
-
-                {data.event && (
-                  <>
-                    <div>Event:</div>
-                    <div className="font-semibold">{data.event}</div>
-                  </>
-                )}
               </div>
 
-              {data.status !== "enquiry" && (
-                <div className="mt-2 pt-2 border-t border-gray-300">
-                  <div className="grid grid-cols-2 gap-y-0.5 text-[8px]">
-                    {data.backDues !== undefined && data.backDues > 0 && (
-                      <>
-                        <div>Back Invoice Dues:</div>
-                        <div className="font-semibold text-red-600">
-                          ₹{Number(data.backDues).toFixed(2)}
-                        </div>
-                      </>
-                    )}
+              {/* Invoice Details */}
+              <div className="w-1/2 p-3 text-[9px]">
+                <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
+                  <div className="font-semibold">Name:</div>
+                  <div className="font-semibold">{data.client.name}</div>
+                  {data.client.address && (
+                    <>
+                      <div>Address:</div>
+                      <div>{data.client.address}</div>
+                    </>
+                  )}
 
-                    <div>Current Invoice Amount:</div>
-                    <div className="font-semibold">
-                      ₹{Number(finalTotal).toFixed(2)}
-                    </div>
+                  {data.client.phone && (
+                    <>
+                      <div>Phone:</div>
+                      <div>{data.client.phone}</div>
+                    </>
+                  )}
+                  {data.client.email && (
+                    <>
+                      <div>Email:</div>
+                      <div>{data.client.email}</div>
+                    </>
+                  )}
+                  <div>{documentLabel}:</div>
+                  <div>{data.bookingNumber}</div>
+                  {data.branch?.name && (
+                    <>
+                      <div>Branch:</div>
+                      <div>{data.branch.name}</div>
+                    </>
+                  )}
+                  <div>
+                    {documentType === "INVOICE" ? "Invoice" : "Quotation"} Date:
+                  </div>
 
-                    <div>Total Outstanding:</div>
-                    <div className="font-semibold text-blue-600">
-                      ₹{Number((data.backDues || 0) + finalTotal).toFixed(2)}
+                  <div>{formatDate(data.date)}</div>
+
+                  {data.client.gstin && (
+                    <>
+                      <div>GSTIN:</div>
+                      <div>{data.client.gstin}</div>
+                    </>
+                  )}
+
+                  {data.event && (
+                    <>
+                      <div>Event:</div>
+                      <div className="font-semibold">{data.event}</div>
+                    </>
+                  )}
+                </div>
+
+                {data.status !== "enquiry" && (
+                  <div className="mt-2 pt-2 border-t-2 border-black">
+                    <div className="grid grid-cols-2 gap-y-0.5 text-[8px]">
+                      {data.backDues !== undefined && data.backDues > 0 && (
+                        <>
+                          <div>Back Invoice Dues:</div>
+                          <div className="font-semibold text-red-600">
+                            ₹{Number(data.backDues).toFixed(2)}
+                          </div>
+                        </>
+                      )}
+
+                      <div>Current Invoice Amount:</div>
+                      <div className="font-semibold">
+                        ₹{Number(finalTotal).toFixed(2)}
+                      </div>
+
+                      <div>Total Outstanding:</div>
+                      <div className="font-semibold text-blue-600">
+                        ₹{Number((data.backDues || 0) + finalTotal).toFixed(2)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -501,44 +499,46 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
               </div>
             )}
 
-            {/* GST Row */}
-            <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300">
-              <div className="col-span-9 border-r border-black px-1.5">
-                <div className="flex flex-row gap-2">
-                  {data.videoOutputEnabled && data.videoOutput && (
-                    <div>
-                      <strong>Video:</strong> {data.videoOutput}
-                    </div>
-                  )}
-                  {data.photoOutputEnabled && data.photoOutput && (
-                    <div>
-                      <strong>Photo:</strong> {data.photoOutput}
-                    </div>
-                  )}
-                  {data.rawOutputEnabled && data.rawOutput && (
-                    <div>
-                      <strong>Raw:</strong> {data.rawOutput}
-                    </div>
-                  )}
-                  {data.audioOutputEnabled && data.audioOutput && (
-                    <div>
-                      <strong>Audio:</strong> {data.audioOutput}
-                    </div>
-                  )}
+            {/* GST Row - Only show if GST is applied */}
+            {applyGST && (
+              <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300">
+                <div className="col-span-9 border-r border-black px-1.5">
+                  <div className="flex flex-row gap-2">
+                    {data.videoOutputEnabled && data.videoOutput && (
+                      <div>
+                        <strong>Video:</strong> {data.videoOutput}
+                      </div>
+                    )}
+                    {data.photoOutputEnabled && data.photoOutput && (
+                      <div>
+                        <strong>Photo:</strong> {data.photoOutput}
+                      </div>
+                    )}
+                    {data.rawOutputEnabled && data.rawOutput && (
+                      <div>
+                        <strong>Raw:</strong> {data.rawOutput}
+                      </div>
+                    )}
+                    {data.audioOutputEnabled && data.audioOutput && (
+                      <div>
+                        <strong>Audio:</strong> {data.audioOutput}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="col-span-1 border-r border-black px-1.5 text-right font-semibold">
+                  GST {gstRate}%:
+                </div>
+                <div className="col-span-2 px-1.5 text-right">
+                  ₹
+                  {gstAmount.toLocaleString("en-IN", {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 0,
+                  })}
+                  /-
                 </div>
               </div>
-              <div className="col-span-1 border-r border-black px-1.5 text-right font-semibold">
-                GST {gstRate}%:
-              </div>
-              <div className="col-span-2 px-1.5 text-right">
-                ₹
-                {gstAmount.toLocaleString("en-IN", {
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 0,
-                })}
-                /-
-              </div>
-            </div>
+            )}
 
             {/* Grand Total Row */}
             <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
@@ -577,7 +577,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         </div>
       </div>
     );
-  }
+  },
 );
 
 BookingPDFTemplate.displayName = "BookingPDFTemplate";

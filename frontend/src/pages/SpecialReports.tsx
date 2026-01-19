@@ -29,6 +29,7 @@ import {
   expenseAPI,
   fixedExpenseAPI,
   inventoryAPI,
+  advanceAPI,
 } from "../services/api";
 
 type ReportType =
@@ -51,7 +52,7 @@ const SpecialReports = () => {
     return date.toISOString().split("T")[0];
   });
   const [endDate, setEndDate] = useState(
-    () => new Date().toISOString().split("T")[0]
+    () => new Date().toISOString().split("T")[0],
   );
 
   const [branches, setBranches] = useState<any[]>([]);
@@ -81,7 +82,6 @@ const SpecialReports = () => {
     total: 0,
   });
 
-  // Helpers to handle placeholders and formatting for expense categories
   const isPlaceholder = (arr: any[]) =>
     Array.isArray(arr) && arr.length === 1 && arr[0] && arr[0]._placeholder;
   const renderAmount = (val: any) => {
@@ -124,7 +124,6 @@ const SpecialReports = () => {
   const incomePdfRef = useRef<HTMLDivElement>(null);
   const expensePdfRef = useRef<HTMLDivElement>(null);
 
-  // Load branches on mount
   useEffect(() => {
     const loadBranches = async () => {
       try {
@@ -134,7 +133,6 @@ const SpecialReports = () => {
           : res?.data || res?.branches || [];
         setBranches(list);
 
-        // Auto-select user's branch if they have one
         if (user?.branchId && user?.role !== "chairman") {
           setSelectedBranchId(user.branchId);
         }
@@ -145,7 +143,6 @@ const SpecialReports = () => {
     loadBranches();
   }, [user]);
 
-  // Load staff when branch changes (for staff statement)
   useEffect(() => {
     if (activeReport === "staff" && selectedBranchId) {
       const loadStaff = async () => {
@@ -161,7 +158,6 @@ const SpecialReports = () => {
     }
   }, [activeReport, selectedBranchId]);
 
-  // Load clients when branch changes (for client report)
   useEffect(() => {
     if (activeReport === "client" && selectedBranchId) {
       const loadClients = async () => {
@@ -179,7 +175,6 @@ const SpecialReports = () => {
     }
   }, [activeReport, selectedBranchId]);
 
-  // Update selected branch object
   useEffect(() => {
     if (selectedBranchId) {
       const branch = branches.find((b) => b._id === selectedBranchId);
@@ -249,16 +244,11 @@ const SpecialReports = () => {
         }
 
         case "task": {
-          // ⚠️ IMPORTANT: Fetch from Booking model ONLY, not Task model
-          // All task data comes from booking.functionDetailsList array
-          // Fetch bookings instead of tasks - all task data comes from Booking model
           const res = await bookingAPI.getBookings(params);
           const bookings = Array.isArray(res)
             ? res
             : res?.data || res?.bookings || [];
 
-          // Extract tasks from bookings' functionDetailsList
-          // IMPORTANT: Filter services by date range
           const tasks: any[] = [];
           const start = startDate ? new Date(startDate) : null;
           const end = endDate ? new Date(endDate) : null;
@@ -269,12 +259,10 @@ const SpecialReports = () => {
               Array.isArray(booking.functionDetailsList)
             ) {
               booking.functionDetailsList.forEach((service: any) => {
-                // Filter service by date range
                 const serviceDate = service.date
                   ? new Date(service.date)
                   : null;
 
-                // Skip services outside the date range
                 if (start && end && serviceDate) {
                   if (serviceDate < start || serviceDate > end) {
                     return; // Skip this service
@@ -313,7 +301,6 @@ const SpecialReports = () => {
             }
           });
 
-          // Sort tasks by date
           tasks.sort((a: any, b: any) => {
             const dateA = new Date(a.date).getTime();
             const dateB = new Date(b.date).getTime();
@@ -326,20 +313,29 @@ const SpecialReports = () => {
         }
 
         case "staff": {
-          // Get staff details
           const staffRes = await staffAPI.getStaffMember(selectedStaffId);
           const staff = staffRes?.data || staffRes;
 
-          // Check salary type to determine what data to fetch
-          // Backend uses 'staffType' not 'salaryType'
           const salaryType = staff?.staffType || staff?.salaryType || "";
           const isPerTask = salaryType.toLowerCase().includes("task");
 
           console.log("Staff Salary Type:", salaryType);
           console.log("Is Per Task:", isPerTask);
 
+          let advances: any[] = [];
+          try {
+            const advRes =
+              await advanceAPI.listAdvancesForStaff(selectedStaffId);
+            advances = Array.isArray(advRes)
+              ? advRes
+              : advRes?.data || advRes?.advances || [];
+          } catch (error) {
+            console.error("Failed to load advances:", error);
+          }
+
           let reportData: any = {
             staff,
+            advances,
             totalDetect: 0,
             totalAllowance: 0,
             totalPaid: 3000,
@@ -348,16 +344,13 @@ const SpecialReports = () => {
           };
 
           if (isPerTask) {
-            // For per-task staff, fetch bookings with assigned tasks AND salary records
             try {
-              // Fetch bookings using the staff-specific endpoint
-              // This filters bookings where the staff is assigned
               const bookingsRes = await bookingAPI.getBookingsForStaff(
                 selectedStaffId,
                 {
                   startDate,
                   endDate,
-                }
+                },
               );
 
               const bookings = Array.isArray(bookingsRes)
@@ -369,7 +362,7 @@ const SpecialReports = () => {
               if (bookings.length > 0) {
                 console.log(
                   "First Booking Full Data:",
-                  JSON.stringify(bookings[0], null, 2)
+                  JSON.stringify(bookings[0], null, 2),
                 );
                 if (
                   bookings[0].functionDetailsList &&
@@ -377,12 +370,11 @@ const SpecialReports = () => {
                 ) {
                   console.log(
                     "First Function Detail Full Data:",
-                    JSON.stringify(bookings[0].functionDetailsList[0], null, 2)
+                    JSON.stringify(bookings[0].functionDetailsList[0], null, 2),
                   );
                 }
               }
 
-              // Fetch salary records for this staff member in the date range
               const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
                 startDate,
                 endDate,
@@ -397,18 +389,16 @@ const SpecialReports = () => {
               if (salaries.length > 0) {
                 console.log(
                   "First Salary Full Data:",
-                  JSON.stringify(salaries[0], null, 2)
+                  JSON.stringify(salaries[0], null, 2),
                 );
                 if (salaries[0].paidTasks && salaries[0].paidTasks[0]) {
                   console.log(
                     "First Paid Task Full Data:",
-                    JSON.stringify(salaries[0].paidTasks[0], null, 2)
+                    JSON.stringify(salaries[0].paidTasks[0], null, 2),
                   );
                 }
               }
 
-              // CRITICAL FIX: Create a map using booking + service date as unique key
-              // This prevents marking all services in a booking as paid when only one is paid
               const salaryMap = new Map();
               console.log("\n=== BUILDING SALARY MAP (Per Service) ===");
               salaries.forEach((salary: any) => {
@@ -420,8 +410,6 @@ const SpecialReports = () => {
                     const taskDate = paidTask.taskDate; // Service date
                     const serviceName = paidTask.service; // Service name
 
-                    // Create unique key: bookingId + taskDate + serviceName
-                    // This ensures each service in a booking has its own payment status
                     const serviceDate = taskDate
                       ? new Date(taskDate).toISOString().split("T")[0]
                       : "";
@@ -439,16 +427,14 @@ const SpecialReports = () => {
                       service: serviceName,
                     };
 
-                    // Map by booking ID + date
                     salaryMap.set(uniqueKey, salaryInfo);
 
-                    // Also map by booking number + date if available
                     if (uniqueKeyWithNumber) {
                       salaryMap.set(uniqueKeyWithNumber, salaryInfo);
                     }
 
                     console.log(
-                      `Mapped service: ${uniqueKey} → amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}`
+                      `Mapped service: ${uniqueKey} → amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}`,
                     );
                   });
                 }
@@ -466,15 +452,12 @@ const SpecialReports = () => {
                       service.assignedStaff &&
                       Array.isArray(service.assignedStaff)
                     ) {
-                      // Check if this staff member is assigned to this service
                       const isAssigned = service.assignedStaff.some(
                         (s: any) =>
-                          s._id === selectedStaffId || s === selectedStaffId
+                          s._id === selectedStaffId || s === selectedStaffId,
                       );
 
                       if (isAssigned) {
-                        // CRITICAL FIX: Look up salary by booking + service date (unique key)
-                        // This ensures we only mark a service as paid if IT has a payment record
                         const bookingIdStr =
                           booking._id?.toString() || booking._id;
                         const bookingNumberStr = booking.bookingNumber;
@@ -482,19 +465,16 @@ const SpecialReports = () => {
                           ? new Date(service.date).toISOString().split("T")[0]
                           : "";
 
-                        // Create the same unique key format as in salary map
                         const uniqueKey = `${bookingIdStr}-${serviceDate}`;
                         const uniqueKeyWithNumber = bookingNumberStr
                           ? `${bookingNumberStr}-${serviceDate}`
                           : null;
 
-                        // Try to find salary info by unique key (booking + date)
                         let salaryInfo = salaryMap.get(uniqueKey);
                         if (!salaryInfo && uniqueKeyWithNumber) {
                           salaryInfo = salaryMap.get(uniqueKeyWithNumber);
                         }
 
-                        // If no salary record found, mark as pending
                         if (!salaryInfo) {
                           salaryInfo = {
                             amount: 0,
@@ -503,7 +483,6 @@ const SpecialReports = () => {
                           };
                         }
 
-                        // Get service type - it's an array in the booking
                         const serviceTypeArray =
                           service.serviceType &&
                           Array.isArray(service.serviceType)
@@ -546,13 +525,13 @@ const SpecialReports = () => {
                         tasks.push(taskObj);
 
                         console.log(
-                          `Task: ${booking.bookingNumber} - ${service.service}`
+                          `Task: ${booking.bookingNumber} - ${service.service}`,
                         );
                         console.log(
-                          `  Service Type: [${serviceTypeArray.join(", ")}]`
+                          `  Service Type: [${serviceTypeArray.join(", ")}]`,
                         );
                         console.log(
-                          `  Status: ${salaryInfo.paymentStatus}, Amount: ${salaryInfo.amount}, Date: ${salaryInfo.paymentDate}`
+                          `  Status: ${salaryInfo.paymentStatus}, Amount: ${salaryInfo.amount}, Date: ${salaryInfo.paymentDate}`,
                         );
                       }
                     }
@@ -564,7 +543,6 @@ const SpecialReports = () => {
               console.log("Total Tasks:", tasks.length);
               console.log("Tasks:", JSON.stringify(tasks, null, 2));
 
-              // Sort tasks by date from earliest to latest
               tasks.sort((a: any, b: any) => {
                 const dateA = new Date(a.date || a.scheduledDate).getTime();
                 const dateB = new Date(b.date || b.scheduledDate).getTime();
@@ -581,7 +559,6 @@ const SpecialReports = () => {
               reportData.attendance = [];
             }
           } else {
-            // For per-day and monthly staff, fetch attendance
             try {
               const attRes = await attendanceAPI.getAttendance({
                 staff: selectedStaffId,
@@ -619,15 +596,12 @@ const SpecialReports = () => {
         }
 
         case "client": {
-          // Build client report rows
           const rows: any[] = [];
           try {
-            // Fetch client details (to check category)
             const clientRes = await clientAPI.getClient(selectedClientId);
             const clientObj = clientRes?.data || clientRes;
             setSelectedClient(clientObj);
 
-            // Fetch all bookings in branch/date range and filter by booking.client === selectedClientId
             const bookingsRes = await bookingAPI.getBookings({
               branch: selectedBranchId,
               startDate,
@@ -640,10 +614,9 @@ const SpecialReports = () => {
             const ownBookings = allBookings.filter(
               (b: any) =>
                 String(b.client?._id || b.client || "") ===
-                String(selectedClientId)
+                String(selectedClientId),
             );
 
-            // Fetch client invoices to map invoice dates by booking
             let invoiceDateByBooking: Record<string, string> = {};
             try {
               const invRes = await clientAPI.getClientInvoices(
@@ -651,7 +624,7 @@ const SpecialReports = () => {
                 {
                   startDate,
                   endDate,
-                }
+                },
               );
               const invoices = Array.isArray(invRes)
                 ? invRes
@@ -668,7 +641,6 @@ const SpecialReports = () => {
               console.warn("Failed to load client invoices:", e);
             }
 
-            // Build rows from own bookings' functionDetailsList
             ownBookings.forEach((booking: any) => {
               const bookingId = booking._id?.toString() || booking._id;
               const invoiceDate = invoiceDateByBooking[bookingId] || "";
@@ -680,7 +652,6 @@ const SpecialReports = () => {
                 : [];
 
               fdl.forEach((svc: any) => {
-                // Ensure within date range
                 const svcDate = svc.date ? new Date(svc.date) : null;
                 const sDate = startDate ? new Date(startDate) : null;
                 const eDate = endDate ? new Date(endDate) : null;
@@ -688,14 +659,12 @@ const SpecialReports = () => {
                   if (svcDate < sDate || svcDate > eDate) return;
                 }
 
-                // Try to find matching priced service item
                 const matchItem = servicesArray.find((it: any) => {
                   const svcName = String(
-                    svc.service || booking.serviceNeeded || ""
+                    svc.service || booking.serviceNeeded || "",
                   ).toLowerCase();
                   const itName = String(it.service || "").toLowerCase();
                   if (itName !== svcName) return false;
-                  // If serviceType exists on the function detail, try to match it as well
                   const svcType = Array.isArray(svc.serviceType)
                     ? String(svc.serviceType[0] || "").toLowerCase()
                     : String(svc.serviceType || "").toLowerCase();
@@ -707,7 +676,6 @@ const SpecialReports = () => {
                   }
                   return true;
                 });
-                // Show rate instead of amount (amount = rate × quantity)
                 const amountForService = matchItem?.rate ?? null;
 
                 rows.push({
@@ -717,17 +685,16 @@ const SpecialReports = () => {
                   bookingDate: svc.date
                     ? new Date(svc.date).toISOString().split("T")[0]
                     : booking.functionDetails?.date
-                    ? new Date(booking.functionDetails.date)
-                        .toISOString()
-                        .split("T")[0]
-                    : "",
+                      ? new Date(booking.functionDetails.date)
+                          .toISOString()
+                          .split("T")[0]
+                      : "",
                   invoiceDate,
                   serviceName: svc.service || booking.serviceNeeded || "",
                   serviceType: Array.isArray(svc.serviceType)
                     ? svc.serviceType
                     : [],
                   amountForService,
-                  // include venue/time details from service or booking.functionDetails
                   venueName:
                     (typeof svc.venue === "string"
                       ? svc.venue
@@ -752,7 +719,6 @@ const SpecialReports = () => {
                     svc.time?.end ||
                     booking.functionDetails?.time?.end ||
                     "",
-                  // default empty professional fields
                   assignedBooking: "",
                   professionalPaidAmount: 0,
                   inventoryName: "",
@@ -762,7 +728,6 @@ const SpecialReports = () => {
               });
             });
 
-            // Fetch payments for this client (used by receiving details)
             try {
               const paymentsRes = await paymentAPI.getPayments({
                 client: selectedClientId,
@@ -777,13 +742,11 @@ const SpecialReports = () => {
               setClientPayments([]);
             }
 
-            // Additional mapping for professional clients
             const isProfessional = String(clientObj?.category || "")
               .toLowerCase()
               .includes("professional");
 
             if (isProfessional) {
-              // Fetch all bookings in branch/date range to find assignments
               const bookingsRes = await bookingAPI.getBookings({
                 branch: selectedBranchId,
                 startDate,
@@ -793,7 +756,6 @@ const SpecialReports = () => {
                 ? bookingsRes
                 : bookingsRes?.data || bookingsRes?.bookings || [];
 
-              // Fetch payments made to this professional
               let paymentsRes: any = [];
               try {
                 paymentsRes = await paymentAPI.getPayments({
@@ -827,7 +789,7 @@ const SpecialReports = () => {
                           (paidByBooking[aid] || 0) +
                           Number(a.appliedAmount || a.amount || 0);
                         appliedTotal += Number(
-                          a.appliedAmount || a.amount || 0
+                          a.appliedAmount || a.amount || 0,
                         );
                       }
                     });
@@ -853,19 +815,19 @@ const SpecialReports = () => {
                     ? svc.outsourceStaff.some(
                         (x: any) =>
                           String(x.personId?._id || x.personId || "") ===
-                          selectedClientId
+                          selectedClientId,
                       )
                     : false;
                   const equipmentAssigned = Array.isArray(
-                    svc.outsourceEquipment
+                    svc.outsourceEquipment,
                   )
                     ? svc.outsourceEquipment.filter(
                         (x: any) =>
                           String(
                             x.rentingFromPersonId?._id ||
                               x.rentingFromPersonId ||
-                              ""
-                          ) === selectedClientId
+                              "",
+                          ) === selectedClientId,
                       )
                     : [];
 
@@ -880,18 +842,18 @@ const SpecialReports = () => {
                     console.log("Selected Client ID:", selectedClientId);
                     console.log(
                       "OutsourceStaff full array:",
-                      JSON.stringify(svc.outsourceStaff, null, 2)
+                      JSON.stringify(svc.outsourceStaff, null, 2),
                     );
                     console.log(
                       "OutsourceEquipment full array:",
-                      JSON.stringify(svc.outsourceEquipment, null, 2)
+                      JSON.stringify(svc.outsourceEquipment, null, 2),
                     );
 
                     const staffRent = staffAssigned
                       ? (svc.outsourceStaff || [])
                           .filter((x: any) => {
                             const personIdStr = String(
-                              x.personId?._id || x.personId || ""
+                              x.personId?._id || x.personId || "",
                             );
                             console.log(
                               "Comparing personId:",
@@ -899,7 +861,7 @@ const SpecialReports = () => {
                               "with selectedClientId:",
                               selectedClientId,
                               "Match:",
-                              personIdStr === selectedClientId
+                              personIdStr === selectedClientId,
                             );
                             return personIdStr === selectedClientId;
                           })
@@ -908,14 +870,14 @@ const SpecialReports = () => {
                               "Adding rentingAmount:",
                               x.rentingAmount,
                               "Type:",
-                              typeof x.rentingAmount
+                              typeof x.rentingAmount,
                             );
                             return s + Number(x.rentingAmount || 0);
                           }, 0)
                       : 0;
                     const equipRent = (equipmentAssigned || []).reduce(
                       (s: number, x: any) => s + Number(x.rentingAmount || 0),
-                      0
+                      0,
                     );
                     const totalRent = staffRent + equipRent;
 
@@ -927,7 +889,7 @@ const SpecialReports = () => {
 
                     const paidHere = Math.min(
                       totalRent,
-                      Math.max(0, remainingPaid)
+                      Math.max(0, remainingPaid),
                     );
                     remainingPaid = Math.max(0, remainingPaid - paidHere);
 
@@ -941,10 +903,10 @@ const SpecialReports = () => {
                       bookingDate: svc.date
                         ? new Date(svc.date).toISOString().split("T")[0]
                         : booking.functionDetails?.date
-                        ? new Date(booking.functionDetails.date)
-                            .toISOString()
-                            .split("T")[0]
-                        : "",
+                          ? new Date(booking.functionDetails.date)
+                              .toISOString()
+                              .split("T")[0]
+                          : "",
                       invoiceDate: "", // Not the professional's invoice; original client's invoice
                       serviceName: svc.service || booking.serviceNeeded || "",
                       serviceType: Array.isArray(svc.serviceType)
@@ -957,7 +919,7 @@ const SpecialReports = () => {
                         ? (svc.outsourceStaff || [])
                             .filter((x: any) => {
                               const personIdStr = String(
-                                x.personId?._id || x.personId || ""
+                                x.personId?._id || x.personId || "",
                               );
                               return personIdStr === selectedClientId;
                             })
@@ -967,7 +929,7 @@ const SpecialReports = () => {
                                 x.personId?.personName ||
                                 x.name ||
                                 x.personName ||
-                                String(x.personId || "")
+                                String(x.personId || ""),
                             )
                             .filter(Boolean)
                             .join(", ")
@@ -1081,7 +1043,7 @@ const SpecialReports = () => {
                 p.allocations.forEach((a: any) => {
                   if (a.booking && typeof a.booking === "object") {
                     bookingNumbers.push(
-                      a.booking.bookingNumber || a.booking._id
+                      a.booking.bookingNumber || a.booking._id,
                     );
                   } else if (a.booking) bookingNumbers.push(String(a.booking));
                 });
@@ -1266,7 +1228,7 @@ const SpecialReports = () => {
                 } catch (e) {
                   console.warn(
                     `Failed to load salary for staff ${staff._id}:`,
-                    e
+                    e,
                   );
                 }
               }
@@ -1418,18 +1380,15 @@ const SpecialReports = () => {
                 ? fixedRes
                 : fixedRes?.data || fixedRes?.expenses || [];
 
-              // debug: log raw response when running in dev to help tracing
-              try {
-                // eslint-disable-next-line no-console
-                console.debug("fixedRes (raw)", fixedRes);
-                // eslint-disable-next-line no-console
-                console.debug(
-                  "fixed (parsed)",
-                  fixed?.map
-                    ? fixed.map((f: any) => f.title || f.name || f._id)
-                    : fixed
-                );
-              } catch (err) {}
+              // eslint-disable-next-line no-console
+              console.debug("fixedRes (raw)", fixedRes);
+              // eslint-disable-next-line no-console
+              console.debug(
+                "fixed (parsed)",
+                fixed?.map
+                  ? fixed.map((f: any) => f.title || f.name || f._id)
+                  : fixed,
+              );
 
               // Fallback: if backend returned unexpectedly few items, try fetching without branch and/or with active flag
               try {
@@ -1451,7 +1410,7 @@ const SpecialReports = () => {
                     // eslint-disable-next-line no-console
                     console.debug(
                       "fixed fallback: used active=true result",
-                      fixed.map((f: any) => f.title || f.name || f._id)
+                      fixed.map((f: any) => f.title || f.name || f._id),
                     );
                   }
                 }
@@ -1493,7 +1452,7 @@ const SpecialReports = () => {
                   paid: inRange.some((p: any) => p.paid === true),
                   amount: inRange.reduce(
                     (s: number, p: any) => s + (Number(p.amount) || 0),
-                    0
+                    0,
                   ),
                 };
 
@@ -1521,27 +1480,27 @@ const SpecialReports = () => {
             const total =
               expenseCategories.inventory.reduce(
                 (s: number, i: any) => s + (i.total || 0),
-                0
+                0,
               ) +
               expenseCategories.salary.reduce(
                 (s: number, i: any) => s + (i.amount || 0),
-                0
+                0,
               ) +
               expenseCategories.daily.reduce(
                 (s: number, i: any) => s + (i.amount || 0),
-                0
+                0,
               ) +
               expenseCategories.loan.reduce(
                 (s: number, i: any) => s + (i.amount || 0),
-                0
+                0,
               ) +
               expenseCategories.outsource.reduce(
                 (s: number, i: any) => s + (i.amount || 0),
-                0
+                0,
               ) +
               expenseCategories.fixed.reduce(
                 (s: number, i: any) => s + (i.amount || 0),
-                0
+                0,
               );
 
             expenseCategories.total = total;
@@ -1658,7 +1617,6 @@ const SpecialReports = () => {
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center justify-between">
             <div>
@@ -1674,7 +1632,6 @@ const SpecialReports = () => {
           </div>
         </div>
 
-        {/* Branch Selection - Show first for Chairman or staff with chairman privileges */}
         {(user?.role === "chairman" ||
           user?.additionalRoles?.includes("chairman")) && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
@@ -1705,7 +1662,6 @@ const SpecialReports = () => {
           </div>
         )}
 
-        {/* Report Type Selection */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center gap-2 mb-4">
             <FileText className="h-5 w-5 text-blue-600" />
@@ -1759,7 +1715,6 @@ const SpecialReports = () => {
           </div>
         </div>
 
-        {/* Filters */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="h-5 w-5 text-blue-600" />
@@ -1771,7 +1726,6 @@ const SpecialReports = () => {
             </h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {/* Date Range */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 <Calendar className="inline h-4 w-4 mr-1" />
@@ -1798,7 +1752,6 @@ const SpecialReports = () => {
               />
             </div>
 
-            {/* Branch Selection for non-chairman users */}
             {user?.role !== "chairman" &&
               !user?.additionalRoles?.includes("chairman") && (
                 <div>
@@ -1825,7 +1778,6 @@ const SpecialReports = () => {
                 </div>
               )}
 
-            {/* Staff Selection (only for staff statement) */}
             {activeReport === "staff" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1847,7 +1799,6 @@ const SpecialReports = () => {
               </div>
             )}
 
-            {/* Client Selection (only for client report) */}
             {activeReport === "client" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1870,7 +1821,6 @@ const SpecialReports = () => {
             )}
           </div>
 
-          {/* Action Buttons */}
           <div className="mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-3">
               {user?.role === "chairman" ||
@@ -1903,13 +1853,11 @@ const SpecialReports = () => {
           </div>
         </div>
 
-        {/* Preview */}
         {showPreview && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
 
             <div className="border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
-              {/* Loan Statement */}
               {activeReport === "loan" && loanData.length > 0 && (
                 <LoanStatementPDF
                   ref={loanPdfRef}
@@ -1920,7 +1868,6 @@ const SpecialReports = () => {
                 />
               )}
 
-              {/* Task Statement */}
               {activeReport === "task" && taskData.length > 0 && (
                 <TaskStatementPDF
                   ref={taskPdfRef}
@@ -1931,7 +1878,6 @@ const SpecialReports = () => {
                 />
               )}
 
-              {/* Staff Statement */}
               {activeReport === "staff" && staffData && (
                 <StaffStatementPDF
                   ref={staffPdfRef}
@@ -1942,7 +1888,6 @@ const SpecialReports = () => {
                 />
               )}
 
-              {/* Client Report PDF */}
               {activeReport === "client" &&
                 clientServiceRows &&
                 clientServiceRows.length > 0 && (
@@ -2073,7 +2018,6 @@ const SpecialReports = () => {
                 </div>
               )}
 
-              {/* Expense Statement */}
               {activeReport === "expense" && (
                 <div ref={expensePdfRef} className="space-y-6">
                   <div className="flex justify-between items-start mb-4">
@@ -2103,7 +2047,6 @@ const SpecialReports = () => {
                     </div>
                   </div>
 
-                  {/* 1. Inventory Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       1. Inventory Expenses
@@ -2199,7 +2142,7 @@ const SpecialReports = () => {
                                   {renderAmount(item.total)}
                                 </td>
                               </tr>
-                            )
+                            ),
                           )
                         )}
                         <tr className="bg-blue-50 font-semibold">
@@ -2216,7 +2159,7 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.total) || 0),
-                                    0
+                                    0,
                                   )
                                   .toFixed(2)}`}
                           </td>
@@ -2224,7 +2167,6 @@ const SpecialReports = () => {
                       </tbody>
                     </table>
 
-                    {/* Inventory Category Summary */}
                     {Array.isArray(expenseData.inventory) &&
                       expenseData.inventory.length > 0 && (
                         <div className="mt-4 p-4 bg-gray-50 rounded">
@@ -2253,7 +2195,6 @@ const SpecialReports = () => {
                       )}
                   </div>
 
-                  {/* 2. Salary Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       2. Salary Expenses
@@ -2338,7 +2279,7 @@ const SpecialReports = () => {
                               <td className="border border-gray-300 px-3 py-2 text-sm">
                                 {item.paymentDate
                                   ? new Date(
-                                      item.paymentDate
+                                      item.paymentDate,
                                     ).toLocaleDateString()
                                   : "--"}
                               </td>
@@ -2373,7 +2314,7 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.amount) || 0),
-                                    0
+                                    0,
                                   )
                                   .toLocaleString("en-IN")}`}
                           </td>
@@ -2383,7 +2324,6 @@ const SpecialReports = () => {
                     </table>
                   </div>
 
-                  {/* 3. Daily Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       3. Daily Expenses
@@ -2443,7 +2383,8 @@ const SpecialReports = () => {
                                 {(item.branch &&
                                   (item.branch.name || item.branch)) ||
                                   branches.find(
-                                    (b) => String(b._id) === String(item.branch)
+                                    (b) =>
+                                      String(b._id) === String(item.branch),
                                   )?.name ||
                                   "-"}
                               </td>
@@ -2470,14 +2411,13 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.amount) || 0),
-                                    0
+                                    0,
                                   )
                                   .toFixed(2)}`}
                           </td>
                         </tr>
                       </tbody>
                     </table>
-                    {/* Purpose summary at bottom */}
                     {Array.isArray(expenseData.daily) &&
                       expenseData.daily.length > 0 && (
                         <div className="mt-4 p-4 bg-gray-50 rounded">
@@ -2506,7 +2446,6 @@ const SpecialReports = () => {
                       )}
                   </div>
 
-                  {/* 4. Loan Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       4. Loan Expenses
@@ -2563,7 +2502,7 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.amount) || 0),
-                                    0
+                                    0,
                                   )
                                   .toFixed(2)}`}
                           </td>
@@ -2572,7 +2511,6 @@ const SpecialReports = () => {
                     </table>
                   </div>
 
-                  {/* 5. Outsource Expenses */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       5. Outsource Expenses
@@ -2617,10 +2555,8 @@ const SpecialReports = () => {
                                   {item.booking || "--"}
                                 </td>
                                 <td className="px-4 py-2 text-sm">
-                                  {/* STAFF */}
                                   {item.type === "Staff" && (item.name || "--")}
 
-                                  {/* EQUIPMENT */}
                                   {item.type === "Equipment" && (
                                     <>
                                       {item.vendor || "--"}
@@ -2643,7 +2579,7 @@ const SpecialReports = () => {
                                   {renderAmount(item.amount)}
                                 </td>
                               </tr>
-                            )
+                            ),
                           )
                         )}
                         <tr className="bg-blue-50 font-semibold">
@@ -2660,7 +2596,7 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.amount) || 0),
-                                    0
+                                    0,
                                   )
                                   .toFixed(2)}`}
                           </td>
@@ -2669,7 +2605,6 @@ const SpecialReports = () => {
                     </table>
                   </div>
 
-                  {/* 6. Fixed Expenses (Electricity, Rent, etc.) */}
                   <div className="bg-white rounded-lg border overflow-hidden">
                     <h4 className="text-md font-semibold p-4 bg-gray-50 border-b">
                       6. Fixed Expenses (Electricity, Office Rent, etc.)
@@ -2770,7 +2705,7 @@ const SpecialReports = () => {
                                         <div>
                                           Monthly:{" "}
                                           {renderAmount(
-                                            item.emiDetails.monthlyAmount
+                                            item.emiDetails.monthlyAmount,
                                           )}
                                         </div>
                                       )}
@@ -2779,7 +2714,7 @@ const SpecialReports = () => {
                                         <div>
                                           Down:{" "}
                                           {renderAmount(
-                                            item.emiDetails.downPayment
+                                            item.emiDetails.downPayment,
                                           )}
                                         </div>
                                       )}
@@ -2801,7 +2736,7 @@ const SpecialReports = () => {
                                                 (Paid
                                                 {p.paidAt
                                                   ? ` ${formatDateDMY(
-                                                      p.paidAt
+                                                      p.paidAt,
                                                     )}`
                                                   : ""}
                                                 )
@@ -2812,7 +2747,7 @@ const SpecialReports = () => {
                                               </span>
                                             )}
                                           </span>
-                                        )
+                                        ),
                                       )}
                                     </div>
                                   ) : item.date ? (
@@ -2853,7 +2788,7 @@ const SpecialReports = () => {
                                   .reduce(
                                     (s: number, i: any) =>
                                       s + (Number(i.amount) || 0),
-                                    0
+                                    0,
                                   )
                                   .toLocaleString("en-IN")}`}
                           </td>
@@ -2862,7 +2797,6 @@ const SpecialReports = () => {
                     </table>
                   </div>
 
-                  {/* Summary */}
                   <div className="bg-gradient-to-r from-red-50 to-red-100 rounded-lg border-2 border-red-300 p-6">
                     <h4 className="text-lg font-bold mb-4 text-red-800">
                       Total Expense Summary
@@ -2877,7 +2811,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.total) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>
@@ -2891,7 +2825,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.amount) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>
@@ -2905,7 +2839,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.amount) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>
@@ -2919,7 +2853,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.amount) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>
@@ -2933,7 +2867,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.amount) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>
@@ -2947,7 +2881,7 @@ const SpecialReports = () => {
                                 .reduce(
                                   (s: number, i: any) =>
                                     s + (Number(i.amount) || 0),
-                                  0
+                                  0,
                                 )
                                 .toFixed(2)}`}
                         </p>

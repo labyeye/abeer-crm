@@ -7,7 +7,6 @@ import {
   Users,
   DollarSign,
   FileText,
-  User,
 } from 'lucide-react';
 import StatCard from '../ui/StatCard';
 import { useNotification } from '../../contexts/NotificationContext';
@@ -99,10 +98,7 @@ const BranchManagement = () => {
     try {
       setLoading(true);
       const response = await branchAPI.getBranches();
-      // branchAPI often returns the axios response.data already, but different
-      // controllers sometimes wrap data as { success, data } or { data }
       const list = (response && (response.data?.data || response.data || response)) || [];
-      // normalize to array of branches when wrapped
       const branchesFetched = Array.isArray(list) ? list : (Array.isArray((list as any).data) ? (list as any).data : []);
       setBranches(branchesFetched as Branch[]);
     } catch (error: unknown) {
@@ -358,13 +354,6 @@ const BranchManagement = () => {
               icon={Users}
               iconColor="text-white"
               iconBg="bg-secondary"
-            />
-            <StatCard
-              title="Avg Employees"
-              value={stats.overview.avgEmployeeCount}
-              icon={User}
-              iconColor="text-white"
-              iconBg="bg-primary"
             />
             <StatCard
               title="Total Revenue"

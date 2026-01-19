@@ -77,7 +77,7 @@ api.interceptors.request.use(
   },
   (error) => {
     return Promise.reject(error);
-  }
+  },
 );
 
 api.interceptors.response.use(
@@ -89,7 +89,7 @@ api.interceptors.response.use(
       window.location.href = "/login";
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export const authAPI = {
@@ -181,7 +181,7 @@ export const inventoryAPI = {
 
   updateQuantity: async (
     id: string,
-    quantityData: { quantity: number; [key: string]: unknown }
+    quantityData: { quantity: number; [key: string]: unknown },
   ) => {
     const response = await api.patch(`/inventory/${id}/quantity`, quantityData);
     return response.data;
@@ -238,7 +238,7 @@ export const staffAPI = {
 
   updateStaffPerformance: async (
     id: string,
-    performanceData: { [key: string]: unknown }
+    performanceData: { [key: string]: unknown },
   ) => {
     const response = await api.put(`/staff/${id}/performance`, performanceData);
     return response.data;
@@ -607,7 +607,7 @@ export const taskAPI = {
   completeTask: async (taskId: string, completionData: APIData) => {
     const response = await api.post(
       `/tasks/${taskId}/complete`,
-      completionData
+      completionData,
     );
     return response.data;
   },
@@ -763,7 +763,7 @@ export const fixedExpenseAPI = {
   },
   createFromInventory: async (inventoryId: string) => {
     const response = await api.post(
-      `/fixed-expenses/from-inventory/${inventoryId}`
+      `/fixed-expenses/from-inventory/${inventoryId}`,
     );
     return response.data;
   },
@@ -1050,7 +1050,7 @@ export const reimbursementAPI = {
   updateItemStatus: async (id: string, itemId: string, status: string) => {
     const response = await api.patch(
       `/reimbursements/${id}/item/${itemId}/status`,
-      { status }
+      { status },
     );
     return response.data;
   },

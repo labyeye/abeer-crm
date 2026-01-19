@@ -4,15 +4,64 @@ import type React from "react";
 
 const MM_TO_PX = 3.7795275591;
 
-// Helper to inline images
+const applySafeTableStyles = (
+  target: HTMLElement,
+  source: HTMLElement,
+  type: "row" | "cell" | "container" = "row",
+) => {
+  const computed = window.getComputedStyle(source);
+
+  target.style.fontFamily = computed.fontFamily;
+  target.style.fontSize = computed.fontSize;
+  target.style.fontWeight = computed.fontWeight;
+  target.style.fontStyle = computed.fontStyle;
+  target.style.color = computed.color;
+  target.style.backgroundColor = computed.backgroundColor;
+  target.style.background = computed.background;
+
+  target.style.border = computed.border;
+  target.style.borderTop = computed.borderTop;
+  target.style.borderRight = computed.borderRight;
+  target.style.borderBottom = computed.borderBottom;
+  target.style.borderLeft = computed.borderLeft;
+
+  target.style.margin = "0";
+
+  if (type === "cell") {
+    target.style.padding = computed.padding;
+    target.style.paddingTop = computed.paddingTop;
+    target.style.paddingRight = computed.paddingRight;
+    target.style.paddingBottom = computed.paddingBottom;
+    target.style.paddingLeft = computed.paddingLeft;
+    target.style.textAlign = computed.textAlign;
+    target.style.verticalAlign = computed.verticalAlign;
+    target.style.width = computed.width;
+    target.style.whiteSpace = computed.whiteSpace;
+  } else {
+    target.style.padding = "0";
+  }
+
+  if (type === "row") {
+    target.style.display = "table-row";
+    target.style.lineHeight = "1.3";
+    target.style.height = "auto";
+  }
+
+  target.style.boxSizing = "border-box";
+  target.style.transform = "none";
+  target.style.position = "static";
+  target.style.margin = "0";
+};
+
 const inlineAllImages = async (root: HTMLElement) => {
   const originals: { el: HTMLElement; attr: string; value: string }[] = [];
-
   const imgs = Array.from(root.querySelectorAll("img")) as HTMLImageElement[];
+
   for (const img of imgs) {
     originals.push({ el: img, attr: "src", value: img.src });
     if (!img.src) continue;
     if (img.src.startsWith("data:") || img.src.startsWith("blob:")) continue;
+
     try {
       const resp = await fetch(img.src, { mode: "cors" });
       if (!resp.ok) continue;
@@ -72,36 +121,37 @@ const inlineAllImages = async (root: HTMLElement) => {
 export const generateDocumentPDF = async (
   elementRef: React.RefObject<HTMLDivElement>,
   filename = "document.pdf",
-  orientation: "portrait" | "landscape" = "portrait"
+  orientation: "portrait" | "landscape" = "portrait",
 ) => {
   if (!elementRef.current) throw new Error("Element reference is null");
 
-  // Auto-detect orientation from element's inline width (e.g. '297mm')
   let usedOrientation = orientation;
   try {
     const inlineWidth = elementRef.current.style.width || "";
-    const computedWidth = window.getComputedStyle(elementRef.current).width || "";
-    if (inlineWidth.includes("297mm") || (!inlineWidth && computedWidth && parseFloat(computedWidth) > 1000)) {
+    const computedWidth =
+      window.getComputedStyle(elementRef.current).width || "";
+    if (
+      inlineWidth.includes("297mm") ||
+      (!inlineWidth && computedWidth && parseFloat(computedWidth) > 1000)
+    ) {
       usedOrientation = "landscape";
     }
-  } catch (e) {
-    // ignore
-  }
+  } catch (e) {}
 
-  const pdf = new jsPDF({ orientation: usedOrientation, unit: "mm", format: "a4" });
+  const pdf = new jsPDF({
+    orientation: usedOrientation,
+    unit: "mm",
+    format: "a4",
+  });
+
   const pdfWidth = pdf.internal.pageSize.getWidth();
   const pdfHeight = pdf.internal.pageSize.getHeight();
-  const margin = 10;
+  const margin = 0;
   const renderWidthMm = pdfWidth - margin * 2;
   const renderWidthPx = Math.floor(renderWidthMm * MM_TO_PX);
-
-  // 1. GLOBAL BOTTOM BUFFER: Keeps content away from the absolute bottom edge
-  const BOTTOM_BUFFER_MM = 15;
+  const BOTTOM_BUFFER_MM = 30;
   const FULL_PAGE_HEIGHT_PX =
     (pdfHeight - margin * 2 - BOTTOM_BUFFER_MM) * MM_TO_PX;
-
-  // 2. EXTRA SAFETY FOR PAGE 1: Reduces Page 1 capacity to force data shift
-  // Increasing this value will push more rows to Page 2.
   const EXTRA_FIRST_PAGE_BUFFER_MM = 25;
   const EXTRA_FIRST_PAGE_BUFFER_PX = EXTRA_FIRST_PAGE_BUFFER_MM * MM_TO_PX;
 
@@ -118,15 +168,6 @@ export const generateDocumentPDF = async (
 
   try {
     const rootEl = elementRef.current;
-    try {
-      console.debug("PDF Debug: root element rect", rootEl.getBoundingClientRect());
-      console.debug("PDF Debug: root scrollHeight/Width", {
-        scrollHeight: rootEl.scrollHeight,
-        scrollWidth: rootEl.scrollWidth,
-        clientHeight: rootEl.clientHeight,
-        clientWidth: rootEl.clientWidth,
-      });
-    } catch (e) {}
     const table = rootEl.querySelector("table");
 
     let tableWrapper: HTMLElement | null = table;
@@ -137,7 +178,6 @@ export const generateDocumentPDF = async (
     }
 
     if (!table || !tableWrapper) {
-      console.debug("PDF Debug: no table detected, using full-root canvas path");
       const canvas = await html2canvas(rootEl, {
         useCORS: true,
         allowTaint: false,
@@ -154,16 +194,14 @@ export const generateDocumentPDF = async (
         margin,
         margin,
         imgWidth,
-        imgHeight
+        imgHeight,
       );
     } else {
       const children = Array.from(rootEl.children) as HTMLElement[];
       const wrapperIndex = children.indexOf(tableWrapper);
-
       const headerNodes = children.slice(0, wrapperIndex);
       const footerNodes = children.slice(wrapperIndex + 1);
 
-      // Measure Header Height
       const tempHeaderContainer = document.createElement("div");
       tempHeaderContainer.style.width = `${renderWidthPx}px`;
       tempHeaderContainer.style.position = "absolute";
@@ -191,59 +229,44 @@ export const generateDocumentPDF = async (
       });
 
       const headerHeightPx = tempHeaderContainer.offsetHeight;
-      console.debug("PDF Debug: headerHeightPx", headerHeightPx);
       document.body.removeChild(tempHeaderContainer);
 
-      const thead = table.querySelector("thead");
-      const tbody = table.querySelector("tbody");
+      const tableChildren = Array.from(table.children);
+      const thead = tableChildren.find(
+        (c) => c.tagName === "THEAD",
+      ) as HTMLElement | null;
+      const tbody = tableChildren.find(
+        (c) => c.tagName === "TBODY",
+      ) as HTMLElement | null;
       const allRows = tbody
-        ? Array.from(tbody.querySelectorAll("tr"))
-        : Array.from(table.querySelectorAll("tr")).filter(
-            (row) => row.parentElement?.tagName !== "THEAD"
-          );
-      console.debug("PDF Debug: total table rows", allRows.length);
+        ? (Array.from(tbody.children).filter(
+            (child) => child.tagName === "TR",
+          ) as HTMLElement[])
+        : (Array.from(table.children).filter(
+            (child) => child.tagName === "TR",
+          ) as HTMLElement[]);
 
       const tableHeaderHeight = thead ? (thead as HTMLElement).offsetHeight : 0;
 
-      // Temp container for measuring
       const tempContainer = document.createElement("div");
       tempContainer.style.position = "absolute";
       tempContainer.style.left = "-9999px";
       tempContainer.style.top = "-9999px";
       tempContainer.style.width = `${renderWidthPx}px`;
-      tempContainer.style.fontFamily =
-        window.getComputedStyle(table).fontFamily;
-      tempContainer.style.fontSize = window.getComputedStyle(table).fontSize;
 
-      const tempTable = document.createElement("table");
-      tempTable.style.width = "100%";
-      tempTable.style.borderCollapse = "collapse";
-      if (thead) tempTable.appendChild(thead.cloneNode(true));
-      const tempTbody = document.createElement("tbody");
-      tempTable.appendChild(tempTbody);
-      tempContainer.appendChild(tempTable);
+      const computedTableStyle = window.getComputedStyle(table);
+      tempContainer.style.fontFamily = computedTableStyle.fontFamily;
+      tempContainer.style.fontSize = computedTableStyle.fontSize;
+
       document.body.appendChild(tempContainer);
 
-      // --- PAGINATION LOGIC (UPDATED) ---
-
-      // PAGE 1 LIMIT:
-      // Full Height - Header(Logo) - Table Header - GLOBAL BUFFER - EXTRA PAGE 1 BUFFER
       const firstPageMaxContentHeight =
         FULL_PAGE_HEIGHT_PX -
         headerHeightPx -
         tableHeaderHeight -
         EXTRA_FIRST_PAGE_BUFFER_PX;
-
-      // PAGE 2+ LIMIT:
       const standardPageMaxContentHeight =
         FULL_PAGE_HEIGHT_PX - tableHeaderHeight;
-
-      console.debug("PDF Debug: page limits", {
-        FULL_PAGE_HEIGHT_PX,
-        tableHeaderHeight,
-        firstPageMaxContentHeight,
-        standardPageMaxContentHeight,
-      });
 
       let currentContentHeight = 0;
       let currentPageRows: HTMLElement[] = [];
@@ -251,20 +274,32 @@ export const generateDocumentPDF = async (
       let isFirstPage = true;
 
       for (const row of allRows) {
-        tempTbody.innerHTML = "";
+        const wrapper = document.createElement("div");
+        wrapper.style.display = "block";
+        wrapper.style.margin = "0";
+        wrapper.style.padding = "0";
+        wrapper.style.lineHeight = "1.3";
+        wrapper.style.width = "100%";
+        wrapper.style.boxSizing = "border-box";
+
         const rowClone = row.cloneNode(true) as HTMLElement;
-        tempTbody.appendChild(rowClone);
+        wrapper.appendChild(rowClone);
 
-        const computedStyle = window.getComputedStyle(row);
-        rowClone.style.cssText = computedStyle.cssText;
-        rowClone.style.boxSizing = "border-box";
+        applySafeTableStyles(rowClone, row, "row");
+        rowClone.style.display = "table";
+        rowClone.style.width = "100%";
 
-        const rowHeight = rowClone.offsetHeight;
-        if (!rowHeight || rowHeight <= 0) {
-          console.debug("PDF Debug: row with zero height detected; sample:", {
-            html: (rowClone.outerHTML || "").slice(0, 200),
-          });
-        }
+        const children = Array.from(rowClone.children) as HTMLElement[];
+        const originalChildren = Array.from(row.children) as HTMLElement[];
+        children.forEach((child, idx) => {
+          if (originalChildren[idx]) {
+            applySafeTableStyles(child, originalChildren[idx], "cell");
+          }
+        });
+
+        tempContainer.appendChild(wrapper);
+        const rowHeight = wrapper.offsetHeight;
+        tempContainer.removeChild(wrapper);
 
         const currentLimit = isFirstPage
           ? firstPageMaxContentHeight
@@ -287,14 +322,10 @@ export const generateDocumentPDF = async (
         allPagesRows.push(currentPageRows);
       }
 
-      console.debug("PDF Debug: total pages to render", allPagesRows.length);
-
       document.body.removeChild(tempContainer);
 
-      // Render Loop
       for (let pageIndex = 0; pageIndex < allPagesRows.length; pageIndex++) {
         const pageRows = allPagesRows[pageIndex];
-
         const pageContainer = document.createElement("div");
         pageContainer.style.width = `${renderWidthPx}px`;
         pageContainer.style.boxSizing = "border-box";
@@ -302,10 +333,11 @@ export const generateDocumentPDF = async (
         pageContainer.style.position = "relative";
         pageContainer.style.paddingBottom = `${Math.ceil(10 * MM_TO_PX)}px`;
 
-        const computedTableStyle = window.getComputedStyle(table);
+        const computedPageTableStyle = window.getComputedStyle(table);
         pageContainer.style.fontFamily =
-          computedTableStyle.fontFamily || "sans-serif";
-        pageContainer.style.fontSize = computedTableStyle.fontSize || "12px";
+          computedPageTableStyle.fontFamily || "sans-serif";
+        pageContainer.style.fontSize =
+          computedPageTableStyle.fontSize || "12px";
 
         if (pageIndex === 0) {
           headerNodes.forEach((node) => {
@@ -323,39 +355,64 @@ export const generateDocumentPDF = async (
           });
         }
 
-        const pageTable = document.createElement("table");
-        pageTable.style.width = "100%";
-        pageTable.style.borderCollapse = "collapse";
-        pageTable.style.tableLayout = "fixed";
-        pageTable.style.fontFamily = computedTableStyle.fontFamily;
-        pageTable.style.fontSize = computedTableStyle.fontSize;
-
         if (thead) {
           const headerContainsTable = headerNodes.some((n) =>
-            Boolean((n as HTMLElement).querySelector && (n as HTMLElement).querySelector("table"))
+            Boolean(
+              (n as HTMLElement).querySelector &&
+              (n as HTMLElement).querySelector("table"),
+            ),
           );
           const shouldIncludeThead = !(pageIndex === 0 && headerContainsTable);
-          if (shouldIncludeThead) pageTable.appendChild(thead.cloneNode(true));
+          if (shouldIncludeThead) {
+            const theadTable = document.createElement("table");
+            theadTable.style.width = "100%";
+            theadTable.style.borderCollapse = "collapse";
+            theadTable.style.borderSpacing = "0";
+            theadTable.style.margin = "0";
+            theadTable.style.tableLayout = "fixed";
+
+            const theadClone = thead.cloneNode(true) as HTMLElement;
+            theadClone.style.margin = "0";
+            theadClone.style.padding = "0";
+            theadTable.appendChild(theadClone);
+            pageContainer.appendChild(theadTable);
+          }
         }
 
-        const pageTbody = document.createElement("tbody");
+        const rowsContainer = document.createElement("div");
+        rowsContainer.style.width = "100%";
+        rowsContainer.style.margin = "0";
+        rowsContainer.style.padding = "0";
+
         for (const row of pageRows) {
+          const wrapper = document.createElement("div");
+          wrapper.style.display = "block";
+          wrapper.style.margin = "0";
+          wrapper.style.padding = "0";
+          wrapper.style.lineHeight = "1.3";
+          wrapper.style.width = "100%";
+
           const rowClone = row.cloneNode(true) as HTMLElement;
-          const computed = window.getComputedStyle(row);
-          rowClone.style.cssText = computed.cssText;
-          rowClone.style.boxSizing = "border-box";
+          applySafeTableStyles(rowClone, row, "row");
+          rowClone.style.display = "table";
+          rowClone.style.width = "100%";
 
           const cells = rowClone.querySelectorAll("td, th");
-          cells.forEach((cell) => {
+          const originalCells = row.querySelectorAll("td, th");
+
+          cells.forEach((cell, index) => {
             const c = cell as HTMLElement;
-            c.style.boxSizing = "border-box";
+            const originalC = originalCells[index] as HTMLElement;
+            if (originalC) {
+              applySafeTableStyles(c, originalC, "cell");
+            }
             c.style.pageBreakInside = "avoid";
           });
 
-          pageTbody.appendChild(rowClone);
+          wrapper.appendChild(rowClone);
+          rowsContainer.appendChild(wrapper);
         }
-        pageTable.appendChild(pageTbody);
-        pageContainer.appendChild(pageTable);
+        pageContainer.appendChild(rowsContainer);
 
         if (pageIndex === allPagesRows.length - 1) {
           footerNodes.forEach((node) => {
@@ -376,21 +433,13 @@ export const generateDocumentPDF = async (
             allowTaint: false,
             backgroundColor: "#ffffff",
             logging: false,
-            scale: scale,
+            scale,
             windowWidth: renderWidthPx,
-          });
+          } as any);
 
           const pageImgData = pageCanvas.toDataURL("image/png");
           const pageImgHeightMm = pageCanvas.height / scale / MM_TO_PX;
           const pageImgWidthMm = renderWidthMm;
-          console.debug("PDF Debug: page render", {
-            pageIndex,
-            canvasWidth: pageCanvas.width,
-            canvasHeight: pageCanvas.height,
-            pageImgWidthMm,
-            pageImgHeightMm,
-            rowsOnPage: pageRows.length,
-          });
 
           if (pageIndex > 0) {
             pdf.addPage();
@@ -402,7 +451,7 @@ export const generateDocumentPDF = async (
             margin,
             margin,
             pageImgWidthMm,
-            pageImgHeightMm
+            pageImgHeightMm,
           );
         } catch (err) {
           console.error("Page render error:", err);
@@ -416,13 +465,6 @@ export const generateDocumentPDF = async (
     elementRef.current.style.boxSizing = originalBoxSizing;
     elementRef.current.style.overflow = originalOverflow;
 
-    try {
-      // debug: log page count if available
-      const pageCount = (pdf as any).internal?.getNumberOfPages
-        ? (pdf as any).internal.getNumberOfPages()
-        : undefined;
-      console.debug("Saving PDF", { filename, usedOrientation, pageCount });
-    } catch (e) {}
     pdf.save(filename);
     return true;
   } catch (error) {
@@ -435,43 +477,42 @@ export const generateDocumentPDF = async (
 
 const cloneWithInlineStyles = (node: HTMLElement): HTMLElement => {
   const clone = node.cloneNode(true) as HTMLElement;
-
   const walk = (orig: HTMLElement, cl: HTMLElement) => {
     const computed = window.getComputedStyle(orig);
     cl.style.cssText = computed.cssText;
     if (orig === node) {
       cl.style.boxSizing = "border-box";
     }
-
     const origChildren = Array.from(orig.children) as HTMLElement[];
     const clChildren = Array.from(cl.children) as HTMLElement[];
     for (let i = 0; i < origChildren.length; i++) {
-      walk(origChildren[i], clChildren[i] as HTMLElement);
+      if (origChildren[i] && clChildren[i]) {
+        walk(origChildren[i], clChildren[i] as HTMLElement);
+      }
     }
   };
-
   walk(node, clone);
   return clone;
 };
 
 export const printDocument = async (
   elementRef: React.RefObject<HTMLDivElement>,
-  orientation: "portrait" | "landscape" = "portrait"
+  orientation: "portrait" | "landscape" = "portrait",
 ) => {
   if (!elementRef.current) throw new Error("Element reference is null");
 
   const printWindow = window.open("", "_blank");
   if (!printWindow) throw new Error("Could not open print window");
 
-
   const doc = printWindow.document;
   doc.open();
-  doc.write('<!doctype html><html><head><meta charset="utf-8"><title>Print</title></head><body></body></html>');
+  doc.write(
+    '<!doctype html><html><head><meta charset="utf-8"><title>Print</title></head><body></body></html>',
+  );
   doc.close();
 
   const cloned = cloneWithInlineStyles(elementRef.current);
   const restoreImages = await inlineAllImages(cloned);
-
 
   const imgs = Array.from(elementRef.current.querySelectorAll("img"));
   const clonedImgs = Array.from(cloned.querySelectorAll("img"));
@@ -479,17 +520,18 @@ export const printDocument = async (
     if (imgs[i].src) clonedImgs[i].src = imgs[i].src;
   }
 
-  // detect orientation from cloned element width (if component set '297mm' inline)
   let usedOrientation = orientation;
   try {
     const inlineWidth = cloned.style.width || "";
     const computedWidth = window.getComputedStyle(cloned).width || "";
-    if (inlineWidth.includes("297mm") || (!inlineWidth && computedWidth && parseFloat(computedWidth) > 1000)) {
+    if (
+      inlineWidth.includes("297mm") ||
+      (!inlineWidth && computedWidth && parseFloat(computedWidth) > 1000)
+    ) {
       usedOrientation = "landscape";
     }
   } catch (e) {}
 
-  // Inject print styles into the new document using detected orientation
   const pageSizeStyle =
     usedOrientation === "landscape"
       ? "@media print{@page{size:A4 landscape;margin:10mm}}"
@@ -498,9 +540,13 @@ export const printDocument = async (
   styleEl.textContent = `${pageSizeStyle}body{margin:0;padding:10mm;font-family:Segoe UI, Tahoma, Geneva, Verdana, sans-serif;}img{max-width:100%;}table{border-collapse:collapse;width:100%;}*{-webkit-print-color-adjust:exact!important;color-adjust:exact!important;}td,th{page-break-inside:avoid;}`;
   doc.head.appendChild(styleEl);
 
-  const pdf = new jsPDF({ orientation: usedOrientation, unit: "mm", format: "a4" });
+  const pdf = new jsPDF({
+    orientation: usedOrientation,
+    unit: "mm",
+    format: "a4",
+  });
   const pdfWidth = pdf.internal.pageSize.getWidth();
-  const margin = 10;
+  const margin = 0;
   const renderWidthMm = pdfWidth - margin * 2;
   const renderWidthPx = Math.floor(renderWidthMm * MM_TO_PX);
   cloned.style.width = `${renderWidthPx}px`;

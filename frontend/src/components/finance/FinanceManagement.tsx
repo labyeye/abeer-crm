@@ -6,6 +6,8 @@ import {
   dailyExpensesAPI,
   inventoryAPI,
   reimbursementAPI,
+  staffAPI,
+  fixedExpenseAPI,
 } from "../../services/api";
 import {
   IndianRupee,
@@ -19,6 +21,10 @@ import {
   Calendar,
   ArrowUpRight,
   ArrowDownRight,
+  Filter,
+  Users,
+  DollarSign,
+  FileText,
 } from "lucide-react";
 import {
   AreaChart,
@@ -38,6 +44,8 @@ import {
 import FixedExpenses from "./FixedExpenses";
 import { useNotification } from "../../contexts/NotificationContext";
 import StatCard from "../ui/StatCard";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const FinanceManagement = () => {
   const [filterPeriod, setFilterPeriod] = useState("month");
@@ -69,6 +77,17 @@ const FinanceManagement = () => {
     Record<string, number>
   >({});
   const [showFixedExpenses, setShowFixedExpenses] = useState(false);
+
+  // New state for salary and staff tracking
+  const [salaries, setSalaries] = useState<any[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
+  const [fixedExpenses, setFixedExpenses] = useState<any[]>([]);
+
+  // Enhanced filter states
+  const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [expenseTypeFilter, setExpenseTypeFilter] = useState<string>("all");
+  const [showFilters, setShowFilters] = useState(false);
 
   const financialStats = {
     totalRevenue: totals.revenue || 0,
@@ -105,7 +124,7 @@ const FinanceManagement = () => {
 
         const totalRevenue = (data.revenue || []).reduce(
           (s: number, r: any) => s + (r.totalRevenue || 0),
-          0
+          0,
         );
 
         const expList = await expenseAPI.getExpenses();
@@ -128,13 +147,19 @@ const FinanceManagement = () => {
         const reimbursementsByBranch: Record<string, number> = {};
         try {
           const reimbursementsRes = await reimbursementAPI.getReimbursements();
-          const reimbursementsData = reimbursementsRes.data || reimbursementsRes || [];
+          const reimbursementsData =
+            reimbursementsRes.data || reimbursementsRes || [];
           reimbursementsData.forEach((reimb: any) => {
-            const branchId = typeof reimb.branch === 'string' ? reimb.branch : reimb.branch?._id;
+            const branchId =
+              typeof reimb.branch === "string"
+                ? reimb.branch
+                : reimb.branch?._id;
             if (branchId && reimb.items) {
               reimb.items.forEach((item: any) => {
-                if (item.status === 'approved') {
-                  reimbursementsByBranch[branchId] = (reimbursementsByBranch[branchId] || 0) + (item.amount || 0);
+                if (item.status === "approved") {
+                  reimbursementsByBranch[branchId] =
+                    (reimbursementsByBranch[branchId] || 0) +
+                    (item.amount || 0);
                 }
               });
             }
@@ -142,6 +167,33 @@ const FinanceManagement = () => {
           setReimbursementsByBranch(reimbursementsByBranch);
         } catch (err) {
           console.warn("Failed to fetch reimbursements for finance view", err);
+        }
+
+        // Fetch salaries data
+        try {
+          const salariesRes = await staffAPI.getAllSalaries();
+          const salariesData = salariesRes.data || salariesRes || [];
+          setSalaries(salariesData);
+        } catch (err) {
+          console.warn("Failed to fetch salaries", err);
+        }
+
+        // Fetch staff data
+        try {
+          const staffRes = await staffAPI.getStaff();
+          const staffData = staffRes.data || staffRes || [];
+          setStaff(staffData);
+        } catch (err) {
+          console.warn("Failed to fetch staff", err);
+        }
+
+        // Fetch fixed expenses
+        try {
+          const fixedExpRes = await fixedExpenseAPI.getFixedExpenses();
+          const fixedExpData = fixedExpRes.data || fixedExpRes || [];
+          setFixedExpenses(fixedExpData);
+        } catch (err) {
+          console.warn("Failed to fetch fixed expenses", err);
         }
 
         const ensureBranchCached = async (branchId: string) => {
@@ -152,7 +204,7 @@ const FinanceManagement = () => {
             const b = res.data || res;
             setBranchCache((prev) => ({ ...prev, [branchId]: b }));
             setBranches((prev) =>
-              prev.find((x: any) => x._id === branchId) ? prev : [...prev, b]
+              prev.find((x: any) => x._id === branchId) ? prev : [...prev, b],
             );
           } catch (err) {
             console.warn("Failed to fetch branch", branchId, err);
@@ -182,7 +234,7 @@ const FinanceManagement = () => {
             ) {
               await ensureBranchCached(bid);
             }
-          })
+          }),
         );
         expData = (expData || []).map((ex: any) => ({
           ...ex,
@@ -258,7 +310,7 @@ const FinanceManagement = () => {
           .filter(
             (b: any) =>
               (b.pricing?.remainingAmount || 0) > 0 ||
-              (b.paymentStatus && b.paymentStatus !== "completed")
+              (b.paymentStatus && b.paymentStatus !== "completed"),
           )
           .map((b: any) => ({
             id: b._id,
@@ -293,7 +345,7 @@ const FinanceManagement = () => {
           })),
         ].sort(
           (a: any, b: any) =>
-            new Date(b.date).getTime() - new Date(a.date).getTime()
+            new Date(b.date).getTime() - new Date(a.date).getTime(),
         );
         setMergedTransactions(txs);
 
@@ -317,23 +369,25 @@ const FinanceManagement = () => {
         } catch (err) {
           console.warn(
             "Failed to fetch inventory for finance calculation",
-            err
+            err,
           );
         }
         setInventoryByBranch(invByBranch);
 
         const computedTotalExpenses = (expData || []).reduce(
           (s: number, ex: any) => s + (ex.amount || 0),
-          0
+          0,
         );
-        const totalReimbursements = Object.values(reimbursementsByBranch).reduce(
-          (sum: number, val: number) => sum + val,
-          0
-        );
+        const totalReimbursements = Object.values(
+          reimbursementsByBranch,
+        ).reduce((sum: number, val: number) => sum + val, 0);
         setTotals({
           revenue: totalRevenue,
-          expenses: computedTotalExpenses + inventoryValue + totalReimbursements,
-          net: totalRevenue - (computedTotalExpenses + inventoryValue + totalReimbursements),
+          expenses:
+            computedTotalExpenses + inventoryValue + totalReimbursements,
+          net:
+            totalRevenue -
+            (computedTotalExpenses + inventoryValue + totalReimbursements),
         });
       } catch (err) {
         console.error(err);
@@ -360,7 +414,7 @@ const FinanceManagement = () => {
       setExpensesByBranch(data.expenses || []);
       const totalRevenue = (data.revenue || []).reduce(
         (s: number, r: any) => s + (r.totalRevenue || 0),
-        0
+        0,
       );
       const expList = await expenseAPI.getExpenses(params);
       let expData = expList.data || expList || [];
@@ -376,28 +430,36 @@ const FinanceManagement = () => {
       } catch (err) {
         console.warn(
           "Failed to fetch daily expenses for filtered finance view",
-          err
+          err,
         );
       }
 
       // Fetch approved reimbursements for the selected branch
       const reimbursementsByBranchFiltered: Record<string, number> = {};
       try {
-        const reimbursementsRes = await reimbursementAPI.getReimbursements(params);
-        const reimbursementsData = reimbursementsRes.data || reimbursementsRes || [];
+        const reimbursementsRes =
+          await reimbursementAPI.getReimbursements(params);
+        const reimbursementsData =
+          reimbursementsRes.data || reimbursementsRes || [];
         reimbursementsData.forEach((reimb: any) => {
-          const branchId = typeof reimb.branch === 'string' ? reimb.branch : reimb.branch?._id;
+          const branchId =
+            typeof reimb.branch === "string" ? reimb.branch : reimb.branch?._id;
           if (branchId && reimb.items) {
             reimb.items.forEach((item: any) => {
-              if (item.status === 'approved') {
-                reimbursementsByBranchFiltered[branchId] = (reimbursementsByBranchFiltered[branchId] || 0) + (item.amount || 0);
+              if (item.status === "approved") {
+                reimbursementsByBranchFiltered[branchId] =
+                  (reimbursementsByBranchFiltered[branchId] || 0) +
+                  (item.amount || 0);
               }
             });
           }
         });
         setReimbursementsByBranch(reimbursementsByBranchFiltered);
       } catch (err) {
-        console.warn("Failed to fetch reimbursements for filtered finance view", err);
+        console.warn(
+          "Failed to fetch reimbursements for filtered finance view",
+          err,
+        );
       }
 
       const resolveBranchName = (branch: any) => {
@@ -470,7 +532,7 @@ const FinanceManagement = () => {
         .filter(
           (b: any) =>
             (b.pricing?.remainingAmount || 0) > 0 ||
-            (b.paymentStatus && b.paymentStatus !== "completed")
+            (b.paymentStatus && b.paymentStatus !== "completed"),
         )
         .map((b: any) => ({
           id: b._id,
@@ -505,21 +567,21 @@ const FinanceManagement = () => {
         })),
       ].sort(
         (a: any, b: any) =>
-          new Date(b.date).getTime() - new Date(a.date).getTime()
+          new Date(b.date).getTime() - new Date(a.date).getTime(),
       );
       setMergedTransactions(txs);
       const computedTotalExpenses = (expData || []).reduce(
         (s: number, ex: any) => s + (ex.amount || 0),
-        0
+        0,
       );
-      const totalReimbursementsFiltered = Object.values(reimbursementsByBranchFiltered).reduce(
-        (sum: number, val: number) => sum + val,
-        0
-      );
+      const totalReimbursementsFiltered = Object.values(
+        reimbursementsByBranchFiltered,
+      ).reduce((sum: number, val: number) => sum + val, 0);
       setTotals({
         revenue: totalRevenue,
         expenses: computedTotalExpenses + totalReimbursementsFiltered,
-        net: totalRevenue - (computedTotalExpenses + totalReimbursementsFiltered),
+        net:
+          totalRevenue - (computedTotalExpenses + totalReimbursementsFiltered),
       });
     } catch (err) {
       addNotification({
@@ -533,11 +595,215 @@ const FinanceManagement = () => {
   };
 
   const handleGenerateReport = () => {
-    addNotification({
-      type: "success",
-      title: "Report Generated",
-      message: "Financial report has been generated and is ready for download",
-    });
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      // Header
+      doc.setFontSize(20);
+      doc.setTextColor(44, 89, 157); // Primary color
+      doc.text("Financial Report", pageWidth / 2, 20, { align: "center" });
+
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(
+        `Generated on: ${new Date().toLocaleDateString()}`,
+        pageWidth / 2,
+        28,
+        { align: "center" },
+      );
+      doc.text(
+        `Period: ${filterPeriod.charAt(0).toUpperCase() + filterPeriod.slice(1)}`,
+        pageWidth / 2,
+        34,
+        { align: "center" },
+      );
+
+      let yPos = 45;
+
+      // Summary Section
+      doc.setFontSize(14);
+      doc.setTextColor(0);
+      doc.text("Financial Summary", 14, yPos);
+      yPos += 8;
+
+      const summaryData = [
+        ["Total Revenue", `₹${totals.revenue.toLocaleString()}`],
+        ["Total Expenses", `₹${totals.expenses.toLocaleString()}`],
+        ["Net Profit/Loss", `₹${totals.net.toLocaleString()}`],
+        [
+          "Profit Margin",
+          `${totals.revenue > 0 ? ((totals.net / totals.revenue) * 100).toFixed(2) : 0}%`,
+        ],
+        [
+          "Pending Payments",
+          `₹${financialStats.pendingPayments.toLocaleString()}`,
+        ],
+        ["Total Bookings", bookings.length.toString()],
+      ];
+
+      autoTable(doc, {
+        startY: yPos,
+        head: [["Metric", "Value"]],
+        body: summaryData,
+        theme: "grid",
+        headStyles: { fillColor: [44, 89, 157] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPos = (doc as any).lastAutoTable.finalY + 10;
+
+      // Expense Breakdown
+      if (yPos > 250) {
+        doc.addPage();
+        yPos = 20;
+      }
+
+      doc.setFontSize(14);
+      doc.text("Expense Breakdown by Category", 14, yPos);
+      yPos += 8;
+
+      const expenseData = expenseCategories.map((cat) => [
+        cat.category.charAt(0).toUpperCase() + cat.category.slice(1),
+        `₹${cat.amount.toLocaleString()}`,
+        `${cat.percentage}%`,
+      ]);
+
+      autoTable(doc, {
+        startY: yPos,
+        head: [["Category", "Amount", "Percentage"]],
+        body: expenseData,
+        theme: "striped",
+        headStyles: { fillColor: [248, 129, 37] },
+        margin: { left: 14, right: 14 },
+      });
+
+      yPos = (doc as any).lastAutoTable.finalY + 10;
+
+      // Salary Expenses
+      if (salaries.length > 0) {
+        if (yPos > 230) {
+          doc.addPage();
+          yPos = 20;
+        }
+
+        doc.setFontSize(14);
+        doc.text("Salary Expenses", 14, yPos);
+        yPos += 8;
+
+        const totalSalaries = salaries.reduce(
+          (sum, sal) => sum + (sal.netSalary || 0),
+          0,
+        );
+        const paidSalaries = salaries
+          .filter((s) => s.paymentStatus === "paid")
+          .reduce((sum, sal) => sum + (sal.netSalary || 0), 0);
+        const pendingSalaries = totalSalaries - paidSalaries;
+
+        const salaryData = [
+          ["Total Salary Expenses", `₹${totalSalaries.toLocaleString()}`],
+          ["Paid Salaries", `₹${paidSalaries.toLocaleString()}`],
+          ["Pending Salaries", `₹${pendingSalaries.toLocaleString()}`],
+          ["Number of Staff", staff.length.toString()],
+        ];
+
+        autoTable(doc, {
+          startY: yPos,
+          head: [["Description", "Amount"]],
+          body: salaryData,
+          theme: "grid",
+          headStyles: { fillColor: [91, 132, 196] },
+          margin: { left: 14, right: 14 },
+        });
+
+        yPos = (doc as any).lastAutoTable.finalY + 10;
+      }
+
+      // Fixed Expenses
+      if (fixedExpenses.length > 0) {
+        if (yPos > 230) {
+          doc.addPage();
+          yPos = 20;
+        }
+
+        doc.setFontSize(14);
+        doc.text("Fixed Expenses", 14, yPos);
+        yPos += 8;
+
+        const totalFixed = fixedExpenses.reduce(
+          (sum, exp) => sum + (exp.amount || 0),
+          0,
+        );
+        const activeFixed = fixedExpenses
+          .filter((e) => e.isActive)
+          .reduce((sum, exp) => sum + (exp.amount || 0), 0);
+
+        const fixedData = [
+          ["Total Fixed Expenses", `₹${totalFixed.toLocaleString()}`],
+          ["Active Fixed Expenses", `₹${activeFixed.toLocaleString()}`],
+          ["Number of Fixed Items", fixedExpenses.length.toString()],
+        ];
+
+        autoTable(doc, {
+          startY: yPos,
+          head: [["Description", "Amount"]],
+          body: fixedData,
+          theme: "grid",
+          headStyles: { fillColor: [25, 58, 111] },
+          margin: { left: 14, right: 14 },
+        });
+
+        yPos = (doc as any).lastAutoTable.finalY + 10;
+      }
+
+      // Branch Performance
+      if (branchPerformanceData.length > 0) {
+        doc.addPage();
+        yPos = 20;
+
+        doc.setFontSize(14);
+        doc.text("Branch-wise Performance", 14, yPos);
+        yPos += 8;
+
+        const branchData = branchPerformanceData.map((branch) => [
+          branch.name,
+          `₹${branch.revenue.toLocaleString()}`,
+          `₹${branch.expenses.toLocaleString()}`,
+          `₹${branch.profit.toLocaleString()}`,
+          branch.revenue > 0
+            ? `${((branch.profit / branch.revenue) * 100).toFixed(1)}%`
+            : "0%",
+        ]);
+
+        autoTable(doc, {
+          startY: yPos,
+          head: [["Branch", "Revenue", "Expenses", "Profit", "Margin"]],
+          body: branchData,
+          theme: "striped",
+          headStyles: { fillColor: [44, 89, 157] },
+          margin: { left: 14, right: 14 },
+        });
+      }
+
+      // Save PDF
+      doc.save(
+        `Financial_Report_${new Date().toISOString().split("T")[0]}.pdf`,
+      );
+
+      addNotification({
+        type: "success",
+        title: "Report Generated",
+        message:
+          "Financial report has been generated and downloaded successfully",
+      });
+    } catch (error) {
+      console.error("Error generating report:", error);
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to generate financial report",
+      });
+    }
   };
 
   // Ensure maxAmount is at least 1 to avoid division by zero and NaN widths
@@ -591,7 +857,7 @@ const FinanceManagement = () => {
             .filter(
               (tx: any) =>
                 tx.type === "income" &&
-                new Date(tx.date).toDateString() === dateStr
+                new Date(tx.date).toDateString() === dateStr,
             )
             .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
 
@@ -599,7 +865,7 @@ const FinanceManagement = () => {
             .filter(
               (tx: any) =>
                 tx.type === "expense" &&
-                new Date(tx.date).toDateString() === dateStr
+                new Date(tx.date).toDateString() === dateStr,
             )
             .reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
 
@@ -737,7 +1003,8 @@ const FinanceManagement = () => {
     const dailyVal = dailyByBranchState[key] || 0;
     const inventoryValForBranch = inventoryByBranch[key] || 0;
     const reimbursementVal = reimbursementsByBranch[key] || 0;
-    const totalExpForBranch = expVal + dailyVal + inventoryValForBranch + reimbursementVal;
+    const totalExpForBranch =
+      expVal + dailyVal + inventoryValForBranch + reimbursementVal;
     const revenue = rb.totalRevenue || rb.revenue || 0;
     const profit = revenue - totalExpForBranch;
 
@@ -745,7 +1012,7 @@ const FinanceManagement = () => {
       name:
         branches.find((b) => b._id === key)?.name ||
         rb.name ||
-        (key ? key.substring(0, 8) : 'Unknown'),
+        (key ? key.substring(0, 8) : "Unknown"),
       revenue,
       expenses: totalExpForBranch,
       profit,
@@ -789,8 +1056,92 @@ const FinanceManagement = () => {
         </div>
       </div>
 
+      {/* Advanced Filters */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-2">
+            <Filter className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
+          </div>
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className="text-primary hover:text-primary-dark font-medium text-sm"
+          >
+            {showFilters ? "Hide Filters" : "Show Filters"}
+          </button>
+        </div>
+
+        {showFilters && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.start}
+                onChange={(e) =>
+                  setDateRange({ ...dateRange, start: e.target.value })
+                }
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={dateRange.end}
+                onChange={(e) =>
+                  setDateRange({ ...dateRange, end: e.target.value })
+                }
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Category
+              </label>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              >
+                <option value="">All Categories</option>
+                {expenseCategories.map((cat) => (
+                  <option key={cat.category} value={cat.category}>
+                    {cat.category.charAt(0).toUpperCase() +
+                      cat.category.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Expense Type
+              </label>
+              <select
+                value={expenseTypeFilter}
+                onChange={(e) => setExpenseTypeFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+              >
+                <option value="all">All Types</option>
+                <option value="regular">Regular Expenses</option>
+                <option value="daily">Daily Expenses</option>
+                <option value="salary">Salary</option>
+                <option value="fixed">Fixed Expenses</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Revenue"
           value={`₹${financialStats.totalRevenue.toLocaleString()}`}
@@ -846,6 +1197,41 @@ const FinanceManagement = () => {
           }`}
           changeType="increase"
         />
+
+        <StatCard
+          title="Salary Expenses"
+          value={`₹${salaries.reduce((sum, s) => sum + (s.netSalary || 0), 0).toLocaleString()}`}
+          icon={Users}
+          iconColor="text-white"
+          color="bg-secondary"
+          change={`${staff.length} staff members`}
+          changeType="neutral"
+        />
+
+        <StatCard
+          title="Fixed Expenses"
+          value={`₹${fixedExpenses
+            .filter((e) => e.isActive)
+            .reduce((sum, e) => sum + (e.amount || 0), 0)
+            .toLocaleString()}`}
+          icon={FileText}
+          iconColor="text-white"
+          color="bg-primary"
+          change={`${fixedExpenses.filter((e) => e.isActive).length} active items`}
+          changeType="neutral"
+        />
+
+        <StatCard
+          title="Daily Expenses"
+          value={`₹${Object.values(dailyByBranchState)
+            .reduce((sum, val) => sum + val, 0)
+            .toLocaleString()}`}
+          icon={DollarSign}
+          iconColor="text-white"
+          color="bg-secondary"
+          change="Operational costs"
+          changeType="neutral"
+        />
       </div>
 
       {showFixedExpenses && (
@@ -877,12 +1263,12 @@ const FinanceManagement = () => {
                     {filterPeriod === "week"
                       ? "This week"
                       : filterPeriod === "month"
-                      ? "This month"
-                      : filterPeriod === "quarter"
-                      ? "Last 3 months"
-                      : filterPeriod === "year"
-                      ? "Last 12 months"
-                      : "6-month"}{" "}
+                        ? "This month"
+                        : filterPeriod === "quarter"
+                          ? "Last 3 months"
+                          : filterPeriod === "year"
+                            ? "Last 12 months"
+                            : "6-month"}{" "}
                     financial performance overview
                   </p>
                 </div>
@@ -1110,11 +1496,11 @@ const FinanceManagement = () => {
                 {branchKeys.map((key: any) => {
                   const rb =
                     (revenueByBranch || []).find(
-                      (r: any) => (r._id || r.branch) === key
+                      (r: any) => (r._id || r.branch) === key,
                     ) || {};
                   const expObj =
                     (expensesByBranch || []).find(
-                      (e: any) => (e._id || e.branch) === key
+                      (e: any) => (e._id || e.branch) === key,
                     ) || {};
                   const expVal = expObj
                     ? expObj.totalExpenses || expObj.expenses || 0
@@ -1123,7 +1509,10 @@ const FinanceManagement = () => {
                   const inventoryValForBranch = inventoryByBranch[key] || 0;
                   const reimbursementVal = reimbursementsByBranch[key] || 0;
                   const totalExpForBranch =
-                    expVal + dailyVal + inventoryValForBranch + reimbursementVal;
+                    expVal +
+                    dailyVal +
+                    inventoryValForBranch +
+                    reimbursementVal;
                   const revenue = rb.totalRevenue || rb.revenue || 0;
                   const profit = revenue - totalExpForBranch;
                   const profitMargin =
@@ -1238,7 +1627,7 @@ const FinanceManagement = () => {
                           </p>
                           <span
                             className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(
-                              tx.status
+                              tx.status,
                             )}`}
                           >
                             {tx.status}
@@ -1340,6 +1729,194 @@ const FinanceManagement = () => {
               </div>
             </div>
           </div>
+
+          {/* Salary Breakdown Section */}
+          {salaries.length > 0 && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center space-x-2">
+                  <Users className="w-5 h-5 text-primary" />
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Salary Breakdown (वेतन विवरण)
+                  </h2>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-gray-500">Total Staff</p>
+                  <p className="text-2xl font-bold text-primary">
+                    {staff.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="bg-blue-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">
+                    Total Salary (कुल वेतन)
+                  </p>
+                  <p className="text-2xl font-bold text-blue-600">
+                    ₹
+                    {salaries
+                      .reduce((sum, s) => sum + (s.netSalary || 0), 0)
+                      .toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-green-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">
+                    Paid (भुगतान किया गया)
+                  </p>
+                  <p className="text-2xl font-bold text-green-600">
+                    ₹
+                    {salaries
+                      .filter((s) => s.paymentStatus === "paid")
+                      .reduce((sum, s) => sum + (s.netSalary || 0), 0)
+                      .toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-amber-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">Pending (लंबित)</p>
+                  <p className="text-2xl font-bold text-amber-600">
+                    ₹
+                    {salaries
+                      .filter((s) => s.paymentStatus !== "paid")
+                      .reduce((sum, s) => sum + (s.netSalary || 0), 0)
+                      .toLocaleString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {salaries.slice(0, 10).map((salary: any) => {
+                  const staffMember = staff.find(
+                    (s: any) =>
+                      s._id === salary.staff || s._id === salary.staff?._id,
+                  );
+                  return (
+                    <div
+                      key={salary._id}
+                      className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex items-center space-x-4">
+                        <div className="bg-primary/10 p-3 rounded-lg">
+                          <Users className="w-5 h-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">
+                            {staffMember?.name ||
+                              salary.staff?.name ||
+                              "Unknown Staff"}
+                          </p>
+                          <p className="text-sm text-gray-500">
+                            {salary.period || `${salary.month}/${salary.year}`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-gray-900">
+                          ₹{(salary.netSalary || 0).toLocaleString()}
+                        </p>
+                        <span
+                          className={`px-2 py-1 rounded text-xs font-medium ${
+                            salary.paymentStatus === "paid"
+                              ? "bg-green-100 text-green-700"
+                              : salary.paymentStatus === "partial"
+                                ? "bg-amber-100 text-amber-700"
+                                : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {salary.paymentStatus || "pending"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Fixed Expenses Section */}
+          {fixedExpenses.length > 0 && (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center space-x-2">
+                  <FileText className="w-5 h-5 text-primary" />
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    Fixed Expenses
+                  </h2>
+                </div>
+                <button
+                  onClick={() => setShowFixedExpenses(true)}
+                  className="text-primary hover:text-primary-dark font-medium text-sm"
+                >
+                  View All Details
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="bg-purple-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">Total Fixed</p>
+                  <p className="text-2xl font-bold text-purple-600">
+                    ₹
+                    {fixedExpenses
+                      .reduce((sum, e) => sum + (e.amount || 0), 0)
+                      .toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-green-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">Active</p>
+                  <p className="text-2xl font-bold text-green-600">
+                    ₹
+                    {fixedExpenses
+                      .filter((e) => e.isActive)
+                      .reduce((sum, e) => sum + (e.amount || 0), 0)
+                      .toLocaleString()}
+                  </p>
+                </div>
+                <div className="bg-gray-50 p-4 rounded-lg">
+                  <p className="text-sm text-gray-600 mb-1">Items</p>
+                  <p className="text-2xl font-bold text-gray-700">
+                    {fixedExpenses.filter((e) => e.isActive).length} /{" "}
+                    {fixedExpenses.length}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {fixedExpenses
+                  .filter((e) => e.isActive)
+                  .slice(0, 10)
+                  .map((expense: any) => (
+                    <div
+                      key={expense._id}
+                      className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                    >
+                      <div className="flex items-center space-x-4">
+                        <div className="bg-purple-100 p-3 rounded-lg">
+                          <FileText className="w-5 h-5 text-purple-600" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-gray-900">
+                            {expense.title}
+                          </p>
+                          <p className="text-sm text-gray-500 capitalize">
+                            {expense.recurrence} • {expense.source}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-gray-900">
+                          ₹{(expense.amount || 0).toLocaleString()}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {expense.recurrence === "monthly"
+                            ? "per month"
+                            : expense.recurrence}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           {/* Expense Analysis */}
 

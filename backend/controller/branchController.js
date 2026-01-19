@@ -5,20 +5,23 @@ const {
   updateAllBranchesStats,
 } = require("../utils/branchUtils");
 
-const { computeBranchRevenueBreakdown } = require('../utils/branchUtils');
-
-
-
+const { computeBranchRevenueBreakdown } = require("../utils/branchUtils");
 
 exports.getAllBranches = asyncHandler(async (req, res) => {
   const { company, status, search } = req.query;
   let query = {};
-  
+
   // RBAC: Role-based filtering
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
   // Branch Admin: Only their own branch
-  if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (userBranch) {
       query._id = userBranch._id;
@@ -27,7 +30,7 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
     }
   } else if (userRole === "staff") {
     // Staff: Only see their own branch
-    const Staff = require('../models/Staff');
+    const Staff = require("../models/Staff");
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (staffRecord && staffRecord.branch) {
       query._id = staffRecord.branch;
@@ -52,27 +55,48 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
     .populate("createdBy", "name email")
     .sort({ createdAt: -1 });
 
-  
-  const transformedBranches = branches.map((branch) => ({
-    _id: branch._id,
-    name: branch.name, 
-    companyName: branch.companyName,
-    code: branch.code,
-    email: branch.companyEmail,
-    phone: branch.companyPhone,
-    address: branch.address,
-    website: branch.companyWebsite,
-    industry: branch.industry,
-    foundedYear: branch.foundedYear,
-    employeeCount: branch.employeeCount,
-  // keep backward compatibility if revenue stored as number
-  revenue: typeof branch.revenue === 'number' ? branch.revenue : (branch.revenue?.total ?? 0),
-    createdBy: branch.createdBy,
-    status: branch.status,
-    gstNumber: branch.gstNumber,
-    panNumber: branch.panNumber,
-    userId: branch.userId,
-  }));
+  // Get staff count and booking revenue for each branch
+  const Staff = require("../models/Staff");
+  const Booking = require("../models/Booking");
+
+  const transformedBranches = await Promise.all(
+    branches.map(async (branch) => {
+      const staffCount = await Staff.countDocuments({
+        branch: branch._id,
+        isActive: true,
+      });
+
+      // Calculate total revenue from bookings
+      const bookings = await Booking.find({
+        branch: branch._id,
+        isDeleted: { $ne: true },
+      });
+
+      const totalBookingRevenue = bookings.reduce((sum, booking) => {
+        return sum + (booking.pricing?.totalAmount || 0);
+      }, 0);
+
+      return {
+        _id: branch._id,
+        name: branch.name,
+        companyName: branch.companyName,
+        code: branch.code,
+        email: branch.companyEmail,
+        phone: branch.companyPhone,
+        address: branch.address,
+        website: branch.companyWebsite,
+        industry: branch.industry,
+        foundedYear: branch.foundedYear,
+        employeeCount: staffCount,
+        revenue: totalBookingRevenue,
+        createdBy: branch.createdBy,
+        status: branch.status,
+        gstNumber: branch.gstNumber,
+        panNumber: branch.panNumber,
+        userId: branch.userId,
+      };
+    }),
+  );
 
   res.status(200).json({
     success: true,
@@ -80,9 +104,6 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
     data: transformedBranches,
   });
 });
-
-
-
 
 exports.getBranch = asyncHandler(async (req, res) => {
   const branch = await Branch.findById(req.params.id)
@@ -96,19 +117,21 @@ exports.getBranch = asyncHandler(async (req, res) => {
     });
   }
 
-  
   const transformedBranch = {
     _id: branch._id,
-    name: branch.companyName, 
+    name: branch.companyName,
     code: branch.code,
-    email: branch.companyEmail, 
-    phone: branch.companyPhone, 
+    email: branch.companyEmail,
+    phone: branch.companyPhone,
     address: branch.address,
-    website: branch.companyWebsite, 
+    website: branch.companyWebsite,
     industry: branch.industry,
     foundedYear: branch.foundedYear,
     employeeCount: branch.employeeCount,
-  revenue: typeof branch.revenue === 'number' ? branch.revenue : (branch.revenue?.total ?? 0),
+    revenue:
+      typeof branch.revenue === "number"
+        ? branch.revenue
+        : (branch.revenue?.total ?? 0),
     status: branch.status,
     gstNumber: branch.gstNumber,
     panNumber: branch.panNumber,
@@ -124,11 +147,7 @@ exports.getBranch = asyncHandler(async (req, res) => {
   });
 });
 
-
-
-
 exports.createBranch = asyncHandler(async (req, res) => {
-  
   if (req.user.role !== "chairman") {
     return res.status(403).json({
       success: false,
@@ -136,9 +155,7 @@ exports.createBranch = asyncHandler(async (req, res) => {
     });
   }
 
-  
   const branchData = {
-    
     companyName: req.body.name,
     companyEmail: req.body.email,
     companyPhone: req.body.phone,
@@ -147,21 +164,18 @@ exports.createBranch = asyncHandler(async (req, res) => {
     industry: req.body.industry,
     foundedYear: req.body.foundedYear,
 
-    
-    name: req.body.name, 
+    name: req.body.name,
     code: req.body.code,
     address: req.body.address,
     gstNumber: req.body.gstNumber,
     panNumber: req.body.panNumber,
     userId: req.body.userId,
 
-    
     employeeCount: 0,
     revenue: 0,
     createdBy: req.user.id,
   };
 
-  
   // Create the admin user first so Mongoose can hash the password via pre-save.
   const User = require("../models/User");
   const user = await User.create({
@@ -174,7 +188,7 @@ exports.createBranch = asyncHandler(async (req, res) => {
   });
 
   // Fetch the created user including the hashed password (select '+password').
-  const userWithPassword = await User.findById(user._id).select('+password');
+  const userWithPassword = await User.findById(user._id).select("+password");
 
   // Build branch data including hashed password and admin reference
   const branchDataFinal = {
@@ -201,11 +215,7 @@ exports.createBranch = asyncHandler(async (req, res) => {
   });
 });
 
-
-
-
 exports.updateBranch = asyncHandler(async (req, res) => {
-  
   if (!["chairman", "admin"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -222,9 +232,7 @@ exports.updateBranch = asyncHandler(async (req, res) => {
     });
   }
 
-  
   const updateData = {
-    
     companyName: req.body.name,
     companyEmail: req.body.email,
     companyPhone: req.body.phone,
@@ -233,8 +241,7 @@ exports.updateBranch = asyncHandler(async (req, res) => {
     industry: req.body.industry,
     foundedYear: req.body.foundedYear,
 
-    
-    name: req.body.name, 
+    name: req.body.name,
     code: req.body.code,
     address: req.body.address,
     gstNumber: req.body.gstNumber,
@@ -243,7 +250,6 @@ exports.updateBranch = asyncHandler(async (req, res) => {
     password: req.body.password,
   };
 
-  
   Object.keys(updateData).forEach((key) => {
     if (updateData[key] === undefined) {
       delete updateData[key];
@@ -255,7 +261,6 @@ exports.updateBranch = asyncHandler(async (req, res) => {
     runValidators: true,
   });
 
-  
   if (
     branch.admin &&
     (req.body.email || req.body.password || req.body.name || req.body.phone)
@@ -267,7 +272,6 @@ exports.updateBranch = asyncHandler(async (req, res) => {
     if (req.body.email) userUpdateData.email = req.body.email;
     if (req.body.phone) userUpdateData.phone = req.body.phone;
 
-    
     if (req.body.password) {
       const bcrypt = require("bcryptjs");
       const salt = await bcrypt.genSalt(10);
@@ -278,9 +282,11 @@ exports.updateBranch = asyncHandler(async (req, res) => {
 
     // If password changed, sync hashed password into branch.password as well
     if (req.body.password) {
-      const updatedUser = await User.findById(branch.admin).select('+password');
+      const updatedUser = await User.findById(branch.admin).select("+password");
       if (updatedUser && updatedUser.password) {
-        await Branch.findByIdAndUpdate(branch._id, { password: updatedUser.password });
+        await Branch.findByIdAndUpdate(branch._id, {
+          password: updatedUser.password,
+        });
       }
     }
   }
@@ -291,11 +297,7 @@ exports.updateBranch = asyncHandler(async (req, res) => {
   });
 });
 
-
-
-
 exports.deleteBranch = asyncHandler(async (req, res) => {
-  
   if (req.user.role !== "chairman") {
     return res.status(403).json({
       success: false,
@@ -312,10 +314,8 @@ exports.deleteBranch = asyncHandler(async (req, res) => {
     });
   }
 
-  
   await Branch.findByIdAndDelete(req.params.id);
 
-  
   if (branch.admin) {
     const User = require("../models/User");
     await User.findByIdAndDelete(branch.admin);
@@ -327,9 +327,6 @@ exports.deleteBranch = asyncHandler(async (req, res) => {
   });
 });
 
-
-
-
 exports.getBranchStats = asyncHandler(async (req, res) => {
   if (!["chairman", "admin"].includes(req.user.role)) {
     return res.status(403).json({
@@ -340,23 +337,29 @@ exports.getBranchStats = asyncHandler(async (req, res) => {
   }
 
   // If user is a branch admin, return stats only for their branch
-  if (String(req.user.role).toLowerCase() === 'admin') {
+  if (String(req.user.role).toLowerCase() === "admin") {
     let branchId = req.user.branch;
     if (!branchId) {
-      const BranchModel = require('../models/Branch');
+      const BranchModel = require("../models/Branch");
       const userBranch = await BranchModel.findOne({ admin: req.user._id });
       if (userBranch) branchId = userBranch._id;
     }
 
     if (!branchId) {
-      return res.status(404).json({ success: false, message: 'Branch not found for admin user' });
+      return res
+        .status(404)
+        .json({ success: false, message: "Branch not found for admin user" });
     }
 
     // Compute revenue breakdown for this branch
     const breakdown = await computeBranchRevenueBreakdown(branchId);
-    const branch = await Branch.findById(branchId).select('name code companyName employeeCount status');
+    const branch = await Branch.findById(branchId).select(
+      "name code companyName employeeCount status",
+    );
 
-    return res.status(200).json({ success: true, data: { branch: branch || null, breakdown } });
+    return res
+      .status(200)
+      .json({ success: true, data: { branch: branch || null, breakdown } });
   }
 
   // Chairman: return global overview and industry breakdown
@@ -371,9 +374,6 @@ exports.getBranchStats = asyncHandler(async (req, res) => {
         inactiveBranches: {
           $sum: { $cond: [{ $eq: ["$status", "inactive"] }, 1, 0] },
         },
-        // revenue may be an object { total, invoices, ... } or legacy number
-        totalRevenue: { $sum: { $ifNull: ["$revenue.total", "$revenue"] } },
-        avgEmployeeCount: { $avg: "$employeeCount" },
       },
     },
   ]);
@@ -388,26 +388,54 @@ exports.getBranchStats = asyncHandler(async (req, res) => {
     { $sort: { count: -1 } },
   ]);
 
+  // Calculate average employee count and total revenue from actual data
+  const Staff = require("../models/Staff");
+  const Booking = require("../models/Booking");
+  const branches = await Branch.find({});
+  let totalStaffCount = 0;
+  let totalRevenue = 0;
+
+  for (const branch of branches) {
+    const staffCount = await Staff.countDocuments({
+      branch: branch._id,
+      isActive: true,
+    });
+    totalStaffCount += staffCount;
+
+    // Calculate revenue from bookings
+    const bookings = await Booking.find({
+      branch: branch._id,
+      isDeleted: { $ne: true },
+    });
+
+    const branchRevenue = bookings.reduce((sum, booking) => {
+      return sum + (booking.pricing?.totalAmount || 0);
+    }, 0);
+
+    totalRevenue += branchRevenue;
+  }
+
+  const avgEmployeeCount =
+    branches.length > 0 ? totalStaffCount / branches.length : 0;
+
   res.status(200).json({
     success: true,
     data: {
-      overview: stats[0] || {
-        totalBranches: 0,
-        activeBranches: 0,
-        inactiveBranches: 0,
-        totalRevenue: 0,
-        avgEmployeeCount: 0,
+      overview: {
+        ...(stats[0] || {
+          totalBranches: 0,
+          activeBranches: 0,
+          inactiveBranches: 0,
+        }),
+        totalRevenue: totalRevenue,
+        avgEmployeeCount: Math.round(avgEmployeeCount),
       },
       industryBreakdown: industryStats,
     },
   });
 });
 
-
-
-
 exports.updateBranchStats = asyncHandler(async (req, res) => {
-  
   if (!["chairman", "admin"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
@@ -427,10 +455,9 @@ exports.updateBranchStats = asyncHandler(async (req, res) => {
 
   await updateBranchStats(branch._id);
 
-  
   const updatedBranch = await Branch.findById(branch._id).populate(
     "createdBy",
-    "name email"
+    "name email",
   );
 
   res.status(200).json({
@@ -440,25 +467,25 @@ exports.updateBranchStats = asyncHandler(async (req, res) => {
   });
 });
 
-
 exports.forceUpdateBranchStats = asyncHandler(async (req, res) => {
   if (!["chairman", "admin"].includes(req.user.role)) {
-    return res.status(403).json({ success: false, message: 'Access denied' });
+    return res.status(403).json({ success: false, message: "Access denied" });
   }
 
   const branchId = req.params.id;
   const breakdown = await computeBranchRevenueBreakdown(branchId);
 
-  const updatedBranch = await Branch.findById(branchId).populate('createdBy', 'name email');
+  const updatedBranch = await Branch.findById(branchId).populate(
+    "createdBy",
+    "name email",
+  );
 
-  res.status(200).json({ success: true, data: { breakdown, branch: updatedBranch } });
+  res
+    .status(200)
+    .json({ success: true, data: { breakdown, branch: updatedBranch } });
 });
 
-
-
-
 exports.updateAllBranchesStats = asyncHandler(async (req, res) => {
-  
   if (req.user.role !== "chairman") {
     return res.status(403).json({
       success: false,
@@ -474,7 +501,6 @@ exports.updateAllBranchesStats = asyncHandler(async (req, res) => {
     message: "All branches statistics updated successfully",
   });
 });
-
 
 exports.getBranches = asyncHandler(async (req, res) => {
   const { company, status, search } = req.query;
