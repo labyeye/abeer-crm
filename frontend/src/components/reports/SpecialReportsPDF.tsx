@@ -1584,8 +1584,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             {(() => {
               const bookingMap = new Map();
 
-              const sourceRows =
-                bookingRows && bookingRows.length ? bookingRows : rows;
+              const sourceRows = bookingRows || [];
 
               sourceRows?.forEach((row) => {
                 const bookingNum = row.bookingNumber;
@@ -1750,8 +1749,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 ₹
                 {(() => {
                   const bookingMap = new Map();
-                  const sourceRowsForTotals =
-                    bookingRows && bookingRows.length ? bookingRows : rows;
+                  const sourceRowsForTotals = bookingRows || [];
                   sourceRowsForTotals?.forEach((row) => {
                     const bookingNum = row.bookingNumber;
                     if (!bookingNum || bookingMap.has(bookingNum)) return;
@@ -1778,8 +1776,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 ₹
                 {(() => {
                   const bookingMap = new Map();
-                  const sourceRowsForReceived =
-                    bookingRows && bookingRows.length ? bookingRows : rows;
+                  const sourceRowsForReceived = bookingRows || [];
                   sourceRowsForReceived?.forEach((row) => {
                     const bookingNum = row.bookingNumber;
                     if (!bookingNum || bookingMap.has(bookingNum)) return;
@@ -1858,8 +1855,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 ₹
                 {(() => {
                   const bookingMap = new Map();
-                  const sourceRowsForTotals =
-                    bookingRows && bookingRows.length ? bookingRows : rows;
+                  const sourceRowsForTotals = bookingRows || [];
 
                   sourceRowsForTotals?.forEach((row) => {
                     const bookingNum = row.bookingNumber;
@@ -2036,8 +2032,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             <h3 className="font-semibold mb-2">Summary</h3>
             {(() => {
               const bookingMap = new Map();
-              const sourceRows =
-                bookingRows && bookingRows.length ? bookingRows : rows;
+              const sourceRows = bookingRows || [];
               sourceRows?.forEach((row) => {
                 const bookingNum = row.bookingNumber;
                 const bookingId = row.booking?._id;
