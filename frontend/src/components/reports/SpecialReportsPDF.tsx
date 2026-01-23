@@ -2219,7 +2219,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                       {(() => {
                         const closingBalance = (totalBookingAmount - totalReceived) - (totalStaffRent + totalInventoryRent - totalGiven);
                         return (
-                          <span className={`text-3xl font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
+                          <span className={`text-xl font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
                             ₹{closingBalance.toLocaleString("en-IN", {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
