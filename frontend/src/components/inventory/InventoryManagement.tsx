@@ -24,7 +24,6 @@ import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { inventoryAPI, branchAPI } from "../../services/api";
-import { useReactToPrint } from "react-to-print";
 import InventoryPDFTemplate from "./InventoryPDFTemplate";
 
 interface InventoryItem {
@@ -135,7 +134,7 @@ const InventoryManagement = () => {
     forBooking: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [allInventory, setAllInventory] = useState<InventoryItem[]>([]);
+  const [, setAllInventory] = useState<InventoryItem[]>([]);
   const printRef = useRef<HTMLDivElement | null>(null);
   const [selectedInventoryForPDF, setSelectedInventoryForPDF] =
     useState<InventoryItem[] | null>(null);
@@ -577,7 +576,7 @@ const InventoryManagement = () => {
       })()}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <StatCard
           title="Total Pieces"
           value={
@@ -605,21 +604,6 @@ const InventoryManagement = () => {
           icon={CheckCircle}
           iconColor="text-white"
           color="bg-secondary"
-        />
-
-        <StatCard
-          title="Low Stock"
-          value={
-            inventoryOverview
-              ? inventoryOverview.lowStockItems || 0
-              : inventory.filter(
-                  (item) =>
-                    item.quantity > 0 && item.quantity <= item.minQuantity
-                ).length
-          }
-          icon={AlertTriangle}
-          iconColor="text-white"
-          color="bg-primary"
         />
 
         <StatCard
