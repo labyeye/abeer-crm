@@ -914,7 +914,7 @@ const SpecialReports = () => {
                         : [],
                       amountForService: totalRent, // Show total rent (staff + equipment) for professional
                       assignedBooking: booking.bookingNumber,
-                      professionalPaidAmount: totalRent, // Show total rent (staff + equipment)
+                      professionalPaidAmount: staffRent, // Show total rent (staff + equipment)
                       assignedStaffNames: staffAssigned
                         ? (svc.outsourceStaff || [])
                             .filter((x: any) => {
@@ -1891,8 +1891,8 @@ const SpecialReports = () => {
               )}
 
               {activeReport === "client" &&
-                clientServiceRows &&
-                clientServiceRows.length > 0 && (
+                selectedClient &&
+                (clientBookingRows.length > 0 || clientServiceRows.length > 0) && (
                   <ClientReportPDF
                     ref={clientPdfRef}
                     bookingRows={clientBookingRows}

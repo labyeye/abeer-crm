@@ -1175,10 +1175,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     { bookingRows, rows, client, branch, startDate, endDate, payments = [] },
     ref,
   ) => {
-    const isProfessional = String(client?.category || "")
-      .toLowerCase()
-      .includes("professional");
-
     const [clientExpenses, setClientExpenses] = useState<any[]>([]);
 
     useEffect(() => {
@@ -2020,7 +2016,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </div>
         )}
 
-        {isProfessional && rows && rows.length > 0 && (
+        {bookingRows && bookingRows.length > 0 && (
           <div className="mt-8">
             {(() => {
               const bookingMap = new Map();
