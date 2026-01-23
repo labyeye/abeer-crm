@@ -1265,7 +1265,7 @@ const Dashboard = () => {
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
-          <table className="min-w-[1400px] w-full">
+          <table className="min-w-[1800px] w-full">
             <thead>
               <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
@@ -1282,6 +1282,18 @@ const Dashboard = () => {
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   🎉 Event
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200 min-w-[150px]">
+                  📍 Venue
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200 min-w-[180px]">
+                  🗺️ Address
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  ⏰ Start Time
+                </th>
+                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                  ⏱️ End Time
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   👥 Staff
@@ -1444,6 +1456,8 @@ const Dashboard = () => {
                           dateObj: d,
                           service: displayService,
                           event: serviceEntry.event || "",
+                          venue: serviceEntry.venue || b.functionDetails?.venue || {},
+                          time: serviceEntry.time || b.functionDetails?.time || {},
                           serviceStaffNames,
                           equipmentNames,
                         };
@@ -1553,6 +1567,30 @@ const Dashboard = () => {
                               {row.event || "—"}
                             </span>
                           </td>
+                          <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-indigo-50/30 min-w-[150px]">
+                            <span className="leading-snug font-medium">
+                              {typeof row.venue === 'object' ? (row.venue?.name || "—") : (row.venue || "—")}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-700 border-r border-gray-200 bg-pink-50/30 min-w-[180px]">
+                            <span className="leading-snug text-xs">
+                              {typeof row.venue === 'object' ? (row.venue?.address || row.venue?.location || "—") : "—"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-yellow-50/30">
+                            <span className="leading-snug font-medium">
+                              {row.time?.start ? (
+                                typeof row.time.start === 'string' ? row.time.start : new Date(row.time.start).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+                              ) : "—"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-cyan-50/30">
+                            <span className="leading-snug font-medium">
+                              {row.time?.end ? (
+                                typeof row.time.end === 'string' ? row.time.end : new Date(row.time.end).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+                              ) : "—"}
+                            </span>
+                          </td>
                           <td className="px-5 py-4 text-sm text-gray-700 max-w-[200px] border-r border-gray-200 bg-green-50/30">
                             {row.serviceStaffNames &&
                             row.serviceStaffNames.length > 0 ? (
@@ -1620,7 +1658,7 @@ const Dashboard = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={12}
                       className="px-6 py-4 text-center text-sm text-gray-500"
                     >
                       No bookings available

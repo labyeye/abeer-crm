@@ -710,6 +710,151 @@ export const StaffStatementPDF = forwardRef<
   const isPerTask = salaryType.toLowerCase().includes("task");
   const isPerDay = salaryType.toLowerCase().includes("day");
   const isMonthly = salaryType.toLowerCase().includes("month");
+
+  // Calculate ledger transactions
+  const ledgerTransactions: any[] = [];
+  let openingBalance = 0;
+
+  // Process advances as Credit (staff owes to company)
+  const advances = Array.isArray(data?.advances) ? data.advances : [];
+  advances.forEach((adv: any) => {
+    const advanceDate = adv.date || adv.createdAt;
+    ledgerTransactions.push({
+      date: advanceDate,
+      particulars: `Advance Taken${adv.purpose ? ` - ${adv.purpose}` : ""}`,
+      voucherType: "Advance",
+      voucherNo: adv._id?.slice(-6) || "-",
+      debit: 0,
+      credit: Number(adv.amount) || 0,
+      type: "advance",
+    });
+
+    // Add repayments as Debit (staff pays back)
+    if (adv.repayments && Array.isArray(adv.repayments)) {
+      adv.repayments.forEach((rep: any) => {
+        ledgerTransactions.push({
+          date: rep.date || rep.createdAt,
+          particulars: `Advance Repayment${rep.note ? ` - ${rep.note}` : ""}`,
+          voucherType: "Payment",
+          voucherNo: rep._id?.slice(-6) || "-",
+          debit: Number(rep.amount) || 0,
+          credit: 0,
+          type: "repayment",
+        });
+      });
+    }
+  });
+
+  // Process salary transactions
+  if (isPerTask && Array.isArray(data?.tasks)) {
+    const staffSalaryPerTask =
+      data?.staff?.salary ||
+      data?.staff?.perTaskSalary ||
+      data?.staff?.salaryPerTask ||
+      0;
+
+    data.tasks.forEach((task: any) => {
+      const taskDate = task.scheduledDate || task.date;
+      const salaryAmount = task.salaryPaid || staffSalaryPerTask;
+
+      // Debit entry for salary earned
+      ledgerTransactions.push({
+        date: taskDate,
+        particulars: `${task.title || task.bookingService || "Service"} - ${task.booking?.bookingId || task.bookingNumber || ""}`,
+        voucherType: "Salary",
+        voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
+        debit: salaryAmount,
+        credit: 0,
+        type: "salary_earned",
+        serviceType: Array.isArray(task.serviceType)
+          ? task.serviceType.join(", ")
+          : "-",
+      });
+
+      // Credit entry when salary is paid
+      if (task.paymentStatus === "paid" && task.paymentDate) {
+        ledgerTransactions.push({
+          date: task.paymentDate,
+          particulars: `Salary Payment - ${task.booking?.bookingId || task.bookingNumber || ""}`,
+          voucherType: "Payment",
+          voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
+          debit: 0,
+          credit: salaryAmount,
+          type: "salary_paid",
+        });
+      }
+    });
+  } else if ((isPerDay || isMonthly) && Array.isArray(data?.attendance)) {
+    data.attendance.forEach((att: any) => {
+      const attDate = att.date;
+      const salaryAmount = att.salaryPaid || data?.staff?.salary || 0;
+
+      // Debit entry for attendance
+      if (salaryAmount > 0) {
+        ledgerTransactions.push({
+          date: attDate,
+          particulars: `Attendance - ${
+            att.tasks
+              ?.map(
+                (t: any) => t.task?.booking?.bookingId || t.booking?.bookingId,
+              )
+              .filter(Boolean)
+              .join(", ") || "Present"
+          }`,
+          voucherType: "Salary",
+          voucherNo: attDate
+            ? new Date(attDate).toISOString().split("T")[0].replace(/-/g, "")
+            : "-",
+          debit: salaryAmount,
+          credit: 0,
+          type: "salary_earned",
+        });
+
+        // Credit entry when salary is paid
+        if (att.paymentDate) {
+          ledgerTransactions.push({
+            date: att.paymentDate,
+            particulars: `Salary Payment for ${formatDate(attDate)}`,
+            voucherType: "Payment",
+            voucherNo: att.paymentDate
+              ? new Date(att.paymentDate)
+                  .toISOString()
+                  .split("T")[0]
+                  .replace(/-/g, "")
+              : "-",
+            debit: 0,
+            credit: salaryAmount,
+            type: "salary_paid",
+          });
+        }
+      }
+    });
+  }
+
+  // Sort transactions by date
+  ledgerTransactions.sort((a, b) => {
+    const dateA = new Date(a.date || "1900-01-01").getTime();
+    const dateB = new Date(b.date || "1900-01-01").getTime();
+    return dateA - dateB;
+  });
+
+  // Calculate running balance
+  let runningBalance = openingBalance;
+  const ledgerWithBalance = ledgerTransactions.map((txn) => {
+    runningBalance += txn.debit - txn.credit;
+    return { ...txn, balance: runningBalance };
+  });
+
+  const closingBalance = runningBalance;
+  const totalDebit = ledgerTransactions.reduce(
+    (sum, txn) => sum + txn.debit,
+    openingBalance,
+  );
+  const totalCredit = ledgerTransactions.reduce(
+    (sum, txn) => sum + txn.credit,
+    0,
+  );
+
   return (
     <div
       ref={ref}
@@ -719,514 +864,271 @@ export const StaffStatementPDF = forwardRef<
       style={{ width, minHeight, fontSize: "10px" }}
     >
       <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
-      <div className="flex justify-between items-start mb-8 border-b pb-4">
+      <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-3">
         <div className="flex items-center">
           <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
+          <div>
+            <h1 className="text-2xl font-bold">Staff Ledger</h1>
+            <p className="text-xs text-gray-600 mt-1">Account Statement</p>
+          </div>
         </div>
-        <div className="text-right text-sm">
+        <div className="text-right text-xs">
           <p className="font-semibold">
-            Prepared On: {formatDate(new Date().toISOString())}
+            Printed: {formatDate(new Date().toISOString())}
           </p>
-          <p>
-            Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+          <p className="mt-1">
+            Period: {formatDate(startDate)} to {formatDate(endDate)}
           </p>
-          {branch && <p>Branch: {branch.name}</p>}
+          {branch && <p className="mt-1">Branch: {branch.name}</p>}
         </div>
       </div>
 
-      <h2 className="text-xl font-bold text-center mb-6">Staff Statement</h2>
-
-      <div className="mb-6 text-xs grid grid-cols-2 gap-x-8 gap-y-2">
-        <p>
-          <strong>Employ ID:</strong>{" "}
-          {data?.staff?.employeeId || data?.staff?._id}
-        </p>
-        <p>
-          <strong>Name:</strong> {data?.staff?.name}
-        </p>
-        <p>
-          <strong>Department:</strong> {data?.staff?.department || "Camera"}
-        </p>
-        <p>
-          <strong>Designation:</strong> {data?.staff?.designation}
-        </p>
-        <p>
-          <strong>Gender:</strong> {data?.staff?.gender || "Male"}
-        </p>
-        <p>
-          <strong>Salary Type:</strong>{" "}
-          {isPerTask
-            ? "Per Task"
-            : isPerDay
-              ? "Per Day"
-              : isMonthly
-                ? "Monthly"
-                : salaryType}
-        </p>
-      </div>
-
-      {isPerTask && (
-        <>
-          <table className="w-full border-collapse border border-gray-400 mb-4">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="border border-gray-400 p-2 text-xs">Date</th>
-                <th className="border border-gray-400 p-2 text-xs">
-                  Booking No
-                </th>
-                <th className="border border-gray-400 p-2 text-xs">
-                  Work / Service
-                </th>
-                <th className="border border-gray-400 p-2 text-xs">
-                  Service Type
-                </th>
-                <th className="border border-gray-400 p-2 text-xs">Amount</th>
-                <th className="border border-gray-400 p-2 text-xs">
-                  Payment Status
-                </th>
-                <th className="border border-gray-400 p-2 text-xs">
-                  Payment Date
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {Array.isArray(data?.tasks) && data.tasks.length > 0 ? (
-                data.tasks.map((task: any, idx: number) => (
-                  <tr key={idx}>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      {formatDate(task.scheduledDate || task.date)}
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      {task.booking?.bookingId || task.bookingId || "-"}
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      {task.title || task.bookingService || "-"}
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      {Array.isArray(task.serviceType) &&
-                      task.serviceType.length > 0
-                        ? task.serviceType.join(", ")
-                        : "-"}
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs text-right">
-                      {(data?.staff?.salary ||
-                        data?.staff?.perTaskSalary ||
-                        data?.staff?.salaryPerTask ||
-                        task.salaryPaid ||
-                        0) > 0
-                        ? `${(
-                            data?.staff?.salary ||
-                            data?.staff?.perTaskSalary ||
-                            data?.staff?.salaryPerTask ||
-                            task.salaryPaid ||
-                            0
-                          ).toLocaleString("en-IN")}/-`
-                        : "-"}
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      <span
-                        className={`px-2 py-1 rounded text-xs font-semibold ${
-                          task.paymentStatus === "paid"
-                            ? "bg-green-100 text-green-800"
-                            : task.paymentStatus === "partial"
-                              ? "bg-yellow-100 text-yellow-800"
-                              : "bg-red-100 text-red-800"
-                        }`}
-                      >
-                        {task.paymentStatus
-                          ? task.paymentStatus.charAt(0).toUpperCase() +
-                            task.paymentStatus.slice(1)
-                          : "Pending"}
-                      </span>
-                    </td>
-                    <td className="border border-gray-400 p-2 text-xs">
-                      {task.paymentStatus === "paid" && task.paymentDate
-                        ? formatDate(task.paymentDate)
-                        : "-"}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="border border-gray-400 p-4 text-center text-gray-500"
-                  >
-                    No task records found
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-          {Array.isArray(data?.tasks) &&
-            data.tasks.length > 0 &&
-            (() => {
-              const staffSalaryPerTask =
+      <div className="mb-4 bg-gray-50 border border-gray-300 p-3">
+        <div className="grid grid-cols-3 gap-x-8 text-xs">
+          <div>
+            <p className="text-gray-600">Employee ID</p>
+            <p className="font-semibold">
+              {data?.staff?.employeeId || data?.staff?._id?.slice(-6)}
+            </p>
+          </div>
+          <div>
+            <p className="text-gray-600">Name</p>
+            <p className="font-semibold">{data?.staff?.name}</p>
+          </div>
+          <div>
+            <p className="text-gray-600">Department</p>
+            <p className="font-semibold">
+              {data?.staff?.department || "Camera"}
+            </p>
+          </div>
+          <div className="mt-2">
+            <p className="text-gray-600">Designation</p>
+            <p className="font-semibold">{data?.staff?.designation}</p>
+          </div>
+          <div className="mt-2">
+            <p className="text-gray-600">Salary Type</p>
+            <p className="font-semibold">
+              {isPerTask
+                ? "Per Task"
+                : isPerDay
+                  ? "Per Day"
+                  : isMonthly
+                    ? "Monthly"
+                    : salaryType}
+            </p>
+          </div>
+          <div className="mt-2">
+            <p className="text-gray-600">Rate</p>
+            <p className="font-semibold">
+              ₹
+              {(
                 data?.staff?.salary ||
                 data?.staff?.perTaskSalary ||
                 data?.staff?.salaryPerTask ||
-                0;
+                0
+              ).toLocaleString("en-IN")}
+            </p>
+          </div>
+        </div>
+      </div>
 
-              const paidTasks = data.tasks.filter(
-                (task: any) =>
-                  task.paymentStatus === "paid" &&
-                  (task.salaryPaid > 0 || task.paymentDate),
-              );
-              const pendingTasks = data.tasks.filter(
-                (task: any) =>
-                  task.paymentStatus !== "paid" ||
-                  (task.paymentStatus === "paid" &&
-                    !task.salaryPaid &&
-                    !task.paymentDate),
-              );
+      {/* Tally-Style Ledger Table */}
+      <div className="mb-6">
+        <h3 className="text-sm font-bold mb-3 text-center bg-gray-200 p-2 border border-gray-400">
+          LEDGER ACCOUNT
+        </h3>
 
-              const totalPayment = data.tasks.length * staffSalaryPerTask;
-
-              const amountReceived = paidTasks.reduce(
-                (total: number, task: any) =>
-                  total + (task.salaryPaid || staffSalaryPerTask),
-                0,
-              );
-
-              const pendingAmount = pendingTasks.reduce(
-                (total: number, task: any) => {
-                  if (task.paymentStatus === "partial") {
-                    const partialPaid =
-                      task.salaryPaid || task.partialPaid || 0;
-                    return total + (staffSalaryPerTask - partialPaid);
-                  }
-                  return total + staffSalaryPerTask;
-                },
-                0,
-              );
-
-              // Advance Calculations
-              const advances = Array.isArray(data?.advances)
-                ? data.advances
-                : [];
-              const totalAdvanceTaken = advances.reduce(
-                (sum: number, adv: any) => sum + (Number(adv.amount) || 0),
-                0,
-              );
-              const totalAdvanceRepaid = advances.reduce(
-                (sum: number, adv: any) => {
-                  const repaid =
-                    Number(adv.repaidAmount) ||
-                    (Array.isArray(adv.repayments)
-                      ? adv.repayments.reduce(
-                          (rSum: number, r: any) =>
-                            rSum + (Number(r.amount) || 0),
-                          0,
-                        )
-                      : 0);
-                  return sum + repaid;
-                },
-                0,
-              );
-              const advanceBalance = totalAdvanceTaken - totalAdvanceRepaid;
-
-              return (
-                <div>
-                  {/* Advance Details Table */}
-                  {advances.length > 0 && (
-                    <div className="mb-6">
-                      <h3 className="text-sm font-bold mb-3">
-                        Advance Details
-                      </h3>
-                      <table className="w-full border-collapse border border-gray-400 mb-4 text-xs">
-                        <thead>
-                          <tr className="bg-gray-100">
-                            <th className="border border-gray-400 p-2 text-left">
-                              Date
-                            </th>
-                            <th className="border border-gray-400 p-2 text-left">
-                              Amount Taken
-                            </th>
-                            <th className="border border-gray-400 p-2 text-left">
-                              Repaid
-                            </th>
-                            <th className="border border-gray-400 p-2 text-left">
-                              Balance
-                            </th>
-                            <th className="border border-gray-400 p-2 text-left">
-                              Status
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {advances.map((adv: any, idx: number) => {
-                            const repaid =
-                              Number(adv.repaidAmount) ||
-                              (Array.isArray(adv.repayments)
-                                ? adv.repayments.reduce(
-                                    (rSum: number, r: any) =>
-                                      rSum + (Number(r.amount) || 0),
-                                    0,
-                                  )
-                                : 0);
-                            const balance = (Number(adv.amount) || 0) - repaid;
-                            return (
-                              <tr key={idx}>
-                                <td className="border border-gray-400 p-2">
-                                  {formatDate(adv.date || adv.createdAt)}
-                                </td>
-                                <td className="border border-gray-400 p-2 text-right">
-                                  ₹
-                                  {Number(adv.amount || 0).toLocaleString(
-                                    "en-IN",
-                                  )}
-                                </td>
-                                <td className="border border-gray-400 p-2 text-right">
-                                  ₹{repaid.toLocaleString("en-IN")}
-                                </td>
-                                <td className="border border-gray-400 p-2 text-right">
-                                  ₹{balance.toLocaleString("en-IN")}
-                                </td>
-                                <td className="border border-gray-400 p-2 capitalize">
-                                  {adv.status ||
-                                    (balance <= 0 ? "Paid" : "Pending")}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  <div className="mb-6 p-4 bg-gray-50 border-2 border-gray-300">
-                    <h3 className="text-sm font-bold mb-3">Payment Summary</h3>
-                    <table className="w-full border-collapse border border-gray-400">
-                      <tbody>
-                        <tr className="bg-blue-50">
-                          <td className="border border-gray-400 p-3 text-sm font-semibold">
-                            Total Payment
-                          </td>
-                          <td className="border border-gray-400 p-3 text-sm font-bold text-right text-blue-700">
-                            {totalPayment.toLocaleString("en-IN")}/-
-                          </td>
-                        </tr>
-                        <tr className="bg-green-50">
-                          <td className="border border-gray-400 p-3 text-sm font-semibold">
-                            Amount Received
-                          </td>
-                          <td className="border border-gray-400 p-3 text-sm font-bold text-right text-green-700">
-                            {amountReceived.toLocaleString("en-IN")}/-
-                          </td>
-                        </tr>
-                        <tr className="bg-red-50">
-                          <td className="border border-gray-400 p-3 text-sm font-semibold">
-                            Pending Amount
-                          </td>
-                          <td className="border border-gray-400 p-3 text-sm font-bold text-right text-red-700">
-                            {pendingAmount.toLocaleString("en-IN")}/-
-                          </td>
-                        </tr>
-                        {/* Advance Summary Rows */}
-                        {advances.length > 0 && (
-                          <>
-                            <tr className="bg-orange-50">
-                              <td className="border border-gray-400 p-3 text-sm font-semibold">
-                                Total Advance Taken
-                              </td>
-                              <td className="border border-gray-400 p-3 text-sm font-bold text-right text-orange-700">
-                                {totalAdvanceTaken.toLocaleString("en-IN")}/-
-                              </td>
-                            </tr>
-                            <tr className="bg-orange-50">
-                              <td className="border border-gray-400 p-3 text-sm font-semibold">
-                                Total Advance Repaid
-                              </td>
-                              <td className="border border-gray-400 p-3 text-sm font-bold text-right text-green-700">
-                                {totalAdvanceRepaid.toLocaleString("en-IN")}/-
-                              </td>
-                            </tr>
-                            <tr className="bg-orange-100">
-                              <td className="border border-gray-400 p-3 text-sm font-semibold">
-                                Advance Balance (Remaining)
-                              </td>
-                              <td className="border border-gray-400 p-3 text-sm font-bold text-right text-red-700">
-                                {advanceBalance.toLocaleString("en-IN")}/-
-                              </td>
-                            </tr>
-                          </>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              );
-            })()}
-        </>
-      )}
-
-      {isPerDay && (
-        <table className="w-full border-collapse border border-gray-400 mb-4">
+        <table className="w-full border-collapse border-2 border-gray-600 text-xs">
           <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-xs">Date</th>
-              <th className="border border-gray-400 p-2 text-xs">Time In</th>
-              <th className="border border-gray-400 p-2 text-xs">Time Out</th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Booking No Assigned
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Work from Booking
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Payment Date
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Amount Paid
-              </th>
+            <tr className="bg-gray-300">
+              <th className="border border-gray-600 p-2 text-left w-20">Date</th>
+              <th className="border border-gray-600 p-2 text-left">Particulars</th>
+              <th className="border border-gray-600 p-2 text-center w-20">Vch Type</th>
+              <th className="border border-gray-600 p-2 text-center w-20">Vch No.</th>
+              <th className="border border-gray-600 p-2 text-right w-24">Debit (₹)</th>
+              <th className="border border-gray-600 p-2 text-right w-24">Credit (₹)</th>
+              <th className="border border-gray-600 p-2 text-right w-28">Balance (₹)</th>
             </tr>
           </thead>
           <tbody>
-            {Array.isArray(data?.attendance) && data.attendance.length > 0 ? (
-              data.attendance.map((att: any, idx: number) => (
-                <tr key={idx}>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(att.date)}
+            {/* Opening Balance Row */}
+            <tr className="bg-blue-50 font-semibold">
+              <td className="border border-gray-600 p-2" colSpan={4}>
+                Opening Balance
+              </td>
+              <td className="border border-gray-600 p-2 text-right">
+                {openingBalance > 0 ? openingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+              </td>
+              <td className="border border-gray-600 p-2 text-right">
+                {openingBalance < 0 ? Math.abs(openingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+              </td>
+              <td className="border border-gray-600 p-2 text-right font-bold">
+                {openingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
+
+            {/* Transaction Rows */}
+            {ledgerWithBalance.length > 0 ? (
+              ledgerWithBalance.map((txn, idx) => (
+                <tr key={idx} className={txn.type === "advance" ? "bg-red-50" : txn.type === "repayment" ? "bg-green-50" : ""}>
+                  <td className="border border-gray-600 p-2">
+                    {formatDate(txn.date)}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(att.checkIn?.time || att.checkIn)}
+                  <td className="border border-gray-600 p-2">
+                    {txn.particulars}
+                    {txn.serviceType && (
+                      <div className="text-[10px] text-gray-600 mt-0.5">
+                        [{txn.serviceType}]
+                      </div>
+                    )}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(att.checkOut?.time || att.checkOut)}
+                  <td className="border border-gray-600 p-2 text-center text-[10px]">
+                    {txn.voucherType}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.tasks
-                      ?.map(
-                        (t: any) =>
-                          t.task?.booking?.bookingId || t.booking?.bookingId,
-                      )
-                      .filter(Boolean)
-                      .join(", ") || "-"}
+                  <td className="border border-gray-600 p-2 text-center text-[10px]">
+                    {txn.voucherNo}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.tasks
-                      ?.map(
-                        (t: any) => t.task?.bookingService || t.bookingService,
-                      )
-                      .filter(Boolean)
-                      .join(", ") || "-"}
+                  <td className="border border-gray-600 p-2 text-right">
+                    {txn.debit > 0 ? txn.debit.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.paymentDate ? formatDate(att.paymentDate) : "-"}
+                  <td className="border border-gray-600 p-2 text-right">
+                    {txn.credit > 0 ? txn.credit.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {att.salaryPaid
-                      ? `${att.salaryPaid.toLocaleString("en-IN")}/-`
-                      : "-"}
+                  <td className={`border border-gray-600 p-2 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}>
+                    {txn.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td
-                  colSpan={7}
-                  className="border border-gray-400 p-4 text-center text-gray-500"
-                >
-                  No attendance records found
+                <td colSpan={7} className="border border-gray-600 p-4 text-center text-gray-500">
+                  No transactions found for the selected period
+                </td>
+              </tr>
+            )}
+
+            {/* Closing Balance Row */}
+            {ledgerWithBalance.length > 0 && (
+              <tr className="bg-blue-100 font-bold text-sm">
+                <td className="border-2 border-gray-800 p-2" colSpan={4}>
+                  Closing Balance
+                </td>
+                <td className="border-2 border-gray-800 p-2 text-right">
+                  {closingBalance > 0 ? closingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                </td>
+                <td className="border-2 border-gray-800 p-2 text-right">
+                  {closingBalance < 0 ? Math.abs(closingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                </td>
+                <td className={`border-2 border-gray-800 p-2 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
+                  {closingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </td>
+              </tr>
+            )}
+
+            {/* Total Row */}
+            {ledgerWithBalance.length > 0 && (
+              <tr className="bg-gray-700 text-white font-bold">
+                <td className="border-2 border-gray-900 p-2" colSpan={4}>
+                  TOTAL
+                </td>
+                <td className="border-2 border-gray-900 p-2 text-right">
+                  {totalDebit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </td>
+                <td className="border-2 border-gray-900 p-2 text-right">
+                  {totalCredit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </td>
+                <td className="border-2 border-gray-900 p-2 text-right">
+                  -
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Summary Section */}
+      {ledgerWithBalance.length > 0 && (
+        <div className="mb-6 grid grid-cols-2 gap-4">
+          <div className="border-2 border-gray-400 p-3 bg-gray-50">
+            <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">ACCOUNT SUMMARY</h4>
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between">
+                <span>Total Salary Earned:</span>
+                <span className="font-semibold">₹{ledgerTransactions.filter(t => t.type === "salary_earned").reduce((s, t) => s + t.debit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Total Salary Paid:</span>
+                <span className="font-semibold text-green-700">₹{ledgerTransactions.filter(t => t.type === "salary_paid").reduce((s, t) => s + t.credit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Salary Pending:</span>
+                <span className="font-semibold text-orange-700">
+                  ₹{(ledgerTransactions.filter(t => t.type === "salary_earned").reduce((s, t) => s + t.debit, 0) - ledgerTransactions.filter(t => t.type === "salary_paid").reduce((s, t) => s + t.credit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="border-2 border-gray-400 p-3 bg-gray-50">
+            <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">ADVANCE SUMMARY</h4>
+            <div className="space-y-1 text-xs">
+              <div className="flex justify-between">
+                <span>Total Advance Taken:</span>
+                <span className="font-semibold text-red-700">₹{ledgerTransactions.filter(t => t.type === "advance").reduce((s, t) => s + t.credit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Total Advance Repaid:</span>
+                <span className="font-semibold text-green-700">₹{ledgerTransactions.filter(t => t.type === "repayment").reduce((s, t) => s + t.debit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Advance Balance:</span>
+                <span className="font-semibold text-orange-700">
+                  ₹{(ledgerTransactions.filter(t => t.type === "advance").reduce((s, t) => s + t.credit, 0) - ledgerTransactions.filter(t => t.type === "repayment").reduce((s, t) => s + t.debit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
-      {isMonthly && (
-        <table className="w-full border-collapse border border-gray-400 mb-4">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="border border-gray-400 p-2 text-xs">Date</th>
-              <th className="border border-gray-400 p-2 text-xs">Time In</th>
-              <th className="border border-gray-400 p-2 text-xs">Time Out</th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Booking No Assigned
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Work from Booking
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Payment Date
-              </th>
-              <th className="border border-gray-400 p-2 text-xs">
-                Amount Paid
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {Array.isArray(data?.attendance) && data.attendance.length > 0 ? (
-              data.attendance.map((att: any, idx: number) => (
-                <tr key={idx}>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(att.date)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(att.checkIn?.time || att.checkIn)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(att.checkOut?.time || att.checkOut)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.tasks
-                      ?.map(
-                        (t: any) =>
-                          t.task?.booking?.bookingId || t.booking?.bookingId,
-                      )
-                      .filter(Boolean)
-                      .join(", ") || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.tasks
-                      ?.map(
-                        (t: any) => t.task?.bookingService || t.bookingService,
-                      )
-                      .filter(Boolean)
-                      .join(", ") || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {att.paymentDate ? formatDate(att.paymentDate) : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {att.salaryPaid
-                      ? `${att.salaryPaid.toLocaleString("en-IN")}/-`
-                      : "-"}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="border border-gray-400 p-4 text-center text-gray-500"
-                >
-                  No attendance records found
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      {/* Net Amount Due */}
+      {ledgerWithBalance.length > 0 && (
+        <div className="mb-6 border-2 border-blue-600 bg-blue-50 p-4">
+          <div className="flex justify-between items-center">
+            <span className="text-sm font-bold">NET AMOUNT {closingBalance >= 0 ? "RECEIVABLE" : "PAYABLE"}:</span>
+            <span className={`text-xl font-bold ${closingBalance >= 0 ? "text-green-700" : "text-red-700"}`}>
+              ₹{Math.abs(closingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+            </span>
+          </div>
+          <p className="text-xs text-gray-600 mt-2">
+            {closingBalance >= 0 
+              ? "Amount to be paid to staff member" 
+              : "Amount staff member owes to company (advance balance)"}
+          </p>
+        </div>
       )}
 
-      <div className="mt-6 border-t border-gray-400 pt-20">
+      {/* Legend */}
+      <div className="mb-6 text-[10px] bg-gray-100 p-2 border border-gray-300">
+        <p className="font-semibold mb-1">Legend:</p>
+        <div className="grid grid-cols-3 gap-2">
+          <div><span className="font-semibold">Debit:</span> Salary earned, Advance repayment</div>
+          <div><span className="font-semibold">Credit:</span> Salary paid, Advance taken</div>
+          <div><span className="font-semibold">Balance:</span> <span className="text-green-700">Positive</span> = Receivable, <span className="text-red-700">Negative</span> = Payable</div>
+        </div>
+      </div>
+
+      <div className="mt-8 border-t-2 border-gray-400 pt-12">
         <div className="flex justify-between items-end">
           <div className="text-center" style={{ width: "45%" }}>
-            <div
-              className="border-t border-gray-400 mb-1"
-              style={{ height: "24px" }}
-            ></div>
-            <p className="text-xs font-semibold mt-1">Chairman</p>
+            <div className="border-t-2 border-gray-800 mb-1" style={{ height: "1px" }}></div>
+            <p className="text-xs font-semibold mt-2">Authorized Signatory</p>
+            <p className="text-[10px] text-gray-600">Company Representative</p>
           </div>
           <div className="text-center" style={{ width: "45%" }}>
-            <div
-              className="border-t border-gray-400 mb-1"
-              style={{ height: "24px" }}
-            ></div>
-            <p className="text-xs font-semibold mt-1">
-              {data?.staff?.name || "Staff Name"}
-            </p>
+            <div className="border-t-2 border-gray-800 mb-1" style={{ height: "1px" }}></div>
+            <p className="text-xs font-semibold mt-2">{data?.staff?.name || "Staff Member"}</p>
+            <p className="text-[10px] text-gray-600">Staff Signature</p>
           </div>
         </div>
       </div>
@@ -1319,7 +1221,11 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 landscape; margin: 6mm 8mm 8mm 8mm; } }`;
 
     return (
-      <div ref={ref} className="pdf-page bg-white p-6" style={{ width, minHeight }}>
+      <div
+        ref={ref}
+        className="pdf-page bg-white p-6"
+        style={{ width, minHeight }}
+      >
         <style>{localPageStyles}</style>
 
         <div className="flex items-center justify-between mb-6 border-b-2 border-gray-800 pb-4">
@@ -1366,9 +1272,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         </div>
         {/* Booking Details Table (first) */}
         <div>
-          <h2 className="text-lg font-bold text-center my-6">
-            Booking Details
-          </h2>
+          <h2 className="text-lg font-bold text-center my-6">Service Sale</h2>
         </div>
 
         <table className="w-full border-collapse border border-gray-400 text-sm mb-6">
@@ -1397,34 +1301,34 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             {bookingRows && bookingRows.length > 0 ? (
               bookingRows.map((row, idx) => (
                 <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatDate(row.bookingDate)}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.bookingNumber || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.serviceNeeded || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {Array.isArray(row.serviceType) &&
                     row.serviceType.length > 0
                       ? row.serviceType.join(", ")
                       : row.serviceType || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.venueName || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.venueAddress || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatTime(row.startTime || row.time?.start || "")}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatTime(row.endTime || row.time?.end || "")}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right">
+                  <td className="border border-gray-400 p-2 text-xs text-right">
                     {row.amountForService != null
                       ? `₹${Number(row.amountForService).toFixed(2)}`
                       : "-"}
@@ -1467,7 +1371,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         {/* Service Details (merged service + professional entries) */}
         <div>
           <h2 className="text-lg font-bold text-center my-6">
-            Service Details
+            Purchase Service
           </h2>
         </div>
 
@@ -1507,22 +1411,22 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             {rows && rows.length > 0 ? (
               rows.map((row, idx) => (
                 <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatDate(row.bookingDate)}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.bookingNumber || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.serviceName || "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {Array.isArray(row.serviceType) &&
                     row.serviceType.length > 0
                       ? row.serviceType.join(", ")
                       : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.venueName ||
                       (typeof row.venue === "string"
                         ? row.venue
@@ -1530,14 +1434,14 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                       row.booking?.venue?.name ||
                       "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.venueAddress ||
                       row.venue?.address ||
                       row.venue?.location ||
                       row.booking?.venue?.address ||
                       "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatTime(
                       row.startTime ||
                         row.time?.start ||
@@ -1545,20 +1449,20 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                         row.time,
                     )}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatTime(
                       row.endTime || row.time?.end || row.booking?.time?.end,
                     )}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right">
+                  <td className="border border-gray-400 p-2 text-xs text-right">
                     {row.professionalPaidAmount
                       ? `₹${Number(row.professionalPaidAmount).toFixed(2)}`
                       : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {row.inventoryName || ""}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right">
+                  <td className="border border-gray-400 p-2 text-xs text-right">
                     {row.inventoryRentAmount
                       ? `₹${Number(row.inventoryRentAmount).toFixed(2)}`
                       : "-"}
@@ -1610,7 +1514,10 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               </td>
             </tr>
             <tr className="bg-gray-100 font-bold">
-              <td colSpan={10} className="border border-gray-400 p-3 text-right">
+              <td
+                colSpan={10}
+                className="border border-gray-400 p-3 text-right"
+              >
                 Grand Total
               </td>
               <td className="border border-gray-400 p-3 text-right text-black font-semibold">
@@ -1637,7 +1544,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
 
         <div className="w-full mt-10">
           <h2 className="text-lg font-bold text-center my-6">
-            Receiving Details
+            Received Payment (CR.)
           </h2>
         </div>
 
@@ -1786,37 +1693,37 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
 
               return bookingPayments.map((payment, idx) => (
                 <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {formatDate(payment.bookingDate)}
                   </td>
-                  <td className="border border-gray-400 p-2">
+                  <td className="border border-gray-400 p-2 text-xs">
                     {payment.bookingNumber}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right font-semibold">
+                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold">
                     ₹
                     {payment.totalAmount.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right font-semibold text-green-700">
+                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold text-green-700">
                     ₹
                     {payment.amountReceived.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
                   </td>
-                  <td className="border border-gray-400 p-2 text-right font-semibold text-red-700">
+                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold text-red-700">
                     ₹
                     {payment.remainingAmount.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
                   </td>
-                  <td className="border border-gray-400 p-2 text-center capitalize">
+                  <td className="border border-gray-400 p-2 text-xs text-center capitalize">
                     {payment.paymentMethod}
                   </td>
-                  <td className="border border-gray-400 p-2 text-center capitalize">
+                  <td className="border border-gray-400 p-2 text-xs text-center capitalize">
                     {payment.notes}
                   </td>
                 </tr>
@@ -1825,10 +1732,13 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </tbody>
           <tfoot>
             <tr className="bg-gray-100 font-bold">
-              <td colSpan={2} className="border border-gray-400 p-2 text-right">
+              <td
+                colSpan={2}
+                className="border border-gray-400 p-2 text-xs text-right"
+              >
                 Grand Total:
               </td>
-              <td className="border border-gray-400 p-2 text-right">
+              <td className="border border-gray-400 p-2 text-xs text-right">
                 ₹
                 {(() => {
                   const bookingMap = new Map();
@@ -1855,7 +1765,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                   });
                 })()}
               </td>
-              <td className="border border-gray-400 p-2 text-right text-green-700">
+              <td className="border border-gray-400 p-2 text-xs text-right text-green-700">
                 ₹
                 {(() => {
                   const bookingMap = new Map();
@@ -1934,7 +1844,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                   });
                 })()}
               </td>
-              <td className="border border-gray-400 p-2 text-right text-red-700">
+              <td className="border border-gray-400 p-2 text-xs text-right text-red-700">
                 ₹
                 {(() => {
                   const bookingMap = new Map();
@@ -2032,7 +1942,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         {clientExpenses && clientExpenses.length > 0 && (
           <div className="w-full mt-6">
             <h2 className="text-lg font-bold text-center my-4">
-              Client Expenses
+              Payment (DR.)
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse border border-gray-400 text-sm mb-4">
@@ -2111,8 +2021,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         )}
 
         {isProfessional && rows && rows.length > 0 && (
-          <div className="mt-6 bg-gray-50 p-4 rounded">
-            <h3 className="font-semibold mb-2">Summary</h3>
+          <div className="mt-8">
             {(() => {
               const bookingMap = new Map();
               const sourceRows = bookingRows || [];
@@ -2196,71 +2105,135 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 totalBookingAmount - totalReceived,
               );
 
+              const totalPurchaseService = totalStaffRent + totalInventoryRent;
+
               return (
-                <div className="grid grid-cols-3 gap-4 text-sm">
-                  <div>
-                    <p className="text-gray-600">Total Booking Amount</p>
-                    <p className="font-semibold">
-                      ₹
-                      {totalBookingAmount.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
+                <>
+                  {/* Three Summary Boxes */}
+                  <div className="grid grid-cols-3 gap-4 mb-6">
+                    {/* Sales Summary */}
+                    <div className="border-2 border-gray-800 p-4">
+                      <h3 className="text-base font-bold mb-3 uppercase">Sales Summary</h3>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span>Total Service Sales:</span>
+                          <span className="font-semibold">
+                            ₹{totalBookingAmount.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        
+                        <div className="flex justify-between text-sm border-t border-gray-400 pt-2">
+                          <span>Outstanding:</span>
+                          <span className="font-semibold text-red-700">
+                            ₹{totalRemaining.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Purchase Summary */}
+                    <div className="border-2 border-gray-800 p-4">
+                      <h3 className="text-base font-bold mb-3 uppercase">Purchase Summary</h3>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span>Professional Cost:</span>
+                          <span className="font-semibold text-red-700">
+                            ₹{totalStaffRent.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Inventory Cost:</span>
+                          <span className="font-semibold text-red-700">
+                            ₹{totalInventoryRent.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm border-t border-gray-400 pt-2">
+                          <span>Total Purchase:</span>
+                          <span className="font-semibold text-red-700">
+                            ₹{totalPurchaseService.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Payment Summary */}
+                    <div className="border-2 border-gray-800 p-4">
+                      <h3 className="text-base font-bold mb-3 uppercase">Payment Summary</h3>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span>Payment Given to Client:</span>
+                          <span className="font-semibold">
+                            ₹{totalGiven.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Payment Remaining to Client:</span>
+                          <span className="font-semibold text-red-700">
+                            ₹{(totalInventoryRent+totalStaffRent-totalGiven).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Payment Received from Client:</span>
+                          <span className="font-semibold text-green-700">
+                            ₹{totalReceived.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Payment Remaining from Client:</span>
+                          <span className="font-semibold text-green-700">
+                            ₹{(totalBookingAmount - totalReceived).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        </div>
+                      
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-gray-600">Total Staff (Assigned) Rent</p>
-                    <p className="font-semibold">
-                      ₹
-                      {totalStaffRent.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
+
+                  {/* Net Amount Payable */}
+                  <div className="border-2 border-blue-600 bg-blue-50 p-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-lg font-bold uppercase">Closing Balance:</span>
+                      {(() => {
+                        const closingBalance = (totalBookingAmount - totalReceived) - (totalStaffRent + totalInventoryRent - totalGiven);
+                        return (
+                          <span className={`text-3xl font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
+                            ₹{closingBalance.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        );
+                      })()}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-gray-600">Total Inventory Rent</p>
-                    <p className="font-semibold">
-                      ₹
-                      {totalInventoryRent.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-600">Amount Received</p>
-                    <p className="font-semibold text-green-700">
-                      ₹
-                      {totalReceived.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-600">
-                      Amount Given to Professionals
-                    </p>
-                    <p className="font-semibold">
-                      ₹
-                      {totalGiven.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-600">Total Remaining</p>
-                    <p className="font-semibold text-red-700">
-                      ₹
-                      {totalRemaining.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </p>
-                  </div>
-                </div>
+                </>
               );
             })()}
           </div>
