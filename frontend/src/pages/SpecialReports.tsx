@@ -1563,7 +1563,9 @@ const SpecialReports = () => {
           break;
         case "client":
           ref = clientPdfRef;
-          filename = `client-report-${selectedClientId}-${startDate}-to-${endDate}.pdf`;
+          const clientName = selectedClient?.name || "Client";
+          const dateRange = `${startDate}-to-${endDate}`;
+          filename = `AMP/${dateRange}/${clientName}.pdf`;
           break;
         case "income":
           ref = incomePdfRef;
@@ -1577,7 +1579,7 @@ const SpecialReports = () => {
 
       if (ref && ref.current) {
         const orientation =
-          activeReport === "task" || activeReport === "expense"
+          activeReport === "task" || activeReport === "expense" || activeReport === "client"
             ? "landscape"
             : "portrait";
         await generateDocumentPDF(ref, filename, orientation);
@@ -1682,7 +1684,7 @@ const SpecialReports = () => {
               </div>
             )}
           <div
-            className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${
+            className={`grid grid-cols-2 md:grid-cols-3 gap-4 ${
               (user?.role === "chairman" ||
                 user?.additionalRoles?.includes("chairman")) &&
               !selectedBranchId

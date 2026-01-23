@@ -168,7 +168,8 @@ export const generateDocumentPDF = async (
 
   try {
     const rootEl = elementRef.current;
-    const table = rootEl.querySelector("table");
+    const tables = rootEl.querySelectorAll("table");
+    const table = tables.length === 1 ? tables[0] as HTMLElement : null;
 
     let tableWrapper: HTMLElement | null = table;
     if (table) {
@@ -177,7 +178,8 @@ export const generateDocumentPDF = async (
       }
     }
 
-    if (!table || !tableWrapper) {
+    // Use simple canvas approach for documents with multiple tables or no tables
+    if (!table || !tableWrapper || tables.length > 1) {
       const canvas = await html2canvas(rootEl, {
         useCORS: true,
         allowTaint: false,
@@ -188,14 +190,49 @@ export const generateDocumentPDF = async (
       } as any);
       const imgWidth = renderWidthMm;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      pdf.addImage(
-        canvas.toDataURL("image/png"),
-        "PNG",
-        margin,
-        margin,
-        imgWidth,
-        imgHeight,
-      );
+      
+      // Handle multi-page content if needed
+      let remainingHeight = imgHeight;
+      let sourceY = 0;
+      let pageNum = 0;
+      
+      while (remainingHeight > 0) {
+        if (pageNum > 0) {
+          pdf.addPage();
+        }
+        
+        const pageHeight = pdfHeight - margin * 2;
+        const sliceHeight = Math.min(remainingHeight, pageHeight);
+        
+        // Create a temporary canvas for this page slice
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = (sliceHeight / imgHeight) * canvas.height;
+        
+        const ctx = pageCanvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(
+            canvas,
+            0, (sourceY / imgHeight) * canvas.height,
+            canvas.width, pageCanvas.height,
+            0, 0,
+            pageCanvas.width, pageCanvas.height
+          );
+          
+          pdf.addImage(
+            pageCanvas.toDataURL("image/png"),
+            "PNG",
+            margin,
+            margin,
+            imgWidth,
+            sliceHeight
+          );
+        }
+        
+        sourceY += sliceHeight;
+        remainingHeight -= sliceHeight;
+        pageNum++;
+      }
     } else {
       const children = Array.from(rootEl.children) as HTMLElement[];
       const wrapperIndex = children.indexOf(tableWrapper);
@@ -237,6 +274,9 @@ export const generateDocumentPDF = async (
       ) as HTMLElement | null;
       const tbody = tableChildren.find(
         (c) => c.tagName === "TBODY",
+      ) as HTMLElement | null;
+      const tfoot = tableChildren.find(
+        (c) => c.tagName === "TFOOT",
       ) as HTMLElement | null;
       const allRows = tbody
         ? (Array.from(tbody.children).filter(
@@ -413,6 +453,47 @@ export const generateDocumentPDF = async (
           rowsContainer.appendChild(wrapper);
         }
         pageContainer.appendChild(rowsContainer);
+
+        // Add tfoot to the last page
+        if (pageIndex === allPagesRows.length - 1 && tfoot) {
+          const tfootTable = document.createElement("table");
+          tfootTable.style.width = "100%";
+          tfootTable.style.borderCollapse = computedTableStyle.borderCollapse || "collapse";
+          tfootTable.style.borderSpacing = computedTableStyle.borderSpacing || "0";
+          tfootTable.style.margin = "0";
+          tfootTable.style.tableLayout = computedTableStyle.tableLayout || "fixed";
+          tfootTable.style.fontFamily = computedTableStyle.fontFamily;
+          tfootTable.style.fontSize = computedTableStyle.fontSize;
+
+          const tfootClone = tfoot.cloneNode(true) as HTMLElement;
+          tfootClone.style.margin = "0";
+          tfootClone.style.padding = "0";
+          
+          // Apply styles to tfoot rows and cells
+          const tfootRows = tfootClone.querySelectorAll("tr");
+          const originalTfootRows = tfoot.querySelectorAll("tr");
+          tfootRows.forEach((row, rowIndex) => {
+            const r = row as HTMLElement;
+            const originalR = originalTfootRows[rowIndex] as HTMLElement;
+            if (originalR) {
+              applySafeTableStyles(r, originalR, "row");
+              r.style.display = "table-row";
+              const cells = r.querySelectorAll("td, th");
+              const originalCells = originalR.querySelectorAll("td, th");
+              cells.forEach((cell, cellIndex) => {
+                const c = cell as HTMLElement;
+                const originalC = originalCells[cellIndex] as HTMLElement;
+                if (originalC) {
+                  applySafeTableStyles(c, originalC, "cell");
+                  c.style.display = "table-cell";
+                }
+              });
+            }
+          });
+
+          tfootTable.appendChild(tfootClone);
+          pageContainer.appendChild(tfootTable);
+        }
 
         if (pageIndex === allPagesRows.length - 1) {
           footerNodes.forEach((node) => {

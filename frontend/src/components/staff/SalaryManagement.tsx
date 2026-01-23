@@ -1425,7 +1425,7 @@ const SalaryManagement = () => {
                 )}
               </h1>
               {user?.role !== "staff" && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 ml-4">
                   <button
                     onClick={openPaymentModal}
                     className="px-2 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg mt-1"
@@ -1493,7 +1493,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-4">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -1734,7 +1734,13 @@ const SalaryManagement = () => {
                                       setLoading(false);
                                     }
                                   }}
-                                  className="px-2 py-1 border border-gray-300 rounded text-xs hover:border-gray-400 transition-colors"
+                                  className={`px-2 py-1 border rounded text-xs transition-colors ${
+                                    a.repaymentStatus === "paid"
+                                      ? "bg-green-50 border-green-300 text-green-800 hover:border-green-400"
+                                      : a.repaymentStatus === "partial"
+                                      ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
+                                      : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
+                                  }`}
                                 >
                                   <option value="not_repaid">Not Done</option>
                                   <option value="partial">Partial</option>

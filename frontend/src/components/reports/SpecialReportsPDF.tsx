@@ -1312,9 +1312,15 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       loadClientExpenses();
     }, [client, branch, startDate, endDate]);
 
+    const isLandscape = true;
+    const width = isLandscape ? "297mm" : "210mm";
+    const minHeight = isLandscape ? "210mm" : "297mm";
+
+    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 landscape; margin: 6mm 8mm 8mm 8mm; } }`;
+
     return (
-      <div ref={ref} className="pdf-page bg-white p-8">
-        <style>{pageStyles}</style>
+      <div ref={ref} className="pdf-page bg-white p-6" style={{ width, minHeight }}>
+        <style>{localPageStyles}</style>
 
         <div className="flex items-center justify-between mb-6 border-b-2 border-gray-800 pb-4">
           <div className="flex-1">
@@ -1436,6 +1442,26 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               </tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="bg-gray-100 font-bold">
+              <td colSpan={8} className="border border-gray-400 p-3 text-right">
+                Grand Total:
+              </td>
+              <td className="border border-gray-400 p-3 text-right text-black font-semibold">
+                ₹
+                {(() => {
+                  const total = (bookingRows || []).reduce(
+                    (s, r) => s + (Number(r.amountForService) || 0),
+                    0,
+                  );
+                  return total.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+            </tr>
+          </tfoot>
         </table>
 
         {/* Service Details (merged service + professional entries) */}
@@ -1550,6 +1576,63 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               </tr>
             )}
           </tbody>
+          <tfoot>
+            <tr className="bg-gray-100 font-bold">
+              <td colSpan={8} className="border border-gray-400 p-3 text-right">
+                Total
+              </td>
+              <td className="border border-gray-400 p-3 text-right text-green-700">
+                ₹
+                {(() => {
+                  const totalProf = (rows || []).reduce(
+                    (s, r) => s + (Number(r.professionalPaidAmount) || 0),
+                    0,
+                  );
+                  return totalProf.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+              <td className="border border-gray-400 p-3">&nbsp;</td>
+              <td className="border border-gray-400 p-3 text-right text-green-700">
+                ₹
+                {(() => {
+                  const totalInv = (rows || []).reduce(
+                    (s, r) => s + (Number(r.inventoryRentAmount) || 0),
+                    0,
+                  );
+                  return totalInv.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+            </tr>
+            <tr className="bg-gray-100 font-bold">
+              <td colSpan={10} className="border border-gray-400 p-3 text-right">
+                Grand Total
+              </td>
+              <td className="border border-gray-400 p-3 text-right text-black font-semibold">
+                ₹
+                {(() => {
+                  const totalProf = (rows || []).reduce(
+                    (s, r) => s + (Number(r.professionalPaidAmount) || 0),
+                    0,
+                  );
+                  const totalInv = (rows || []).reduce(
+                    (s, r) => s + (Number(r.inventoryRentAmount) || 0),
+                    0,
+                  );
+                  const grand = totalProf + totalInv;
+                  return grand.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  });
+                })()}
+              </td>
+            </tr>
+          </tfoot>
         </table>
 
         <div className="w-full mt-10">
