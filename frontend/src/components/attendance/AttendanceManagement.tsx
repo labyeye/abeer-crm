@@ -119,7 +119,7 @@ const AttendanceManagement = () => {
   const [emergencyTo, setEmergencyTo] = useState<string>("");
   const [emergencyLoading, setEmergencyLoading] = useState(false);
   const [emergencyLeaves, setEmergencyLeaves] = useState<AttendanceRecord[]>(
-    []
+    [],
   );
   const [editingGroup, setEditingGroup] = useState<any | null>(null);
   const [editToDate, setEditToDate] = useState<string>("");
@@ -176,8 +176,8 @@ const AttendanceManagement = () => {
         l.staff && l.staff._id
           ? l.staff._id
           : typeof l.staff === "string"
-          ? l.staff
-          : null,
+            ? l.staff
+            : null,
       staffName: l.staff && l.staff.name ? l.staff.name : l.staff?.name || "",
       notes: l.notes || l.notes || "",
       branch: l.branch && l.branch.name ? l.branch.name : l.branch?.name || "",
@@ -365,7 +365,7 @@ const AttendanceManagement = () => {
           }
           resolve(null);
         },
-        { enableHighAccuracy: true, timeout: 10000 }
+        { enableHighAccuracy: true, timeout: 10000 },
       );
     });
   };
@@ -508,7 +508,7 @@ const AttendanceManagement = () => {
           // update notes if different
           if ((r.notes || "") !== newNotes) {
             ops.push(
-              attendanceAPI.updateAttendance(r._id, { notes: newNotes })
+              attendanceAPI.updateAttendance(r._id, { notes: newNotes }),
             );
           }
         }
@@ -633,7 +633,7 @@ const AttendanceManagement = () => {
             value={Number(
               myAttendanceHistory
                 .reduce((sum, a) => sum + parseFloat(a.workingHours || "0"), 0)
-                .toFixed(1)
+                .toFixed(1),
             )}
             icon={Clock}
             iconColor="text-white"
@@ -686,7 +686,7 @@ const AttendanceManagement = () => {
                       <div className="flex items-center">
                         <div
                           className={`p-2 rounded-lg mr-4 ${getStatusColor(
-                            record.status
+                            record.status,
                           )}`}
                         >
                           <StatusIcon className="w-5 h-5" />
@@ -713,14 +713,14 @@ const AttendanceManagement = () => {
                                 {
                                   hour: "2-digit",
                                   minute: "2-digit",
-                                }
+                                },
                               )
                             : "Not checked in"}
                         </p>
                         <p className="text-sm text-gray-600">
                           {record.checkOut?.time
                             ? `Out: ${new Date(
-                                record.checkOut.time
+                                record.checkOut.time,
                               ).toLocaleTimeString("en-US", {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -925,7 +925,7 @@ const AttendanceManagement = () => {
           title="On Leave"
           value={
             todayAttendance.filter(
-              (a) => a.status === "leave" || a.status === "absent_leave"
+              (a) => a.status === "leave" || a.status === "absent_leave",
             ).length
           }
           icon={AlertTriangle}
@@ -1080,11 +1080,17 @@ const AttendanceManagement = () => {
                       </td>
                       <td className="p-2 whitespace-nowrap">
                         <button
-                          className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-60"
+                          className={`px-3 py-1 rounded ${
+                            staff.isActive === false
+                              ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                              : "bg-blue-600 text-white hover:bg-blue-700"
+                          } disabled:opacity-60`}
                           onClick={() => handleCheckIn(staff._id)}
-                          disabled={attendanceLoading}
+                          disabled={
+                            attendanceLoading || staff.isActive === false
+                          }
                         >
-                          Check In
+                          {staff.isActive === false ? "Inactive" : "Check In"}
                         </button>
                       </td>
                     </tr>
@@ -1222,11 +1228,17 @@ const AttendanceManagement = () => {
                       </td>
                       <td className="p-2 whitespace-nowrap">
                         <button
-                          className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-60"
+                          className={`px-3 py-1 rounded ${
+                            staff.isActive === false
+                              ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                              : "bg-green-600 text-white hover:bg-green-700"
+                          } disabled:opacity-60`}
                           onClick={() => handleCheckOut(staff._id)}
-                          disabled={attendanceLoading}
+                          disabled={
+                            attendanceLoading || staff.isActive === false
+                          }
                         >
-                          Check Out
+                          {staff.isActive === false ? "Inactive" : "Check Out"}
                         </button>
                       </td>
                     </tr>
@@ -1308,9 +1320,9 @@ const AttendanceManagement = () => {
                               {att.status === "present"
                                 ? "Present"
                                 : att.status === "absent"
-                                ? "Absent"
-                                : att.status.charAt(0).toUpperCase() +
-                                  att.status.slice(1)}
+                                  ? "Absent"
+                                  : att.status.charAt(0).toUpperCase() +
+                                    att.status.slice(1)}
                             </td>
                             <td className="p-2 whitespace-nowrap">
                               {att.checkIn?.time
@@ -1320,14 +1332,14 @@ const AttendanceManagement = () => {
                             <td className="p-2 whitespace-nowrap">
                               {att.checkIn?.time
                                 ? new Date(
-                                    att.checkIn.time
+                                    att.checkIn.time,
                                   ).toLocaleTimeString()
                                 : "-"}
                             </td>
                             <td className="p-2 whitespace-nowrap">
                               {att.checkOut?.time
                                 ? new Date(
-                                    att.checkOut.time
+                                    att.checkOut.time,
                                   ).toLocaleTimeString()
                                 : "-"}
                             </td>
@@ -1366,7 +1378,7 @@ const AttendanceManagement = () => {
                               {att.workingHours ?? "-"}
                             </td>
                           </tr>
-                        )
+                        ),
                       )}
                     </tbody>
                   </table>
@@ -1422,9 +1434,9 @@ const AttendanceManagement = () => {
                               {att.status === "present"
                                 ? "Present"
                                 : att.status === "absent"
-                                ? "Absent"
-                                : att.status.charAt(0).toUpperCase() +
-                                  att.status.slice(1)}
+                                  ? "Absent"
+                                  : att.status.charAt(0).toUpperCase() +
+                                    att.status.slice(1)}
                             </td>
                             <td className="p-2 whitespace-nowrap">
                               {att.checkIn?.time
@@ -1434,7 +1446,7 @@ const AttendanceManagement = () => {
                             <td className="p-2 whitespace-nowrap">
                               {att.checkOut?.time
                                 ? new Date(
-                                    att.checkOut.time
+                                    att.checkOut.time,
                                   ).toLocaleTimeString()
                                 : "-"}
                             </td>
@@ -1473,7 +1485,7 @@ const AttendanceManagement = () => {
                               {att.workingHours ?? "-"}
                             </td>
                           </tr>
-                        )
+                        ),
                       )}
                     </tbody>
                   </table>
@@ -1659,7 +1671,7 @@ const AttendanceManagement = () => {
                                 setEditToDate(
                                   g.to
                                     ? new Date(g.to).toISOString().slice(0, 10)
-                                    : ""
+                                    : "",
                                 );
                                 setEditNotes(displayNotes || "");
                               }}
@@ -1671,14 +1683,14 @@ const AttendanceManagement = () => {
                               onClick={async () => {
                                 if (
                                   !confirm(
-                                    "Are you sure you want to delete this leave range? This will remove all underlying days."
+                                    "Are you sure you want to delete this leave range? This will remove all underlying days.",
                                   )
                                 )
                                   return;
                                 try {
                                   // cancel each attendance record in the group
                                   const ops = (g.ids || []).map((id: string) =>
-                                    attendanceAPI.cancelLeave(id)
+                                    attendanceAPI.cancelLeave(id),
                                   );
                                   await Promise.allSettled(ops);
                                   addNotification({
@@ -1701,7 +1713,7 @@ const AttendanceManagement = () => {
                           </td>
                         </tr>
                       );
-                    }
+                    },
                   )
                 )}
               </tbody>

@@ -142,7 +142,7 @@ const SalaryManagement = () => {
   const [paymentSummary, setPaymentSummary] = useState<any | null>(null);
   const [bookingsAssigned, setBookingsAssigned] = useState<any[]>([]);
   const [currentSalarySummary, setCurrentSalarySummary] = useState<any | null>(
-    null
+    null,
   );
   const [monthlyFixedPaid, setMonthlyFixedPaid] = useState<boolean>(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
@@ -283,13 +283,13 @@ const SalaryManagement = () => {
           const ad = a.paymentDate
             ? new Date(a.paymentDate).getTime()
             : a.year && a.month
-            ? new Date(a.year, a.month - 1).getTime()
-            : 0;
+              ? new Date(a.year, a.month - 1).getTime()
+              : 0;
           const bd = b.paymentDate
             ? new Date(b.paymentDate).getTime()
             : b.year && b.month
-            ? new Date(b.year, b.month - 1).getTime()
-            : 0;
+              ? new Date(b.year, b.month - 1).getTime()
+              : 0;
           return bd - ad;
         });
 
@@ -307,11 +307,10 @@ const SalaryManagement = () => {
             try {
               console.log(
                 "🔄 Fetching unpaid tasks for staff:",
-                selectedStaffId
+                selectedStaffId,
               );
-              const tasksRes: any = await staffAPI.getUnpaidTasks(
-                selectedStaffId
-              );
+              const tasksRes: any =
+                await staffAPI.getUnpaidTasks(selectedStaffId);
               console.log("✅ Tasks API response:", tasksRes);
               const tasksList = Array.isArray(tasksRes)
                 ? tasksRes
@@ -339,7 +338,7 @@ const SalaryManagement = () => {
                   const detailPromises = upList.map((u: any) =>
                     bookingAPI
                       .getBooking(u.bookingId)
-                      .then((r: any) => (r.data ? r.data : r))
+                      .then((r: any) => (r.data ? r.data : r)),
                   );
                   const details = await Promise.all(detailPromises);
                   setUnpaidBookingDetails(details || []);
@@ -353,9 +352,8 @@ const SalaryManagement = () => {
               setUnpaidBookings([]);
             }
             try {
-              const sum: any = await staffAPI.getPaymentSummary(
-                selectedStaffId
-              );
+              const sum: any =
+                await staffAPI.getPaymentSummary(selectedStaffId);
               const sdata = sum?.data || sum || null;
               setPaymentSummary(sdata);
             } catch (e) {
@@ -396,7 +394,7 @@ const SalaryManagement = () => {
                   (r: any) =>
                     Number(r.month) === month &&
                     Number(r.year) === year &&
-                    r.staff._id === selectedStaffId
+                    r.staff._id === selectedStaffId,
                 );
                 const merged = {
                   month,
@@ -433,7 +431,7 @@ const SalaryManagement = () => {
           // compute a quick summary (latest record or staff default salary)
           if (allSalaryRecords.length > 0) {
             const latest = allSalaryRecords.find(
-              (r) => r.staff._id === selectedStaffId
+              (r) => r.staff._id === selectedStaffId,
             );
             if (latest) {
               setCurrentSalarySummary({
@@ -487,13 +485,13 @@ const SalaryManagement = () => {
               const monthStart = new Date(
                 now.getFullYear(),
                 now.getMonth(),
-                1
+                1,
               ).getTime();
               const payment = (fx.payments || []).find(
                 (p: any) =>
                   p.month &&
                   new Date(p.month).setDate(1) === monthStart &&
-                  p.paid
+                  p.paid,
               );
               if (payment) setMonthlyFixedPaid(true);
             }
@@ -622,14 +620,14 @@ const SalaryManagement = () => {
                 types.push(
                   Array.isArray(fd.serviceType)
                     ? fd.serviceType.join(", ")
-                    : fd.serviceType || ""
+                    : fd.serviceType || "",
                 );
                 dates.push(
                   fd.date
                     ? new Date(fd.date).toLocaleDateString()
                     : b.functionDetails?.date
-                    ? new Date(b.functionDetails.date).toLocaleDateString()
-                    : ""
+                      ? new Date(b.functionDetails.date).toLocaleDateString()
+                      : "",
                 );
               }
             });
@@ -735,11 +733,11 @@ const SalaryManagement = () => {
     console.log("👤 handleStaffSelectForPayment - Staff Type (sType):", sType);
     console.log(
       "👤 handleStaffSelectForPayment - Raw staffType:",
-      staff.staffType
+      staff.staffType,
     );
     console.log(
       '👤 Condition check: sType === "per_task"?',
-      sType === "per_task"
+      sType === "per_task",
     );
 
     // For per_task staff, fetch unpaid tasks immediately
@@ -792,14 +790,14 @@ const SalaryManagement = () => {
       const year = Number(paymentForm.year);
       paidThisMonth = recs
         .filter(
-          (r: any) => Number(r.month) === month && Number(r.year) === year
+          (r: any) => Number(r.month) === month && Number(r.year) === year,
         )
         .reduce(
           (s: number, r: any) =>
             s +
             (Number(r.netSalary || r.net || r.amount || r.paidAmount || 0) ||
               0),
-          0
+          0,
         );
     } catch (e) {
       // ignore failures and treat as 0
@@ -815,7 +813,7 @@ const SalaryManagement = () => {
         : advRes.data || advRes.data?.data || [];
       availableAdv = advs.reduce(
         (s: number, a: any) => s + (a.remaining || 0),
-        0
+        0,
       );
     } catch (e) {
       availableAdv = 0;
@@ -828,7 +826,7 @@ const SalaryManagement = () => {
         ? advRes2
         : advRes2.data || advRes2.data?.data || [];
       const remainingOnly = (advs2 || []).filter(
-        (a: any) => (a.remaining || 0) > 0
+        (a: any) => (a.remaining || 0) > 0,
       );
       setModalAdvances(remainingOnly);
       // reset selection maps
@@ -925,7 +923,7 @@ const SalaryManagement = () => {
             // monthly staff
             perMonthAmount =
               Number(
-                (s.salary && (s.salary.basic || s.salary)) || s.rate || 0
+                (s.salary && (s.salary.basic || s.salary)) || s.rate || 0,
               ) || 0;
           }
 
@@ -936,7 +934,7 @@ const SalaryManagement = () => {
           });
           const advTotal = staffAdvances.reduce(
             (acc: number, a: any) => acc + (a.amount || 0),
-            0
+            0,
           );
 
           // Get given total for this staff from loaded salaryRecords
@@ -946,7 +944,7 @@ const SalaryManagement = () => {
           });
           const givenTotal = staffSalaries.reduce(
             (acc: number, r: any) => acc + (r.netSalary || 0),
-            0
+            0,
           );
 
           return {
@@ -977,7 +975,7 @@ const SalaryManagement = () => {
             totalPerMonth: 0,
             totalAdvanceTaken: 0,
             totalGiven: 0,
-          }
+          },
         );
 
         const perDayRawSum = totals.totalPerDayRaw || 0;
@@ -990,7 +988,7 @@ const SalaryManagement = () => {
           0,
           (totals.totalPerTask || 0) +
             (totals.totalPerMonth || 0) -
-            (totals.totalGiven || 0)
+            (totals.totalGiven || 0),
         );
         const chairmanDue = remainingToPay;
         setCompanyTotals({
@@ -1017,7 +1015,7 @@ const SalaryManagement = () => {
                 ((totals.totalPerTask || 0) +
                   (totals.totalPerMonth || 0) +
                   dailyMonthly) *
-                  100
+                  100,
               ) / 100
             );
           })(),
@@ -1050,15 +1048,15 @@ const SalaryManagement = () => {
       if (staff && (staff.staffType || "").toString() === "per_task") {
         // Get selected tasks from unpaidTasks
         const selectedKeys = Object.keys(selectedTaskRows).filter(
-          (k) => selectedTaskRows[k]
+          (k) => selectedTaskRows[k],
         );
         const selectedTasks = unpaidTasks.filter((task: any) =>
-          selectedKeys.includes(task.taskKey)
+          selectedKeys.includes(task.taskKey),
         );
 
         const basicTotal = selectedTasks.reduce(
           (s: number, t: any) => s + (t.amount || 0),
-          0
+          0,
         );
 
         // Calculate total advance deduction to apply
@@ -1067,7 +1065,7 @@ const SalaryManagement = () => {
           .reduce((s: number, id: string) => {
             const raw = Number(selectedAdvanceDeductions[id] || 0) || 0;
             const adv = (modalAdvances || []).find(
-              (a: any) => (a._id || a.id) == id
+              (a: any) => (a._id || a.id) == id,
             );
             const remaining = adv ? Number(adv.remaining || 0) : raw;
             const amount = Math.max(0, Math.min(raw, remaining));
@@ -1166,7 +1164,7 @@ const SalaryManagement = () => {
           const raw = Number(selectedAdvanceDeductions[id] || 0) || 0;
           // find modal advance to cap deduction to remaining
           const adv = (modalAdvances || []).find(
-            (a: any) => (a._id || a.id) == id
+            (a: any) => (a._id || a.id) == id,
           );
           const remaining = adv ? Number(adv.remaining || 0) : raw;
           const amount = Math.max(0, Math.min(raw, remaining));
@@ -1180,7 +1178,7 @@ const SalaryManagement = () => {
           (payload.deductions.advance || 0) +
           selectedAdvArray.reduce(
             (s: number, a: any) => s + (Number(a.amount || 0) || 0),
-            0
+            0,
           );
       }
 
@@ -1195,9 +1193,8 @@ const SalaryManagement = () => {
         // If per_task, consider marking tasks as paid in UI: we'll refresh bookings and salary records
         if (staff && (staff.staffType || "").toString() === "per_task") {
           // refresh assigned bookings and salary records
-          const refreshedBookings: any = await bookingAPI.getBookingsForStaff(
-            modalPaymentStaffId
-          );
+          const refreshedBookings: any =
+            await bookingAPI.getBookingsForStaff(modalPaymentStaffId);
           const bList = Array.isArray(refreshedBookings)
             ? refreshedBookings
             : refreshedBookings.data || refreshedBookings.data?.data || [];
@@ -1213,7 +1210,7 @@ const SalaryManagement = () => {
           const formAdvance = Number(paymentForm.deductions?.advance || 0) || 0;
           const selectedAdvanceTotalLocal = (selectedAdvArray || []).reduce(
             (s: number, a: any) => s + (Number(a.amount || 0) || 0),
-            0
+            0,
           );
           const totalAdvanceAmount = formAdvance + selectedAdvanceTotalLocal;
 
@@ -1240,7 +1237,7 @@ const SalaryManagement = () => {
             };
             await staffAPI.createStaffSalary(
               modalPaymentStaffId || selectedStaffId,
-              advancePayload as any
+              advancePayload as any,
             );
             addNotification({
               type: "success",
@@ -1258,14 +1255,14 @@ const SalaryManagement = () => {
           }
         } else if (status === 400 && data.code === "NO_ATTENDANCE") {
           const confirmAdvance = window.confirm(
-            "This staff is absent for this date. Do you want to add this amount as Advance?"
+            "This staff is absent for this date. Do you want to add this amount as Advance?",
           );
           if (confirmAdvance) {
             // resend request instructing backend to create advance instead
             const advancePayload = { ...payload, forceAdvance: true } as any;
             await staffAPI.createStaffSalary(
               modalPaymentStaffId || selectedStaffId,
-              advancePayload
+              advancePayload,
             );
             addNotification({
               type: "success",
@@ -1307,7 +1304,7 @@ const SalaryManagement = () => {
             : advRes.data || advRes.data?.data || [];
           setAdvances(advs);
           setModalAdvances(
-            (advs || []).filter((a: any) => (a.remaining || 0) > 0)
+            (advs || []).filter((a: any) => (a.remaining || 0) > 0),
           );
         } catch (e) {
           // non-fatal
@@ -1338,12 +1335,12 @@ const SalaryManagement = () => {
 
   // modal preview helpers: compute selected staff expected basic and preview advance
   const modalSelectedStaff = staffList.find(
-    (s) => s._id === modalPaymentStaffId
+    (s) => s._id === modalPaymentStaffId,
   );
   const modalExpectedBasic = getExpectedBasicForStaff(modalSelectedStaff);
   const modalAdvancePreview = Math.max(
     0,
-    (paymentForm.basicSalary || 0) - modalExpectedBasic
+    (paymentForm.basicSalary || 0) - modalExpectedBasic,
   );
 
   // compute selected-staff remaining to pay (do not subtract advances)
@@ -1481,7 +1478,7 @@ const SalaryManagement = () => {
                 value={`₹${(
                   advances.reduce(
                     (s, a) => s + ((a.amount || 0) - (a.remaining || 0)),
-                    0
+                    0,
                   ) || 0
                 ).toLocaleString()}`}
                 icon={IndianRupee}
@@ -1504,7 +1501,7 @@ const SalaryManagement = () => {
                           (Array.isArray(dateBreakdown)
                             ? dateBreakdown[0]?.totalAmount || 0
                             : 0)) *
-                          100
+                          100,
                       ) / 100
                     : companyTotals.totalThisMonth) || 0
                 ).toLocaleString()}`}
@@ -1553,7 +1550,7 @@ const SalaryManagement = () => {
                   (selectedStaffId
                     ? salaryRecords.reduce(
                         (s, r) => s + (r.basicSalary || 0),
-                        0
+                        0,
                       ) // Changed from netSalary to basicSalary
                     : companyTotals.totalGiven) || 0
                 ).toLocaleString()}`}
@@ -1612,7 +1609,7 @@ const SalaryManagement = () => {
                             ? a.staff.name || a.staff
                             : staffList.find(
                                 (st) =>
-                                  st._id === (a.staffId || selectedStaffId)
+                                  st._id === (a.staffId || selectedStaffId),
                               )?.name || "-";
                           const statusText =
                             a.applyToSalary || a.repaymentStatus === "paid"
@@ -1625,8 +1622,8 @@ const SalaryManagement = () => {
                                 {a.createdAt
                                   ? new Date(a.createdAt).toLocaleDateString()
                                   : a.date
-                                  ? new Date(a.date).toLocaleDateString()
-                                  : "-"}
+                                    ? new Date(a.date).toLocaleDateString()
+                                    : "-"}
                               </td>
                               <td className="py-2 font-medium">
                                 ₹{(a.amount || 0).toLocaleString()}
@@ -1668,7 +1665,7 @@ const SalaryManagement = () => {
                             ? a.staff
                             : staffList.find((st) => st._id === a.staff)
                           : staffList.find(
-                              (st) => st._id === (a.staffId || selectedStaffId)
+                              (st) => st._id === (a.staffId || selectedStaffId),
                             );
                         const staffName =
                           staffObj?.name || staffObj?.staffName || "-";
@@ -1676,14 +1673,14 @@ const SalaryManagement = () => {
                           a.repaymentStatus === "paid"
                             ? "applied"
                             : a.repaymentStatus === "partial"
-                            ? "partial"
-                            : "pending";
+                              ? "partial"
+                              : "pending";
                         return (
                           <tr key={a._id} className="border-t hover:bg-gray-50">
                             <td className="py-2 font-medium">{staffName}</td>
                             <td className="py-2">
                               {new Date(
-                                a.date || a.createdAt
+                                a.date || a.createdAt,
                               ).toLocaleDateString()}
                             </td>
                             <td className="py-2 font-medium">
@@ -1713,7 +1710,7 @@ const SalaryManagement = () => {
                                       // refresh
                                       const advRes: any =
                                         await advanceAPI.listAdvancesForStaff(
-                                          selectedStaffId
+                                          selectedStaffId,
                                         );
                                       const advs = Array.isArray(advRes)
                                         ? advRes
@@ -1738,8 +1735,8 @@ const SalaryManagement = () => {
                                     a.repaymentStatus === "paid"
                                       ? "bg-green-50 border-green-300 text-green-800 hover:border-green-400"
                                       : a.repaymentStatus === "partial"
-                                      ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
-                                      : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
+                                        ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
+                                        : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
                                   }`}
                                 >
                                   <option value="not_repaid">Not Done</option>
@@ -1763,10 +1760,12 @@ const SalaryManagement = () => {
                                             .toISOString()
                                             .slice(0, 10)
                                         : a.createdAt
-                                        ? new Date(a.createdAt)
-                                            .toISOString()
-                                            .slice(0, 10)
-                                        : new Date().toISOString().slice(0, 10),
+                                          ? new Date(a.createdAt)
+                                              .toISOString()
+                                              .slice(0, 10)
+                                          : new Date()
+                                              .toISOString()
+                                              .slice(0, 10),
                                       notes: a.notes || "",
                                     }));
                                     setShowAdvanceModal(true);
@@ -1787,7 +1786,7 @@ const SalaryManagement = () => {
                                       await advanceAPI.deleteAdvance(a._id);
                                       const advRes: any =
                                         await advanceAPI.listAdvancesForStaff(
-                                          selectedStaffId
+                                          selectedStaffId,
                                         );
                                       const advs = Array.isArray(advRes)
                                         ? advRes
@@ -1902,7 +1901,7 @@ const SalaryManagement = () => {
                                   return new Date(
                                     y,
                                     m - 1,
-                                    1
+                                    1,
                                   ).toLocaleDateString("en-US", {
                                     month: "short",
                                     year: "numeric",
@@ -1929,7 +1928,7 @@ const SalaryManagement = () => {
                             <td className="py-2">
                               <span
                                 className={getStatusBadgeClasses(
-                                  s.paymentStatus || "paid"
+                                  s.paymentStatus || "paid",
                                 )}
                               >
                                 {s.paymentStatus || "paid"}
@@ -2067,14 +2066,14 @@ const SalaryManagement = () => {
                               <td className="py-2">
                                 {row.paymentDate
                                   ? new Date(
-                                      row.paymentDate
+                                      row.paymentDate,
                                     ).toLocaleDateString()
                                   : "-"}
                               </td>
                               <td className="py-2">
                                 <span
                                   className={getStatusBadgeClasses(
-                                    row.paymentStatus
+                                    row.paymentStatus,
                                   )}
                                 >
                                   {row.paymentStatus}
@@ -2191,7 +2190,7 @@ const SalaryManagement = () => {
                             <td className="py-2">
                               <span
                                 className={getStatusBadgeClasses(
-                                  s.paymentStatus || "paid"
+                                  s.paymentStatus || "paid",
                                 )}
                               >
                                 {s.paymentStatus || "paid"}
@@ -2261,8 +2260,16 @@ const SalaryManagement = () => {
                   >
                     <option value="">-- Select staff --</option>
                     {staffList.map((s) => (
-                      <option key={s._id} value={s._id}>
+                      <option
+                        key={s._id}
+                        value={s._id}
+                        disabled={s.isActive === false}
+                        style={
+                          s.isActive === false ? { color: "red" } : undefined
+                        }
+                      >
                         {s.name} ({s.designation})
+                        {s.isActive === false && " (Inactive)"}
                       </option>
                     ))}
                   </select>
@@ -2431,7 +2438,7 @@ const SalaryManagement = () => {
                                           <tr key={a._id} className="border-t">
                                             <td className="py-2">
                                               {new Date(
-                                                a.date || a.createdAt
+                                                a.date || a.createdAt,
                                               ).toLocaleDateString()}
                                             </td>
                                             <td className="py-2">
@@ -2452,7 +2459,7 @@ const SalaryManagement = () => {
                                                 onChange={(e) =>
                                                   toggleAdvanceSelection(
                                                     a._id,
-                                                    e.target.checked
+                                                    e.target.checked,
                                                   )
                                                 }
                                               />
@@ -2471,7 +2478,7 @@ const SalaryManagement = () => {
                                                 onChange={(e) =>
                                                   updateAdvanceDeduction(
                                                     a._id,
-                                                    Number(e.target.value) || 0
+                                                    Number(e.target.value) || 0,
                                                   )
                                                 }
                                                 className="w-28 px-2 py-1 border rounded"
@@ -2539,7 +2546,7 @@ const SalaryManagement = () => {
                       paymentForm.distributeAdvance
                         ? (() => {
                             const adv = Number(
-                              paymentForm.deductions.advance || 0
+                              paymentForm.deductions.advance || 0,
                             );
                             const months =
                               Number(paymentForm.distributeMonths) || 1;
@@ -2552,7 +2559,7 @@ const SalaryManagement = () => {
                               Number(paymentForm.deductions.other || 0);
                             const netAfter =
                               Math.round(
-                                (gross - monthly - otherDeductions) * 100
+                                (gross - monthly - otherDeductions) * 100,
                               ) / 100;
                             return (
                               <div>
@@ -2575,17 +2582,17 @@ const SalaryManagement = () => {
                 {/* Per-task selection (for per_task staff) */}
                 {(() => {
                   const staff = staffList.find(
-                    (s) => s._id === modalPaymentStaffId
+                    (s) => s._id === modalPaymentStaffId,
                   );
                   console.log("💰 Payment Modal - Staff:", staff);
                   console.log(
                     "💰 Payment Modal - Staff Type:",
-                    staff?.staffType
+                    staff?.staffType,
                   );
                   console.log("💰 Payment Modal - Unpaid Tasks:", unpaidTasks);
                   console.log(
                     "💰 Payment Modal - Unpaid Tasks Length:",
-                    unpaidTasks.length
+                    unpaidTasks.length,
                   );
                   if (
                     staff &&
@@ -2628,7 +2635,7 @@ const SalaryManagement = () => {
                                       sortedTasks
                                         .filter((t) => !t.isPaid)
                                         .every(
-                                          (t) => !!selectedTaskRows[t.taskKey]
+                                          (t) => !!selectedTaskRows[t.taskKey],
                                         ) &&
                                       sortedTasks.filter((t) => !t.isPaid)
                                         .length > 0
@@ -2706,7 +2713,7 @@ const SalaryManagement = () => {
                                     <td className="p-2">
                                       {task.taskDate
                                         ? new Date(
-                                            task.taskDate
+                                            task.taskDate,
                                           ).toLocaleDateString()
                                         : "-"}
                                     </td>
@@ -2742,22 +2749,22 @@ const SalaryManagement = () => {
                                 <td className="p-2 text-right text-green-700 text-lg">
                                   {(() => {
                                     const selectedTotal = Object.keys(
-                                      selectedTaskRows
+                                      selectedTaskRows,
                                     )
                                       .filter((k) => selectedTaskRows[k])
                                       .reduce((sum, key) => {
                                         const task = unpaidTasks.find(
-                                          (t) => t.taskKey === key
+                                          (t) => t.taskKey === key,
                                         );
                                         return sum + (task?.amount || 0);
                                       }, 0);
                                     const advanceApplied = Math.min(
                                       selectedAdvanceTotal || 0,
-                                      selectedTotal
+                                      selectedTotal,
                                     );
                                     const payableNow = Math.max(
                                       0,
-                                      selectedTotal - advanceApplied
+                                      selectedTotal - advanceApplied,
                                     );
                                     return `₹${payableNow.toLocaleString()}`;
                                   })()}
@@ -2873,8 +2880,16 @@ const SalaryManagement = () => {
                   >
                     <option value="">-- Select staff --</option>
                     {staffList.map((s) => (
-                      <option key={s._id} value={s._id}>
+                      <option
+                        key={s._id}
+                        value={s._id}
+                        disabled={s.isActive === false}
+                        style={
+                          s.isActive === false ? { color: "red" } : undefined
+                        }
+                      >
                         {s.name} ({s.designation})
+                        {s.isActive === false && " (Inactive)"}
                       </option>
                     ))}
                   </select>

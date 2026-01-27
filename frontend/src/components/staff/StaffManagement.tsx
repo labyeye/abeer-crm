@@ -465,17 +465,17 @@ const StaffManagement = () => {
                         s.marks !== undefined
                           ? Number(s.marks)
                           : s.score !== undefined
-                          ? Number(s.score)
-                          : undefined,
+                            ? Number(s.score)
+                            : undefined,
                     }))
                   : e.marks !== undefined
-                  ? [
-                      {
-                        name: e.subjectName || "Overall",
-                        marks: Number(e.marks),
-                      },
-                    ]
-                  : [],
+                    ? [
+                        {
+                          name: e.subjectName || "Overall",
+                          marks: Number(e.marks),
+                        },
+                      ]
+                    : [],
             }))
           : [
               {
@@ -625,7 +625,7 @@ const StaffManagement = () => {
   const updateExperienceEntry = (
     index: number,
     field: string,
-    value: string
+    value: string,
   ) => {
     setFormData((prev) => {
       const exp = Array.isArray(prev.experience)
@@ -677,7 +677,7 @@ const StaffManagement = () => {
     setFormData((prev) => ({
       ...prev,
       education: ((prev.education as any[]) || []).filter(
-        (_, i) => i !== index
+        (_, i) => i !== index,
       ),
     }));
   };
@@ -700,7 +700,7 @@ const StaffManagement = () => {
     eduIndex: number,
     subjIndex: number,
     field: string,
-    value: any
+    value: any,
   ) => {
     setFormData((prev) => {
       const education = Array.isArray(prev.education)
@@ -724,7 +724,7 @@ const StaffManagement = () => {
         : [];
       const edu = { ...(education[eduIndex] || {}) };
       edu.subjects = (edu.subjects || []).filter(
-        (_: any, i: number) => i !== subjIndex
+        (_: any, i: number) => i !== subjIndex,
       );
       education[eduIndex] = edu;
       return { ...prev, education };
@@ -781,7 +781,7 @@ const StaffManagement = () => {
             (s: any) =>
               `<tr><td style="padding:4px">${
                 s.name
-              }</td><td style="padding:4px">${s.marks ?? ""}</td></tr>`
+              }</td><td style="padding:4px">${s.marks ?? ""}</td></tr>`,
           )
           .join("");
         return `<div style="margin-bottom:8px"><strong>${ed.degree || ""} - ${
@@ -843,8 +843,8 @@ const StaffManagement = () => {
                 staff.name || ""
               }</div>
               <div style="color:#6b7280;">${staff.designation || ""} · ${
-      staff.department || ""
-    }</div>
+                staff.department || ""
+              }</div>
             </div>
             <div>${avatar}</div>
           </div>
@@ -866,18 +866,18 @@ const StaffManagement = () => {
               </tr>
               <tr>
                 <td class="label">Branch</td><td>${staff.branch?.name || ""} (${
-      staff.branch?.code || ""
-    })</td>
+                  staff.branch?.code || ""
+                })</td>
               </tr>
               <tr>
                 <td class="label">Joining Date</td><td>${new Date(
-                  staff.joiningDate
+                  staff.joiningDate,
                 ).toLocaleDateString()}</td>
               </tr>
               <tr>
                 <td class="label">Contact</td><td>${staff.phone || ""} / ${
-      staff.user?.email || ""
-    }</td>
+                  staff.user?.email || ""
+                }</td>
               </tr>
               <tr>
                 <td class="label">Address</td><td>${
@@ -895,8 +895,8 @@ const StaffManagement = () => {
                 <td class="label">Aadhar Numbers</td><td>Staff: ${
                   staff.aadharNumbers?.staff || ""
                 } | Father: ${staff.aadharNumbers?.father || ""} | Mother: ${
-      staff.aadharNumbers?.mother || ""
-    }</td>
+                  staff.aadharNumbers?.mother || ""
+                }</td>
               </tr>
               <tr>
                 <td class="label">Salary</td><td>₹ ${
@@ -962,7 +962,7 @@ const StaffManagement = () => {
       const w = window.open(
         "",
         "_blank",
-        "toolbar=no,location=no,menubar=no,width=900,height=800"
+        "toolbar=no,location=no,menubar=no,width=900,height=800",
       );
       if (!w) {
         addNotification({
@@ -1227,7 +1227,7 @@ const StaffManagement = () => {
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(
-                        staff.staffType
+                        staff.staffType,
                       )}`}
                     >
                       {String(staff.staffType).replace(/_/g, " ")}
@@ -1460,7 +1460,7 @@ const StaffManagement = () => {
                       <div className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700">
                         {(() => {
                           const userBranch = branches.find(
-                            (b) => b._id === user.branchId
+                            (b) => b._id === user.branchId,
                           );
                           if (userBranch) {
                             return `${userBranch.name} (${userBranch.code})`;
@@ -1485,7 +1485,7 @@ const StaffManagement = () => {
                         <div className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-700">
                           {(() => {
                             const currentBranch = branches.find(
-                              (b) => b._id === formData.branch
+                              (b) => b._id === formData.branch,
                             );
                             if (currentBranch) {
                               return `${currentBranch.name} (${currentBranch.code})`;
@@ -1558,7 +1558,7 @@ const StaffManagement = () => {
                                 setFormData({
                                   ...formData,
                                   additionalRoles: currentRoles.filter(
-                                    (r) => r !== role
+                                    (r) => r !== role,
                                   ),
                                 });
                               }
@@ -2014,7 +2014,7 @@ const StaffManagement = () => {
                             updateEducationField(
                               eIdx,
                               "degree",
-                              ev.target.value
+                              ev.target.value,
                             )
                           }
                           className="px-3 py-2 border rounded"
@@ -2027,7 +2027,7 @@ const StaffManagement = () => {
                             updateEducationField(
                               eIdx,
                               "institution",
-                              ev.target.value
+                              ev.target.value,
                             )
                           }
                           className="px-3 py-2 border rounded"
@@ -2042,7 +2042,7 @@ const StaffManagement = () => {
                               "year",
                               ev.target.value
                                 ? Number(ev.target.value)
-                                : undefined
+                                : undefined,
                             )
                           }
                           className="px-3 py-2 border rounded"
@@ -2086,7 +2086,7 @@ const StaffManagement = () => {
                                       eIdx,
                                       sIdx,
                                       "name",
-                                      ev.target.value
+                                      ev.target.value,
                                     )
                                   }
                                   className="px-3 py-2 border rounded"
@@ -2102,7 +2102,7 @@ const StaffManagement = () => {
                                       "marks",
                                       ev.target.value
                                         ? Number(ev.target.value)
-                                        : undefined
+                                        : undefined,
                                     )
                                   }
                                   className="px-3 py-2 border rounded"
@@ -2119,7 +2119,7 @@ const StaffManagement = () => {
                                   </button>
                                 </div>
                               </div>
-                            )
+                            ),
                           )}
                         </div>
                       </div>
@@ -2160,7 +2160,7 @@ const StaffManagement = () => {
                             updateExperienceEntry(
                               idx,
                               "company",
-                              e.target.value
+                              e.target.value,
                             )
                           }
                           placeholder="Company"
@@ -2180,7 +2180,7 @@ const StaffManagement = () => {
                             updateExperienceEntry(
                               idx,
                               "location",
-                              e.target.value
+                              e.target.value,
                             )
                           }
                           placeholder="Location"
@@ -2195,7 +2195,7 @@ const StaffManagement = () => {
                             updateExperienceEntry(
                               idx,
                               "startDate",
-                              e.target.value
+                              e.target.value,
                             )
                           }
                           className="px-3 py-2 border rounded"
@@ -2207,7 +2207,7 @@ const StaffManagement = () => {
                             updateExperienceEntry(
                               idx,
                               "endDate",
-                              e.target.value
+                              e.target.value,
                             )
                           }
                           className="px-3 py-2 border rounded"
@@ -2226,7 +2226,7 @@ const StaffManagement = () => {
                           updateExperienceEntry(
                             idx,
                             "description",
-                            e.target.value
+                            e.target.value,
                           )
                         }
                         placeholder="Description / responsibilities"

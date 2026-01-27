@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { staffAPI } from '../../services/api';
-import { useBranchFilter } from '../../hooks/useBranchFilter';
-import { useAuth } from '../../contexts/AuthContext';
+import { useEffect, useState } from "react";
+import { staffAPI } from "../../services/api";
+import { useBranchFilter } from "../../hooks/useBranchFilter";
+import { useAuth } from "../../contexts/AuthContext";
 
 interface StaffDropdownProps {
   value: string;
@@ -22,11 +22,11 @@ interface StaffDropdownProps {
 export const StaffDropdown = ({
   value,
   onChange,
-  name = 'staffId',
+  name = "staffId",
   required = false,
   disabled = false,
-  className = '',
-  placeholder = 'Select Staff',
+  className = "",
+  placeholder = "Select Staff",
 }: StaffDropdownProps) => {
   const { user } = useAuth();
   const { appendBranchFilter, canSelectBranch } = useBranchFilter();
@@ -39,21 +39,21 @@ export const StaffDropdown = ({
       try {
         // RBAC: Auto-filter by branch for admin
         const params = appendBranchFilter();
-        console.log('🔍 StaffDropdown - User role:', user?.role);
-        console.log('📋 StaffDropdown - Params:', params);
-        
+        console.log("🔍 StaffDropdown - User role:", user?.role);
+        console.log("📋 StaffDropdown - Params:", params);
+
         const response = await staffAPI.getStaff(params);
-        console.log('📦 StaffDropdown - Response:', response);
-        
+        console.log("📦 StaffDropdown - Response:", response);
+
         // Parse response structure
-        const staffData = Array.isArray(response.data) 
-          ? response.data 
+        const staffData = Array.isArray(response.data)
+          ? response.data
           : response.data?.data || response.data || [];
-        
-        console.log('👥 StaffDropdown - Staff count:', staffData.length);
+
+        console.log("👥 StaffDropdown - Staff count:", staffData.length);
         setStaff(Array.isArray(staffData) ? staffData : []);
       } catch (error) {
-        console.error('Error fetching staff:', error);
+        console.error("Error fetching staff:", error);
         setStaff([]);
       } finally {
         setLoading(false);
@@ -72,14 +72,23 @@ export const StaffDropdown = ({
       onChange={onChange}
       required={required}
       disabled={disabled || loading}
-      className={className || 'w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500'}
+      className={
+        className ||
+        "w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+      }
     >
-      <option value="">{loading ? 'Loading...' : placeholder}</option>
+      <option value="">{loading ? "Loading..." : placeholder}</option>
       {staff.map((s) => (
-        <option key={s._id} value={s._id}>
+        <option
+          key={s._id}
+          value={s._id}
+          disabled={s.isActive === false}
+          style={s.isActive === false ? { color: "red" } : undefined}
+        >
           {s.name}
           {canSelectBranch() && s.branchName && ` (${s.branchName})`}
           {s.designation && ` - ${s.designation}`}
+          {s.isActive === false && " (Inactive)"}
         </option>
       ))}
     </select>

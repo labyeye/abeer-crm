@@ -100,6 +100,7 @@ interface Staff {
   name: string;
   designation: string;
   employeeId: string;
+  isActive?: boolean;
 }
 
 interface InventoryItem {
@@ -116,8 +117,6 @@ interface Branch {
 }
 
 const BookingManagement = () => {
-  // DateInputDDMMYYYY keeps native picker but shows DD/MM/YYYY preview
-
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterBranch, setFilterBranch] = useState("all");
@@ -125,7 +124,7 @@ const BookingManagement = () => {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
-  // Inventory can be an array or a paginated object with docs
+
   type PaginatedInventory = { docs: InventoryItem[]; [key: string]: any };
   const [inventory, setInventory] = useState<
     InventoryItem[] | PaginatedInventory
@@ -159,9 +158,6 @@ const BookingManagement = () => {
     [key: number]: any[];
   }>({});
 
-  // Generate randomized colors for stat cards
-
-  // Modals and temp state for collecting outsource details
   const [showStaffOutsourceModal, setShowStaffOutsourceModal] = useState(false);
   const [staffModalIndex, setStaffModalIndex] = useState<number | null>(null);
   const [staffModalClient, setStaffModalClient] = useState<any | null>(null);
@@ -175,7 +171,6 @@ const BookingManagement = () => {
   const [equipModalIndex, setEquipModalIndex] = useState<number | null>(null);
   const [equipModalData, setEquipModalData] = useState<any | null>(null);
 
-  // Helpers to keep outsource state and formData.servicesSchedule in sync
   const setOutsourceStaffAndForm = (index: number, nextList: any[]) => {
     setOutsourceStaff((prev) => ({ ...prev, [index]: nextList }));
     setFormData((prev: any) => {
@@ -203,7 +198,7 @@ const BookingManagement = () => {
 
   const [formData, setFormData] = useState({
     clientId: "",
-    // servicesSchedule allows multiple service entries (date/time/staff/equipment per entry)
+
     servicesSchedule: [
       {
         serviceCategoryId: "",
@@ -273,11 +268,9 @@ const BookingManagement = () => {
 
   const { user } = useAuth();
 
-  // When booking form branch changes, load staff for that branch so dropdown shows relevant staff
   useEffect(() => {
     const loadStaffForBranch = async () => {
       try {
-        // If a specific branch is selected in the booking form, request staff for that branch
         const branchId = formData.bookingBranch;
         let staffRes;
         if (branchId && branchId !== "all") {
@@ -287,7 +280,6 @@ const BookingManagement = () => {
           );
           staffRes = await staffAPI.getStaff({ branch: branchId });
         } else {
-          // No branch selected or 'all' -> fetch all staff (chairman will receive all, admins will be filtered by backend)
           console.log("📡 BookingManagement: loading all staff");
           staffRes = await staffAPI.getStaff();
         }
@@ -305,30 +297,22 @@ const BookingManagement = () => {
       }
     };
 
-    // Only load when user and formData exist
     if (user) loadStaffForBranch();
   }, [formData.bookingBranch, user]);
 
-  // If the authenticated user belongs to a branch, auto-select that branch
-  // for list filtering and for the booking form where appropriate.
-  // Chairman should see all branches by default.
   useEffect(() => {
     try {
-      // Chairman should see all branches, don't auto-filter
       if (user?.role === "chairman") {
         setFilterBranch("all");
       } else if (user?.branchId) {
-        // For non-chairman users, set branch filter to their branch
         setFilterBranch(user.branchId);
-        // prefill booking form branch (keeps any existing bookingBranch value if present)
+
         setFormData((prev) => ({
           ...prev,
           bookingBranch: prev.bookingBranch || user.branchId || "",
         }));
       }
-    } catch (err) {
-      // no-op
-    }
+    } catch (err) {}
   }, [user]);
   const fetchData = async () => {
     try {
@@ -350,7 +334,6 @@ const BookingManagement = () => {
 
       console.log("📦 Staff response in BookingManagement:", staffRes);
 
-      // Try to fetch inventory separately (might fail for staff users)
       let inventoryRes: any = { data: { data: [] } };
       try {
         inventoryRes = await inventoryAPI.getInventory();
@@ -360,7 +343,7 @@ const BookingManagement = () => {
           "⚠️ Could not fetch inventory (might be permission issue):",
           error,
         );
-        // Set empty inventory for staff users or when permission denied
+
         inventoryRes = { data: { data: [] } };
       }
       setBookings(
@@ -372,7 +355,7 @@ const BookingManagement = () => {
         ? clientsRes.data
         : clientsRes.data.data || [];
       setClients(allClients);
-      // Filter professional clients for outsource staff
+
       setProfessionalClients(
         allClients.filter(
           (client: any) =>
@@ -394,7 +377,7 @@ const BookingManagement = () => {
           ? branchesRes.data
           : branchesRes.data.data || [],
       );
-      // fetch inventory category breakdown to use as equipment category filters
+
       try {
         const statsRes: any = await inventoryAPI.getInventoryStats();
         const statsData = statsRes.data || statsRes;
@@ -405,7 +388,7 @@ const BookingManagement = () => {
         const cats = Array.isArray(catBreakdown)
           ? catBreakdown.map((c: any) => c._id).filter(Boolean)
           : [];
-        // sort categories alphabetically (case-insensitive)
+
         cats.sort((a: string, b: string) =>
           String(a).toLowerCase().localeCompare(String(b).toLowerCase()),
         );
@@ -414,7 +397,7 @@ const BookingManagement = () => {
         console.warn("Could not fetch inventory categories", err);
         setInventoryCategories([]);
       }
-      // load service categories for picker
+
       try {
         const catsRes: any = await serviceCategoryAPI.getCategories();
         const resolvedCats = (catsRes && (catsRes.data || catsRes)) || [];
@@ -440,7 +423,6 @@ const BookingManagement = () => {
   useEffect(() => {
     fetchData();
     const onCats = () => {
-      // re-fetch categories only to update dropdowns
       (async () => {
         try {
           const catsRes: any = await serviceCategoryAPI.getCategories();
@@ -456,7 +438,6 @@ const BookingManagement = () => {
       })();
     };
     const onPaymentUpdate = () => {
-      // re-fetch bookings when payment is recorded/updated
       fetchData();
     };
     window.addEventListener(
@@ -477,19 +458,18 @@ const BookingManagement = () => {
         onPaymentUpdate as EventListener,
       );
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const resetForm = () => {
     setFormData({
       clientId: "",
-      // start with one service schedule entry with default date set to today
+
       servicesSchedule: [
         {
           serviceCategoryId: "",
           serviceType: [] as string[],
           event: "",
-          date: new Date().toISOString().split("T")[0], // Default to today's date
+          date: new Date().toISOString().split("T")[0],
           startTime: "",
           endTime: "",
           venueName: "",
@@ -533,26 +513,24 @@ const BookingManagement = () => {
     });
   };
 
-  // Helper to compute remaining amount from various possible pricing shapes
   const getRemainingAmount = (b: Booking | null | undefined) => {
     if (!b || !b.pricing) return 0;
     const p: any = b.pricing as any;
-    // Prefer explicit remainingAmount when provided
+
     if (p.remainingAmount != null) return p.remainingAmount;
-    // If we have numeric totalAmount, compute remaining from advance (arithmetic never yields null/undefined)
+
     if (typeof p.totalAmount === "number")
       return p.totalAmount - (p.advanceAmount || 0);
-    // Fallback to legacy balanceAmount if present
+
     if (p.balanceAmount != null) return p.balanceAmount;
     return 0;
   };
 
-  // compute subtotal from current formData servicesSchedule
   const computeSubtotalFromForm = (fd = formData) =>
     (fd.servicesSchedule || []).reduce((sum: number, s: any) => {
       const amount = Number(s.amount);
       if (!isNaN(amount) && amount > 0) return sum + amount;
-      // fallback to price * quantity if amount not provided
+
       const price = Number(s.price) || 0;
       const qty = Number(s.quantity) || 1;
       return sum + price * qty;
@@ -563,13 +541,12 @@ const BookingManagement = () => {
     setShowAddModal(true);
   };
 
-  // Recompute gstAmount and totalAmount when schedule or GST settings change, unless user has provided a manual totalAmount (>0)
   useEffect(() => {
     try {
       const subtotal = computeSubtotalFromForm();
       const gstRate = formData.gstRate ?? 18;
       const apply = !!formData.applyGST;
-      // simple GST-on-top calculation
+
       const computedGst = apply
         ? Number((subtotal * (gstRate / 100)).toFixed(2))
         : 0;
@@ -604,9 +581,7 @@ const BookingManagement = () => {
           finalAmount: shouldUpdateFinal ? finalDefault : prev.finalAmount,
         };
       });
-    } catch (err) {
-      // ignore
-    }
+    } catch (err) {}
   }, [
     formData.servicesSchedule,
     formData.gstRate,
@@ -666,12 +641,11 @@ const BookingManagement = () => {
           serviceCategoryId:
             svc?.serviceCategory || svc?.serviceCategoryId || "",
           serviceType: svc?.serviceType || svc?.type || [],
-          // carry through any per-service event present on the service object as fallback; fall back to booking.event
+
           event: fd.event || svc?.event || svc?.eventName || b.event || "",
         };
       });
     } else if (Array.isArray(booking.services) && booking.services.length > 0) {
-      // Fallback: map services to a single-date (functionDetails) when functionDetailsList is absent
       scheduleEntries = b.services.map((svc: any) => ({
         serviceName:
           svc.service ||
@@ -696,14 +670,14 @@ const BookingManagement = () => {
           (svc.quantity ?? svc.qty ?? 1) * (svc.rate ?? svc.price ?? 0),
         serviceCategoryId: svc.serviceCategory || svc.serviceCategoryId || "",
         serviceType: svc.serviceType || svc.type || [],
-        // preserve any per-service event if the service object contains it, else fall back to booking.event
+
         event: svc.event || svc.eventName || b.event || "",
       }));
     } else {
       scheduleEntries = [
         {
           serviceName: b.serviceNeeded || b.functionDetails?.type || "",
-          // preserve booking-level event if present
+
           event:
             b.event ||
             (b.functionDetails && (b.functionDetails.event || "")) ||
@@ -727,7 +701,6 @@ const BookingManagement = () => {
       ];
     }
 
-    // Prepopulate inventory category filters and cache so equipment and categories show up in edit
     try {
       const initialFilters: { [key: number]: string } = {};
       const initialCache: { [key: string]: any[] } = {};
@@ -736,7 +709,7 @@ const BookingManagement = () => {
         booking.bookingBranch?._id ||
         (user && user.branchId) ||
         undefined;
-      // booking.inventorySelection may contain objects; build a map
+
       const invObjects = Array.isArray(booking.inventorySelection)
         ? booking.inventorySelection
         : [];
@@ -744,7 +717,6 @@ const BookingManagement = () => {
         const entry = scheduleEntries[i];
         const ids = entry.inventorySelection || [];
         if (ids && ids.length) {
-          // find category of first matched inventory object
           let foundCat: string | null = null;
           for (const id of ids) {
             const found = invObjects.find(
@@ -837,7 +809,7 @@ const BookingManagement = () => {
       audioOutputEnabled:
         (booking as any).audioOutputEnabled ?? !!(booking as any).audioOutput,
     });
-    // Prefill outsource maps from existing booking.functionDetailsList
+
     try {
       const osStaffMap: { [key: number]: string[] } = {};
       const osEquipMap: { [key: number]: any[] } = {};
@@ -855,7 +827,7 @@ const BookingManagement = () => {
       }
       setOutsourceStaff(osStaffMap);
       setOutsourceEquipment(osEquipMap);
-      // Set the toggle states for outsource switches based on whether outsource arrays exist
+
       try {
         const staffStateMap: { [key: number]: boolean } = {};
         const equipStateMap: { [key: number]: boolean } = {};
@@ -885,7 +857,6 @@ const BookingManagement = () => {
     setSubmitting(true);
 
     try {
-      // Build schedule list and calculate pricing fields from servicesSchedule amounts
       const scheduleList =
         formData.servicesSchedule && formData.servicesSchedule.length > 0
           ? formData.servicesSchedule
@@ -905,12 +876,11 @@ const BookingManagement = () => {
                 amount: undefined,
               },
             ];
-      // Calculate subtotal using same logic as the form (amount if provided, otherwise price * qty)
+
       const subtotal = computeSubtotalFromForm({
         servicesSchedule: scheduleList,
       } as any);
 
-      // Build functionDetailsList from servicesSchedule, and keep functionDetails as the first entry for compatibility
       const functionDetailsList = scheduleList.map((s: any, idx: number) => ({
         type:
           formData.functionType ||
@@ -921,7 +891,7 @@ const BookingManagement = () => {
         date: s.date
           ? new Date(s.date).toISOString()
           : new Date().toISOString(),
-        // include precise startDate/endDate ISO fields only when both date and times are provided
+
         startDate:
           s.date && s.startTime
             ? new Date(`${s.date}T${s.startTime}`).toISOString()
@@ -938,9 +908,9 @@ const BookingManagement = () => {
           name: s.venueName || formData.venueName || "",
           address: s.venueAddress || formData.venueAddress || "",
         },
-        // preserve any per-service event (falls back to the global form event)
+
         event: s.event || formData.event || "",
-        // include service metadata so backend can persist per-service info
+
         service:
           s.serviceName ||
           categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
@@ -952,11 +922,11 @@ const BookingManagement = () => {
             ? [s.serviceType]
             : [],
         serviceCategory: s.serviceCategoryId || s.serviceCategory || "",
-        // carry price/quantity/amount into per-service details as well
+
         quantity: s.quantity ?? 1,
         rate: s.price ?? s.rate ?? 0,
         amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
-        // Add outsource data
+
         outsourceStaff: (outsourceStaff[idx] || []).map((o: any) => ({
           personId: o.clientId || o.personId || o._id || o.client || null,
           name: o.name || o.displayName || "",
@@ -964,16 +934,13 @@ const BookingManagement = () => {
           rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
         })),
         outsourceEquipment: outsourceEquipment[idx] || [],
-        // preserve per-service assignments explicitly so they don't get merged across services
+
         assignedStaff: Array.isArray(s.assignedStaff) ? s.assignedStaff : [],
         inventorySelection: Array.isArray(s.inventorySelection)
           ? s.inventorySelection
           : [],
       }));
-      // We persist per-service assignedStaff and inventorySelection inside functionDetailsList only.
-      // Do not send or maintain top-level `assignedStaff` or `inventorySelection` to avoid duplication/confusion.
 
-      // Optional validation - only validate if service category is provided
       const invalidEntry = (scheduleList || []).find(
         (s: any) =>
           s.serviceCategoryId &&
@@ -990,7 +957,6 @@ const BookingManagement = () => {
         return;
       }
 
-      // Build services array from schedule entries for backend compatibility
       const servicesFromSchedule = scheduleList.map((s: any) => {
         const cat = (categories || []).find(
           (c: any) => c._id === s.serviceCategoryId,
@@ -1002,7 +968,7 @@ const BookingManagement = () => {
               ? s.serviceType
               : [],
           serviceCategory: s.serviceCategoryId || "",
-          // carry per-service event into services array for compatibility
+
           event: s.event || formData.event || "",
           quantity: s.quantity ?? 1,
           rate: s.price ?? 0,
@@ -1011,15 +977,12 @@ const BookingManagement = () => {
         };
       });
 
-      // If there's only one schedule entry, include its startDate/endDate in top-level functionDetails for compatibility
       const primaryFunction =
         functionDetailsList.length === 1 ? functionDetailsList[0] : null;
 
-      // compute GST and final totals respecting user override
       const gstRateForCalc = formData.gstRate ?? 18;
       const computedGstAmount = Number(formData.gstAmount || 0);
 
-      // determine final total: prefer explicit finalAmount when provided, else compute
       const baseTotal =
         Number(formData.totalAmount) > 0
           ? Number(formData.totalAmount)
@@ -1037,10 +1000,9 @@ const BookingManagement = () => {
           : computedFinal;
       const finalTotalAmount = Math.max(0, rawFinal);
 
-      const remainingAmount = Math.max(
-        0,
-        finalTotalAmount - (formData.advanceAmount || 0),
-      );
+      const remainingAmount = selectedBooking
+        ? Number(selectedBooking.pricing?.remainingAmount) || 0
+        : Math.max(0, finalTotalAmount - (formData.advanceAmount || 0));
 
       const bookingData = {
         client: formData.clientId,
@@ -1048,9 +1010,9 @@ const BookingManagement = () => {
         functionDetails: primaryFunction
           ? {
               ...primaryFunction,
-              // ensure event is present on top-level functionDetails for compatibility
+
               event: primaryFunction.event || formData.event || "",
-              // ensure date, time, startDate, endDate exist on top-level functionDetails
+
               date: primaryFunction.date,
               time: primaryFunction.time,
               startDate: primaryFunction.startDate,
@@ -1068,7 +1030,7 @@ const BookingManagement = () => {
                 ? scheduleList[0].serviceType.join(", ")
                 : (scheduleList[0].serviceName as string) || ""))) ||
           "",
-        // per-service assignedStaff and inventorySelection live inside functionDetailsList
+
         bookingBranch: formData.bookingBranch,
         status: formData.status,
         services: servicesFromSchedule,
@@ -1097,7 +1059,6 @@ const BookingManagement = () => {
         audioOutputEnabled: formData.audioOutputEnabled,
       };
 
-      // Debug: log booking payload to verify outsource fields are being sent
       console.log("Booking payload:", bookingData);
       if (selectedBooking) {
         const res = await bookingAPI.updateBooking(
@@ -1120,7 +1081,6 @@ const BookingManagement = () => {
         });
       }
 
-      // Notify other parts of the app that a booking was created/updated so they can refresh
       try {
         window.dispatchEvent(
           new CustomEvent("booking:updated", { detail: bookingData }),
@@ -1129,7 +1089,6 @@ const BookingManagement = () => {
         console.warn("Could not dispatch booking:updated event", e);
       }
 
-      // Notify other parts of the app (e.g., CompanyManagement) that branches may have updated
       try {
         window.dispatchEvent(new CustomEvent("branchesUpdated"));
       } catch (e) {
@@ -1188,18 +1147,17 @@ const BookingManagement = () => {
     setFormData((prev: any) => {
       const ss = [...(prev.servicesSchedule || [])];
       ss[index] = { ...ss[index], [field]: value };
-      // if selecting a service category, set serviceName and clear serviceType when category defines types
+
       if (field === "serviceCategoryId") {
         const cat = (categories || []).find((c: any) => c._id === value);
         if (cat) {
           ss[index].serviceName = cat.name;
-          // if category has types, clear serviceType to force user selection
+
           if (Array.isArray(cat.types) && cat.types.length > 0) {
             ss[index].serviceType = Array.isArray(ss[index].serviceType)
               ? ss[index].serviceType
               : [];
           } else {
-            // otherwise fallback to legacy cat.type if present (store as single-element array)
             ss[index].serviceType = cat.type
               ? [cat.type]
               : Array.isArray(ss[index].serviceType)
@@ -1211,7 +1169,7 @@ const BookingManagement = () => {
           ss[index].serviceType = [];
         }
       }
-      // auto-calc amount when quantity or price changes
+
       if (field === "quantity" || field === "price") {
         const q = Number(ss[index].quantity ?? 0);
         const p = Number(ss[index].price ?? 0);
@@ -1221,7 +1179,6 @@ const BookingManagement = () => {
     });
   };
 
-  // Handlers for staff outsource flow: open modal to collect name/phone/amount when selecting a professional
   const handleStaffCheckboxChange = (
     index: number,
     client: any,
@@ -1267,13 +1224,11 @@ const BookingManagement = () => {
   };
 
   const handleStaffModalCancel = () => {
-    // simply close modal without adding
     setShowStaffOutsourceModal(false);
     setStaffModalClient(null);
     setStaffModalIndex(null);
   };
 
-  // Equipment modal handlers
   const openEquipModalForAdd = (index: number) => {
     setEquipModalIndex(index);
     setEquipModalData({
@@ -1319,7 +1274,6 @@ const BookingManagement = () => {
       )
     ) {
       try {
-        // Request permanent deletion from backend (hard delete)
         await bookingAPI.deleteBooking(id, true);
         addNotification({
           type: "success",
@@ -1340,7 +1294,6 @@ const BookingManagement = () => {
 
   const handleStatusUpdate = async (bookingId: string, newStatus: string) => {
     try {
-      // Use the new status update endpoint for staff users
       const res: any = await bookingAPI.updateBookingStatus(
         bookingId,
         newStatus,
@@ -1352,14 +1305,13 @@ const BookingManagement = () => {
         message: `Booking status updated to ${newStatus}`,
       });
       if (updatedBooking) {
-        // Replace booking in local state so UI updates immediately without waiting for full fetch
         setBookings((prev) =>
           (prev || []).map((b) =>
             b._id === updatedBooking._id ? updatedBooking : b,
           ),
         );
       } else {
-        fetchData(); // Fallback
+        fetchData();
       }
     } catch (error: unknown) {
       addNotification({
@@ -1373,9 +1325,7 @@ const BookingManagement = () => {
     }
   };
 
-  // PDF Generation Functions
   const generatePDF = (booking: Booking) => {
-    // Build a list of function detail entries (supports multiple event dates)
     const b: any = booking as any;
     const functionEntries =
       b.functionDetailsList && b.functionDetailsList.length > 0
@@ -1384,8 +1334,6 @@ const BookingManagement = () => {
           ? [b.functionDetails]
           : [];
 
-    // Map services to invoice items and schedule rows. If multiple function entries exist,
-    // we'll attach the first available function entry to each service (or try to match by index).
     const services = b.services || [];
     const items = services.map((s: any) => ({
       description: s.description || s.service || b.serviceNeeded || "Service",
@@ -1419,7 +1367,6 @@ const BookingManagement = () => {
       b.pricing?.totalAmount ??
       items.reduce((sum: number, it: any) => sum + (it.amount || 0), 0);
 
-    // Format client address from client model
     const formatClientAddress = (addr: any) => {
       if (!addr) return "N/A";
       if (typeof addr === "string") return addr;
@@ -1456,7 +1403,7 @@ const BookingManagement = () => {
       advanceAmountFormatted: `₹${Number(b.pricing?.advanceAmount || 0).toLocaleString("en-IN")}`,
       balanceAmount: totalAmount - (b.pricing?.advanceAmount || 0),
       balanceAmountFormatted: `₹${Number(totalAmount - (b.pricing?.advanceAmount || 0)).toLocaleString("en-IN")}`,
-      // GST fields from booking pricing
+
       applyGST: b.pricing?.applyGST || false,
       gstRate: b.pricing?.gstRate || 0,
       gstAmount: b.pricing?.gstAmount || 0,
@@ -1511,9 +1458,6 @@ const BookingManagement = () => {
     const bookingClientId =
       (booking as any).client?._id || (booking as any).client || "";
 
-    // Chairman sees all bookings - no branch restriction
-    // Other roles are already filtered by backend
-
     const matchesSearch =
       booking.bookingNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       booking.client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -1536,22 +1480,18 @@ const BookingManagement = () => {
     completed: bookings.filter((b) => b.status === "completed").length,
   };
 
-  // Financial stats calculation (excluding enquiry bookings)
   const financialStats = {
     totalBookingAmount: bookings.reduce((sum, b) => {
-      // Exclude enquiry status bookings from total amount calculation
       if (b.status === "enquiry") return sum;
       return sum + (b.pricing?.totalAmount || 0);
     }, 0),
     totalReceived: bookings.reduce((sum, b) => {
-      // Exclude enquiry status bookings from received calculation
       if (b.status === "enquiry") return sum;
       const total = b.pricing?.totalAmount || 0;
       const remaining = b.pricing?.remainingAmount || 0;
       return sum + (total - remaining);
     }, 0),
     totalRemaining: bookings.reduce((sum, b) => {
-      // Exclude enquiry status bookings from remaining calculation
       if (b.status === "enquiry") return sum;
       return sum + (b.pricing?.remainingAmount || 0);
     }, 0),
@@ -1568,7 +1508,7 @@ const BookingManagement = () => {
   return (
     <>
       <div className="space-y-6 page-animate w-full">
-        {/* Stats Cards */}
+        {}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <StatCard
             title="Total Bookings"
@@ -1607,7 +1547,7 @@ const BookingManagement = () => {
           />
         </div>
 
-        {/* Financial Stats Cards */}
+        {}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <StatCard
             title="Total Booking Amount"
@@ -1636,7 +1576,7 @@ const BookingManagement = () => {
           />
         </div>
 
-        {/* Search and Filter */}
+        {}
         <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative flex-1">
@@ -1703,7 +1643,7 @@ const BookingManagement = () => {
           </button>
         )}
 
-        {/* Bookings List - Desktop Table */}
+        {}
         <div className="hidden lg:block overflow-x-auto">
           <table className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
             <thead className="bg-gray-50">
@@ -1739,7 +1679,6 @@ const BookingManagement = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredBookings
                 .sort((a, b) => {
-                  // Extract numeric sequence from booking number (e.g., "00001" from "AMP/2025-2026/00001")
                   const getSeq = (bookingNumber: string) => {
                     const parts = bookingNumber.split("/");
                     const seqStr = parts[parts.length - 1] || "0";
@@ -1814,7 +1753,7 @@ const BookingManagement = () => {
                           {booking.status}
                         </span>
 
-                        {/* Payment status / remaining amount */}
+                        {}
                         {(booking as any).paymentStatus === "completed" ? (
                           <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
                             Paid
@@ -1854,82 +1793,76 @@ const BookingManagement = () => {
                     <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-2">
                         {user?.role === "staff" ? (
-                          // Staff users can only update status — show clear action buttons for allowed next states
                           <div className="flex items-center space-x-2">
-                            {
-                              // Determine allowed next action based on current status
-                              (() => {
-                                const status = booking.status;
-                                // No actions for cancelled or completed bookings
-                                if (
-                                  status === "completed" ||
-                                  status === "cancelled"
-                                ) {
-                                  return (
-                                    <button
-                                      disabled
-                                      className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                    >
-                                      No actions
-                                    </button>
-                                  );
-                                }
+                            {(() => {
+                              const status = booking.status;
 
-                                // Map current status to the next logical action(s)
-                                const transitions: {
-                                  [key: string]: {
-                                    key: string;
-                                    label: string;
-                                  }[];
-                                } = {
-                                  pending: [
-                                    { key: "confirmed", label: "Confirm" },
-                                  ],
-                                  confirmed: [
-                                    {
-                                      key: "in_progress",
-                                      label: "Mark In Progress",
-                                    },
-                                  ],
-                                  in_progress: [
-                                    { key: "completed", label: "Complete" },
-                                  ],
-                                };
-
-                                const allowed = transitions[status] || [];
-                                // If no allowed transitions, show disabled
-                                if (allowed.length === 0)
-                                  return (
-                                    <button
-                                      disabled
-                                      className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
-                                    >
-                                      No actions
-                                    </button>
-                                  );
-
-                                return allowed.map((t) => (
+                              if (
+                                status === "completed" ||
+                                status === "cancelled"
+                              ) {
+                                return (
                                   <button
-                                    key={t.key}
-                                    onClick={() => {
-                                      if (
-                                        !window.confirm(
-                                          `Are you sure you want to ${t.label.toLowerCase()} this booking?`,
-                                        )
-                                      )
-                                        return;
-                                      handleStatusUpdate(booking._id, t.key);
-                                    }}
-                                    className="px-3 py-1 bg-primary text-white rounded hover:bg-blue-700"
+                                    disabled
+                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
                                   >
-                                    {t.label}
+                                    No actions
                                   </button>
-                                ));
-                              })()
-                            }
+                                );
+                              }
+
+                              const transitions: {
+                                [key: string]: {
+                                  key: string;
+                                  label: string;
+                                }[];
+                              } = {
+                                pending: [
+                                  { key: "confirmed", label: "Confirm" },
+                                ],
+                                confirmed: [
+                                  {
+                                    key: "in_progress",
+                                    label: "Mark In Progress",
+                                  },
+                                ],
+                                in_progress: [
+                                  { key: "completed", label: "Complete" },
+                                ],
+                              };
+
+                              const allowed = transitions[status] || [];
+
+                              if (allowed.length === 0)
+                                return (
+                                  <button
+                                    disabled
+                                    className="px-3 py-1 bg-gray-200 text-gray-600 rounded"
+                                  >
+                                    No actions
+                                  </button>
+                                );
+
+                              return allowed.map((t) => (
+                                <button
+                                  key={t.key}
+                                  onClick={() => {
+                                    if (
+                                      !window.confirm(
+                                        `Are you sure you want to ${t.label.toLowerCase()} this booking?`,
+                                      )
+                                    )
+                                      return;
+                                    handleStatusUpdate(booking._id, t.key);
+                                  }}
+                                  className="px-3 py-1 bg-primary text-white rounded hover:bg-blue-700"
+                                >
+                                  {t.label}
+                                </button>
+                              ));
+                            })()}
                           </div>
                         ) : (
-                          // Admin/Manager users can edit and delete
                           <>
                             <button
                               onClick={() => handleEditBooking(booking)}
@@ -1967,11 +1900,10 @@ const BookingManagement = () => {
           </table>
         </div>
 
-        {/* Bookings List - Mobile Cards */}
+        {}
         <div className="lg:hidden space-y-4">
           {filteredBookings
             .sort((a, b) => {
-              // Extract numeric sequence from booking number (e.g., "00001" from "AMP/2025-2026/00001")
               const getSeq = (bookingNumber: string) => {
                 const parts = bookingNumber.split("/");
                 const seqStr = parts[parts.length - 1] || "0";
@@ -1984,7 +1916,7 @@ const BookingManagement = () => {
                 key={booking._id || booking.bookingNumber}
                 className="bg-white rounded-xl shadow-sm border border-gray-200 p-4"
               >
-                {/* Booking Header */}
+                {}
                 <div className="flex justify-between items-start mb-3">
                   <div className="flex-1">
                     <div className="text-sm font-bold text-gray-900 mb-1">
@@ -2029,7 +1961,7 @@ const BookingManagement = () => {
                   </div>
                 </div>
 
-                {/* Branch Info - Only for Chairman */}
+                {}
                 {user?.role === "chairman" && (
                   <div className="mb-3 pb-3 border-b border-gray-100">
                     <div className="text-xs text-gray-500">Branch</div>
@@ -2041,7 +1973,7 @@ const BookingManagement = () => {
                   </div>
                 )}
 
-                {/* Financial Info */}
+                {}
                 <div className="grid grid-cols-3 gap-3 mb-3 pb-3 border-b border-gray-100">
                   <div>
                     <div className="text-xs text-gray-500 mb-1">Total</div>
@@ -2072,7 +2004,7 @@ const BookingManagement = () => {
                   </div>
                 </div>
 
-                {/* GST Info */}
+                {}
                 {(booking.pricing as any)?.gstAmount ? (
                   <div className="mb-3 text-xs text-gray-500">
                     GST ({(booking.pricing as any).gstRate}%): ₹
@@ -2082,7 +2014,7 @@ const BookingManagement = () => {
                   </div>
                 ) : null}
 
-                {/* Actions */}
+                {}
                 <div className="flex flex-wrap gap-2">
                   {user?.role === "staff" ? (
                     <div className="flex flex-wrap gap-2 w-full">
@@ -2183,7 +2115,7 @@ const BookingManagement = () => {
         )}
       </div>
 
-      {/* Add/Edit Modal */}
+      {}
       {(showAddModal || showEditModal) && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
@@ -2206,7 +2138,7 @@ const BookingManagement = () => {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Client Selection */}
+                {}
                 <div>
                   <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
                     Client Information
@@ -2275,7 +2207,7 @@ const BookingManagement = () => {
                   </div>
                 </div>
 
-                {/* Function Details - multiple schedule entries */}
+                {}
                 <div>
                   <div className="flex justify-between items-center">
                     <h3 className="text-base sm:text-lg font-semibold text-gray-900 mb-3 sm:mb-4">
@@ -2299,7 +2231,7 @@ const BookingManagement = () => {
                                 Remove
                               </button>
                             </div>
-                            {/* Responsive grid: 2 cols on mobile, 3 cols on tablet, 6 cols on desktop */}
+                            {}
                             <div>
                               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
                                 <div>
@@ -2610,7 +2542,6 @@ const BookingManagement = () => {
                                 </div>
                                 <div className="mt-2">
                                   {(() => {
-                                    // compute conflicts: find other entries with same date and overlapping time
                                     const conflicts = new Set<string>();
                                     const curStart =
                                       entry.date && entry.startTime
@@ -2628,7 +2559,7 @@ const BookingManagement = () => {
                                       (other: any, j: number) => {
                                         if (j === idx) return;
                                         if (!other.date) return;
-                                        if (other.date !== entry.date) return; // only consider same-date entries
+                                        if (other.date !== entry.date) return;
                                         const oStart =
                                           other.date && other.startTime
                                             ? new Date(
@@ -2641,7 +2572,7 @@ const BookingManagement = () => {
                                                 `${other.date}T${other.endTime}`,
                                               )
                                             : null;
-                                        // if times overlap or no precise times given, treat as conflict
+
                                         const overlap = (() => {
                                           if (
                                             !curStart ||
@@ -2717,10 +2648,8 @@ const BookingManagement = () => {
                                                   const isSelected = (
                                                     selectedOutsourceStaff || []
                                                   ).some((o: any) => {
-                                                    // Priority order: personId (populated or string) > clientId > _id
                                                     let oId;
 
-                                                    // First check personId (this is the actual client reference)
                                                     if (o.personId) {
                                                       if (
                                                         typeof o.personId ===
@@ -2736,7 +2665,6 @@ const BookingManagement = () => {
                                                       }
                                                     }
 
-                                                    // Fallback to clientId or _id only if personId not found
                                                     if (!oId) {
                                                       oId = o.clientId || o._id;
                                                     }
@@ -2818,9 +2746,13 @@ const BookingManagement = () => {
                                         {staffDropdownOpen && (
                                           <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                                             {staff.map((s) => {
-                                              const disabled = conflicts.has(
+                                              const hasConflict = conflicts.has(
                                                 s._id,
                                               );
+                                              const isInactive =
+                                                s.isActive === false;
+                                              const disabled =
+                                                hasConflict || isInactive;
                                               const isSelected =
                                                 selectedStaff.includes(s._id);
                                               return (
@@ -2856,12 +2788,19 @@ const BookingManagement = () => {
                                                   />
                                                   <span
                                                     className={`text-sm ${
-                                                      disabled
-                                                        ? "line-through text-gray-400"
-                                                        : ""
+                                                      isInactive
+                                                        ? "line-through text-red-500"
+                                                        : disabled
+                                                          ? "line-through text-gray-400"
+                                                          : ""
                                                     }`}
                                                   >
                                                     {s.name}
+                                                    {isInactive && (
+                                                      <span className="ml-2 text-xs text-red-600">
+                                                        (Inactive)
+                                                      </span>
+                                                    )}
                                                   </span>
                                                 </label>
                                               );
@@ -2934,11 +2873,11 @@ const BookingManagement = () => {
                                           .concat()
                                           .filter(Boolean)
                                       : inventoryList;
-                                    // Only include items marked for booking (forBooking !== false). Treat undefined as true for backward compatibility.
+
                                     const filtered = baseList.filter(
                                       (it: any) => it.forBooking !== false,
                                     );
-                                    // compute equipment conflicts similar to staff
+
                                     const equipConflicts = new Set<string>();
                                     const curStartE =
                                       entry.date && entry.startTime
@@ -3447,8 +3386,6 @@ const BookingManagement = () => {
                                   <button
                                     type="button"
                                     onClick={async () => {
-                                      // When selecting All, fetch a full list (no pagination)
-                                      // so the dropdown shows every inventory item.
                                       try {
                                         setInventoryCategoryFilters((prev) => ({
                                           ...prev,
@@ -3489,7 +3426,7 @@ const BookingManagement = () => {
                                           "Failed to fetch full inventory for All",
                                           err,
                                         );
-                                        // fallback: clear filter so baseList shows whatever inventory is currently loaded
+
                                         setInventoryCategoryFilters((prev) => ({
                                           ...prev,
                                           [idx]: "",
@@ -3513,7 +3450,6 @@ const BookingManagement = () => {
                                       key={c}
                                       type="button"
                                       onClick={async () => {
-                                        // when selecting a category, fetch inventory for that category (cached)
                                         try {
                                           setInventoryCategoryFilters(
                                             (prev) => ({
@@ -3523,7 +3459,7 @@ const BookingManagement = () => {
                                           );
                                           if (!cachedInventoryByCategory[c]) {
                                             const params: any = { category: c };
-                                            // respect selected branch when fetching
+
                                             if (formData.bookingBranch)
                                               params.branch =
                                                 formData.bookingBranch;
@@ -3645,7 +3581,7 @@ const BookingManagement = () => {
                                 onChange={() => {
                                   const subtotal = computeSubtotalFromForm();
                                   const gstRate = formData.gstRate || 18;
-                                  // treat current totalAmount as GST-included value when user picks Included
+
                                   const includedTotal =
                                     Number(formData.totalAmount) > 0
                                       ? Number(formData.totalAmount)
@@ -3725,8 +3661,7 @@ const BookingManagement = () => {
                               setFormData((prev) => ({
                                 ...prev,
                                 discountAmount: Number(e.target.value) || 0,
-                                // finalAmount should represent invoice total AFTER GST & discount
-                                // but MUST NOT subtract advance here. Remaining is finalAmount - advance.
+
                                 finalAmount: prev.manualFinal
                                   ? prev.finalAmount
                                   : Number(
@@ -3779,8 +3714,7 @@ const BookingManagement = () => {
                                         (subtotal * (gstRate / 100)).toFixed(2),
                                       )
                                     : 0;
-                                // Do NOT subtract advance from finalAmount here. finalAmount is the invoice total
-                                // after GST & discount. The remaining amount = finalAmount - advanceAmount.
+
                                 const recomputedFinal = Number(
                                   (
                                     baseTotal +
@@ -3878,7 +3812,7 @@ const BookingManagement = () => {
                       </div>
                     </div>
 
-                    {/* Photo Output */}
+                    {}
                     <div className="flex items-start space-x-3">
                       <input
                         type="checkbox"
@@ -3919,7 +3853,7 @@ const BookingManagement = () => {
                       </div>
                     </div>
 
-                    {/* Raw Output */}
+                    {}
                     <div className="flex items-start space-x-3">
                       <input
                         type="checkbox"
@@ -3960,7 +3894,7 @@ const BookingManagement = () => {
                       </div>
                     </div>
 
-                    {/* Audio Output */}
+                    {}
                     <div className="flex items-start space-x-3">
                       <input
                         type="checkbox"
@@ -4074,7 +4008,7 @@ const BookingManagement = () => {
                                 ),
                                 remainingAmount: 0,
                               };
-                              // Only update payment fields here; status remains separate
+
                               const res: any = await bookingAPI.updateBooking(
                                 selectedBooking._id,
                                 {
@@ -4203,11 +4137,11 @@ const BookingManagement = () => {
         </div>
       )}
 
-      {/* PDF Modal */}
+      {}
       {showPDFModal && pdfBookingData && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl rounded-xl w-full max-w-5xl max-h-[95vh] flex flex-col">
-            {/* Modal Header */}
+            {}
             <div className="flex justify-between items-center px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-bold text-gray-800">
                 {pdfBookingData.status === "enquiry"
@@ -4232,7 +4166,7 @@ const BookingManagement = () => {
               </div>
             </div>
 
-            {/* Modal Content - Scrollable PDF Preview */}
+            {}
             <div className="flex-1 overflow-auto bg-gray-50 p-6">
               <div
                 className="bg-white shadow-lg rounded-lg mx-auto"
@@ -4244,7 +4178,7 @@ const BookingManagement = () => {
           </div>
         </div>
       )}
-      {/* Staff Outsource Modal */}
+      {}
       {showStaffOutsourceModal && staffModalClient && (
         <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
@@ -4319,7 +4253,7 @@ const BookingManagement = () => {
         </div>
       )}
 
-      {/* Equipment Outsource Modal */}
+      {}
       {showEquipOutsourceModal && equipModalData && (
         <div className="fixed inset-0 flex items-center justify-center z-50">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">

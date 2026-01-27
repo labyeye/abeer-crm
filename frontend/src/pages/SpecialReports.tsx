@@ -39,7 +39,9 @@ type ReportType =
   | "staff"
   | "client"
   | "income"
-  | "expense";
+  | "expense"
+  | "balanceSheet"
+  | "dues";
 
 const SpecialReports = () => {
   const { user } = useAuth();
@@ -81,6 +83,13 @@ const SpecialReports = () => {
     fixed: [],
     total: 0,
   });
+  const [balanceSheetData, setBalanceSheetData] = useState<any>({
+    income: { total: 0, details: [] },
+    expense: { total: 0, details: [] },
+    profit: 0,
+    loss: 0,
+  });
+  const [duesData, setDuesData] = useState<any[]>([]);
 
   const isPlaceholder = (arr: any[]) =>
     Array.isArray(arr) && arr.length === 1 && arr[0] && arr[0]._placeholder;
@@ -123,6 +132,8 @@ const SpecialReports = () => {
   const clientPdfRef = useRef<HTMLDivElement>(null);
   const incomePdfRef = useRef<HTMLDivElement>(null);
   const expensePdfRef = useRef<HTMLDivElement>(null);
+  const balanceSheetPdfRef = useRef<HTMLDivElement>(null);
+  const duesPdfRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const loadBranches = async () => {
@@ -265,7 +276,7 @@ const SpecialReports = () => {
 
                 if (start && end && serviceDate) {
                   if (serviceDate < start || serviceDate > end) {
-                    return; // Skip this service
+                    return; 
                   }
                 }
 
@@ -407,8 +418,8 @@ const SpecialReports = () => {
                     const bookingId =
                       paidTask.booking?.toString() || paidTask.booking;
                     const bookingNumber = paidTask.bookingNumber;
-                    const taskDate = paidTask.taskDate; // Service date
-                    const serviceName = paidTask.service; // Service name
+                    const taskDate = paidTask.taskDate; 
+                    const serviceName = paidTask.service; 
 
                     const serviceDate = taskDate
                       ? new Date(taskDate).toISOString().split("T")[0]
@@ -767,16 +778,16 @@ const SpecialReports = () => {
               const payments = Array.isArray(paymentsRes)
                 ? paymentsRes
                 : paymentsRes?.data || paymentsRes?.payments || [];
-              // payments already stored above; keep local `payments` variable for map-building
+              
 
-              // Build a map of bookingId -> total paid to professional
+              
               const paidByBooking: Record<string, number> = {};
               payments.forEach((p: any) => {
                 const bookingId = p.booking
                   ? String(p.booking?._id || p.booking)
                   : null;
                 if (bookingId) {
-                  // Prefer allocations.appliedAmount if present
+                  
                   let appliedTotal = 0;
                   if (
                     Array.isArray(p.allocations) &&
@@ -801,7 +812,7 @@ const SpecialReports = () => {
                 }
               });
 
-              // For each booking, find services where this professional is assigned
+              
               allBookings.forEach((booking: any) => {
                 const bookingId = String(booking._id || "");
                 const fdl = Array.isArray(booking.functionDetailsList)
@@ -835,7 +846,7 @@ const SpecialReports = () => {
                     staffAssigned ||
                     (equipmentAssigned && equipmentAssigned.length > 0)
                   ) {
-                    // Determine renting amount for staff and equipment
+                    
                     console.log("=== PROFESSIONAL ASSIGNMENT DEBUG ===");
                     console.log("Booking:", booking.bookingNumber);
                     console.log("Service:", svc.service);
@@ -907,14 +918,14 @@ const SpecialReports = () => {
                               .toISOString()
                               .split("T")[0]
                           : "",
-                      invoiceDate: "", // Not the professional's invoice; original client's invoice
+                      invoiceDate: "", 
                       serviceName: svc.service || booking.serviceNeeded || "",
                       serviceType: Array.isArray(svc.serviceType)
                         ? svc.serviceType
                         : [],
-                      amountForService: totalRent, // Show total rent (staff + equipment) for professional
+                      amountForService: totalRent, 
                       assignedBooking: booking.bookingNumber,
-                      professionalPaidAmount: staffRent, // Show total rent (staff + equipment)
+                      professionalPaidAmount: staffRent, 
                       assignedStaffNames: staffAssigned
                         ? (svc.outsourceStaff || [])
                             .filter((x: any) => {
@@ -943,7 +954,7 @@ const SpecialReports = () => {
                           : "",
                       inventoryRentAmount: equipRent,
                       paymentStatus: paidHere >= totalRent ? "paid" : "pending",
-                      // include venue/time for professional rows as well (robust fallbacks)
+                      
                       venueName:
                         (typeof svc.venue === "string"
                           ? svc.venue
@@ -979,14 +990,14 @@ const SpecialReports = () => {
               return da - db;
             });
 
-            // Split rows into booking-level rows and service-level rows
+            
             const bookingRows: any[] = [];
             const serviceRows: any[] = [];
 
-            // Rows built above contain both 'own' (client bookings) and 'professional' entries
+            
             rows.forEach((r: any) => {
               if (r.type === "own") {
-                // booking-level summary for Booking Details
+                
                 bookingRows.push({
                   booking: r.booking,
                   bookingNumber: r.bookingNumber,
@@ -1002,13 +1013,13 @@ const SpecialReports = () => {
                   amountForService: r.amountForService || 0,
                 });
 
-                // Do NOT push owned bookings into serviceRows — those should appear only
-                // in the Booking Details table. This prevents duplication in Service Details.
+                
+                
               } else if (r.type === "professional") {
-                // professional entries go into serviceRows (merged view)
+                
                 serviceRows.push(r);
               } else {
-                // fallback: non-own rows included in serviceRows
+                
                 serviceRows.push(r);
               }
             });
@@ -1076,7 +1087,7 @@ const SpecialReports = () => {
         }
 
         case "expense": {
-          // Expense Statement: Fetch all expense categories
+          
           try {
             const expenseCategories: any = {
               inventory: [],
@@ -1088,15 +1099,15 @@ const SpecialReports = () => {
               total: 0,
             };
 
-            // 1. Inventory Expenses
+            
             try {
               const invRes = await inventoryAPI.getInventory({
                 branch: selectedBranchId,
                 startDate,
                 endDate,
-                limit: 1000, // request larger page so report includes all items (default backend limit is 10)
+                limit: 1000, 
               });
-              // normalize paginated or plain responses
+              
               const invCandidates =
                 Array.isArray(invRes) && invRes
                   ? invRes
@@ -1131,7 +1142,7 @@ const SpecialReports = () => {
                   buyingMethod: item.buyingMethod || "",
                   emiDetails: item.emiDetails || null,
 
-                  // 🔥 KEY FIX
+                  
                   total: isEmi ? emiDownPayment : normalTotal,
 
                   supplier: item.supplier || null,
@@ -1144,7 +1155,7 @@ const SpecialReports = () => {
                 };
               });
 
-              // Ensure client-side date filtering as a fallback if backend didn't filter
+              
               try {
                 const s = startDate ? new Date(startDate) : null;
                 const e = endDate ? new Date(endDate) : null;
@@ -1155,19 +1166,19 @@ const SpecialReports = () => {
                         ? new Date(it.purchaseDate)
                         : null;
                       if (!pd) return false;
-                      // include full end day
+                      
                       e.setHours(23, 59, 59, 999);
                       return pd >= s && pd <= e;
                     });
                 }
               } catch (err) {
-                // ignore filtering errors and keep inventory as-is
+                
               }
             } catch (e) {
               console.warn("Failed to load inventory expenses:", e);
             }
 
-            // 2. Salary Expenses
+            
             try {
               const staffRes = await staffAPI.getStaff({
                 branch: selectedBranchId,
@@ -1190,13 +1201,13 @@ const SpecialReports = () => {
                     : salaryRes?.data || salaryRes?.salaries || [];
 
                   salaries.forEach((salary: any) => {
-                    // For each salary record, show each paid task as a separate row
+                    
                     if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                       salary.paidTasks.forEach((task: any) => {
                         const taskDate = task.taskDate
                           ? new Date(task.taskDate)
                           : null;
-                        // Filter by date range
+                        
                         if (taskDate && sDate && eDate) {
                           if (taskDate >= sDate && taskDate <= eDate) {
                             expenseCategories.salary.push({
@@ -1236,9 +1247,9 @@ const SpecialReports = () => {
               console.warn("Failed to load staff expenses:", e);
             }
 
-            // 3. Daily Expenses
+            
             try {
-              // Use Finance Analytics endpoint which returns expenseCategories including daily expenses
+              
               const analyticsRes = await expenseAPI.getFinanceAnalytics({
                 branch: selectedBranchId,
                 startDate,
@@ -1258,7 +1269,7 @@ const SpecialReports = () => {
                 purpose: exp.purpose,
                 amount: exp.amount || 0,
                 category: exp.category,
-                // include populated refs if available; keep raw id/object as fallback
+                
                 paidBy: exp.paidBy || exp.paidByName || exp.paidById || null,
                 branch: exp.branch || exp.branchName || exp.branchId || null,
                 notes: exp.notes || exp.note || exp.description || "",
@@ -1267,7 +1278,7 @@ const SpecialReports = () => {
               console.warn("Failed to load daily expenses:", e);
             }
 
-            // 4. Loan Expenses
+            
             try {
               const loanRes = await loanAPI.listLoans({
                 branch: selectedBranchId,
@@ -1282,7 +1293,7 @@ const SpecialReports = () => {
               loans.forEach((loan: any) => {
                 if (Array.isArray(loan.repayments)) {
                   loan.repayments.forEach((repay: any) => {
-                    // Filter by date range
+                    
                     const repayDate = repay.date ? new Date(repay.date) : null;
                     if (repayDate && sDate && eDate) {
                       if (repayDate >= sDate && repayDate <= eDate) {
@@ -1312,7 +1323,7 @@ const SpecialReports = () => {
               console.warn("Failed to load loan expenses:", e);
             }
 
-            // 5. Outsource Expenses
+            
             try {
               const bookingsRes = await bookingAPI.getBookings({
                 branch: selectedBranchId,
@@ -1332,13 +1343,13 @@ const SpecialReports = () => {
                   : [];
 
                 fdl.forEach((svc: any) => {
-                  // Filter by service date
+                  
                   const svcDate = svc.date ? new Date(svc.date) : null;
                   if (svcDate && sDate && eDate) {
                     if (svcDate < sDate || svcDate > eDate) return;
                   }
 
-                  // Outsourced Staff
+                  
                   if (Array.isArray(svc.outsourceStaff)) {
                     svc.outsourceStaff.forEach((staff: any) => {
                       expenseCategories.outsource.push({
@@ -1352,7 +1363,7 @@ const SpecialReports = () => {
                     });
                   }
 
-                  // Outsourced Equipment
+                  
                   if (Array.isArray(svc.outsourceEquipment)) {
                     svc.outsourceEquipment.forEach((equip: any) => {
                       expenseCategories.outsource.push({
@@ -1371,7 +1382,7 @@ const SpecialReports = () => {
               console.warn("Failed to load outsource expenses:", e);
             }
 
-            // 6. Fixed Expenses (like electricity, rent, etc.)
+            
             try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
                 branch: selectedBranchId,
@@ -1380,9 +1391,9 @@ const SpecialReports = () => {
                 ? fixedRes
                 : fixedRes?.data || fixedRes?.expenses || [];
 
-              // eslint-disable-next-line no-console
+              
               console.debug("fixedRes (raw)", fixedRes);
-              // eslint-disable-next-line no-console
+              
               console.debug(
                 "fixed (parsed)",
                 fixed?.map
@@ -1390,7 +1401,7 @@ const SpecialReports = () => {
                   : fixed,
               );
 
-              // Fallback: if backend returned unexpectedly few items, try fetching without branch and/or with active flag
+              
               try {
                 if (
                   (!Array.isArray(fixed) || fixed.length < 2) &&
@@ -1407,7 +1418,7 @@ const SpecialReports = () => {
                     maybeAll.length > (fixed?.length || 0)
                   ) {
                     fixed = maybeAll;
-                    // eslint-disable-next-line no-console
+                    
                     console.debug(
                       "fixed fallback: used active=true result",
                       fixed.map((f: any) => f.title || f.name || f._id),
@@ -1415,13 +1426,13 @@ const SpecialReports = () => {
                   }
                 }
               } catch (err) {
-                // ignore fallback errors
+                
               }
 
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
-              // Aggregate fixed expenses into rows with full payment history and EMI details
+              
               fixed.forEach((exp: any) => {
                 const payments = Array.isArray(exp.payments)
                   ? exp.payments
@@ -1433,7 +1444,7 @@ const SpecialReports = () => {
                   paidAt: p.paidAt || null,
                 }));
 
-                // Filter payments to those that have a date and are within range
+                
                 const inRange = normalized.filter((p: any) => {
                   if (!p.date) return false;
                   const pd = new Date(p.date);
@@ -1441,7 +1452,7 @@ const SpecialReports = () => {
                   return true;
                 });
 
-                // Build row object including full payments array and emi details
+                
                 const row: any = {
                   name: exp.title || exp.name,
                   category: exp.category,
@@ -1456,7 +1467,7 @@ const SpecialReports = () => {
                   ),
                 };
 
-                // If there were no payments in range, still show the fixed expense if it falls in the date window
+                
                 if (row.paymentDates.length === 0) {
                   const expDate = exp.startDate || exp.createdAt || null;
                   if (expDate) {
@@ -1468,15 +1479,15 @@ const SpecialReports = () => {
                   }
                 }
 
-                // Always include the fixed expense row (so user can see recurring fixed items)
-                // but mark payments present for the selected window
+                
+                
                 expenseCategories.fixed.push(row);
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
             }
 
-            // Calculate total
+            
             const total =
               expenseCategories.inventory.reduce(
                 (s: number, i: any) => s + (i.total || 0),
@@ -1516,6 +1527,444 @@ const SpecialReports = () => {
               fixed: [],
               total: 0,
             });
+          }
+          break;
+        }
+
+        case "balanceSheet": {
+          
+          try {
+            
+            const paymentsRes = await paymentAPI.getPayments({
+              branch: selectedBranchId,
+              startDate,
+              endDate,
+              limit: 1000,
+            });
+            const payments = Array.isArray(paymentsRes)
+              ? paymentsRes
+              : paymentsRes?.data || paymentsRes || [];
+
+            const totalIncome = (payments || []).reduce(
+              (sum: number, p: any) => sum + (Number(p.amount) || 0),
+              0,
+            );
+
+            
+            const expenseCategories: any = {
+              inventory: [],
+              salary: [],
+              daily: [],
+              loan: [],
+              outsource: [],
+              fixed: [],
+              total: 0,
+            };
+
+            
+            try {
+              const invRes = await inventoryAPI.getInventory({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+                limit: 1000,
+              });
+              const invCandidates =
+                Array.isArray(invRes) && invRes
+                  ? invRes
+                  : invRes?.data?.docs ||
+                    invRes?.data?.items ||
+                    invRes?.data ||
+                    invRes?.docs ||
+                    invRes?.inventory ||
+                    [];
+              const invArray = Array.isArray(invCandidates)
+                ? invCandidates
+                : [];
+
+              expenseCategories.inventory = invArray.map((item: any) => {
+                const isEmi =
+                  String(item.buyingMethod || "").toLowerCase() === "emi";
+                const quantity = item.quantity || 1;
+                const normalTotal = (item.purchasePrice || 0) * quantity;
+                const emiDownPayment =
+                  Number(item.emiDetails?.downPayment) ||
+                  Number(item.downPayment) ||
+                  0;
+
+                return {
+                  name: item.name,
+                  category: item.category,
+                  total: isEmi ? emiDownPayment : normalTotal,
+                  purchaseDate: item.purchaseDate || item.date || null,
+                };
+              });
+
+              
+              try {
+                const s = startDate ? new Date(startDate) : null;
+                const e = endDate ? new Date(endDate) : null;
+                if (s && e) {
+                  expenseCategories.inventory =
+                    expenseCategories.inventory.filter((it: any) => {
+                      const pd = it.purchaseDate
+                        ? new Date(it.purchaseDate)
+                        : null;
+                      if (!pd) return false;
+                      e.setHours(23, 59, 59, 999);
+                      return pd >= s && pd <= e;
+                    });
+                }
+              } catch (err) {
+                
+              }
+            } catch (e) {
+              console.warn("Failed to load inventory expenses:", e);
+            }
+
+            
+            try {
+              const staffRes = await staffAPI.getStaff({
+                branch: selectedBranchId,
+              });
+              const staffList = Array.isArray(staffRes)
+                ? staffRes
+                : staffRes?.data || staffRes?.staff || [];
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              for (const staff of staffList) {
+                try {
+                  const salaryRes = await staffAPI.getStaffSalary(staff._id, {
+                    startDate,
+                    endDate,
+                  });
+                  const salaries = Array.isArray(salaryRes)
+                    ? salaryRes
+                    : salaryRes?.data || salaryRes?.salaries || [];
+
+                  salaries.forEach((salary: any) => {
+                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
+                      salary.paidTasks.forEach((task: any) => {
+                        const taskDate = task.taskDate
+                          ? new Date(task.taskDate)
+                          : null;
+                        if (taskDate && sDate && eDate) {
+                          if (taskDate < sDate || taskDate > eDate) return;
+                        }
+                        expenseCategories.salary.push({
+                          staffName: staff.name,
+                          amount: task.amount || 0,
+                        });
+                      });
+                    }
+                  });
+                } catch (e) {
+                  console.warn(`Failed to load salary for ${staff.name}:`, e);
+                }
+              }
+            } catch (e) {
+              console.warn("Failed to load salary expenses:", e);
+            }
+
+            
+            try {
+              const analyticsRes = await expenseAPI.getFinanceAnalytics({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const dailyCandidates =
+                analyticsRes?.data?.expenseCategories?.daily ||
+                analyticsRes?.expenseCategories?.daily ||
+                analyticsRes?.data?.daily ||
+                analyticsRes?.daily ||
+                [];
+              const dailyArray = Array.isArray(dailyCandidates)
+                ? dailyCandidates
+                : [];
+              expenseCategories.daily = dailyArray.map((exp: any) => ({
+                purpose: exp.purpose,
+                amount: exp.amount || 0,
+              }));
+            } catch (e) {
+              console.warn("Failed to load daily expenses:", e);
+            }
+
+            
+            try {
+              const loanRes = await loanAPI.listLoans({
+                branch: selectedBranchId,
+              });
+              const loans = Array.isArray(loanRes)
+                ? loanRes
+                : loanRes?.data || loanRes?.loans || [];
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              loans.forEach((loan: any) => {
+                if (loan.repayments && Array.isArray(loan.repayments)) {
+                  loan.repayments.forEach((rep: any) => {
+                    const repDate = rep.date ? new Date(rep.date) : null;
+                    if (repDate && sDate && eDate) {
+                      if (repDate < sDate || repDate > eDate) return;
+                    }
+                    expenseCategories.loan.push({
+                      loanName:
+                        loan.type === "bank"
+                          ? loan.bankName
+                          : loan.client?.name,
+                      amount: rep.amount || 0,
+                    });
+                  });
+                }
+              });
+            } catch (e) {
+              console.warn("Failed to load loan repayments:", e);
+            }
+
+            
+            try {
+              const bookingsRes = await bookingAPI.getBookings({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const bookings = Array.isArray(bookingsRes)
+                ? bookingsRes
+                : bookingsRes?.data || bookingsRes?.bookings || [];
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              bookings.forEach((booking: any) => {
+                const fdl = Array.isArray(booking.functionDetailsList)
+                  ? booking.functionDetailsList
+                  : [];
+
+                fdl.forEach((svc: any) => {
+                  const svcDate = svc.date ? new Date(svc.date) : null;
+                  if (svcDate && sDate && eDate) {
+                    if (svcDate < sDate || svcDate > eDate) return;
+                  }
+
+                  if (Array.isArray(svc.outsourceStaff)) {
+                    svc.outsourceStaff.forEach((staff: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Staff",
+                        name: staff.name,
+                        amount: staff.rentingAmount || 0,
+                      });
+                    });
+                  }
+
+                  if (Array.isArray(svc.outsourceEquipment)) {
+                    svc.outsourceEquipment.forEach((equip: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Equipment",
+                        name: equip.name || equip.modelNo,
+                        amount: equip.rentingAmount || 0,
+                      });
+                    });
+                  }
+                });
+              });
+            } catch (e) {
+              console.warn("Failed to load outsource expenses:", e);
+            }
+
+            
+            try {
+              const fixedRes = await fixedExpenseAPI.getFixedExpenses({
+                branch: selectedBranchId,
+              });
+              let fixed = Array.isArray(fixedRes)
+                ? fixedRes
+                : fixedRes?.data || fixedRes?.expenses || [];
+
+              
+              if (
+                (!Array.isArray(fixed) || fixed.length < 2) &&
+                selectedBranchId
+              ) {
+                try {
+                  const tryAll = await fixedExpenseAPI.getFixedExpenses({
+                    active: true,
+                  });
+                  const maybeAll = Array.isArray(tryAll)
+                    ? tryAll
+                    : tryAll?.data || tryAll?.expenses || [];
+                  if (
+                    Array.isArray(maybeAll) &&
+                    maybeAll.length > (fixed?.length || 0)
+                  ) {
+                    fixed = maybeAll;
+                  }
+                } catch (err) {
+                  
+                }
+              }
+
+              const sDate = startDate ? new Date(startDate) : null;
+              const eDate = endDate ? new Date(endDate) : null;
+
+              fixed.forEach((exp: any) => {
+                const payments = Array.isArray(exp.payments)
+                  ? exp.payments
+                  : [];
+                const normalized = payments.map((p: any) => ({
+                  date: p.month || p.paidAt || null,
+                  amount: p.amount || exp.amount || 0,
+                  paid: !!p.paid,
+                }));
+
+                const inRange = normalized.filter((p: any) => {
+                  if (!p.date) return false;
+                  const pd = new Date(p.date);
+                  if (sDate && eDate) return pd >= sDate && pd <= eDate;
+                  return true;
+                });
+
+                const amountInRange = inRange.reduce(
+                  (s: number, p: any) => s + (Number(p.amount) || 0),
+                  0,
+                );
+
+                if (amountInRange > 0) {
+                  expenseCategories.fixed.push({
+                    name: exp.title || exp.name,
+                    amount: amountInRange,
+                  });
+                } else if (inRange.length === 0) {
+                  
+                  const expDate = exp.startDate || exp.createdAt || null;
+                  if (expDate) {
+                    const d = new Date(expDate);
+                    if (!sDate || !eDate || (d >= sDate && d <= eDate)) {
+                      expenseCategories.fixed.push({
+                        name: exp.title || exp.name,
+                        amount: exp.amount || 0,
+                      });
+                    }
+                  }
+                }
+              });
+            } catch (e) {
+              console.warn("Failed to load fixed expenses:", e);
+            }
+
+            
+            const totalExpense =
+              expenseCategories.inventory.reduce(
+                (s: number, i: any) => s + (i.total || 0),
+                0,
+              ) +
+              expenseCategories.salary.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0,
+              ) +
+              expenseCategories.daily.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0,
+              ) +
+              expenseCategories.loan.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0,
+              ) +
+              expenseCategories.outsource.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0,
+              ) +
+              expenseCategories.fixed.reduce(
+                (s: number, i: any) => s + (i.amount || 0),
+                0,
+              );
+
+            
+            const profitOrLoss = totalIncome - totalExpense;
+
+            setBalanceSheetData({
+              income: {
+                total: totalIncome,
+                details: payments.map((p: any) => ({
+                  date: p.date,
+                  clientName: p.client?.name || "-",
+                  amount: p.amount || 0,
+                  receiptNumber: p.receiptNumber || "",
+                })),
+              },
+              expense: {
+                total: totalExpense,
+                categories: expenseCategories,
+              },
+              profit: profitOrLoss > 0 ? profitOrLoss : 0,
+              loss: profitOrLoss < 0 ? Math.abs(profitOrLoss) : 0,
+              netProfitLoss: profitOrLoss,
+            });
+          } catch (err) {
+            console.error("Failed to generate balance sheet:", err);
+            setBalanceSheetData({
+              income: { total: 0, details: [] },
+              expense: { total: 0, details: [] },
+              profit: 0,
+              loss: 0,
+              netProfitLoss: 0,
+            });
+          }
+          break;
+        }
+
+        case "dues": {
+          
+          try {
+            const bookingsRes = await bookingAPI.getBookings({
+              branch: selectedBranchId,
+              startDate,
+              endDate,
+            });
+            const bookings = Array.isArray(bookingsRes)
+              ? bookingsRes
+              : bookingsRes?.data || bookingsRes?.bookings || [];
+
+            const duesRows: any[] = [];
+
+            for (const booking of bookings) {
+              
+              const totalAmount = Number(booking.pricing?.totalAmount) || 0;
+              const remainingAmount =
+                Number(booking.pricing?.remainingAmount) || 0;
+              const paidAmount = totalAmount - remainingAmount;
+
+              
+              if (remainingAmount > 0) {
+                duesRows.push({
+                  bookingNumber: booking.bookingNumber || "-",
+                  bookingDate: booking.bookingDate || booking.createdAt,
+                  clientName: booking.client?.name || "-",
+                  clientPhone: booking.client?.phone || "-",
+                  eventType: booking.eventType || "-",
+                  eventDate: booking.eventDate || "-",
+                  totalAmount: totalAmount,
+                  paidAmount: paidAmount,
+                  duesAmount: remainingAmount,
+                  paymentStatus: booking.paymentStatus || "pending",
+                });
+              }
+            }
+
+            
+            duesRows.sort((a, b) => {
+              const dateA = new Date(a.bookingDate).getTime();
+              const dateB = new Date(b.bookingDate).getTime();
+              return dateA - dateB;
+            });
+
+            setDuesData(duesRows);
+          } catch (err) {
+            console.error("Failed to generate dues statement:", err);
+            setDuesData([]);
           }
           break;
         }
@@ -1575,11 +2024,23 @@ const SpecialReports = () => {
           ref = expensePdfRef;
           filename = `expense-statement-${startDate}-to-${endDate}.pdf`;
           break;
+        case "balanceSheet":
+          ref = balanceSheetPdfRef;
+          filename = `balance-sheet-${startDate}-to-${endDate}.pdf`;
+          break;
+        case "dues":
+          ref = duesPdfRef;
+          filename = `dues-statement-${startDate}-to-${endDate}.pdf`;
+          break;
       }
 
       if (ref && ref.current) {
         const orientation =
-          activeReport === "task" || activeReport === "expense" || activeReport === "client"
+          activeReport === "task" ||
+          activeReport === "expense" ||
+          activeReport === "client" ||
+          activeReport === "balanceSheet" ||
+          activeReport === "dues"
             ? "landscape"
             : "portrait";
         await generateDocumentPDF(ref, filename, orientation);
@@ -1614,6 +2075,8 @@ const SpecialReports = () => {
     { id: "client", label: "Client Report", icon: Users },
     { id: "income", label: "Income Statement", icon: IndianRupee },
     { id: "expense", label: "Expense Statement", icon: IndianRupee },
+    { id: "balanceSheet", label: "Balance Sheet", icon: FileText },
+    { id: "dues", label: "Dues Statement", icon: IndianRupee },
   ];
 
   return (
@@ -1892,7 +2355,8 @@ const SpecialReports = () => {
 
               {activeReport === "client" &&
                 selectedClient &&
-                (clientBookingRows.length > 0 || clientServiceRows.length > 0) && (
+                (clientBookingRows.length > 0 ||
+                  clientServiceRows.length > 0) && (
                   <ClientReportPDF
                     ref={clientPdfRef}
                     bookingRows={clientBookingRows}
@@ -2666,7 +3130,7 @@ const SpecialReports = () => {
                           expenseData.fixed.map((item: any, idx: number) => {
                             const paymentsToShow = Array.isArray(item.payments)
                               ? item.payments.filter((p: any) => {
-                                  // determine relevant payment date: prefer paidAt (actual paid datetime), else month/date
+                                  
                                   const raw =
                                     p.paidAt || p.date || p.month || null;
                                   if (!raw) return false;
@@ -2910,11 +3374,756 @@ const SpecialReports = () => {
                 </div>
               )}
 
+              {activeReport === "balanceSheet" && balanceSheetData && (
+                <div ref={balanceSheetPdfRef} className="bg-white p-6">
+                  {}
+                  <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-4">
+                    <div className="flex items-start">
+                      <img
+                        src={logo}
+                        alt="Logo"
+                        className="h-20 w-20 mr-4 object-contain"
+                      />
+                      <div>
+                        <div className="font-bold text-2xl">
+                          Abeer Motion Picture Pvt. Ltd.
+                        </div>
+                        <div className="text-sm text-gray-600 mt-1">
+                          DRB MALL, Mothijheel, Muzaffarpur, Bihar
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right text-sm">
+                      <div className="font-semibold">
+                        Printed On: {new Date().toLocaleDateString("en-IN")}
+                      </div>
+                      <div className="mt-1">
+                        Period: {formatDateDMY(startDate)} to{" "}
+                        {formatDateDMY(endDate)}
+                      </div>
+                      {selectedBranch && (
+                        <div className="mt-1">
+                          Branch: {selectedBranch.name}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <h2 className="text-center text-xl font-bold mb-6 bg-gray-100 p-3 border-2 border-gray-400">
+                    PROFIT & LOSS STATEMENT
+                  </h2>
+
+                  {}
+                  <div className="grid grid-cols-2 gap-4">
+                    {}
+                    <div className="border-2 border-gray-600 flex flex-col">
+                      <div className="bg-red-100 border-b-2 border-gray-600 p-2">
+                        <h3 className="font-bold text-center text-red-800">
+                          EXPENSES
+                        </h3>
+                      </div>
+
+                      <div className="p-3 flex-grow">
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            1. Inventory Purchases
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.inventory
+                                .length > 0 ? (
+                                balanceSheetData.expense.categories.inventory.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.name || "Item"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.total)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No inventory purchases
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.inventory.reduce(
+                                      (s: number, i: any) => s + (i.total || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            2. Salary Expenses
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.salary
+                                .length > 0 ? (
+                                balanceSheetData.expense.categories.salary.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.staffName || "Staff"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No salary expenses
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.salary.reduce(
+                                      (s: number, i: any) =>
+                                        s + (i.amount || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            3. Daily Expenses
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.daily
+                                .length > 0 ? (
+                                balanceSheetData.expense.categories.daily.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.purpose || "Expense"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No daily expenses
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.daily.reduce(
+                                      (s: number, i: any) =>
+                                        s + (i.amount || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            4. Loan Repayments
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.loan.length >
+                              0 ? (
+                                balanceSheetData.expense.categories.loan.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.loanName || "Loan"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No loan repayments
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.loan.reduce(
+                                      (s: number, i: any) =>
+                                        s + (i.amount || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            5. Outsource Expenses
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.outsource
+                                .length > 0 ? (
+                                balanceSheetData.expense.categories.outsource.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.type} - {item.name || "Vendor"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No outsource expenses
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.outsource.reduce(
+                                      (s: number, i: any) =>
+                                        s + (i.amount || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            6. Fixed Expenses
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.expense.categories.fixed
+                                .length > 0 ? (
+                                balanceSheetData.expense.categories.fixed.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        {item.name || "Fixed Expense"}
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No fixed expenses
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(
+                                    balanceSheetData.expense.categories.fixed.reduce(
+                                      (s: number, i: any) =>
+                                        s + (i.amount || 0),
+                                      0,
+                                    ),
+                                  )}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        {balanceSheetData.netProfitLoss > 0 && (
+                          <div className="mb-2">
+                            <div className="font-bold text-sm bg-green-100 p-2 border border-green-400 text-green-800">
+                              Net Profit
+                            </div>
+                            <table className="w-full text-xs">
+                              <tbody>
+                                <tr className="font-bold bg-green-50">
+                                  <td className="py-2 px-2">
+                                    Profit for the period
+                                  </td>
+                                  <td className="py-2 px-2 text-right text-green-700">
+                                    {renderAmount(
+                                      balanceSheetData.netProfitLoss,
+                                    )}
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+
+                      {}
+                      <div className="bg-red-200 border-t-2 border-gray-600 p-3 mt-auto">
+                        <div className="flex justify-between font-bold text-sm">
+                          <span>TOTAL:</span>
+                          <span className="text-red-800">
+                            {renderAmount(
+                              balanceSheetData.expense.total +
+                                (balanceSheetData.netProfitLoss > 0
+                                  ? balanceSheetData.netProfitLoss
+                                  : 0),
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {}
+                    <div className="border-2 border-gray-600 flex flex-col">
+                      <div className="bg-green-100 border-b-2 border-gray-600 p-2">
+                        <h3 className="font-bold text-center text-green-800">
+                          INCOME
+                        </h3>
+                      </div>
+
+                      <div className="p-3 flex-grow">
+                        {}
+                        <div className="mb-4">
+                          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                            Revenue from Operations
+                          </div>
+                          <table className="w-full text-xs">
+                            <tbody>
+                              {balanceSheetData.income.details.length > 0 ? (
+                                balanceSheetData.income.details.map(
+                                  (item: any, idx: number) => (
+                                    <tr
+                                      key={idx}
+                                      className="border-b border-gray-200"
+                                    >
+                                      <td className="py-1 px-2">
+                                        <div>{item.clientName || "Client"}</div>
+                                        <div className="text-[10px] text-gray-500">
+                                          {item.receiptNumber
+                                            ? `Receipt: ${item.receiptNumber}`
+                                            : ""}
+                                          {item.date
+                                            ? ` | ${formatDateDMY(item.date)}`
+                                            : ""}
+                                        </div>
+                                      </td>
+                                      <td className="py-1 px-2 text-right">
+                                        {renderAmount(item.amount)}
+                                      </td>
+                                    </tr>
+                                  ),
+                                )
+                              ) : (
+                                <tr>
+                                  <td
+                                    className="py-1 px-2 text-gray-500 italic"
+                                    colSpan={2}
+                                  >
+                                    No income received
+                                  </td>
+                                </tr>
+                              )}
+                              <tr className="font-semibold bg-gray-50">
+                                <td className="py-1 px-2">Subtotal:</td>
+                                <td className="py-1 px-2 text-right">
+                                  {renderAmount(balanceSheetData.income.total)}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {}
+                        {balanceSheetData.netProfitLoss < 0 && (
+                          <div className="mb-2">
+                            <div className="font-bold text-sm bg-red-100 p-2 border border-red-400 text-red-800">
+                              Net Loss
+                            </div>
+                            <table className="w-full text-xs">
+                              <tbody>
+                                <tr className="font-bold bg-red-50">
+                                  <td className="py-2 px-2">
+                                    Loss for the period
+                                  </td>
+                                  <td className="py-2 px-2 text-right text-red-700">
+                                    {renderAmount(
+                                      Math.abs(balanceSheetData.netProfitLoss),
+                                    )}
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+
+                      {}
+                      <div className="bg-green-200 border-t-2 border-gray-600 p-3 mt-auto">
+                        <div className="flex justify-between font-bold text-sm">
+                          <span>TOTAL:</span>
+                          <span className="text-green-800">
+                            {renderAmount(
+                              balanceSheetData.income.total +
+                                (balanceSheetData.netProfitLoss < 0
+                                  ? Math.abs(balanceSheetData.netProfitLoss)
+                                  : 0),
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {}
+                  <div
+                    className={`mt-6 p-4 border-2 ${
+                      balanceSheetData.netProfitLoss >= 0
+                        ? "bg-green-50 border-green-500"
+                        : "bg-red-50 border-red-500"
+                    }`}
+                  >
+                    <div className="text-center">
+                      <div className="text-sm font-semibold mb-2">
+                        {balanceSheetData.netProfitLoss >= 0
+                          ? "NET PROFIT"
+                          : "NET LOSS"}
+                      </div>
+                      <div
+                        className={`text-3xl font-bold ${
+                          balanceSheetData.netProfitLoss >= 0
+                            ? "text-green-700"
+                            : "text-red-700"
+                        }`}
+                      >
+                        ₹
+                        {Math.abs(
+                          balanceSheetData.netProfitLoss,
+                        ).toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                      <div className="text-xs text-gray-600 mt-2">
+                        Total Income:{" "}
+                        {renderAmount(balanceSheetData.income.total)} | Total
+                        Expenses: {renderAmount(balanceSheetData.expense.total)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {}
+                  <div className="mt-12 text-right">
+                    <div className="inline-block">
+                      <div className="border-t-2 border-gray-800 pt-2 px-8">
+                        <p className="text-sm font-semibold">
+                          Authorized Signatory
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeReport === "dues" && duesData && (
+                <div ref={duesPdfRef} className="bg-white p-6">
+                  {}
+                  <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-4">
+                    <div className="flex items-start">
+                      <img
+                        src={logo}
+                        alt="Logo"
+                        className="h-20 w-20 mr-4 object-contain"
+                      />
+                      <div>
+                        <div className="font-bold text-2xl">
+                          Abeer Motion Picture Pvt. Ltd.
+                        </div>
+                        <div className="text-sm text-gray-600 mt-1">
+                          DRB MALL, Mothijheel, Muzaffarpur, Bihar
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right text-sm">
+                      <div className="font-semibold">
+                        Printed On: {new Date().toLocaleDateString("en-IN")}
+                      </div>
+                      <div className="mt-1">
+                        Period: {formatDateDMY(startDate)} to{" "}
+                        {formatDateDMY(endDate)}
+                      </div>
+                      {selectedBranch && (
+                        <div className="mt-1">
+                          Branch: {selectedBranch.name}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <h2 className="text-center text-xl font-bold mb-6 bg-red-100 p-3 border-2 border-red-400">
+                    DUES STATEMENT - OUTSTANDING PAYMENTS
+                  </h2>
+
+                  {}
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-2 border-gray-600 text-sm">
+                      <thead>
+                        <tr className="bg-gray-200 border-b-2 border-gray-600">
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            S.No
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Booking No.
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Booking Date
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Client Name
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Phone
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Event Type
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-left">
+                            Event Date
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-right">
+                            Total Amount
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-right">
+                            Paid Amount
+                          </th>
+                          <th className="border border-gray-400 px-3 py-2 text-right bg-red-50">
+                            Dues Amount
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {duesData.length > 0 ? (
+                          duesData.map((row: any, idx: number) => (
+                            <tr
+                              key={idx}
+                              className="border-b border-gray-300 hover:bg-gray-50"
+                            >
+                              <td className="border border-gray-300 px-3 py-2">
+                                {idx + 1}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 font-medium">
+                                {row.bookingNumber}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2">
+                                {formatDateDMY(row.bookingDate)}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2">
+                                {row.clientName}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2">
+                                {row.clientPhone}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2">
+                                {row.eventType}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2">
+                                {formatDateDMY(row.eventDate)}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-right">
+                                {renderAmount(row.totalAmount)}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-right text-green-700">
+                                {renderAmount(row.paidAmount)}
+                              </td>
+                              <td className="border border-gray-300 px-3 py-2 text-right font-semibold text-red-700 bg-red-50">
+                                {renderAmount(row.duesAmount)}
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td
+                              colSpan={10}
+                              className="border border-gray-300 px-3 py-8 text-center text-gray-500"
+                            >
+                              No outstanding dues found for the selected period
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                      {duesData.length > 0 && (
+                        <tfoot>
+                          <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
+                            <td
+                              colSpan={7}
+                              className="border border-gray-400 px-3 py-3 text-right"
+                            >
+                              TOTAL:
+                            </td>
+                            <td className="border border-gray-400 px-3 py-3 text-right">
+                              {renderAmount(
+                                duesData.reduce(
+                                  (sum, row) => sum + (row.totalAmount || 0),
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="border border-gray-400 px-3 py-3 text-right text-green-700">
+                              {renderAmount(
+                                duesData.reduce(
+                                  (sum, row) => sum + (row.paidAmount || 0),
+                                  0,
+                                ),
+                              )}
+                            </td>
+                            <td className="border border-gray-400 px-3 py-3 text-right text-red-800 bg-red-200">
+                              {renderAmount(
+                                duesData.reduce(
+                                  (sum, row) => sum + (row.duesAmount || 0),
+                                  0,
+                                ),
+                              )}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      )}
+                    </table>
+                  </div>
+
+                  {}
+                  {duesData.length > 0 && (
+                    <div className="mt-6 p-4 border-2 bg-red-50 border-red-500">
+                      <div className="text-center">
+                        <div className="text-sm font-semibold mb-2">
+                          TOTAL OUTSTANDING DUES
+                        </div>
+                        <div className="text-3xl font-bold text-red-700">
+                          ₹
+                          {duesData
+                            .reduce(
+                              (sum, row) => sum + (row.duesAmount || 0),
+                              0,
+                            )
+                            .toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                        </div>
+                        <div className="text-xs text-gray-600 mt-2">
+                          Total Bookings with Dues: {duesData.length}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {}
+                  <div className="mt-12 text-right">
+                    <div className="inline-block">
+                      <div className="border-t-2 border-gray-800 pt-2 px-8">
+                        <p className="text-sm font-semibold">
+                          Authorized Signatory
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
                 (activeReport === "staff" && !staffData) ||
                 (activeReport === "client" && clientReportRows.length === 0) ||
-                (activeReport === "income" && incomeData.length === 0)) && (
+                (activeReport === "income" && incomeData.length === 0) ||
+                (activeReport === "dues" && duesData.length === 0)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
                   <p>No data available for the selected criteria</p>

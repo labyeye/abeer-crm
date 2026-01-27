@@ -77,7 +77,12 @@ const getAllStaff = asyncHandler(async (req, res) => {
     }
   }
 
-  if (status) query.status = status;
+  if (status === "active") {
+    query.isActive = true;
+  } else if (status === "inactive") {
+    query.isActive = false;
+  }
+
   if (department) query.department = department;
 
   if (search) {
@@ -119,8 +124,8 @@ const getStaff = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied: You can only view your own profile",
-          403
-        )
+          403,
+        ),
       );
     }
   }
@@ -128,7 +133,7 @@ const getStaff = asyncHandler(async (req, res, next) => {
   // Client cannot view staff
   if (userRole === "client") {
     return next(
-      new ErrorResponse("Access denied: Clients cannot view staff data", 403)
+      new ErrorResponse("Access denied: Clients cannot view staff data", 403),
     );
   }
 
@@ -146,8 +151,8 @@ const getStaff = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied: You can only view staff in your branch",
-          403
-        )
+          403,
+        ),
       );
     }
   }
@@ -193,13 +198,13 @@ const createStaff = asyncHandler(async (req, res, next) => {
 
   if (userRole === "staff") {
     return next(
-      new ErrorResponse("Access denied: Staff cannot create other staff", 403)
+      new ErrorResponse("Access denied: Staff cannot create other staff", 403),
     );
   }
 
   if (userRole === "client") {
     return next(
-      new ErrorResponse("Access denied: Clients cannot create staff", 403)
+      new ErrorResponse("Access denied: Clients cannot create staff", 403),
     );
   }
 
@@ -213,13 +218,13 @@ const createStaff = asyncHandler(async (req, res, next) => {
       startDate: exp.startDate
         ? new Date(exp.startDate)
         : exp.start
-        ? new Date(exp.start)
-        : undefined,
+          ? new Date(exp.start)
+          : undefined,
       endDate: exp.endDate
         ? new Date(exp.endDate)
         : exp.end
-        ? new Date(exp.end)
-        : undefined,
+          ? new Date(exp.end)
+          : undefined,
       description: exp.description || "",
     }));
   } else {
@@ -239,8 +244,8 @@ const createStaff = asyncHandler(async (req, res, next) => {
               s.marks !== undefined
                 ? Number(s.marks)
                 : s.score !== undefined
-                ? Number(s.score)
-                : undefined,
+                  ? Number(s.score)
+                  : undefined,
           }))
           .filter((s) => s.name);
       } else if (ed.marks !== undefined) {
@@ -280,8 +285,8 @@ const createStaff = asyncHandler(async (req, res, next) => {
         year: ed.year
           ? Number(ed.year)
           : ed.passedYear
-          ? Number(ed.passedYear)
-          : undefined,
+            ? Number(ed.passedYear)
+            : undefined,
         subjects,
       };
     });
@@ -329,8 +334,8 @@ const createStaff = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Branch is required for chairman to create staff",
-          400
-        )
+          400,
+        ),
       );
     }
 
@@ -378,7 +383,7 @@ const createStaff = asyncHandler(async (req, res, next) => {
   if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
     const validRoles = ["chairman", "company_admin", "branch_head", "admin"];
     staffData.additionalRoles = req.body.additionalRoles.filter((role) =>
-      validRoles.includes(role)
+      validRoles.includes(role),
     );
   }
 
@@ -415,8 +420,8 @@ const updateStaff = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied: You can only update your own profile",
-          403
-        )
+          403,
+        ),
       );
     }
     // Staff can only update specific fields
@@ -440,7 +445,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   // Client cannot update staff
   if (userRole === "client") {
     return next(
-      new ErrorResponse("Access denied: Clients cannot update staff data", 403)
+      new ErrorResponse("Access denied: Clients cannot update staff data", 403),
     );
   }
 
@@ -455,8 +460,8 @@ const updateStaff = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied. Can only update staff in your branch.",
-          403
-        )
+          403,
+        ),
       );
     }
 
@@ -483,13 +488,13 @@ const updateStaff = asyncHandler(async (req, res, next) => {
       startDate: exp.startDate
         ? new Date(exp.startDate)
         : exp.start
-        ? new Date(exp.start)
-        : undefined,
+          ? new Date(exp.start)
+          : undefined,
       endDate: exp.endDate
         ? new Date(exp.endDate)
         : exp.end
-        ? new Date(exp.end)
-        : undefined,
+          ? new Date(exp.end)
+          : undefined,
       description: exp.description || "",
     }));
   }
@@ -507,8 +512,8 @@ const updateStaff = asyncHandler(async (req, res, next) => {
               s.marks !== undefined
                 ? Number(s.marks)
                 : s.score !== undefined
-                ? Number(s.score)
-                : undefined,
+                  ? Number(s.score)
+                  : undefined,
           }))
           .filter((s) => s.name);
       } else if (ed.marks !== undefined) {
@@ -545,8 +550,8 @@ const updateStaff = asyncHandler(async (req, res, next) => {
         year: ed.year
           ? Number(ed.year)
           : ed.passedYear
-          ? Number(ed.passedYear)
-          : undefined,
+            ? Number(ed.passedYear)
+            : undefined,
         subjects,
       };
     });
@@ -564,7 +569,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   if (req.body.additionalRoles && Array.isArray(req.body.additionalRoles)) {
     const validRoles = ["chairman", "company_admin", "branch_head", "admin"];
     safePayload.additionalRoles = req.body.additionalRoles.filter((role) =>
-      validRoles.includes(role)
+      validRoles.includes(role),
     );
   }
 
@@ -604,7 +609,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
             "admin",
           ];
           const hasAdminRole = req.body.additionalRoles.some((role) =>
-            validAdminRoles.includes(String(role || "").toLowerCase())
+            validAdminRoles.includes(String(role || "").toLowerCase()),
           );
 
           if (hasAdminRole) {
@@ -613,7 +618,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
               userDoc.role = "chairman";
             } else {
               const firstAdminRole = req.body.additionalRoles.find((role) =>
-                validAdminRoles.includes(String(role || "").toLowerCase())
+                validAdminRoles.includes(String(role || "").toLowerCase()),
               );
               if (firstAdminRole) {
                 userDoc.role = firstAdminRole;
@@ -647,7 +652,7 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   const updatedStaff = await Staff.findByIdAndUpdate(
     req.params.id,
     safePayload,
-    { new: true, runValidators: true }
+    { new: true, runValidators: true },
   );
 
   if (req.body.branch && req.body.branch !== staff.branch.toString()) {
@@ -665,17 +670,25 @@ const updateStaff = asyncHandler(async (req, res, next) => {
   });
 });
 
-const deleteStaff = asyncHandler(async (req, res) => {
+const deleteStaff = asyncHandler(async (req, res, next) => {
   const staff = await Staff.findById(req.params.id);
 
   if (!staff) {
     return next(new ErrorResponse("Staff not found", 404));
   }
 
-  staff.isActive = false;
-  await staff.save();
+  // Hard delete: Remove the associated User record first
+  if (staff.user) {
+    await User.findByIdAndDelete(staff.user);
+  }
 
-  await updateBranchEmployeeCount(staff.branch);
+  // Remove the Staff record
+  await Staff.findByIdAndDelete(req.params.id);
+
+  // Update branch stats
+  if (staff.branch) {
+    await updateBranchEmployeeCount(staff.branch);
+  }
 
   res.status(200).json({
     success: true,
@@ -729,7 +742,7 @@ const getStaffPerformance = asyncHandler(async (req, res) => {
     halfDays: attendance.filter((a) => a.status === "half_day").length,
     totalWorkingHours: attendance.reduce(
       (sum, a) => sum + (a.workingHours || 0),
-      0
+      0,
     ),
     totalOvertime: attendance.reduce((sum, a) => sum + (a.overtime || 0), 0),
     currentScore: staff.performance.score,
@@ -837,8 +850,8 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied: You can only view your own salary",
-          403
-        )
+          403,
+        ),
       );
     }
   }
@@ -846,7 +859,7 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
   // Client cannot view salary
   if (userRole === "client") {
     return next(
-      new ErrorResponse("Access denied: Clients cannot view salary data", 403)
+      new ErrorResponse("Access denied: Clients cannot view salary data", 403),
     );
   }
 
@@ -865,8 +878,8 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Access denied: Can only view salary for staff in your branch",
-          403
-        )
+          403,
+        ),
       );
     }
   }
@@ -1016,7 +1029,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         const sel = payload.selectedAdvances;
         const totalRequested = sel.reduce(
           (s, a) => s + (Number(a.amount || 0) || 0),
-          0
+          0,
         );
         const toDeduct = Math.min(salaryToAdd, totalRequested);
         let remainingToDeduct = toDeduct;
@@ -1034,7 +1047,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           const deductAmount = Math.min(
             Number(sa.amount || 0) || 0,
             adv.remaining || 0,
-            remainingToDeduct
+            remainingToDeduct,
           );
           if (deductAmount <= 0) continue;
 
@@ -1058,7 +1071,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
         const totalOutstanding = outstandingAdvances.reduce(
           (s, a) => s + (a.remaining || 0),
-          0
+          0,
         );
         const deductable = Math.min(salaryToAdd, totalOutstanding);
         let remainingToDeduct = deductable;
@@ -1203,7 +1216,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       const sel = payload.selectedAdvances;
       const totalRequested = sel.reduce(
         (s, a) => s + (Number(a.amount || 0) || 0),
-        0
+        0,
       );
       const toDeduct = Math.min(basicSalary, totalRequested);
       let remainingToDeduct = toDeduct;
@@ -1221,7 +1234,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         const deductAmount = Math.min(
           Number(sa.amount || 0) || 0,
           adv.remaining || 0,
-          remainingToDeduct
+          remainingToDeduct,
         );
         if (deductAmount <= 0) continue;
 
@@ -1244,7 +1257,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
       const totalOutstanding = outstandingAdvances.reduce(
         (s, a) => s + (a.remaining || 0),
-        0
+        0,
       );
       const deductable = Math.min(basicSalary, totalOutstanding);
       let remainingToDeduct = deductable;
@@ -1292,7 +1305,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
     netSalary = payload.paidTasks.reduce(
       (s, t) => s + (Number(t.amount || 0) || 0),
-      0
+      0,
     );
   }
 
@@ -1305,8 +1318,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   const paymentDateValue = payload.paymentDate
     ? new Date(payload.paymentDate)
     : payload.paymentStatus === "paid"
-    ? new Date()
-    : null;
+      ? new Date()
+      : null;
 
   let salaryDoc;
   try {
@@ -1480,7 +1493,7 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
       const rate = Number(
         staff.salary && typeof staff.salary === "number"
           ? staff.salary
-          : staff.rate || 0
+          : staff.rate || 0,
       );
       amountForBooking = count * rate;
     }
@@ -1505,14 +1518,14 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
   let advanceToApply = 0;
   const totalAvailableAdvance = advs.reduce(
     (s, a) => s + Number(a.remaining || 0),
-    0
+    0,
   );
   if (applyAdvance) {
     if (customAdvanceAmount !== undefined && customAdvanceAmount !== null) {
       advanceToApply = Math.min(
         Number(customAdvanceAmount) || 0,
         totalAvailableAdvance,
-        remainingToPay
+        remainingToPay,
       );
     } else {
       // default behaviour: consume advances up to remainingToPay
@@ -1574,7 +1587,7 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
     paymentMethod: paymentMethod || "cash",
     period: `${new Date(
       Number(year || new Date().getFullYear()),
-      Number(month || new Date().getMonth() + 1) - 1
+      Number(month || new Date().getMonth() + 1) - 1,
     ).toLocaleString("default", { month: "long" })} ${
       year || new Date().getFullYear()
     }`,
@@ -1650,7 +1663,7 @@ const getUnpaidBookingsForStaff = asyncHandler(async (req, res) => {
     const rate = Number(
       staff.salary && typeof staff.salary === "number"
         ? staff.salary
-        : staff.rate || 0
+        : staff.rate || 0,
     );
     const expected = count * rate;
 
@@ -1658,7 +1671,7 @@ const getUnpaidBookingsForStaff = asyncHandler(async (req, res) => {
     const alreadyPaid = Array.isArray(b.staffPayments)
       ? b.staffPayments
           .filter(
-            (sp) => sp.staff && sp.staff.toString() === staffId.toString()
+            (sp) => sp.staff && sp.staff.toString() === staffId.toString(),
           )
           .reduce((s, p) => s + Number(p.amount || 0), 0)
       : 0;
@@ -1715,13 +1728,13 @@ const getStaffPaymentSummary = asyncHandler(async (req, res) => {
     const rate = Number(
       staff.salary && typeof staff.salary === "number"
         ? staff.salary
-        : staff.rate || 0
+        : staff.rate || 0,
     );
     const expected = count * rate;
     const alreadyPaid = Array.isArray(b.staffPayments)
       ? b.staffPayments
           .filter(
-            (sp) => sp.staff && sp.staff.toString() === staffId.toString()
+            (sp) => sp.staff && sp.staff.toString() === staffId.toString(),
           )
           .reduce((s, p) => s + Number(p.amount || 0), 0)
       : 0;
@@ -1739,14 +1752,14 @@ const getStaffPaymentSummary = asyncHandler(async (req, res) => {
 
   const totalAssigned = unpaidList.reduce(
     (s, b) => s + Number(b.expected || 0),
-    0
+    0,
   );
 
   // total given: sum of Salary records already paid for per-task (we'll consider Salary.basicSalary with notes containing 'Per-task')
   const salaries = await Salary.find({ staff: staffId, isDeleted: false });
   const totalGiven = salaries.reduce(
     (s, sal) => s + Number(sal.netSalary || 0),
-    0
+    0,
   );
 
   // total advance taken and remaining
@@ -1754,7 +1767,7 @@ const getStaffPaymentSummary = asyncHandler(async (req, res) => {
   const totalAdvanceTaken = advs.reduce((s, a) => s + Number(a.amount || 0), 0);
   const totalAdvanceRemaining = advs.reduce(
     (s, a) => s + Number(a.remaining || 0),
-    0
+    0,
   );
 
   const toPayNow = Math.max(0, totalAssigned - totalAdvanceRemaining);
@@ -1817,13 +1830,13 @@ const getStaffDailySalaries = asyncHandler(async (req, res) => {
   });
 
   const paidDates = new Set(
-    paidSalaries.map((s) => s.date.toISOString().split("T")[0])
+    paidSalaries.map((s) => s.date.toISOString().split("T")[0]),
   );
 
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const dateStr = d.toISOString().split("T")[0];
     const attendance = attendances.find(
-      (a) => a.date.toISOString().split("T")[0] === dateStr
+      (a) => a.date.toISOString().split("T")[0] === dateStr,
     );
     const isPaid = paidDates.has(dateStr);
     const salary = attendance && !isPaid ? dailyRate : 0;
@@ -1855,7 +1868,7 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
   const taskRate = Number(
     staff.salary && typeof staff.salary === "object"
       ? staff.salary.basic || staff.salary.rate || 0
-      : staff.salary || staff.rate || 0
+      : staff.salary || staff.rate || 0,
   );
 
   // Get all bookings where this staff is assigned
@@ -1899,7 +1912,7 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
       booking.functionDetailsList.forEach((fd) => {
         if (fd.assignedStaff && Array.isArray(fd.assignedStaff)) {
           const isAssigned = fd.assignedStaff.some(
-            (s) => s._id && s._id.toString() === staffId.toString()
+            (s) => s._id && s._id.toString() === staffId.toString(),
           );
           if (isAssigned) {
             const taskKey = `${booking._id.toString()}_${fd.service}_${
