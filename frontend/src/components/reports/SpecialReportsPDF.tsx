@@ -1216,38 +1216,164 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
 
     const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 landscape; margin: 6mm 8mm 8mm 8mm; } }`;
 
+    // Build Tally-style ledger transactions
+    const ledgerTransactions: any[] = [];
+    let openingBalance = 0;
+
+    // Process booking services as Debit (client owes to company - sales)
+    (bookingRows || []).forEach((row: any) => {
+      if (row.amountForService && row.amountForService > 0) {
+        ledgerTransactions.push({
+          date: row.bookingDate,
+          particulars: `Sales - ${row.serviceName || row.serviceNeeded || "Service"}${row.bookingNumber ? ` (${row.bookingNumber})` : ""}`,
+          voucherType: "Sales",
+          voucherNo: row.bookingNumber || "-",
+          debit: Number(row.amountForService) || 0,
+          credit: 0,
+          type: "service_sale",
+          details: {
+            serviceType: Array.isArray(row.serviceType) ? row.serviceType.join(", ") : "",
+            venue: row.venueName || "",
+          }
+        });
+      }
+    });
+
+    // Process professional services (client provides service - purchase from client)
+    (rows || []).forEach((row: any) => {
+      if (row.type === "professional") {
+        // Staff rent as credit (we owe to client)
+        if (row.professionalPaidAmount && row.professionalPaidAmount > 0) {
+          ledgerTransactions.push({
+            date: row.bookingDate,
+            particulars: `Professional Service - ${row.serviceName}${row.assignedStaffNames ? ` (${row.assignedStaffNames})` : ""}`,
+            voucherType: "Purchase",
+            voucherNo: row.bookingNumber || "-",
+            debit: 0,
+            credit: Number(row.professionalPaidAmount) || 0,
+            type: "professional_service",
+            details: {
+              serviceType: Array.isArray(row.serviceType) ? row.serviceType.join(", ") : "",
+            }
+          });
+        }
+
+        // Inventory rent as credit (we owe to client)
+        if (row.inventoryRentAmount && row.inventoryRentAmount > 0) {
+          ledgerTransactions.push({
+            date: row.bookingDate,
+            particulars: `Inventory Rent - ${row.inventoryName || "Equipment"}`,
+            voucherType: "Purchase",
+            voucherNo: row.bookingNumber || "-",
+            debit: 0,
+            credit: Number(row.inventoryRentAmount) || 0,
+            type: "inventory_rent",
+            details: {
+              serviceType: Array.isArray(row.serviceType) ? row.serviceType.join(", ") : "",
+            }
+          });
+        }
+      }
+    });
+
+    // Process payments received from client as Credit
+    (payments || []).forEach((payment: any) => {
+      const paymentAmount = Number(payment.amount || 0);
+      if (paymentAmount > 0) {
+        const bookingRef = payment.bookingNumber || 
+                          payment.booking?.bookingId || 
+                          payment.booking?.bookingNumber || 
+                          (payment.booking?._id ? payment.booking._id.toString().slice(-6) : "");
+        
+        ledgerTransactions.push({
+          date: payment.date || payment.paymentDate || payment.createdAt,
+          particulars: `Payment Received${bookingRef ? ` - ${bookingRef}` : ""}${payment.note || payment.notes ? ` (${payment.note || payment.notes})` : ""}`,
+          voucherType: "Receipt",
+          voucherNo: payment._id?.slice(-6) || "-",
+          debit: 0,
+          credit: paymentAmount,
+          type: "payment_received",
+          details: {
+            method: payment.method || payment.paymentMethod || "",
+          }
+        });
+      }
+    });
+
+    // Process expenses/payments to client as Debit
+    clientExpenses.forEach((exp: any) => {
+      if (exp.amount && exp.amount > 0) {
+        ledgerTransactions.push({
+          date: exp.date,
+          particulars: `Payment to Client - ${exp.purpose || exp.category || "Expense"}`,
+          voucherType: "Payment",
+          voucherNo: "-",
+          debit: Number(exp.amount) || 0,
+          credit: 0,
+          type: "payment_to_client",
+          details: {
+            method: exp.paymentMethod || "",
+            notes: exp.notes || "",
+          }
+        });
+      }
+    });
+
+    // Sort transactions by date
+    ledgerTransactions.sort((a, b) => {
+      const dateA = new Date(a.date || "1900-01-01").getTime();
+      const dateB = new Date(b.date || "1900-01-01").getTime();
+      return dateA - dateB;
+    });
+
+    // Calculate running balance
+    let runningBalance = openingBalance;
+    const ledgerWithBalance = ledgerTransactions.map((txn) => {
+      runningBalance += txn.debit - txn.credit;
+      return { ...txn, balance: runningBalance };
+    });
+
+    const closingBalance = runningBalance;
+    const totalDebit = ledgerTransactions.reduce((sum, txn) => sum + txn.debit, openingBalance);
+    const totalCredit = ledgerTransactions.reduce((sum, txn) => sum + txn.credit, 0);
+
     return (
       <div
         ref={ref}
-        className="pdf-page bg-white p-6"
-        style={{ width, minHeight }}
+        className="bg-white p-3 pdf-page pdf-landscape client-pdf"
+        style={{ width, minHeight, fontSize: "10px" }}
       >
         <style>{localPageStyles}</style>
 
-        <div className="flex items-center justify-between mb-6 border-b-2 border-gray-800 pb-4">
-          <div className="flex-1">
-            <img src={logo} alt="Company Logo" className="h-16 mb-2" />
-            <h1 className="text-2xl font-bold text-gray-800">Client Report</h1>
-            <p className="text-sm text-gray-600 mt-1">
-              {branch?.name || "All Branches"}
-            </p>
+        {/* Header */}
+        <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-3">
+          <div className="flex items-center">
+            <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
+            <div>
+              <h1 className="text-2xl font-bold">Client Ledger</h1>
+              <p className="text-xs text-gray-600 mt-1">Account Statement</p>
+            </div>
           </div>
-          <div className="text-right text-sm">
-            <p className="text-gray-600">Report Date</p>
+          <div className="text-right text-xs">
             <p className="font-semibold">
-              {formatDate(new Date().toISOString())}
+              Printed: {formatDate(new Date().toISOString())}
             </p>
-            <p className="text-gray-600 mt-2">Period</p>
-            <p className="font-semibold">
-              {formatDate(startDate)} - {formatDate(endDate)}
+            <p className="mt-1">
+              Period: {formatDate(startDate)} to {formatDate(endDate)}
             </p>
+            {branch && <p className="mt-1">Branch: {branch.name}</p>}
           </div>
         </div>
 
-        <div className="mb-6 bg-gray-50 p-4 rounded">
-          <div className="grid grid-cols-2 gap-4 text-sm">
+        {/* Client Info */}
+        <div className="mb-4 bg-gray-50 border border-gray-300 p-3">
+          <div className="grid grid-cols-4 gap-x-8 text-xs">
             <div>
-              <p className="text-gray-600">Client Name</p>
+              <p className="text-gray-600">Client ID</p>
+              <p className="font-semibold">{client?._id?.slice(-6) || "-"}</p>
+            </div>
+            <div>
+              <p className="text-gray-600">Name</p>
               <p className="font-semibold">{client?.name || "-"}</p>
             </div>
             <div>
@@ -1255,1003 +1381,266 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               <p className="font-semibold">{client?.phone || "-"}</p>
             </div>
             <div>
-              <p className="text-gray-600">Email</p>
-              <p className="font-semibold">{client?.email || "-"}</p>
-            </div>
-            <div>
               <p className="text-gray-600">Category</p>
-              <p className="font-semibold capitalize">
-                {client?.category || "-"}
-              </p>
+              <p className="font-semibold capitalize">{client?.category || "-"}</p>
             </div>
           </div>
         </div>
-        {/* Booking Details Table (first) */}
-        <div>
-          <h2 className="text-lg font-bold text-center my-6">Service Sale</h2>
-        </div>
 
-        <table className="w-full border-collapse border border-gray-400 text-sm mb-6">
-          <thead>
-            <tr className="bg-gray-200">
-              <th className="border border-gray-400 p-2 text-left">Date</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Booking Number
-              </th>
-              <th className="border border-gray-400 p-2 text-left">Service</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Service Type
-              </th>
-              <th className="border border-gray-400 p-2 text-left">Venue</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Venue Address
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Start Time
-              </th>
-              <th className="border border-gray-400 p-2 text-left">End Time</th>
-              <th className="border border-gray-400 p-2 text-left">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bookingRows && bookingRows.length > 0 ? (
-              bookingRows.map((row, idx) => (
-                <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(row.bookingDate)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.bookingNumber || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.serviceNeeded || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {Array.isArray(row.serviceType) &&
-                    row.serviceType.length > 0
-                      ? row.serviceType.join(", ")
-                      : row.serviceType || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.venueName || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.venueAddress || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(row.startTime || row.time?.start || "")}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(row.endTime || row.time?.end || "")}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {row.amountForService != null
-                      ? `₹${Number(row.amountForService).toFixed(2)}`
-                      : "-"}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={5}
-                  className="border border-gray-400 p-4 text-center text-gray-500"
-                >
-                  No bookings found for the selected period
+        {/* Tally-Style Ledger Table */}
+        <div className="mb-6">
+          <h3 className="text-sm font-bold mb-3 text-center bg-gray-200 p-2 border border-gray-400">
+            LEDGER ACCOUNT
+          </h3>
+
+          <table className="w-full border-collapse border-2 border-gray-600 text-xs">
+            <thead>
+              <tr className="bg-gray-300">
+                <th className="border border-gray-600 p-2 text-left w-20">Date</th>
+                <th className="border border-gray-600 p-2 text-left">Particulars</th>
+                <th className="border border-gray-600 p-2 text-center w-20">Vch Type</th>
+                <th className="border border-gray-600 p-2 text-center w-20">Vch No.</th>
+                <th className="border border-gray-600 p-2 text-right w-24">Debit (₹)</th>
+                <th className="border border-gray-600 p-2 text-right w-24">Credit (₹)</th>
+                <th className="border border-gray-600 p-2 text-right w-28">Balance (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Opening Balance Row */}
+              <tr className="bg-blue-50 font-semibold">
+                <td className="border border-gray-600 p-2" colSpan={4}>
+                  Opening Balance
+                </td>
+                <td className="border border-gray-600 p-2 text-right">
+                  {openingBalance > 0 ? openingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                </td>
+                <td className="border border-gray-600 p-2 text-right">
+                  {openingBalance < 0 ? Math.abs(openingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                </td>
+                <td className="border border-gray-600 p-2 text-right font-bold">
+                  {openingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
               </tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="bg-gray-100 font-bold">
-              <td colSpan={8} className="border border-gray-400 p-3 text-right">
-                Grand Total:
-              </td>
-              <td className="border border-gray-400 p-3 text-right text-black font-semibold">
-                ₹
-                {(() => {
-                  const total = (bookingRows || []).reduce(
-                    (s, r) => s + (Number(r.amountForService) || 0),
-                    0,
-                  );
-                  return total.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
 
-        {/* Service Details (merged service + professional entries) */}
-        <div>
-          <h2 className="text-lg font-bold text-center my-6">
-            Purchase Service
-          </h2>
-        </div>
-
-        <table className="w-full border-collapse border border-gray-400 text-sm">
-          <thead>
-            <tr className="bg-gray-200">
-              <th className="border border-gray-400 p-2 text-left">Date</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Booking Number
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Service Name
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Service Type
-              </th>
-              <th className="border border-gray-400 p-2 text-left">Venue</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Venue Address
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Start Time
-              </th>
-              <th className="border border-gray-400 p-2 text-left">End Time</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Paid to Professional
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Inventory Name
-              </th>
-              <th className="border border-gray-400 p-2 text-left">
-                Inventory Rent
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows && rows.length > 0 ? (
-              rows.map((row, idx) => (
-                <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(row.bookingDate)}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.bookingNumber || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.serviceName || "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {Array.isArray(row.serviceType) &&
-                    row.serviceType.length > 0
-                      ? row.serviceType.join(", ")
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.venueName ||
-                      (typeof row.venue === "string"
-                        ? row.venue
-                        : row.venue?.name) ||
-                      row.booking?.venue?.name ||
-                      "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.venueAddress ||
-                      row.venue?.address ||
-                      row.venue?.location ||
-                      row.booking?.venue?.address ||
-                      "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(
-                      row.startTime ||
-                        row.time?.start ||
-                        row.booking?.time?.start ||
-                        row.time,
-                    )}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatTime(
-                      row.endTime || row.time?.end || row.booking?.time?.end,
-                    )}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {row.professionalPaidAmount
-                      ? `₹${Number(row.professionalPaidAmount).toFixed(2)}`
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {row.inventoryName || ""}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right">
-                    {row.inventoryRentAmount
-                      ? `₹${Number(row.inventoryRentAmount).toFixed(2)}`
-                      : "-"}
+              {/* Transaction Rows */}
+              {ledgerWithBalance.length > 0 ? (
+                ledgerWithBalance.map((txn, idx) => (
+                  <tr 
+                    key={idx} 
+                    className={
+                      txn.type === "service_sale" ? "bg-green-50" : 
+                      txn.type === "payment_received" ? "bg-blue-50" :
+                      txn.type === "professional_service" || txn.type === "inventory_rent" ? "bg-yellow-50" :
+                      txn.type === "payment_to_client" ? "bg-purple-50" : ""
+                    }
+                  >
+                    <td className="border border-gray-600 p-2">
+                      {formatDate(txn.date)}
+                    </td>
+                    <td className="border border-gray-600 p-2">
+                      {txn.particulars}
+                      {txn.details?.serviceType && (
+                        <div className="text-[10px] text-gray-600 mt-0.5">
+                          [{txn.details.serviceType}]
+                        </div>
+                      )}
+                      {txn.details?.venue && (
+                        <div className="text-[10px] text-gray-600 mt-0.5">
+                          Venue: {txn.details.venue}
+                        </div>
+                      )}
+                      {txn.details?.method && (
+                        <div className="text-[10px] text-gray-600 mt-0.5">
+                          Method: {txn.details.method}
+                        </div>
+                      )}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-center text-[10px]">
+                      {txn.voucherType}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-center text-[10px]">
+                      {txn.voucherNo}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-right">
+                      {txn.debit > 0 ? txn.debit.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-right">
+                      {txn.credit > 0 ? txn.credit.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
+                    </td>
+                    <td className={`border border-gray-600 p-2 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}>
+                      {txn.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="border border-gray-600 p-4 text-center text-gray-500">
+                    No transactions found for the selected period
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={10}
-                  className="border border-gray-400 p-4 text-center text-gray-500"
-                >
-                  No service data found for the selected period
-                </td>
-              </tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="bg-gray-100 font-bold">
-              <td colSpan={8} className="border border-gray-400 p-3 text-right">
-                Total
-              </td>
-              <td className="border border-gray-400 p-3 text-right text-green-700">
-                ₹
-                {(() => {
-                  const totalProf = (rows || []).reduce(
-                    (s, r) => s + (Number(r.professionalPaidAmount) || 0),
-                    0,
-                  );
-                  return totalProf.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-              <td className="border border-gray-400 p-3">&nbsp;</td>
-              <td className="border border-gray-400 p-3 text-right text-green-700">
-                ₹
-                {(() => {
-                  const totalInv = (rows || []).reduce(
-                    (s, r) => s + (Number(r.inventoryRentAmount) || 0),
-                    0,
-                  );
-                  return totalInv.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-            </tr>
-            <tr className="bg-gray-100 font-bold">
-              <td
-                colSpan={10}
-                className="border border-gray-400 p-3 text-right"
-              >
-                Grand Total
-              </td>
-              <td className="border border-gray-400 p-3 text-right text-black font-semibold">
-                ₹
-                {(() => {
-                  const totalProf = (rows || []).reduce(
-                    (s, r) => s + (Number(r.professionalPaidAmount) || 0),
-                    0,
-                  );
-                  const totalInv = (rows || []).reduce(
-                    (s, r) => s + (Number(r.inventoryRentAmount) || 0),
-                    0,
-                  );
-                  const grand = totalProf + totalInv;
-                  return grand.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+              )}
 
-        <div className="w-full mt-10">
-          <h2 className="text-lg font-bold text-center my-6">
-            Received Payment (CR.)
-          </h2>
-        </div>
-
-        <table className="w-full border-collapse border border-gray-400 text-sm">
-          <thead>
-            <tr className="bg-gray-200">
-              <th className="border border-gray-400 p-2 text-left">Date</th>
-              <th className="border border-gray-400 p-2 text-left">
-                Booking Number
-              </th>
-              <th className="border border-gray-400 p-2 text-right">
-                Total Amount
-              </th>
-              <th className="border border-gray-400 p-2 text-right">
-                Amount Received
-              </th>
-              <th className="border border-gray-400 p-2 text-right">
-                Remaining Amount
-              </th>
-              <th className="border border-gray-400 p-2 text-center">
-                Payment Method
-              </th>
-              <th className="border border-gray-400 p-2 text-left">Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(() => {
-              const bookingMap = new Map();
-
-              const sourceRows = bookingRows || [];
-
-              sourceRows?.forEach((row) => {
-                const bookingNum = row.bookingNumber;
-                if (!bookingNum || bookingMap.has(bookingNum)) return;
-
-                const totalAmount =
-                  row.booking?.pricing?.totalAmount ||
-                  row.booking?.totalAmount ||
-                  row.booking?.grandTotal ||
-                  row.booking?.finalAmount ||
-                  row.booking?.total ||
-                  0;
-
-                const bookingId = row.booking?._id;
-
-                let bookingPayments = [];
-                if (payments && payments.length > 0) {
-                  bookingPayments = payments.filter((p: any) => {
-                    const pBooking = p.booking;
-                    return (
-                      pBooking?._id === bookingId ||
-                      pBooking === bookingId ||
-                      p.bookingNumber === bookingNum ||
-                      pBooking?.bookingId === bookingNum
-                    );
-                  });
-                }
-
-                if (bookingPayments.length === 0) {
-                  bookingPayments = row.booking?.payments || [];
-                }
-
-                const amountReceived = bookingPayments.reduce(
-                  (sum: number, p: any) => {
-                    let appliedForThisBooking = 0;
-                    if (Array.isArray(p.allocations) && p.allocations.length) {
-                      p.allocations.forEach((al: any) => {
-                        const aBooking = al.booking || al.bookingId;
-                        if (
-                          String(aBooking) === String(bookingId) ||
-                          String(aBooking) === String(bookingNum) ||
-                          (aBooking &&
-                            aBooking._id &&
-                            String(aBooking._id) === String(bookingId))
-                        ) {
-                          appliedForThisBooking += Number(
-                            al.appliedAmount ?? al.applied ?? al.amount ?? 0,
-                          );
-                        }
-                      });
-                    } else {
-                      const pBooking = p.booking;
-                      if (
-                        pBooking &&
-                        (String(pBooking._id || pBooking) ===
-                          String(bookingId) ||
-                          String(p.bookingNumber) === String(bookingNum))
-                      ) {
-                        appliedForThisBooking += Number(p.amount || 0);
-                      }
-                    }
-                    return sum + appliedForThisBooking;
-                  },
-                  0,
-                );
-
-                const paymentMethods =
-                  Array.isArray(bookingPayments) && bookingPayments.length > 0
-                    ? [
-                        ...new Set(
-                          bookingPayments
-                            .map((p: any) => p.method)
-                            .filter(Boolean),
-                        ),
-                      ].join(", ")
-                    : "-";
-
-                const remaining = Number(totalAmount) - Number(amountReceived);
-
-                const notes =
-                  Array.isArray(bookingPayments) && bookingPayments.length > 0
-                    ? [
-                        ...new Set(
-                          bookingPayments
-                            .map((p: any) => p.note || p.notes || p.description)
-                            .filter(Boolean),
-                        ),
-                      ].join("; ")
-                    : "";
-
-                bookingMap.set(bookingNum, {
-                  bookingNumber: bookingNum,
-                  bookingDate: row.bookingDate || row.booking?.bookingDate,
-                  totalAmount: Number(totalAmount),
-                  amountReceived: Number(amountReceived),
-                  remainingAmount: remaining,
-                  paymentMethod: paymentMethods,
-                  notes,
-                });
-              });
-
-              const bookingPayments = Array.from(bookingMap.values());
-
-              if (bookingPayments.length === 0) {
-                return (
-                  <tr>
-                    <td
-                      colSpan={6}
-                      className="border border-gray-400 p-4 text-center text-gray-500"
-                    >
-                      No payment data found for the selected period
-                    </td>
-                  </tr>
-                );
-              }
-
-              return bookingPayments.map((payment, idx) => (
-                <tr key={idx} className="avoid-break">
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {formatDate(payment.bookingDate)}
+              {/* Closing Balance Row */}
+              {ledgerWithBalance.length > 0 && (
+                <tr className="bg-blue-100 font-bold text-sm">
+                  <td className="border-2 border-gray-800 p-2" colSpan={4}>
+                    Closing Balance
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs">
-                    {payment.bookingNumber}
+                  <td className="border-2 border-gray-800 p-2 text-right">
+                    {closingBalance > 0 ? closingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold">
-                    ₹
-                    {payment.totalAmount.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                  <td className="border-2 border-gray-800 p-2 text-right">
+                    {closingBalance < 0 ? Math.abs(closingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 }) : "-"}
                   </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold text-green-700">
-                    ₹
-                    {payment.amountReceived.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-right font-semibold text-red-700">
-                    ₹
-                    {payment.remainingAmount.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-center capitalize">
-                    {payment.paymentMethod}
-                  </td>
-                  <td className="border border-gray-400 p-2 text-xs text-center capitalize">
-                    {payment.notes}
+                  <td className={`border-2 border-gray-800 p-2 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
+                    {closingBalance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                   </td>
                 </tr>
-              ));
-            })()}
-          </tbody>
-          <tfoot>
-            <tr className="bg-gray-100 font-bold">
-              <td
-                colSpan={2}
-                className="border border-gray-400 p-2 text-xs text-right"
-              >
-                Grand Total:
-              </td>
-              <td className="border border-gray-400 p-2 text-xs text-right">
-                ₹
-                {(() => {
-                  const bookingMap = new Map();
-                  const sourceRowsForTotals = bookingRows || [];
-                  sourceRowsForTotals?.forEach((row) => {
-                    const bookingNum = row.bookingNumber;
-                    if (!bookingNum || bookingMap.has(bookingNum)) return;
-                    const totalAmount =
-                      row.booking?.pricing?.totalAmount ||
-                      row.booking?.totalAmount ||
-                      row.booking?.grandTotal ||
-                      row.booking?.finalAmount ||
-                      row.booking?.total ||
-                      0;
-                    bookingMap.set(bookingNum, Number(totalAmount));
-                  });
-                  const total = Array.from(bookingMap.values()).reduce(
-                    (sum, amt) => sum + amt,
-                    0,
-                  );
-                  return total.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-              <td className="border border-gray-400 p-2 text-xs text-right text-green-700">
-                ₹
-                {(() => {
-                  const bookingMap = new Map();
-                  const sourceRowsForReceived = bookingRows || [];
-                  sourceRowsForReceived?.forEach((row) => {
-                    const bookingNum = row.bookingNumber;
-                    if (!bookingNum || bookingMap.has(bookingNum)) return;
+              )}
 
-                    const bookingId = row.booking?._id;
-                    let bookingPayments = [];
-                    if (payments && payments.length > 0) {
-                      bookingPayments = payments.filter((p: any) => {
-                        const pBooking = p.booking;
-                        return (
-                          pBooking?._id === bookingId ||
-                          pBooking === bookingId ||
-                          p.bookingNumber === bookingNum ||
-                          pBooking?.bookingId === bookingNum
-                        );
-                      });
-                    }
+              {/* Total Row */}
+              {ledgerWithBalance.length > 0 && (
+                <tr className="bg-gray-700 text-white font-bold">
+                  <td className="border-2 border-gray-900 p-2" colSpan={4}>
+                    TOTAL
+                  </td>
+                  <td className="border-2 border-gray-900 p-2 text-right">
+                    {totalDebit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="border-2 border-gray-900 p-2 text-right">
+                    {totalCredit.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="border-2 border-gray-900 p-2 text-right">
+                    -
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
 
-                    if (bookingPayments.length === 0) {
-                      bookingPayments = row.booking?.payments || [];
-                    }
+        {/* Summary Section */}
+        {ledgerWithBalance.length > 0 && (
+          <div className="mb-6 grid grid-cols-3 gap-4">
+            <div className="border-2 border-gray-400 p-3 bg-gray-50">
+              <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">SALES SUMMARY</h4>
+              <div className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span>Total Service Sales:</span>
+                  <span className="font-semibold">
+                    ₹{ledgerTransactions.filter(t => t.type === "service_sale").reduce((s, t) => s + t.debit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Payments Received:</span>
+                  <span className="font-semibold text-green-700">
+                    ₹{ledgerTransactions.filter(t => t.type === "payment_received").reduce((s, t) => s + t.credit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Outstanding from Client:</span>
+                  <span className="font-semibold text-orange-700">
+                    ₹{(ledgerTransactions.filter(t => t.type === "service_sale").reduce((s, t) => s + t.debit, 0) - 
+                       ledgerTransactions.filter(t => t.type === "payment_received").reduce((s, t) => s + t.credit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-                    const amountReceived = bookingPayments.reduce(
-                      (sum: number, p: any) => {
-                        let appliedForThisBooking = 0;
-                        if (
-                          Array.isArray(p.allocations) &&
-                          p.allocations.length
-                        ) {
-                          p.allocations.forEach((al: any) => {
-                            const aBooking = al.booking || al.bookingId;
-                            if (
-                              String(aBooking) === String(bookingId) ||
-                              String(aBooking) === String(bookingNum) ||
-                              (aBooking &&
-                                aBooking._id &&
-                                String(aBooking._id) === String(bookingId))
-                            ) {
-                              appliedForThisBooking += Number(
-                                al.appliedAmount ??
-                                  al.applied ??
-                                  al.amount ??
-                                  0,
-                              );
-                            }
-                          });
-                        } else {
-                          const pBooking = p.booking;
-                          if (
-                            pBooking &&
-                            (String(pBooking._id || pBooking) ===
-                              String(bookingId) ||
-                              String(p.bookingNumber) === String(bookingNum))
-                          ) {
-                            appliedForThisBooking += Number(p.amount || 0);
-                          }
-                        }
-                        return sum + appliedForThisBooking;
-                      },
-                      0,
-                    );
+            <div className="border-2 border-gray-400 p-3 bg-gray-50">
+              <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">PURCHASE SUMMARY</h4>
+              <div className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span>Professional Services:</span>
+                  <span className="font-semibold text-red-700">
+                    ₹{ledgerTransactions.filter(t => t.type === "professional_service").reduce((s, t) => s + t.credit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Inventory Rent:</span>
+                  <span className="font-semibold text-red-700">
+                    ₹{ledgerTransactions.filter(t => t.type === "inventory_rent").reduce((s, t) => s + t.credit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Total Purchase:</span>
+                  <span className="font-semibold text-red-700">
+                    ₹{(ledgerTransactions.filter(t => t.type === "professional_service").reduce((s, t) => s + t.credit, 0) +
+                       ledgerTransactions.filter(t => t.type === "inventory_rent").reduce((s, t) => s + t.credit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-                    bookingMap.set(bookingNum, Number(amountReceived));
-                  });
-                  const total = Array.from(bookingMap.values()).reduce(
-                    (sum, amt) => sum + amt,
-                    0,
-                  );
-                  return total.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-              <td className="border border-gray-400 p-2 text-xs text-right text-red-700">
-                ₹
-                {(() => {
-                  const bookingMap = new Map();
-                  const sourceRowsForTotals = bookingRows || [];
-
-                  sourceRowsForTotals?.forEach((row) => {
-                    const bookingNum = row.bookingNumber;
-                    if (!bookingNum || bookingMap.has(bookingNum)) return;
-                    const totalAmount =
-                      row.booking?.pricing?.totalAmount ||
-                      row.booking?.totalAmount ||
-                      row.booking?.grandTotal ||
-                      row.booking?.finalAmount ||
-                      row.booking?.total ||
-                      0;
-
-                    const bookingId = row.booking?._id;
-                    let bookingPayments = [];
-                    if (payments && payments.length > 0) {
-                      bookingPayments = payments.filter((p: any) => {
-                        const pBooking = p.booking;
-                        return (
-                          pBooking?._id === bookingId ||
-                          pBooking === bookingId ||
-                          p.bookingNumber === bookingNum ||
-                          pBooking?.bookingId === bookingNum
-                        );
-                      });
-                    }
-
-                    if (bookingPayments.length === 0) {
-                      bookingPayments = row.booking?.payments || [];
-                    }
-
-                    const amountReceived = bookingPayments.reduce(
-                      (sum: number, p: any) => {
-                        let appliedForThisBooking = 0;
-                        if (
-                          Array.isArray(p.allocations) &&
-                          p.allocations.length
-                        ) {
-                          p.allocations.forEach((al: any) => {
-                            const aBooking = al.booking || al.bookingId;
-                            if (
-                              String(aBooking) === String(bookingId) ||
-                              String(aBooking) === String(bookingNum) ||
-                              (aBooking &&
-                                aBooking._id &&
-                                String(aBooking._id) === String(bookingId))
-                            ) {
-                              appliedForThisBooking += Number(
-                                al.appliedAmount ??
-                                  al.applied ??
-                                  al.amount ??
-                                  0,
-                              );
-                            }
-                          });
-                        } else {
-                          const pBooking = p.booking;
-                          if (
-                            pBooking &&
-                            (String(pBooking._id || pBooking) ===
-                              String(bookingId) ||
-                              String(p.bookingNumber) === String(bookingNum))
-                          ) {
-                            appliedForThisBooking += Number(p.amount || 0);
-                          }
-                        }
-                        return sum + appliedForThisBooking;
-                      },
-                      0,
-                    );
-
-                    const remaining =
-                      Number(totalAmount) - Number(amountReceived);
-                    bookingMap.set(bookingNum, remaining);
-                  });
-                  const total = Array.from(bookingMap.values()).reduce(
-                    (sum, amt) => sum + amt,
-                    0,
-                  );
-                  return total.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  });
-                })()}
-              </td>
-              <td className="border border-gray-400 p-2"></td>
-            </tr>
-          </tfoot>
-        </table>
-
-        {/* Client Expenses Table (fetched here and shown after Receiving Details) */}
-        {clientExpenses && clientExpenses.length > 0 && (
-          <div className="w-full mt-6">
-            <h2 className="text-lg font-bold text-center my-4">
-              Payment (DR.)
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse border border-gray-400 text-sm mb-4">
-                <thead>
-                  <tr className="bg-gray-100">
-                    <th className="border border-gray-400 p-2 text-left">
-                      Date
-                    </th>
-                    <th className="border border-gray-400 p-2 text-left">
-                      Purpose
-                    </th>
-                    <th className="border border-gray-400 p-2 text-left">
-                      Category
-                    </th>
-                    <th className="border border-gray-400 p-2 text-right">
-                      Amount
-                    </th>
-                    <th className="border border-gray-400 p-2 text-left">
-                      Payment Method
-                    </th>
-                    <th className="border border-gray-400 p-2 text-left">
-                      Notes
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {clientExpenses.map((exp: any, idx: number) => (
-                    <tr key={idx} className="avoid-break">
-                      <td className="border border-gray-400 p-2 text-xs">
-                        {exp.date}
-                      </td>
-                      <td className="border border-gray-400 p-2 text-xs">
-                        {exp.purpose}
-                      </td>
-                      <td className="border border-gray-400 p-2 text-xs">
-                        {exp.category}
-                      </td>
-                      <td className="border border-gray-400 p-2 text-right text-xs">
-                        ₹
-                        {(exp.amount || 0).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </td>
-                      <td className="border border-gray-400 p-2 text-xs">
-                        {exp.paymentMethod}
-                      </td>
-                      <td className="border border-gray-400 p-2 text-xs">
-                        {exp.notes}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-gray-100 font-bold">
-                    <td
-                      colSpan={3}
-                      className="border border-gray-400 p-2 text-right"
-                    >
-                      Total
-                    </td>
-                    <td className="border border-gray-400 p-2 text-right">
-                      ₹
-                      {clientExpenses
-                        .reduce(
-                          (s: number, e: any) => s + (Number(e.amount) || 0),
-                          0,
-                        )
-                        .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                    </td>
-                    <td colSpan={2} className="border border-gray-400 p-2"></td>
-                  </tr>
-                </tfoot>
-              </table>
+            <div className="border-2 border-gray-400 p-3 bg-gray-50">
+              <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">PAYMENT TO CLIENT</h4>
+              <div className="space-y-1 text-xs">
+                <div className="flex justify-between">
+                  <span>Amount Payable:</span>
+                  <span className="font-semibold text-red-700">
+                    ₹{(ledgerTransactions.filter(t => t.type === "professional_service").reduce((s, t) => s + t.credit, 0) +
+                       ledgerTransactions.filter(t => t.type === "inventory_rent").reduce((s, t) => s + t.credit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Amount Paid:</span>
+                  <span className="font-semibold text-green-700">
+                    ₹{ledgerTransactions.filter(t => t.type === "payment_to_client").reduce((s, t) => s + t.debit, 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Balance Payable:</span>
+                  <span className="font-semibold text-orange-700">
+                    ₹{((ledgerTransactions.filter(t => t.type === "professional_service").reduce((s, t) => s + t.credit, 0) +
+                        ledgerTransactions.filter(t => t.type === "inventory_rent").reduce((s, t) => s + t.credit, 0)) -
+                       ledgerTransactions.filter(t => t.type === "payment_to_client").reduce((s, t) => s + t.debit, 0)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         )}
 
-        {bookingRows && bookingRows.length > 0 && (
-          <div className="mt-8">
-            {(() => {
-              const bookingMap = new Map();
-              const sourceRows = bookingRows || [];
-              sourceRows?.forEach((row) => {
-                const bookingNum = row.bookingNumber;
-                const bookingId = row.booking?._id;
-                if (!bookingNum || bookingMap.has(bookingNum)) return;
-                const totalAmount =
-                  row.booking?.pricing?.totalAmount ||
-                  row.booking?.totalAmount ||
-                  row.booking?.grandTotal ||
-                  row.booking?.finalAmount ||
-                  row.booking?.total ||
-                  0;
-                bookingMap.set(bookingNum, {
-                  bookingId,
-                  bookingNum,
-                  totalAmount: Number(totalAmount),
-                });
-              });
-
-              // Compute received per booking from payments prop
-              const receivedByBooking: Record<string, number> = {};
-              const paidByBooking: Record<string, number> = {};
-              (payments || []).forEach((p: any) => {
-                if (Array.isArray(p.allocations) && p.allocations.length) {
-                  p.allocations.forEach((al: any) => {
-                    const aBooking = String(al.booking || al.bookingId || "");
-                    if (!aBooking) return;
-                    const applied = Number(
-                      al.appliedAmount ?? al.applied ?? al.amount ?? 0,
-                    );
-                    receivedByBooking[aBooking] =
-                      (receivedByBooking[aBooking] || 0) + applied;
-                    paidByBooking[aBooking] =
-                      (paidByBooking[aBooking] || 0) + applied;
-                  });
-                } else if (p.booking) {
-                  const bId = String(p.booking?._id || p.booking || "");
-                  if (!bId) return;
-                  receivedByBooking[bId] =
-                    (receivedByBooking[bId] || 0) + Number(p.amount || 0);
-                  paidByBooking[bId] =
-                    (paidByBooking[bId] || 0) + Number(p.amount || 0);
-                }
-              });
-
-              const professionalRentByBooking: Record<string, number> = {};
-              rows.forEach((r: any) => {
-                if (r.type === "professional" && r.assignedBooking) {
-                  const key = String(r.assignedBooking || r.booking?._id || "");
-                  professionalRentByBooking[key] =
-                    (professionalRentByBooking[key] || 0) +
-                    Number(r.professionalPaidAmount || 0);
-                }
-              });
-
-              const totalBookingAmount = Array.from(bookingMap.values()).reduce(
-                (s, b: any) => s + (Number(b.totalAmount) || 0),
-                0,
-              );
-              const totalStaffRent = Object.values(
-                professionalRentByBooking,
-              ).reduce((s, v) => s + (v || 0), 0);
-              const totalInventoryRent = rows.reduce(
-                (s: number, r: any) => s + (r.inventoryRentAmount || 0),
-                0,
-              );
-              const totalReceived = Object.keys(receivedByBooking).reduce(
-                (s, k) => s + (receivedByBooking[k] || 0),
-                0,
-              );
-
-              const totalGiven = (clientExpenses || []).reduce(
-                (s: number, e: any) => s + (Number(e.amount) || 0),
-                0,
-              );
-
-              const totalRemaining = Math.max(
-                0,
-                totalBookingAmount - totalReceived,
-              );
-
-              const totalPurchaseService = totalStaffRent + totalInventoryRent;
-
-              return (
-                <>
-                  {/* Three Summary Boxes */}
-                  <div className="grid grid-cols-3 gap-4 mb-6">
-                    {/* Sales Summary */}
-                    <div className="border-2 border-gray-800 p-4">
-                      <h3 className="text-base font-bold mb-3 uppercase">Sales Summary</h3>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span>Total Service Sales:</span>
-                          <span className="font-semibold">
-                            ₹{totalBookingAmount.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        
-                        <div className="flex justify-between text-sm border-t border-gray-400 pt-2">
-                          <span>Outstanding:</span>
-                          <span className="font-semibold text-red-700">
-                            ₹{totalRemaining.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Purchase Summary */}
-                    <div className="border-2 border-gray-800 p-4">
-                      <h3 className="text-base font-bold mb-3 uppercase">Purchase Summary</h3>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span>Professional Cost:</span>
-                          <span className="font-semibold text-red-700">
-                            ₹{totalStaffRent.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Inventory Cost:</span>
-                          <span className="font-semibold text-red-700">
-                            ₹{totalInventoryRent.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm border-t border-gray-400 pt-2">
-                          <span>Total Purchase:</span>
-                          <span className="font-semibold text-red-700">
-                            ₹{totalPurchaseService.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Payment Summary */}
-                    <div className="border-2 border-gray-800 p-4">
-                      <h3 className="text-base font-bold mb-3 uppercase">Payment Summary</h3>
-                      <div className="space-y-2">
-                        <div className="flex justify-between text-sm">
-                          <span>Payment Given to Client:</span>
-                          <span className="font-semibold">
-                            ₹{totalGiven.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Payment Remaining to Client:</span>
-                          <span className="font-semibold text-red-700">
-                            ₹{(totalInventoryRent+totalStaffRent-totalGiven).toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Payment Received from Client:</span>
-                          <span className="font-semibold text-green-700">
-                            ₹{totalReceived.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span>Payment Remaining from Client:</span>
-                          <span className="font-semibold text-green-700">
-                            ₹{(totalBookingAmount - totalReceived).toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Net Amount Payable */}
-                  <div className="border-2 border-blue-600 bg-blue-50 p-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-lg font-bold uppercase">Closing Balance:</span>
-                      {(() => {
-                        const closingBalance = (totalBookingAmount - totalReceived) - (totalStaffRent + totalInventoryRent - totalGiven);
-                        return (
-                          <span className={`text-xl font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
-                            ₹{closingBalance.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                </>
-              );
-            })()}
+        {/* Net Closing Balance */}
+        {ledgerWithBalance.length > 0 && (
+          <div className="mb-6 border-2 border-blue-600 bg-blue-50 p-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-bold">NET CLOSING BALANCE:</span>
+              <span className={`text-xl font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}>
+                ₹{Math.abs(closingBalance).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              </span>
+            </div>
+            <p className="text-xs text-gray-600 mt-2">
+              {closingBalance >= 0 
+                ? "Amount receivable from client (client owes to company)" 
+                : "Amount payable to client (company owes to client)"}
+            </p>
           </div>
         )}
 
-        <div className="mt-6 border-t border-gray-400 pt-20">
+        {/* Legend */}
+        <div className="mb-6 text-[10px] bg-gray-100 p-2 border border-gray-300">
+          <p className="font-semibold mb-1">Legend:</p>
+          <div className="grid grid-cols-4 gap-2">
+            <div><span className="font-semibold">Debit:</span> Sales, Payments to client</div>
+            <div><span className="font-semibold">Credit:</span> Purchases from client, Payments received</div>
+            <div><span className="bg-green-50 px-1">Sales</span> | <span className="bg-blue-50 px-1">Receipt</span></div>
+            <div><span className="bg-yellow-50 px-1">Purchase</span> | <span className="bg-purple-50 px-1">Payment</span></div>
+          </div>
+        </div>
+
+        {/* Signature Section */}
+        <div className="mt-8 border-t-2 border-gray-400 pt-12">
           <div className="flex justify-between items-end">
             <div className="text-center" style={{ width: "45%" }}>
-              <div
-                className="border-t border-gray-400 mb-1"
-                style={{ height: "24px" }}
-              ></div>
-              <p className="text-xs font-semibold mt-1">Chairman</p>
+              <div className="border-t-2 border-gray-800 mb-1" style={{ height: "1px" }}></div>
+              <p className="text-xs font-semibold mt-2">Authorized Signatory</p>
+              <p className="text-[10px] text-gray-600">Company Representative</p>
             </div>
             <div className="text-center" style={{ width: "45%" }}>
-              <div
-                className="border-t border-gray-400 mb-1"
-                style={{ height: "24px" }}
-              ></div>
-              <p className="text-xs font-semibold mt-1">
-                {client?.name || "Client Name"}
-              </p>
+              <div className="border-t-2 border-gray-800 mb-1" style={{ height: "1px" }}></div>
+              <p className="text-xs font-semibold mt-2">{client?.name || "Client"}</p>
+              <p className="text-[10px] text-gray-600">Client Signature</p>
             </div>
           </div>
         </div>
