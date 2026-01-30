@@ -44,7 +44,7 @@ router.route('/:id/performance')
   .put(authorize('chairman', 'admin', 'manager'), updateStaffPerformance);
 
 router.route('/:id/salary')
-  .get(authorize('chairman', 'admin', 'manager'), getStaffSalary)
+  .get(authorize('chairman', 'admin', 'manager', 'staff'), getStaffSalary)
   .post(authorize('chairman', 'admin', 'manager'), createStaffSalary);
 
 router.route('/:id/daily-salaries')
@@ -54,12 +54,12 @@ router.route('/:id/pay-bookings')
   .post(authorize('chairman','admin','manager'), markBookingsPaid);
 
 router.route('/:id/unpaid-bookings')
-  .get(authorize('chairman','admin','manager'), getUnpaidBookingsForStaff);
+  .get(authorize('chairman','admin','manager','staff'), getUnpaidBookingsForStaff);
 
 router.route('/:id/payment-summary')
-  .get(authorize('chairman','admin','manager'), getStaffPaymentSummary);
+  .get(authorize('chairman','admin','manager','staff'), getStaffPaymentSummary);
 
 router.route('/:id/unpaid-tasks')
-  .get(authorize('chairman','admin','manager'), getUnpaidTasksForStaff);
+  .get(authorize('chairman','admin','manager','staff'), getUnpaidTasksForStaff);
 
 module.exports = router; 

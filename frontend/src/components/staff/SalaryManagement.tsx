@@ -90,13 +90,26 @@ const SalaryManagement = () => {
         title: "Saved",
         message: "Advance recorded",
       });
-      // refresh advances for selected staff
-      const advRes: any = await advanceAPI.listAdvancesForStaff(sid);
-      const advs = Array.isArray(advRes)
-        ? advRes
-        : advRes.data || advRes.data?.data || [];
-      setAdvances(advs);
-      setModalAdvances((advs || []).filter((a: any) => (a.remaining || 0) > 0));
+      // refresh advances for all staff
+      try {
+        const advancePromises = staffList.map(async (s: any) => {
+          try {
+            const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
+            const advs = Array.isArray(ar)
+              ? ar
+              : ar.data || ar.data?.data || [];
+            return advs.map((a: any) => ({ ...a, staff: a.staff || s }));
+          } catch (e) {
+            return [];
+          }
+        });
+        const advanceResults = await Promise.all(advancePromises);
+        const allAdvances = advanceResults.flat().filter(Boolean);
+        setAdvances(allAdvances);
+        setModalAdvances((allAdvances || []).filter((a: any) => (a.remaining || 0) > 0));
+      } catch (e) {
+        console.error("Failed to refresh advances:", e);
+      }
       setShowAdvanceModal(false);
       setEditAdvanceId(null);
     } catch (err: any) {
@@ -1072,16 +1085,8 @@ const SalaryManagement = () => {
             return s + amount;
           }, 0);
 
-        // Build paidTasks array: apply advance deduction proportionally to each task
+        // Build paidTasks array with full task amounts (backend will handle advance deduction)
         const paidTasks = selectedTasks.map((task: any) => {
-          let taskAmount = task.amount || 0;
-          // Apply proportional deduction: task gets (taskAmount / basicTotal) of the total deduction
-          if (basicTotal > 0 && totalAdvanceDeduction > 0) {
-            const proportion = taskAmount / basicTotal;
-            const taskDeduction =
-              Math.round(proportion * totalAdvanceDeduction * 100) / 100;
-            taskAmount = Math.max(0, taskAmount - taskDeduction);
-          }
           return {
             bookingId: task.bookingId,
             bookingNumber: task.bookingNumber,
@@ -1090,7 +1095,7 @@ const SalaryManagement = () => {
             taskDate: task.taskDate,
             taskRate: task.taskRate,
             taskCount: 1,
-            amount: taskAmount,
+            amount: task.amount || 0, // Send full task amount
           };
         });
 
@@ -1098,15 +1103,15 @@ const SalaryManagement = () => {
           .map((t: any) => `${t.bookingNumber}: ${t.service}`)
           .join("; ");
 
-        // Calculate basicSalary after advance deduction
-        const basicSalaryAfterDeduction = basicTotal - totalAdvanceDeduction;
+        // Send full basicTotal to backend (advance will be deducted on backend)
+        const basicSalaryBeforeDeduction = basicTotal;
 
         payload = {
           month: Number(paymentForm.month),
           year: Number(paymentForm.year),
-          basicSalary: Number(basicSalaryAfterDeduction),
+          basicSalary: Number(basicSalaryBeforeDeduction), // Send full amount
           deductions: {
-            advance: totalAdvanceDeduction,
+            advance: 0, // Will be calculated by backend
             loan: 0,
             emi: 0,
             other: 0,
@@ -1118,6 +1123,18 @@ const SalaryManagement = () => {
           paymentMethod: paymentForm.paymentMethod,
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
           paidTasks: paidTasks,
+          // Send selected advances to backend for deduction
+          selectedAdvances: Object.keys(selectedAdvanceFlags || {})
+            .filter((k) => selectedAdvanceFlags[k])
+            .map((id) => {
+              const adv = (modalAdvances || []).find(
+                (a: any) => (a._id || a.id) == id,
+              );
+              const remaining = adv ? Number(adv.remaining || 0) : 0;
+              const requested = Number(selectedAdvanceDeductions[id] || 0) || 0;
+              return { id, amount: Math.min(requested, remaining) };
+            })
+            .filter((a) => a.amount > 0),
         };
         console.log("DEBUG: Submitting per_task salary with payload:", {
           paymentDate: paymentForm.paymentDate,
@@ -1125,7 +1142,8 @@ const SalaryManagement = () => {
           paidTasksCount: paidTasks.length,
           basicTotal,
           totalAdvanceDeduction,
-          basicSalaryAfterDeduction,
+          basicSalaryBeforeDeduction,
+          selectedAdvances: payload.selectedAdvances,
           payload: payload,
         });
       } else {
@@ -1416,10 +1434,7 @@ const SalaryManagement = () => {
           <div className="flex flex-row items-center justify-between">
             <div className="flex flex-row items-center justify-between">
               <h1 className="text-2xl font-semibold text-gray-900">
-                {user?.role === "staff" ? "My Salary" : "Salary Manage"}
-                {loading && (
-                  <Loader2 className="w-5 h-5 inline-block ml-3 text-gray-500 animate-spin" />
-                )}
+                {user?.role === "staff" ? "My Salary" : "Salary Management"}
               </h1>
               {user?.role !== "staff" && (
                 <div className="flex gap-2 ml-4">
@@ -1707,17 +1722,21 @@ const SalaryManagement = () => {
                                       await advanceAPI.updateAdvance(a._id, {
                                         repaymentStatus: status,
                                       });
-                                      // refresh
-                                      const advRes: any =
-                                        await advanceAPI.listAdvancesForStaff(
-                                          selectedStaffId,
-                                        );
-                                      const advs = Array.isArray(advRes)
-                                        ? advRes
-                                        : advRes.data ||
-                                          advRes.data?.data ||
-                                          [];
-                                      setAdvances(advs);
+                                      // refresh all advances
+                                      const advancePromises = staffList.map(async (s: any) => {
+                                        try {
+                                          const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
+                                          const advs = Array.isArray(ar)
+                                            ? ar
+                                            : ar.data || ar.data?.data || [];
+                                          return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
+                                        } catch (e) {
+                                          return [];
+                                        }
+                                      });
+                                      const advanceResults = await Promise.all(advancePromises);
+                                      const allAdvances = advanceResults.flat().filter(Boolean);
+                                      setAdvances(allAdvances);
                                     } catch (err: any) {
                                       addNotification({
                                         type: "error",
@@ -1784,16 +1803,21 @@ const SalaryManagement = () => {
                                     try {
                                       setLoading(true);
                                       await advanceAPI.deleteAdvance(a._id);
-                                      const advRes: any =
-                                        await advanceAPI.listAdvancesForStaff(
-                                          selectedStaffId,
-                                        );
-                                      const advs = Array.isArray(advRes)
-                                        ? advRes
-                                        : advRes.data ||
-                                          advRes.data?.data ||
-                                          [];
-                                      setAdvances(advs);
+                                      // refresh all advances
+                                      const advancePromises = staffList.map(async (s: any) => {
+                                        try {
+                                          const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
+                                          const advs = Array.isArray(ar)
+                                            ? ar
+                                            : ar.data || ar.data?.data || [];
+                                          return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
+                                        } catch (e) {
+                                          return [];
+                                        }
+                                      });
+                                      const advanceResults = await Promise.all(advancePromises);
+                                      const allAdvances = advanceResults.flat().filter(Boolean);
+                                      setAdvances(allAdvances);
                                       addNotification({
                                         type: "success",
                                         title: "Deleted",

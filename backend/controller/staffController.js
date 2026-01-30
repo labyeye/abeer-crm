@@ -1021,6 +1021,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     try {
       // Auto-deduct advances
       const incomingDeductions = payload.deductions || {};
+      let actuallyDeducted = 0;
 
       if (
         Array.isArray(payload.selectedAdvances) &&
@@ -1031,9 +1032,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           (s, a) => s + (Number(a.amount || 0) || 0),
           0,
         );
-        const toDeduct = Math.min(salaryToAdd, totalRequested);
+        // For per-task, deduct from full salary amount (not capped)
+        const toDeduct = isPerTask ? totalRequested : Math.min(salaryToAdd, totalRequested);
         let remainingToDeduct = toDeduct;
-        let actuallyDeducted = 0;
 
         for (const sa of sel) {
           if (remainingToDeduct <= 0) break;
@@ -1059,8 +1060,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           await adv.save();
         }
 
-        incomingDeductions.advance =
-          (incomingDeductions.advance || 0) + actuallyDeducted;
+        incomingDeductions.advance = actuallyDeducted;
       } else {
         // Fallback: auto-deduct oldest-first
         const outstandingAdvances = await Advance.find({
@@ -1073,7 +1073,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           (s, a) => s + (a.remaining || 0),
           0,
         );
-        const deductable = Math.min(salaryToAdd, totalOutstanding);
+        // For per-task, deduct from full salary amount (not capped)
+        const deductable = isPerTask ? totalOutstanding : Math.min(salaryToAdd, totalOutstanding);
         let remainingToDeduct = deductable;
 
         if (deductable > 0) {
@@ -1082,11 +1083,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             const deduct = Math.min(remainingToDeduct, adv.remaining || 0);
             adv.remaining = (adv.remaining || 0) - deduct;
             remainingToDeduct -= deduct;
+            actuallyDeducted += deduct;
             adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
             await adv.save();
           }
-          incomingDeductions.advance =
-            (incomingDeductions.advance || 0) + deductable;
+          incomingDeductions.advance = actuallyDeducted;
         }
       }
 
@@ -1155,11 +1156,27 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         payload.paymentReference || existingSalary.paymentReference || "";
       existingSalary.notes = payload.notes || existingSalary.notes || "";
 
-      // For per_task: Append new paid tasks
+      // For per_task: Append new paid tasks with advance-adjusted amounts
       if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
         existingSalary.paidTasks = existingSalary.paidTasks || [];
+        
+        // Calculate total task amount before deduction
+        const totalTaskAmount = payload.paidTasks.reduce(
+          (s, t) => s + (Number(t.amount || 0) || 0),
+          0,
+        );
+        const advanceDeducted = actuallyDeducted || 0;
 
         payload.paidTasks.forEach((task) => {
+          const taskAmount = Number(task.amount || 0);
+          // Proportionally reduce each task amount by advance deduction
+          let adjustedAmount = taskAmount;
+          if (totalTaskAmount > 0 && advanceDeducted > 0) {
+            const proportion = taskAmount / totalTaskAmount;
+            const taskDeduction = Math.round(proportion * advanceDeducted * 100) / 100;
+            adjustedAmount = Math.max(0, taskAmount - taskDeduction);
+          }
+          
           existingSalary.paidTasks.push({
             booking: task.bookingId,
             bookingNumber: task.bookingNumber,
@@ -1168,7 +1185,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
             taskRate: Number(task.taskRate || 0),
             taskCount: Number(task.taskCount || 1),
-            amount: Number(task.amount || 0),
+            amount: adjustedAmount, // Store adjusted amount after advance deduction
             paymentDate: payload.paymentDate
               ? new Date(payload.paymentDate)
               : new Date(),
@@ -1206,6 +1223,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
   // Create new salary record
   const basicSalary = salaryToAdd;
+  let actuallyDeducted = 0;
 
   // Auto-deduct advances
   try {
@@ -1218,9 +1236,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         (s, a) => s + (Number(a.amount || 0) || 0),
         0,
       );
-      const toDeduct = Math.min(basicSalary, totalRequested);
+      // For per-task, deduct from full salary amount (not capped)
+      const toDeduct = isPerTask ? totalRequested : Math.min(basicSalary, totalRequested);
       let remainingToDeduct = toDeduct;
-      let actuallyDeducted = 0;
 
       for (const sa of sel) {
         if (remainingToDeduct <= 0) break;
@@ -1246,8 +1264,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       }
 
       payload.deductions = payload.deductions || {};
-      payload.deductions.advance =
-        (payload.deductions.advance || 0) + actuallyDeducted;
+      payload.deductions.advance = actuallyDeducted;
     } else {
       const outstandingAdvances = await Advance.find({
         staff: staffId,
@@ -1259,7 +1276,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         (s, a) => s + (a.remaining || 0),
         0,
       );
-      const deductable = Math.min(basicSalary, totalOutstanding);
+      // For per-task, deduct from full salary amount (not capped)
+      const deductable = isPerTask ? totalOutstanding : Math.min(basicSalary, totalOutstanding);
       let remainingToDeduct = deductable;
 
       if (deductable > 0) {
@@ -1269,13 +1287,13 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           adv.remaining = (adv.remaining || 0) - deduct;
           adv.remaining = Math.round(adv.remaining * 100) / 100;
           remainingToDeduct -= deduct;
+          actuallyDeducted += deduct;
           adv.repaymentStatus = adv.remaining <= 0 ? "paid" : "partial";
           await adv.save();
         }
 
         payload.deductions = payload.deductions || {};
-        payload.deductions.advance =
-          (payload.deductions.advance || 0) + deductable;
+        payload.deductions.advance = actuallyDeducted;
       }
     }
   } catch (e) {
@@ -1354,19 +1372,37 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       notes: payload.notes || "",
     };
 
-    // For per_task staff, include paidTasks
+    // For per_task staff, include paidTasks with advance-adjusted amounts
     if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
-      salaryData.paidTasks = payload.paidTasks.map((task) => ({
-        booking: task.bookingId,
-        bookingNumber: task.bookingNumber,
-        service: task.service,
-        serviceType: task.serviceType,
-        taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
-        taskRate: Number(task.taskRate || 0),
-        taskCount: Number(task.taskCount || 1),
-        amount: Number(task.amount || 0),
-        paymentDate: paymentDateValue || new Date(),
-      }));
+      // Calculate total task amount before deduction
+      const totalTaskAmount = payload.paidTasks.reduce(
+        (s, t) => s + (Number(t.amount || 0) || 0),
+        0,
+      );
+      const advanceDeducted = actuallyDeducted || 0;
+      
+      salaryData.paidTasks = payload.paidTasks.map((task) => {
+        const taskAmount = Number(task.amount || 0);
+        // Proportionally reduce each task amount by advance deduction
+        let adjustedAmount = taskAmount;
+        if (totalTaskAmount > 0 && advanceDeducted > 0) {
+          const proportion = taskAmount / totalTaskAmount;
+          const taskDeduction = Math.round(proportion * advanceDeducted * 100) / 100;
+          adjustedAmount = Math.max(0, taskAmount - taskDeduction);
+        }
+        
+        return {
+          booking: task.bookingId,
+          bookingNumber: task.bookingNumber,
+          service: task.service,
+          serviceType: task.serviceType,
+          taskDate: task.taskDate ? new Date(task.taskDate) : undefined,
+          taskRate: Number(task.taskRate || 0),
+          taskCount: Number(task.taskCount || 1),
+          amount: adjustedAmount, // Store adjusted amount after advance deduction
+          paymentDate: paymentDateValue || new Date(),
+        };
+      });
     }
 
     salaryDoc = await Salary.create(salaryData);
@@ -1628,6 +1664,26 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
 // Return unpaid bookings for a staff member (bookings where staff hasn't been fully paid for assigned tasks)
 const getUnpaidBookingsForStaff = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || staffRecord._id.toString() !== staffId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only view your own data",
+      });
+    }
+  }
+
+  if (userRole === "client") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied: Clients cannot view staff data",
+    });
+  }
   const Booking = require("../models/Booking");
   const staff = await Staff.findById(staffId);
   if (!staff)
@@ -1694,6 +1750,26 @@ const getUnpaidBookingsForStaff = asyncHandler(async (req, res) => {
 // Return a quick payment summary for a staff member used for the 4 cards
 const getStaffPaymentSummary = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || staffRecord._id.toString() !== staffId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only view your own data",
+      });
+    }
+  }
+
+  if (userRole === "client") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied: Clients cannot view staff data",
+    });
+  }
   const Advance = require("../models/Advance");
   const Booking = require("../models/Booking");
   const Salary = require("../models/Salary");
@@ -1858,6 +1934,26 @@ const getStaffDailySalaries = asyncHandler(async (req, res) => {
 // Get unpaid tasks/services for per_task staff with payment details
 const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: req.user._id });
+    if (!staffRecord || staffRecord._id.toString() !== staffId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You can only view your own data",
+      });
+    }
+  }
+
+  if (userRole === "client") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied: Clients cannot view staff data",
+    });
+  }
 
   const staff = await Staff.findById(staffId);
   if (!staff) {
