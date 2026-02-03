@@ -1,77 +1,80 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
-const clientSchema = new mongoose.Schema({
-  branch: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Branch',
-    required: true
-  },
-  name: {
-    type: String,
-    required: true
-  },
-  phone: {
-    type: String,
-    required: true
-  },
-  email: String,
-  whatsapp: String,
-  address: {
-    street: String,
-    city: String,
-    state: String,
-    pincode: String
-  },
-  reference: {
-    source: String,
-    name: String,
-    phone: String
-  },
-  category: {
-    type: String,
-    enum: ['individual', 'professional'],
-    default: 'individual'
-  },
-  password: {
-    type: String,
-    required: true,
-    minlength: 6
-  },
-  status: {
-    type: String,
-    enum: ['active', 'inactive', 'blacklisted', 'lead'],
-    default: 'active'
-  },
-  totalBookings: {
-    type: Number,
-    default: 0
-  },
-  totalSpent: {
-    type: Number,
-    default: 0
-  },
-  advanceBalance: {
-    type: Number,
-    default: 0,
-    comment: 'Credit balance when client pays more than booking amount'
-  },
-  lastBookingDate: Date,
-  notes: String,
-  tags: [String],
-  
-  aadharNumber: String,
-  panNumber: String,
-  isDeleted: {
-    type: Boolean,
-    default: false
-  }
-}, {
-  timestamps: true
-});
+const clientSchema = new mongoose.Schema(
+  {
+    branch: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Branch",
+      required: true,
+    },
+    name: {
+      type: String,
+      required: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+    },
+    email: String,
+    whatsapp: String,
+    address: {
+      street: String,
+      city: String,
+      state: String,
+      pincode: String,
+    },
+    reference: {
+      source: String,
+      name: String,
+      phone: String,
+    },
+    category: {
+      type: String,
+      enum: ["individual", "professional"],
+      default: "individual",
+    },
+    password: {
+      type: String,
+      required: true,
+      minlength: 6,
+    },
+    status: {
+      type: String,
+      enum: ["active", "inactive", "blacklisted", "lead"],
+      default: "active",
+    },
+    totalBookings: {
+      type: Number,
+      default: 0,
+    },
+    totalSpent: {
+      type: Number,
+      default: 0,
+    },
+    advanceBalance: {
+      type: Number,
+      default: 0,
+      comment: "Credit balance when client pays more than booking amount",
+    },
+    lastBookingDate: Date,
+    notes: String,
+    tags: [String],
 
+    aadharNumber: String,
+    panNumber: String,
+    gstNumber: String,
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    timestamps: true,
+  },
+);
 
 clientSchema.index({ branch: 1 });
 clientSchema.index({ phone: 1 });
 clientSchema.index({ email: 1 });
 
-module.exports = mongoose.model('Client', clientSchema); 
+module.exports = mongoose.model("Client", clientSchema);

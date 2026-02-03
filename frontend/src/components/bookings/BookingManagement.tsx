@@ -171,6 +171,10 @@ const BookingManagement = () => {
   const [equipModalIndex, setEquipModalIndex] = useState<number | null>(null);
   const [equipModalData, setEquipModalData] = useState<any | null>(null);
 
+  const [expandedOutsourceItems, setExpandedOutsourceItems] = useState<
+    Record<string, boolean>
+  >({});
+
   const setOutsourceStaffAndForm = (index: number, nextList: any[]) => {
     setOutsourceStaff((prev) => ({ ...prev, [index]: nextList }));
     setFormData((prev: any) => {
@@ -336,7 +340,7 @@ const BookingManagement = () => {
 
       let inventoryRes: any = { data: { data: [] } };
       try {
-        inventoryRes = await inventoryAPI.getInventory();
+        inventoryRes = await inventoryAPI.getInventory({ limit: 10000 });
         console.log("✅ Inventory fetched successfully");
       } catch (error) {
         console.log(
@@ -2963,330 +2967,447 @@ const BookingManagement = () => {
                                           </div>
 
                                           {selectedOutsourceEquipment.map(
-                                            (equip: any, equipIdx: number) => (
-                                              <div
-                                                key={equipIdx}
-                                                className="border rounded-lg p-4 bg-gray-50"
-                                              >
-                                                <div className="flex justify-between items-center mb-3">
-                                                  <span className="font-medium text-sm">
-                                                    Equipment #{equipIdx + 1}
-                                                  </span>
-                                                  <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                      const next = (
-                                                        outsourceEquipment[
-                                                          idx
-                                                        ] || []
-                                                      ).filter(
-                                                        (_: any, i: number) =>
-                                                          i !== equipIdx,
-                                                      );
-                                                      setOutsourceEquipmentAndForm(
-                                                        idx,
-                                                        next,
-                                                      );
-                                                    }}
-                                                    className="text-red-600 text-sm"
-                                                  >
-                                                    Remove
-                                                  </button>
-                                                </div>
+                                            (equip: any, equipIdx: number) => {
+                                              const isExpanded =
+                                                expandedOutsourceItems[
+                                                  `${idx}-${equipIdx}`
+                                                ];
 
-                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      SKU
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      value={equip.sku || ""}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          sku: e.target.value,
-                                                        };
+                                              return (
+                                                <div
+                                                  key={equipIdx}
+                                                  className="border rounded-lg bg-gray-50 overflow-hidden"
+                                                >
+                                                  <div
+                                                    className="flex justify-between items-center p-3 cursor-pointer hover:bg-gray-100 transition-colors"
+                                                    onClick={() =>
+                                                      setExpandedOutsourceItems(
+                                                        (prev) => ({
+                                                          ...prev,
+                                                          [`${idx}-${equipIdx}`]:
+                                                            !prev[
+                                                              `${idx}-${equipIdx}`
+                                                            ],
+                                                        }),
+                                                      )
+                                                    }
+                                                  >
+                                                    <div className="flex items-center gap-2">
+                                                      <svg
+                                                        className={`w-4 h-4 text-gray-500 transition-transform ${
+                                                          isExpanded
+                                                            ? "rotate-180"
+                                                            : ""
+                                                        }`} // Rotate when expanded
+                                                        fill="none"
+                                                        viewBox="0 0 24 24"
+                                                        stroke="currentColor"
+                                                      >
+                                                        <path
+                                                          strokeLinecap="round"
+                                                          strokeLinejoin="round"
+                                                          strokeWidth={2}
+                                                          d="M19 9l-7 7-7-7" // Down arrow
+                                                        />
+                                                      </svg>
+                                                      <span className="font-medium text-sm">
+                                                        Equipment #
+                                                        {equipIdx + 1}{" "}
+                                                        {equip.name
+                                                          ? `- ${equip.name}`
+                                                          : ""}
+                                                      </span>
+                                                    </div>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                        const next = (
+                                                          outsourceEquipment[
+                                                            idx
+                                                          ] || []
+                                                        ).filter(
+                                                          (_: any, i: number) =>
+                                                            i !== equipIdx,
+                                                        );
                                                         setOutsourceEquipmentAndForm(
                                                           idx,
-                                                          updated,
+                                                          next,
                                                         );
                                                       }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Model No
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      value={
-                                                        equip.modelNo || ""
-                                                      }
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          modelNo:
-                                                            e.target.value,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Equipment Name
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      value={equip.name || ""}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          name: e.target.value,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Brand
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      value={equip.brand || ""}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          brand: e.target.value,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Quantity
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      min="1"
-                                                      value={equip.qty || 1}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          qty:
-                                                            parseInt(
-                                                              e.target.value,
-                                                            ) || 1,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Renting Amount
-                                                    </label>
-                                                    <input
-                                                      type="text"
-                                                      min="0"
-                                                      value={
-                                                        equip.rentingAmount || 0
-                                                      }
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          rentingAmount:
-                                                            parseFloat(
-                                                              e.target.value,
-                                                            ) || 0,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Renting From
-                                                      (Professional)
-                                                    </label>
-                                                    <select
-                                                      value={
-                                                        equip.rentingFromPersonId ||
-                                                        ""
-                                                      }
-                                                      onChange={(e) => {
-                                                        const selectedId =
-                                                          e.target.value;
-                                                        const selectedClient =
-                                                          professionalClients.find(
-                                                            (c) =>
-                                                              c._id ===
-                                                              selectedId,
-                                                          );
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          rentingFromPersonId:
-                                                            selectedId,
-                                                          rentingFromPersonName:
-                                                            selectedClient?.name ||
-                                                            "",
-                                                          rentingFromPersonPhone:
-                                                            selectedClient?.phone ||
-                                                            "",
-                                                          rentingFromPersonEmail:
-                                                            selectedClient?.email ||
-                                                            "",
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
+                                                      className="text-red-600 text-sm hover:underline"
                                                     >
-                                                      <option value="">
-                                                        Select professional...
-                                                      </option>
-                                                      {(
-                                                        professionalClients ||
-                                                        []
-                                                      ).map((pc) => (
-                                                        <option
-                                                          key={pc._id}
-                                                          value={pc._id}
-                                                        >
-                                                          {pc.name}{" "}
-                                                          {pc.phone
-                                                            ? `- ${pc.phone}`
-                                                            : ""}
-                                                        </option>
-                                                      ))}
-                                                    </select>
+                                                      Remove
+                                                    </button>
                                                   </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Email
-                                                    </label>
-                                                    <input
-                                                      type="email"
-                                                      value={equip.email || ""}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          email: e.target.value,
-                                                        };
-                                                        setOutsourceEquipmentAndForm(
-                                                          idx,
-                                                          updated,
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div>
-                                                    <label className="text-xs text-gray-600">
-                                                      Phone
-                                                    </label>
-                                                    <input
-                                                      type="tel"
-                                                      value={equip.phone || ""}
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          phone: e.target.value,
-                                                        };
-                                                        setOutsourceEquipment(
-                                                          (prev) => ({
-                                                            ...prev,
-                                                            [idx]: updated,
-                                                          }),
-                                                        );
-                                                      }}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
-                                                  <div className="md:col-span-2">
-                                                    <label className="text-xs text-gray-600">
-                                                      Address
-                                                    </label>
-                                                    <textarea
-                                                      value={
-                                                        equip.address || ""
-                                                      }
-                                                      onChange={(e) => {
-                                                        const updated = [
-                                                          ...selectedOutsourceEquipment,
-                                                        ];
-                                                        updated[equipIdx] = {
-                                                          ...updated[equipIdx],
-                                                          address:
-                                                            e.target.value,
-                                                        };
-                                                        setOutsourceEquipment(
-                                                          (prev) => ({
-                                                            ...prev,
-                                                            [idx]: updated,
-                                                          }),
-                                                        );
-                                                      }}
-                                                      rows={2}
-                                                      className="w-full px-2 py-1 border rounded text-sm"
-                                                    />
-                                                  </div>
+
+                                                  {isExpanded && (
+                                                    <div className="p-4 border-t border-gray-200">
+                                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            SKU
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            value={
+                                                              equip.sku || ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                sku: e.target
+                                                                  .value,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Model No
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            value={
+                                                              equip.modelNo ||
+                                                              ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                modelNo:
+                                                                  e.target
+                                                                    .value,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Equipment Name
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            value={
+                                                              equip.name || ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                name: e.target
+                                                                  .value,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Brand
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            value={
+                                                              equip.brand || ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                brand:
+                                                                  e.target
+                                                                    .value,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Quantity
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            min="1"
+                                                            value={
+                                                              equip.qty || 1
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                qty:
+                                                                  parseInt(
+                                                                    e.target
+                                                                      .value,
+                                                                  ) || 1,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Renting Amount
+                                                          </label>
+                                                          <input
+                                                            type="text"
+                                                            min="0"
+                                                            value={
+                                                              equip.rentingAmount ||
+                                                              0
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                rentingAmount:
+                                                                  parseFloat(
+                                                                    e.target
+                                                                      .value,
+                                                                  ) || 0,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Renting From
+                                                            (Professional)
+                                                          </label>
+                                                          <select
+                                                            value={
+                                                              equip.rentingFromPersonId ||
+                                                              ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const selectedId =
+                                                                e.target.value;
+                                                              const selectedClient =
+                                                                professionalClients.find(
+                                                                  (c) =>
+                                                                    c._id ===
+                                                                    selectedId,
+                                                                );
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                rentingFromPersonId:
+                                                                  selectedId,
+                                                                rentingFromPersonName:
+                                                                  selectedClient?.name ||
+                                                                  "",
+                                                                rentingFromPersonPhone:
+                                                                  selectedClient?.phone ||
+                                                                  "",
+                                                                rentingFromPersonEmail:
+                                                                  selectedClient?.email ||
+                                                                  "",
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          >
+                                                            <option value="">
+                                                              Select
+                                                              professional...
+                                                            </option>
+                                                            {(
+                                                              professionalClients ||
+                                                              []
+                                                            ).map((pc) => (
+                                                              <option
+                                                                key={pc._id}
+                                                                value={pc._id}
+                                                              >
+                                                                {pc.name}{" "}
+                                                                {pc.phone
+                                                                  ? `- ${pc.phone}`
+                                                                  : ""}
+                                                              </option>
+                                                            ))}
+                                                          </select>
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Email
+                                                          </label>
+                                                          <input
+                                                            type="email"
+                                                            value={
+                                                              equip.email || ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                email:
+                                                                  e.target
+                                                                    .value,
+                                                              };
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div>
+                                                          <label className="text-xs text-gray-600">
+                                                            Phone
+                                                          </label>
+                                                          <input
+                                                            type="tel"
+                                                            value={
+                                                              equip.phone || ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                phone:
+                                                                  e.target
+                                                                    .value,
+                                                              };
+                                                              setOutsourceEquipment(
+                                                                (prev) => ({
+                                                                  ...prev,
+                                                                  [idx]:
+                                                                    updated,
+                                                                }),
+                                                              );
+                                                            }}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                        <div className="md:col-span-2">
+                                                          <label className="text-xs text-gray-600">
+                                                            Address
+                                                          </label>
+                                                          <textarea
+                                                            value={
+                                                              equip.address ||
+                                                              ""
+                                                            }
+                                                            onChange={(e) => {
+                                                              const updated = [
+                                                                ...selectedOutsourceEquipment,
+                                                              ];
+                                                              updated[
+                                                                equipIdx
+                                                              ] = {
+                                                                ...updated[
+                                                                  equipIdx
+                                                                ],
+                                                                address:
+                                                                  e.target
+                                                                    .value,
+                                                              };
+                                                              setOutsourceEquipment(
+                                                                (prev) => ({
+                                                                  ...prev,
+                                                                  [idx]:
+                                                                    updated,
+                                                                }),
+                                                              );
+                                                            }}
+                                                            rows={2}
+                                                            className="w-full px-2 py-1 border rounded text-sm"
+                                                          />
+                                                        </div>
+                                                      </div>
+                                                    </div>
+                                                  )}
                                                 </div>
-                                              </div>
-                                            ),
+                                              );
+                                            },
                                           )}
                                         </div>
                                       );
@@ -3435,7 +3556,8 @@ const BookingManagement = () => {
                                     }}
                                     className={`px-2 py-1 text-xs rounded ${
                                       inventoryCategoryFilters[idx] ===
-                                      "__ALL__"
+                                        "__ALL__" ||
+                                      !inventoryCategoryFilters[idx]
                                         ? "bg-primary text-white"
                                         : "bg-gray-100 text-gray-700"
                                     }`}

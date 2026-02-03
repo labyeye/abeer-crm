@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
-import { Plus, Edit, Trash, IndianRupee } from "lucide-react";
+import { useEffect, useState, useRef } from "react";
+import { Plus, Edit, Trash, IndianRupee, Download } from "lucide-react";
 import { dailyExpensesAPI, branchAPI, clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import FixedExpenses from "../finance/FixedExpenses";
+import { useReactToPrint } from "react-to-print";
+import ExpensePDFTemplate from "../finance/ExpensePDFTemplate";
 
 const DailyExpenses = () => {
   const { addNotification } = useNotification();
@@ -36,6 +38,15 @@ const DailyExpenses = () => {
     client: "",
   });
   const { user } = useAuth();
+
+  // PDF Printing
+  const pdfRef = useRef<HTMLDivElement>(null);
+  const [selectedExpenseForPDF, setSelectedExpenseForPDF] = useState<any>(null);
+
+  const handlePrint = useReactToPrint({
+    contentRef: pdfRef,
+    documentTitle: `Expense_Voucher_${selectedExpenseForPDF?._id || "Voucher"}`,
+  });
 
   const getBranchName = (branch: any) => {
     if (!branch) return "-";
@@ -129,6 +140,9 @@ const DailyExpenses = () => {
         date: formData.date || new Date().toISOString(),
         purpose: formData.purpose,
         amount: Number(formData.amount),
+        paymentMethod: formData.paymentMethod,
+        transactionId: formData.transactionId,
+        chequeNumber: formData.chequeNumber,
         notes: formData.notes,
       };
 
@@ -147,7 +161,17 @@ const DailyExpenses = () => {
         message: "Expense added",
       });
       setShowForm(false);
-      setFormData({ date: "", purpose: "", amount: "", notes: "", client: "" });
+      setShowForm(false);
+      setFormData({
+        date: "",
+        purpose: "",
+        amount: "",
+        paymentMethod: "cash",
+        transactionId: "",
+        chequeNumber: "",
+        notes: "",
+        client: "",
+      });
     } catch (error) {
       addNotification({
         type: "error",
@@ -165,6 +189,9 @@ const DailyExpenses = () => {
         : "",
       purpose: expense.purpose || "",
       amount: expense.amount?.toString() || "",
+      paymentMethod: expense.paymentMethod || "cash",
+      transactionId: expense.transactionId || "",
+      chequeNumber: expense.chequeNumber || "",
       notes: expense.notes || "",
       client: expense.client?._id || expense.client || "",
       branch:
@@ -182,6 +209,9 @@ const DailyExpenses = () => {
         date: editFormData.date || new Date().toISOString(),
         purpose: editFormData.purpose,
         amount: Number(editFormData.amount),
+        paymentMethod: editFormData.paymentMethod,
+        transactionId: editFormData.transactionId,
+        chequeNumber: editFormData.chequeNumber,
         notes: editFormData.notes,
       };
 
@@ -191,7 +221,7 @@ const DailyExpenses = () => {
       const result = await dailyExpensesAPI.updateExpense(editingId, payload);
       const updated = result.data || result;
       setExpenses((prev) =>
-        prev.map((exp) => (exp._id === editingId ? updated : exp))
+        prev.map((exp) => (exp._id === editingId ? updated : exp)),
       );
       addNotification({
         type: "success",
@@ -340,7 +370,7 @@ const DailyExpenses = () => {
                 <button
                   onClick={() => {
                     const selected = purposes.find(
-                      (p) => p.name === formData.purpose
+                      (p) => p.name === formData.purpose,
                     );
                     if (!selected) return setEditingPurposeId(null);
                     setEditingPurposeId(selected._id || selected.id || null);
@@ -353,6 +383,75 @@ const DailyExpenses = () => {
                 </button>
               </div>
             </div>
+
+            {/* Payment Method */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Payment Method
+              </label>
+              <select
+                value={formData.paymentMethod}
+                onChange={(e) =>
+                  setFormData({ ...formData, paymentMethod: e.target.value })
+                }
+                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="cash">Cash</option>
+                <option value="upi">UPI</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="cheque">Cheque</option>
+              </select>
+            </div>
+
+            {/* Method Specific Fields */}
+            {formData.paymentMethod === "upi" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Transaction ID <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.transactionId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, transactionId: e.target.value })
+                  }
+                  placeholder="Enter UPI details"
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+            )}
+            {formData.paymentMethod === "bank_transfer" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Transaction ID / Ref <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.transactionId}
+                  onChange={(e) =>
+                    setFormData({ ...formData, transactionId: e.target.value })
+                  }
+                  placeholder="Enter Bank Ref"
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+            )}
+            {formData.paymentMethod === "cheque" && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Cheque Number <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.chequeNumber}
+                  onChange={(e) =>
+                    setFormData({ ...formData, chequeNumber: e.target.value })
+                  }
+                  placeholder="Enter Cheque No"
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+            )}
 
             {/* Client */}
             <div>
@@ -456,11 +555,11 @@ const DailyExpenses = () => {
                     try {
                       const res = await dailyExpensesAPI.updatePurpose(
                         editingPurposeId as string,
-                        { name: editingPurposeName.trim() }
+                        { name: editingPurposeName.trim() },
                       );
                       const updated = (res && (res.data || res)) || res;
                       setPurposes((prev) =>
-                        prev.map((p) => (p._id === updated._id ? updated : p))
+                        prev.map((p) => (p._id === updated._id ? updated : p)),
                       );
                       if (
                         formData.purpose &&
@@ -632,6 +731,87 @@ const DailyExpenses = () => {
                   className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 />
               </div>
+
+              {/* Payment Method */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Payment Method
+                </label>
+                <select
+                  value={editFormData.paymentMethod}
+                  onChange={(e) =>
+                    setEditFormData({
+                      ...editFormData,
+                      paymentMethod: e.target.value,
+                    })
+                  }
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                >
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="cheque">Cheque</option>
+                </select>
+              </div>
+
+              {/* Method Specific Fields */}
+              {editFormData.paymentMethod === "upi" && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Transaction ID <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editFormData.transactionId}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        transactionId: e.target.value,
+                      })
+                    }
+                    placeholder="Enter UPI details"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+              )}
+              {editFormData.paymentMethod === "bank_transfer" && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Transaction ID / Ref <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editFormData.transactionId}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        transactionId: e.target.value,
+                      })
+                    }
+                    placeholder="Enter Bank Ref"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+              )}
+              {editFormData.paymentMethod === "cheque" && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Cheque Number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editFormData.chequeNumber}
+                    onChange={(e) =>
+                      setEditFormData({
+                        ...editFormData,
+                        chequeNumber: e.target.value,
+                      })
+                    }
+                    placeholder="Enter Cheque No"
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+              )}
 
               {/* Purpose */}
               <div>
@@ -852,6 +1032,18 @@ const DailyExpenses = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                       <div className="flex items-center space-x-2">
                         <button
+                          onClick={() => {
+                            setSelectedExpenseForPDF(exp);
+                            setTimeout(() => {
+                              handlePrint();
+                            }, 100);
+                          }}
+                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                          title="Download Voucher"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleEdit(exp)}
                           className="p-2 text-primary-600 hover:bg-primary rounded-lg transition"
                           title="Edit"
@@ -872,6 +1064,13 @@ const DailyExpenses = () => {
               </tbody>
             </table>
           </div>
+        )}
+      </div>
+
+      {/* Hidden PDF Template */}
+      <div style={{ display: "none" }}>
+        {selectedExpenseForPDF && (
+          <ExpensePDFTemplate ref={pdfRef} data={selectedExpenseForPDF} />
         )}
       </div>
     </div>

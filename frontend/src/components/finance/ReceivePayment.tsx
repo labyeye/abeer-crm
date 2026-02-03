@@ -31,8 +31,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     Record<string, number>
   >({});
   const [, setBookingPayments] = useState<any[]>([]);
-  const [, setBookingPaymentsLoading] =
-    useState<boolean>(false);
+  const [, setBookingPaymentsLoading] = useState<boolean>(false);
   const [allPayments, setAllPayments] = useState<any[]>([]);
   const [allPaymentsLoading, setAllPaymentsLoading] = useState<boolean>(false);
   const [clientAdvanceBalance, setClientAdvanceBalance] = useState<number>(0);
@@ -40,10 +39,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     useState<boolean>(false);
   const [advanceAmountToUse, setAdvanceAmountToUse] = useState<number>(0);
   const [date, setDate] = useState<string>(
-    new Date().toISOString().slice(0, 10)
+    new Date().toISOString().slice(0, 10),
   );
   const [amount, setAmount] = useState<number | "">("");
   const [method, setMethod] = useState<string>("cash");
+  const [transactionId, setTransactionId] = useState<string>("");
+  const [chequeNumber, setChequeNumber] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [saving, setSaving] = useState(false);
   const [, setError] = useState<string | null>(null);
@@ -84,8 +85,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         const list = Array.isArray(res)
           ? res
           : res && res.data
-          ? res.data
-          : res || [];
+            ? res.data
+            : res || [];
         setAllPayments(list);
       } catch (err) {
         console.error("Failed to load all payments", err);
@@ -98,7 +99,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   // Derived aggregates used for stats cards
   const totalReceived = allPayments.reduce(
     (s, p) => s + Number(p?.amount || 0),
-    0
+    0,
   );
   const now = new Date();
   const thisMonthReceived = allPayments.reduce((s, p) => {
@@ -106,8 +107,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       const d = p?.date
         ? new Date(p.date)
         : p?.createdAt
-        ? new Date(p.createdAt)
-        : null;
+          ? new Date(p.createdAt)
+          : null;
       if (
         d &&
         d.getMonth() === now.getMonth() &&
@@ -126,9 +127,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const totalAdvance = allPayments.reduce((s, p) => {
     const isAdvance = Boolean(
       p?.isAdvance ||
-        p?.isAdvancePayment ||
-        p?.type === "advance" ||
-        p?.advanceAmount
+      p?.isAdvancePayment ||
+      p?.type === "advance" ||
+      p?.advanceAmount,
     );
     if (isAdvance) return s + Number(p.amount || p.advanceAmount || 0);
     return s;
@@ -213,7 +214,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   // compute total of entered amounts in multi-select mode
   const totalSelectedAmount = Object.values(bookingRowAmounts).reduce(
     (s, v) => s + Number(v || 0),
-    0
+    0,
   );
 
   // when in multi-select mode, keep the top-level amount synced to per-row total
@@ -237,7 +238,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       // show net amount after using advance
       const net = Math.max(
         0,
-        Number(remaining) - Number(advanceAmountToUse || 0)
+        Number(remaining) - Number(advanceAmountToUse || 0),
       );
       setAmount(net);
     } else {
@@ -268,8 +269,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         const list = Array.isArray(res)
           ? res
           : res && res.data
-          ? res.data
-          : res || [];
+            ? res.data
+            : res || [];
         setBookingPayments(list);
       } catch (err) {
         console.error("Failed to load booking payments", err);
@@ -286,10 +287,20 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (!amount || Number(amount) <= 0)
       return setError("Please enter a valid amount");
 
+    // Payment method validation
+    if (method === "upi" && !transactionId)
+      return setError("Transaction ID is required for UPI payments");
+    if (method === "bank_transfer" && !transactionId)
+      return setError(
+        "Transaction ID / Reference Number is required for Bank Transfer",
+      );
+    if (method === "cheque" && !chequeNumber)
+      return setError("Cheque Number is required for Cheque payments");
+
     // Validate booking selection
     if (multiSelectMode && selectedBookings.length === 0) {
       return setError(
-        "Please select at least one booking for multi-select mode"
+        "Please select at least one booking for multi-select mode",
       );
     }
     // In single-select mode, if no booking selected, amount will be treated as advance payment (OK)
@@ -301,6 +312,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         amount: Number(amount),
         date,
         method,
+        transactionId,
+        chequeNumber,
         notes,
       };
 
@@ -334,8 +347,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       const createdPayment = Array.isArray(res)
         ? res[0]
         : res && res.data
-        ? res.data
-        : res;
+          ? res.data
+          : res;
       // refresh bookings and payments for the selected client/booking
       if (selectedClient) {
         try {
@@ -343,8 +356,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           const list = Array.isArray(res)
             ? res
             : res && res.data
-            ? res.data
-            : [];
+              ? res.data
+              : [];
           setBookings(list);
 
           // Refresh client advance balance
@@ -371,13 +384,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           const list2 = Array.isArray(res2)
             ? res2
             : res2 && res2.data
-            ? res2.data
-            : res2 || [];
+              ? res2.data
+              : res2 || [];
           // ensure created payment appears at the top of the list if backend didn't include it
           let finalList = list2 || [];
           if (createdPayment && createdPayment._id) {
             const exists = finalList.some(
-              (p: any) => p._id === createdPayment._id
+              (p: any) => p._id === createdPayment._id,
             );
             if (!exists) finalList = [createdPayment, ...finalList];
           }
@@ -396,7 +409,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       await refreshAllPayments();
 
       // Dispatch event to notify other components (like BookingManagement) to refresh
-      window.dispatchEvent(new CustomEvent('payment:updated'));
+      window.dispatchEvent(new CustomEvent("payment:updated"));
 
       setSaving(false);
       if (onDone) onDone();
@@ -410,6 +423,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       setSelectedBookings([]);
       setAmount("");
       setMethod("cash");
+      setTransactionId("");
+      setChequeNumber("");
       setNotes("");
       setUseAdvanceForPayment(false);
       setAdvanceAmountToUse(0);
@@ -440,7 +455,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           : [];
       const idsFromBookings = Array.isArray(p.bookings)
         ? p.bookings.map((b: any) =>
-            typeof b === "string" ? b : b.booking || b._id || b
+            typeof b === "string" ? b : b.booking || b._id || b,
           )
         : [];
       const ids =
@@ -474,10 +489,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     setDate(
       p.date
         ? new Date(p.date).toISOString().slice(0, 10)
-        : new Date().toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
     );
     setAmount(p.amount || "");
     setMethod(p.method || "cash");
+    setTransactionId(p.transactionId || p.reference || "");
+    setChequeNumber(p.chequeNumber || "");
     setNotes(p.notes || "");
     // Open modal
     setShowModal(true);
@@ -491,8 +508,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       const list = Array.isArray(res)
         ? res
         : res && res.data
-        ? res.data
-        : res || [];
+          ? res.data
+          : res || [];
       setAllPayments(list);
     } catch (err) {
       console.error("Failed to refresh all payments", err);
@@ -503,7 +520,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (!p || !p._id) return;
     if (
       !confirm(
-        "Delete this payment? This will revert booking/invoice balances."
+        "Delete this payment? This will revert booking/invoice balances.",
       )
     )
       return;
@@ -518,8 +535,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         const list2 = Array.isArray(res2)
           ? res2
           : res2 && res2.data
-          ? res2.data
-          : res2 || [];
+            ? res2.data
+            : res2 || [];
         setBookingPayments(list2);
       }
       // refresh bookings
@@ -528,16 +545,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         const listb = Array.isArray(resb)
           ? resb
           : resb && resb.data
-          ? resb.data
-          : [];
+            ? resb.data
+            : [];
         setBookings(listb);
       }
       // refresh all payments
       await refreshAllPayments();
-      
+
       // Dispatch event to notify other components (like BookingManagement) to refresh
-      window.dispatchEvent(new CustomEvent('payment:updated'));
-      
+      window.dispatchEvent(new CustomEvent("payment:updated"));
+
       alert("Payment deleted");
     } catch (e) {
       console.error("Failed to delete payment", e);
@@ -603,7 +620,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   Total Payments: {allPayments.length} | Total Amount: ₹
                   {allPayments
                     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
-                    .toLocaleString('en-IN')}
+                    .toLocaleString("en-IN")}
                 </div>
               </div>
               {allPaymentsLoading ? (
@@ -642,12 +659,24 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               {new Date(p.date).toLocaleDateString("en-IN")}
                             </td>
                             <td className="px-3 py-3 font-medium">
-                              ₹{Number(p.amount).toLocaleString('en-IN')}
+                              ₹{Number(p.amount).toLocaleString("en-IN")}
                             </td>
                             <td className="px-3 py-3">
-                              <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">
+                              <span className="block px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs w-fit">
                                 {p.method}
                               </span>
+                              {(p.method === "upi" ||
+                                p.method === "bank_transfer") &&
+                                (p.transactionId || p.reference) && (
+                                  <span className="block text-[10px] text-gray-500 mt-1">
+                                    Ref: {p.transactionId || p.reference}
+                                  </span>
+                                )}
+                              {p.method === "cheque" && p.chequeNumber && (
+                                <span className="block text-[10px] text-gray-500 mt-1">
+                                  Chq: {p.chequeNumber}
+                                </span>
+                              )}
                             </td>
                             <td className="px-3 py-3">
                               {(p.client &&
@@ -834,6 +863,53 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         <option value="other">🔄 Other</option>
                       </select>
                     </div>
+
+                    {/* Method Specific Fields */}
+                    {method === "upi" && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Transaction ID <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={transactionId}
+                          onChange={(e) => setTransactionId(e.target.value)}
+                          placeholder="Enter UPI Transaction ID"
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200"
+                        />
+                      </div>
+                    )}
+
+                    {method === "bank_transfer" && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Transaction ID / Ref{" "}
+                          <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={transactionId}
+                          onChange={(e) => setTransactionId(e.target.value)}
+                          placeholder="Enter Transaction ID or Reference"
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200"
+                        />
+                      </div>
+                    )}
+
+                    {method === "cheque" && (
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Cheque Number <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={chequeNumber}
+                          onChange={(e) => setChequeNumber(e.target.value)}
+                          placeholder="Enter Cheque Number"
+                          className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200"
+                        />
+                      </div>
+                    )}
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         <svg
@@ -863,8 +939,18 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           <option value="">Select a client...</option>
                           {[...clients]
                             .sort((a, b) => {
-                              const nameA = (a.name || a.displayName || a.email || "").toLowerCase();
-                              const nameB = (b.name || b.displayName || b.email || "").toLowerCase();
+                              const nameA = (
+                                a.name ||
+                                a.displayName ||
+                                a.email ||
+                                ""
+                              ).toLowerCase();
+                              const nameB = (
+                                b.name ||
+                                b.displayName ||
+                                b.email ||
+                                ""
+                              ).toLowerCase();
                               return nameA.localeCompare(nameB);
                             })
                             .map((c) => (
@@ -962,8 +1048,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               </option>
                               {bookings
                                 .filter(
-                                  (b) =>
-                                    (b.pricing?.remainingAmount ?? 0) > 0
+                                  (b) => (b.pricing?.remainingAmount ?? 0) > 0,
                                 )
                                 .map((b) => {
                                   const title =
@@ -975,10 +1060,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                     b.amount ||
                                     b.pricing?.finalAmount ||
                                     b.pricing?.totalAmount;
-                                  const remainingAmt = b.pricing?.remainingAmount ?? 0;
+                                  const remainingAmt =
+                                    b.pricing?.remainingAmount ?? 0;
                                   const dateLabel = b.functionDetails?.date
                                     ? new Date(
-                                        b.functionDetails.date
+                                        b.functionDetails.date,
                                       ).toLocaleDateString()
                                     : "";
                                   return (
@@ -986,10 +1072,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       {title}
                                       {dateLabel ? ` • ${dateLabel}` : ""}
                                       {amt
-                                        ? ` • ₹${Number(amt).toLocaleString('en-IN')}`
+                                        ? ` • ₹${Number(amt).toLocaleString("en-IN")}`
                                         : ""}
                                       {remainingAmt > 0
-                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString('en-IN')})`
+                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString("en-IN")})`
                                         : ""}
                                     </option>
                                   );
@@ -1028,112 +1114,123 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 {bookings
                                   .filter(
                                     (b) =>
-                                      (b.pricing?.remainingAmount ?? 0) > 0
+                                      (b.pricing?.remainingAmount ?? 0) > 0,
                                   )
                                   .map((b) => {
-                                  const title =
-                                    b.serviceName ||
-                                    b.title ||
-                                    b.bookingNumber ||
-                                    b._id;
-                                  const totalAmt =
-                                    b.amount ||
-                                    b.pricing?.finalAmount ||
-                                    b.pricing?.totalAmount ||
-                                    0;
-                                  const remainingAmt =
-                                    b.pricing?.remainingAmount ?? 0;
-                                  const checked = selectedBookings.includes(
-                                    b._id
-                                  );
-                                  const rowValue =
-                                    bookingRowAmounts[b._id] || 0;
-                                  return (
-                                    <tr
-                                      key={b._id}
-                                      className=" border-gray-100"
-                                    >
-                                      <td className="px-3 py-2 align-middle">
-                                        <input
-                                          type="checkbox"
-                                          checked={checked}
-                                          onChange={(e) => {
-                                            if (e.target.checked)
-                                              setSelectedBookings((s) => [
-                                                ...s,
-                                                b._id,
-                                              ]);
-                                            else {
-                                              setSelectedBookings((s) =>
-                                                s.filter((id) => id !== b._id)
-                                              );
-                                              setBookingRowAmounts((prev) => {
-                                                const n = { ...prev };
-                                                delete n[b._id];
-                                                return n;
-                                              });
+                                    const title =
+                                      b.serviceName ||
+                                      b.title ||
+                                      b.bookingNumber ||
+                                      b._id;
+                                    const totalAmt =
+                                      b.amount ||
+                                      b.pricing?.finalAmount ||
+                                      b.pricing?.totalAmount ||
+                                      0;
+                                    const remainingAmt =
+                                      b.pricing?.remainingAmount ?? 0;
+                                    const checked = selectedBookings.includes(
+                                      b._id,
+                                    );
+                                    const rowValue =
+                                      bookingRowAmounts[b._id] || 0;
+                                    return (
+                                      <tr
+                                        key={b._id}
+                                        className=" border-gray-100"
+                                      >
+                                        <td className="px-3 py-2 align-middle">
+                                          <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={(e) => {
+                                              if (e.target.checked)
+                                                setSelectedBookings((s) => [
+                                                  ...s,
+                                                  b._id,
+                                                ]);
+                                              else {
+                                                setSelectedBookings((s) =>
+                                                  s.filter(
+                                                    (id) => id !== b._id,
+                                                  ),
+                                                );
+                                                setBookingRowAmounts((prev) => {
+                                                  const n = { ...prev };
+                                                  delete n[b._id];
+                                                  return n;
+                                                });
+                                              }
+                                            }}
+                                          />
+                                        </td>
+                                        <td className="px-3 py-2 align-middle">
+                                          <div className="text-sm font-medium">
+                                            {title}
+                                          </div>
+                                          <div className="text-xs text-gray-500">
+                                            {b.functionDetails?.date
+                                              ? new Date(
+                                                  b.functionDetails.date,
+                                                ).toLocaleDateString()
+                                              : ""}
+                                          </div>
+                                        </td>
+                                        <td className="px-3 py-2 align-middle">
+                                          ₹
+                                          {Number(totalAmt).toLocaleString(
+                                            "en-IN",
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 align-middle">
+                                          ₹
+                                          {Number(remainingAmt).toLocaleString(
+                                            "en-IN",
+                                          )}
+                                        </td>
+                                        <td className="px-3 py-2 align-middle">
+                                          <input
+                                            type="text"
+                                            min={0}
+                                            value={
+                                              selectedBookings.includes(b._id)
+                                                ? rowValue
+                                                : ""
                                             }
-                                          }}
-                                        />
-                                      </td>
-                                      <td className="px-3 py-2 align-middle">
-                                        <div className="text-sm font-medium">
-                                          {title}
-                                        </div>
-                                        <div className="text-xs text-gray-500">
-                                          {b.functionDetails?.date
-                                            ? new Date(
-                                                b.functionDetails.date
-                                              ).toLocaleDateString()
-                                            : ""}
-                                        </div>
-                                      </td>
-                                      <td className="px-3 py-2 align-middle">
-                                        ₹{Number(totalAmt).toLocaleString('en-IN')}
-                                      </td>
-                                      <td className="px-3 py-2 align-middle">
-                                        ₹{Number(remainingAmt).toLocaleString('en-IN')}
-                                      </td>
-                                      <td className="px-3 py-2 align-middle">
-                                        <input
-                                          type="text"
-                                          min={0}
-                                          value={
-                                            selectedBookings.includes(b._id)
-                                              ? rowValue
-                                              : ""
-                                          }
-                                          onChange={(e) => {
-                                            const val =
-                                              e.target.value === ""
-                                                ? 0
-                                                : Number(e.target.value);
-                                            setBookingRowAmounts((prev) => ({
-                                              ...prev,
-                                              [b._id]: val,
-                                            }));
-                                            // ensure it's selected when user types
-                                            if (
-                                              !selectedBookings.includes(b._id)
-                                            )
-                                              setSelectedBookings((s) => [
-                                                ...s,
-                                                b._id,
-                                              ]);
-                                          }}
-                                          className="w-32 px-2 py-1 border border-gray-300 rounded"
-                                          placeholder="0"
-                                        />
-                                        <div className="text-xs text-gray-400 mt-1">
-                                          Left: ₹
-                                          {Number(
-                                            remainingAmt - (rowValue || 0) || 0
-                                          ).toLocaleString('en-IN')}
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  );
-                                })}
+                                            onChange={(e) => {
+                                              const val =
+                                                e.target.value === ""
+                                                  ? 0
+                                                  : Number(e.target.value);
+                                              setBookingRowAmounts((prev) => ({
+                                                ...prev,
+                                                [b._id]: val,
+                                              }));
+                                              // ensure it's selected when user types
+                                              if (
+                                                !selectedBookings.includes(
+                                                  b._id,
+                                                )
+                                              )
+                                                setSelectedBookings((s) => [
+                                                  ...s,
+                                                  b._id,
+                                                ]);
+                                            }}
+                                            className="w-32 px-2 py-1 border border-gray-300 rounded"
+                                            placeholder="0"
+                                          />
+                                          <div className="text-xs text-gray-400 mt-1">
+                                            Left: ₹
+                                            {Number(
+                                              remainingAmt - (rowValue || 0) ||
+                                                0,
+                                            ).toLocaleString("en-IN")}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
                               </tbody>
                             </table>
                             <div className="mt-3 flex items-center justify-between">
@@ -1142,7 +1239,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               </div>
                               <div className="text-sm font-semibold">
                                 Total Entered: ₹
-                                {Number(totalSelectedAmount).toLocaleString('en-IN')}
+                                {Number(totalSelectedAmount).toLocaleString(
+                                  "en-IN",
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1169,7 +1268,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                             setAmount(
                               e.target.value === ""
                                 ? ""
-                                : Number(e.target.value)
+                                : Number(e.target.value),
                             )
                           }
                           className="w-full pl-10 pr-4 py-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-lg font-semibold"
@@ -1188,7 +1287,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       clientAdvanceBalance > 0 &&
                       (() => {
                         const b = bookings.find(
-                          (x: any) => x._id === selectedBooking
+                          (x: any) => x._id === selectedBooking,
                         );
                         const remainingAmt =
                           b?.pricing?.remainingAmount ??
@@ -1225,7 +1324,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       <span className="font-bold">
                                         ₹
                                         {clientAdvanceBalance.toLocaleString(
-                                          "en-IN"
+                                          "en-IN",
                                         )}
                                       </span>
                                     </div>
@@ -1241,7 +1340,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                           // Auto-fill with min of advance balance or remaining amount
                                           const maxUse = Math.min(
                                             clientAdvanceBalance,
-                                            remainingAmt
+                                            remainingAmt,
                                           );
                                           setAdvanceAmountToUse(maxUse);
                                         } else {
@@ -1268,17 +1367,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                         min={0}
                                         max={Math.min(
                                           clientAdvanceBalance,
-                                          remainingAmt
+                                          remainingAmt,
                                         )}
                                         value={advanceAmountToUse}
                                         onChange={(e) => {
                                           const val = Number(e.target.value);
                                           const maxUse = Math.min(
                                             clientAdvanceBalance,
-                                            remainingAmt
+                                            remainingAmt,
                                           );
                                           setAdvanceAmountToUse(
-                                            Math.min(val, maxUse)
+                                            Math.min(val, maxUse),
                                           );
                                         }}
                                         className="w-full pl-8 pr-4 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
@@ -1289,7 +1388,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       Max: ₹
                                       {Math.min(
                                         clientAdvanceBalance,
-                                        remainingAmt
+                                        remainingAmt,
                                       ).toLocaleString("en-IN")}
                                       {advanceAmountToUse > 0 && (
                                         <span className="ml-2">
@@ -1314,7 +1413,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       amount &&
                       (() => {
                         const b = bookings.find(
-                          (x) => x._id === selectedBooking
+                          (x) => x._id === selectedBooking,
                         );
                         const remainingAmt =
                           b?.pricing?.remainingAmount ??
@@ -1372,7 +1471,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       {selectedBooking &&
                         (() => {
                           const b = bookings.find(
-                            (x: any) => x._id === selectedBooking
+                            (x: any) => x._id === selectedBooking,
                           );
                           const remaining =
                             b?.pricing?.remainingAmount ??
@@ -1386,7 +1485,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 </div>
                                 <div className="px-3 py-1 bg-yellow-50 text-yellow-800 rounded font-semibold">
                                   {remaining != null
-                                    ? `₹${Number(remaining).toLocaleString('en-IN')}`
+                                    ? `₹${Number(remaining).toLocaleString("en-IN")}`
                                     : "—"}
                                 </div>
                                 <div className="text-xs text-gray-500">

@@ -123,15 +123,12 @@ type BalanceSheetPDFProps = {
 };
 
 type DuesStatement = {
-  bookingNumber: string;
-  bookingDate: string;
   clientName: string;
   clientPhone: string;
-  eventType: string;
-  eventDate: string;
-  totalAmount: number;
-  paidAmount: number;
-  duesAmount: number;
+  bookingCount: number;
+  totalBookingAmount: number;
+  totalPaidAmount: number;
+  totalDuesAmount: number;
 };
 
 type DuesStatementPDFProps = {
@@ -844,39 +841,69 @@ export const StaffStatementPDF = forwardRef<
 
     data.tasks.forEach((task: any) => {
       const taskDate = task.scheduledDate || task.date;
-      const salaryAmount = task.salaryPaid || staffSalaryPerTask;
+      // task.grossSalary is calculated in SpecialReports.tsx now
+      const grossSalary =
+        task.grossSalary ||
+        task.taskRate ||
+        task.salaryPaid ||
+        staffSalaryPerTask;
+      const netPaid = task.salaryPaid || 0;
 
-      // Debit entry for salary earned
+      // Calculate deduction if paid
+      let deduction = 0;
+      if (task.paymentStatus === "paid") {
+        deduction = Math.max(0, grossSalary - netPaid);
+      }
+
+      // Debit entry for salary earned (GROSS)
       ledgerTransactions.push({
         date: taskDate,
-        particulars: `${task.title || task.bookingService || "Service"} - ${task.booking?.bookingId || task.bookingNumber || ""}`,
+        particulars: `${task.title || task.bookingService || "Service"} - ${task.serviceType}`,
         voucherType: "Salary",
         voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
-        debit: salaryAmount,
+        debit: grossSalary,
         credit: 0,
         type: "salary_earned",
-        serviceType: Array.isArray(task.serviceType)
-          ? task.serviceType.join(", ")
-          : "-",
+        eventName: task.eventName || "-",
+        venueName: task.venueName,
+        venueAddress: task.venueAddress,
       });
 
-      // Credit entry when salary is paid
+      // Credit entry when salary is paid (NET)
       if (task.paymentStatus === "paid" && task.paymentDate) {
         ledgerTransactions.push({
           date: task.paymentDate,
-          particulars: `Salary Payment - ${task.booking?.bookingId || task.bookingNumber || ""}`,
+          particulars: `Salary Payment`,
           voucherType: "Payment",
           voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
           debit: 0,
-          credit: salaryAmount,
+          credit: netPaid,
           type: "salary_paid",
         });
+
+        // Add virtual transaction for Deduction Repayment info
+        if (deduction > 0) {
+          ledgerTransactions.push({
+            date: task.paymentDate,
+            particulars: `Advance Repayment (Salary Deduction)`,
+            voucherType: "Adjustment",
+            voucherNo: "-",
+            debit: 0,
+            credit: 0,
+            deduction: deduction, // Custom field for summary
+            type: "repayment_auto",
+          });
+        }
       }
     });
   } else if ((isPerDay || isMonthly) && Array.isArray(data?.attendance)) {
     data.attendance.forEach((att: any) => {
       const attDate = att.date;
       const salaryAmount = att.salaryPaid || data?.staff?.salary || 0;
+      // Note: Logic for monthly/daily deduction is harder without explicit field.
+      // Assuming handled via separate advance repayment or similar.
+      // For now keeping existing logic for non-task staff, but using salaryPaid as likely Gross?
+      // Actually salaryPaid in attendance is usually the daily rate.
 
       // Debit entry for attendance
       if (salaryAmount > 0) {
@@ -1104,9 +1131,16 @@ export const StaffStatementPDF = forwardRef<
                   </td>
                   <td className="border border-gray-600 p-2">
                     {txn.particulars}
-                    {txn.serviceType && (
+                    {txn.deduction ? ` [₹${txn.deduction}]` : ""}
+                    {txn.eventName && (
                       <div className="text-[10px] text-gray-600 mt-0.5">
-                        [{txn.serviceType}]
+                        [{txn.eventName}]
+                      </div>
+                    )}
+                    {(txn.venueName || txn.venueAddress) && (
+                      <div className="text-[10px] text-gray-500 mt-0.5 italic">
+                        {txn.venueName || "Venue"}
+                        {txn.venueAddress ? ` - ${txn.venueAddress}` : ""}
                       </div>
                     )}
                   </td>
@@ -1121,7 +1155,9 @@ export const StaffStatementPDF = forwardRef<
                       ? txn.debit.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
                         })
-                      : "-"}
+                      : txn.deduction
+                        ? `(₹${txn.deduction})`
+                        : "-"}
                   </td>
                   <td className="border border-gray-600 p-2 text-right">
                     {txn.credit > 0
@@ -1267,10 +1303,14 @@ export const StaffStatementPDF = forwardRef<
                 <span>Total Advance Repaid:</span>
                 <span className="font-semibold text-green-700">
                   ₹
-                  {ledgerTransactions
-                    .filter((t) => t.type === "repayment")
-                    .reduce((s, t) => s + t.debit, 0)
-                    .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  {(
+                    ledgerTransactions
+                      .filter((t) => t.type === "repayment")
+                      .reduce((s, t) => s + t.debit, 0) +
+                    ledgerTransactions
+                      .filter((t) => t.type === "repayment_auto")
+                      .reduce((s, t) => s + (t.deduction || 0), 0)
+                  ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -1281,9 +1321,12 @@ export const StaffStatementPDF = forwardRef<
                     ledgerTransactions
                       .filter((t) => t.type === "advance")
                       .reduce((s, t) => s + t.credit, 0) -
-                    ledgerTransactions
+                    (ledgerTransactions
                       .filter((t) => t.type === "repayment")
-                      .reduce((s, t) => s + t.debit, 0)
+                      .reduce((s, t) => s + t.debit, 0) +
+                      ledgerTransactions
+                        .filter((t) => t.type === "repayment_auto")
+                        .reduce((s, t) => s + (t.deduction || 0), 0))
                   ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
@@ -1344,7 +1387,9 @@ export const StaffStatementPDF = forwardRef<
               style={{ height: "1px" }}
             ></div>
             <p className="text-xs font-semibold mt-2">Authorized Signatory</p>
-            <p className="text-[10px] text-gray-600">Company Representative</p>
+            <p className="text-[10px] text-gray-600">
+              Abeer Motion Picture Pvt. Ltd.
+            </p>
           </div>
           <div className="text-center" style={{ width: "45%" }}>
             <div
@@ -1384,6 +1429,7 @@ type ClientReportRow = {
   venue?: any;
   booking?: any;
   time?: any;
+  eventName?: string;
 };
 
 type ClientReportPDFProps = {
@@ -1451,39 +1497,42 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       if (row.amountForService && row.amountForService > 0) {
         ledgerTransactions.push({
           date: row.bookingDate,
-          particulars: `Sales - ${row.serviceName || row.serviceNeeded || "Service"}${row.bookingNumber ? ` (${row.bookingNumber})` : ""}`,
+          particulars: `Service - ${row.serviceName || row.serviceNeeded || "Service"}${row.serviceType ? ` ${row.serviceType}` : ""}`,
           voucherType: "Sales",
           voucherNo: row.bookingNumber || "-",
           debit: Number(row.amountForService) || 0,
           credit: 0,
           type: "service_sale",
           details: {
-            serviceType: Array.isArray(row.serviceType)
-              ? row.serviceType.join(", ")
-              : "",
-            venue: row.venueName || "",
+            eventName: Array.isArray(row.eventName)
+              ? row.eventName.join(", ")
+              : row.eventName || "",
+            venue: row.venueName
+              ? `${row.venueName}${row.venueAddress ? `, ${row.venueAddress}` : ""}`
+              : row.venueAddress || "",
           },
         });
       }
     });
-
-    // Process professional services (client provides service - purchase from client)
     (rows || []).forEach((row: any) => {
       if (row.type === "professional") {
         // Staff rent as credit (we owe to client)
         if (row.professionalPaidAmount && row.professionalPaidAmount > 0) {
           ledgerTransactions.push({
             date: row.bookingDate,
-            particulars: `Professional Service - ${row.serviceName}${row.assignedStaffNames ? ` (${row.assignedStaffNames})` : ""}`,
+            particulars: `CREW Member - ${row.serviceName}${row.serviceType ? ` ${row.serviceType}` : ""}`,
             voucherType: "Purchase",
             voucherNo: row.bookingNumber || "-",
             debit: 0,
             credit: Number(row.professionalPaidAmount) || 0,
             type: "professional_service",
             details: {
-              serviceType: Array.isArray(row.serviceType)
-                ? row.serviceType.join(", ")
-                : "",
+              eventName: Array.isArray(row.eventName)
+                ? row.eventName.join(", ")
+                : row.eventName || "",
+              venue: row.venueName
+                ? `${row.venueName}${row.venueAddress ? `, ${row.venueAddress}` : ""}`
+                : row.venueAddress || "",
             },
           });
         }
@@ -1492,16 +1541,19 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         if (row.inventoryRentAmount && row.inventoryRentAmount > 0) {
           ledgerTransactions.push({
             date: row.bookingDate,
-            particulars: `Inventory Rent - ${row.inventoryName || "Equipment"}`,
+            particulars: `Inventory Rent - ${row.inventoryName || "Equipment"}${row.serviceType ? ` ${row.serviceType}` : ""} `,
             voucherType: "Purchase",
             voucherNo: row.bookingNumber || "-",
             debit: 0,
             credit: Number(row.inventoryRentAmount) || 0,
             type: "inventory_rent",
             details: {
-              serviceType: Array.isArray(row.serviceType)
-                ? row.serviceType.join(", ")
-                : "",
+              eventName: Array.isArray(row.eventName)
+                ? row.eventName.join(", ")
+                : row.eventName || "",
+              venue: row.venueName
+                ? `${row.venueName}${row.venueAddress ? `, ${row.venueAddress}` : ""}`
+                : row.venueAddress || "",
             },
           });
         }
@@ -1540,7 +1592,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       if (exp.amount && exp.amount > 0) {
         ledgerTransactions.push({
           date: exp.date,
-          particulars: `Payment to Client - ${exp.purpose || exp.category || "Expense"}`,
+          particulars: `Payment to ${client?.name || "Client"} - ${exp.purpose || exp.category || "Expense"}`,
           voucherType: "Payment",
           voucherNo: "-",
           debit: Number(exp.amount) || 0,
@@ -1719,12 +1771,12 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                       {txn.particulars}
                       {txn.details?.serviceType && (
                         <div className="text-[8px] text-gray-600">
-                          [{txn.details.serviceType}]
+                          {txn.details.serviceType}
                         </div>
                       )}
-                      {txn.details?.venue && (
+                      {txn.details?.eventName && (
                         <div className="text-[8px] text-gray-600">
-                          Venue: {txn.details.venue}
+                          {txn.details.eventName} - {txn.details.venue}
                         </div>
                       )}
                       {txn.details?.method && (
@@ -1980,8 +2032,8 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             </div>
             <p className="text-xs text-gray-600 mt-2">
               {closingBalance >= 0
-                ? "Amount receivable from client (client owes to company)"
-                : "Amount payable to client (company owes to client)"}
+                ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
+                : `Amount payable to ${client?.name || "Client"} (company owes to client)`}
             </p>
           </div>
         )}
@@ -2019,7 +2071,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               ></div>
               <p className="text-xs font-semibold mt-1">Authorized Signatory</p>
               <p className="text-[10px] text-gray-600">
-                Company Representative
+                Abeer Motion Picture Pvt. Ltd.
               </p>
             </div>
             <div className="text-center" style={{ width: "45%" }}>
@@ -2027,10 +2079,11 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 className="border-t border-gray-600 mb-1"
                 style={{ height: "1px" }}
               ></div>
-              <p className="text-xs font-semibold mt-1">
+              <p className="text-xs font-semibold mt-1">Signature</p>
+
+              <p className="text-[10px] text-gray-600">
                 {client?.name || "Client"}
               </p>
-              <p className="text-[10px] text-gray-600">Client Signature</p>
             </div>
           </div>
         </div>
@@ -3310,31 +3363,22 @@ export const DuesStatementPDF = forwardRef<
                 S.No
               </th>
               <th className="border border-gray-400 px-3 py-2 text-left">
-                Booking No.
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                Booking Date
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
                 Client Name
               </th>
               <th className="border border-gray-400 px-3 py-2 text-left">
                 Phone
               </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                Event Type
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                Event Date
+              <th className="border border-gray-400 px-3 py-2 text-center">
+                No. of Bookings
               </th>
               <th className="border border-gray-400 px-3 py-2 text-right">
-                Total Amount
+                Total Booking Amount
               </th>
               <th className="border border-gray-400 px-3 py-2 text-right">
                 Paid Amount
               </th>
               <th className="border border-gray-400 px-3 py-2 text-right bg-red-50">
-                Dues Amount
+                Outstanding Dues
               </th>
             </tr>
           </thead>
@@ -3349,38 +3393,29 @@ export const DuesStatementPDF = forwardRef<
                     {idx + 1}
                   </td>
                   <td className="border border-gray-300 px-3 py-2 font-medium">
-                    {row.bookingNumber}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2">
-                    {formatDateDMY(row.bookingDate)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2">
                     {row.clientName}
                   </td>
                   <td className="border border-gray-300 px-3 py-2">
                     {row.clientPhone}
                   </td>
-                  <td className="border border-gray-300 px-3 py-2">
-                    {row.eventType}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2">
-                    {formatDateDMY(row.eventDate)}
+                  <td className="border border-gray-300 px-3 py-2 text-center">
+                    {row.bookingCount}
                   </td>
                   <td className="border border-gray-300 px-3 py-2 text-right">
-                    {renderAmount(row.totalAmount)}
+                    {renderAmount(row.totalBookingAmount)}
                   </td>
                   <td className="border border-gray-300 px-3 py-2 text-right text-green-700">
-                    {renderAmount(row.paidAmount)}
+                    {renderAmount(row.totalPaidAmount)}
                   </td>
                   <td className="border border-gray-300 px-3 py-2 text-right font-semibold text-red-700 bg-red-50">
-                    {renderAmount(row.duesAmount)}
+                    {renderAmount(row.totalDuesAmount)}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={7}
                   className="border border-gray-300 px-3 py-8 text-center text-gray-500"
                 >
                   No outstanding dues found for the selected period
@@ -3392,24 +3427,33 @@ export const DuesStatementPDF = forwardRef<
             <tfoot>
               <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
                 <td
-                  colSpan={7}
+                  colSpan={4}
                   className="border border-gray-400 px-3 py-3 text-right"
                 >
                   TOTAL:
                 </td>
                 <td className="border border-gray-400 px-3 py-3 text-right">
                   {renderAmount(
-                    data.reduce((sum, row) => sum + (row.totalAmount || 0), 0),
+                    data.reduce(
+                      (sum, row) => sum + (row.totalBookingAmount || 0),
+                      0,
+                    ),
                   )}
                 </td>
                 <td className="border border-gray-400 px-3 py-3 text-right text-green-700">
                   {renderAmount(
-                    data.reduce((sum, row) => sum + (row.paidAmount || 0), 0),
+                    data.reduce(
+                      (sum, row) => sum + (row.totalPaidAmount || 0),
+                      0,
+                    ),
                   )}
                 </td>
                 <td className="border border-gray-400 px-3 py-3 text-right text-red-800 bg-red-200">
                   {renderAmount(
-                    data.reduce((sum, row) => sum + (row.duesAmount || 0), 0),
+                    data.reduce(
+                      (sum, row) => sum + (row.totalDuesAmount || 0),
+                      0,
+                    ),
                   )}
                 </td>
               </tr>
@@ -3428,14 +3472,14 @@ export const DuesStatementPDF = forwardRef<
             <div className="text-3xl font-bold text-red-700">
               ₹
               {data
-                .reduce((sum, row) => sum + (row.duesAmount || 0), 0)
+                .reduce((sum, row) => sum + (row.totalDuesAmount || 0), 0)
                 .toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}
             </div>
             <div className="text-xs text-gray-600 mt-2">
-              Total Bookings with Dues: {data.length}
+              Total Clients with Dues: {data.length}
             </div>
           </div>
         </div>

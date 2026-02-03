@@ -903,6 +903,14 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
 
 const createStaffSalary = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
+
+  // DEBUG: Log the incoming payload
+  console.log("=== CREATE STAFF SALARY DEBUG ===");
+  console.log("Staff ID:", staffId);
+  console.log("Request Body:", JSON.stringify(req.body, null, 2));
+  console.log("Month:", req.body.month, "Type:", typeof req.body.month);
+  console.log("Year:", req.body.year, "Type:", typeof req.body.year);
+
   const staff = await Staff.findById(staffId);
   if (!staff || staff.isDeleted) {
     return res.status(404).json({ success: false, message: "Staff not found" });
@@ -936,7 +944,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   const year = Number(payload.year) || new Date().getFullYear();
 
   // Check for existing salary record
-  let existingQuery = { staff: staffId, isDeleted: false };
+  let existingQuery = { staff: staffId };
   if (isDaily) {
     const dateStart = new Date(payload.date);
     dateStart.setHours(0, 0, 0, 0);
@@ -948,7 +956,25 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     existingQuery.year = year;
   }
 
+  console.log(
+    "DEBUG: Checking existing salary with query:",
+    JSON.stringify(existingQuery, null, 2),
+  );
   const existingSalary = await Salary.findOne(existingQuery);
+  console.log(
+    "DEBUG: existingSalary found:",
+    existingSalary ? existingSalary._id : "null",
+    "isDeleted:",
+    existingSalary?.isDeleted,
+  );
+
+  if (existingSalary && existingSalary.isDeleted) {
+    // Revive soft-deleted record
+    existingSalary.isDeleted = false;
+    // Reset status to allow reprocessing if it was deleted
+    if (!isPerTask) existingSalary.paymentStatus = "pending";
+  }
+
   const expected = getExpectedSalaryForStaff(staff);
 
   // For per_task staff, expected salary is 0 (they get paid per task)
@@ -1033,7 +1059,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           0,
         );
         // For per-task, deduct from full salary amount (not capped)
-        const toDeduct = isPerTask ? totalRequested : Math.min(salaryToAdd, totalRequested);
+        const toDeduct = isPerTask
+          ? totalRequested
+          : Math.min(salaryToAdd, totalRequested);
         let remainingToDeduct = toDeduct;
 
         for (const sa of sel) {
@@ -1074,7 +1102,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           0,
         );
         // For per-task, deduct from full salary amount (not capped)
-        const deductable = isPerTask ? totalOutstanding : Math.min(salaryToAdd, totalOutstanding);
+        const deductable = isPerTask
+          ? totalOutstanding
+          : Math.min(salaryToAdd, totalOutstanding);
         let remainingToDeduct = deductable;
 
         if (deductable > 0) {
@@ -1159,7 +1189,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       // For per_task: Append new paid tasks with advance-adjusted amounts
       if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
         existingSalary.paidTasks = existingSalary.paidTasks || [];
-        
+
         // Calculate total task amount before deduction
         const totalTaskAmount = payload.paidTasks.reduce(
           (s, t) => s + (Number(t.amount || 0) || 0),
@@ -1173,10 +1203,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           let adjustedAmount = taskAmount;
           if (totalTaskAmount > 0 && advanceDeducted > 0) {
             const proportion = taskAmount / totalTaskAmount;
-            const taskDeduction = Math.round(proportion * advanceDeducted * 100) / 100;
+            const taskDeduction =
+              Math.round(proportion * advanceDeducted * 100) / 100;
             adjustedAmount = Math.max(0, taskAmount - taskDeduction);
           }
-          
+
           existingSalary.paidTasks.push({
             booking: task.bookingId,
             bookingNumber: task.bookingNumber,
@@ -1237,7 +1268,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         0,
       );
       // For per-task, deduct from full salary amount (not capped)
-      const toDeduct = isPerTask ? totalRequested : Math.min(basicSalary, totalRequested);
+      const toDeduct = isPerTask
+        ? totalRequested
+        : Math.min(basicSalary, totalRequested);
       let remainingToDeduct = toDeduct;
 
       for (const sa of sel) {
@@ -1277,7 +1310,9 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         0,
       );
       // For per-task, deduct from full salary amount (not capped)
-      const deductable = isPerTask ? totalOutstanding : Math.min(basicSalary, totalOutstanding);
+      const deductable = isPerTask
+        ? totalOutstanding
+        : Math.min(basicSalary, totalOutstanding);
       let remainingToDeduct = deductable;
 
       if (deductable > 0) {
@@ -1380,17 +1415,18 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         0,
       );
       const advanceDeducted = actuallyDeducted || 0;
-      
+
       salaryData.paidTasks = payload.paidTasks.map((task) => {
         const taskAmount = Number(task.amount || 0);
         // Proportionally reduce each task amount by advance deduction
         let adjustedAmount = taskAmount;
         if (totalTaskAmount > 0 && advanceDeducted > 0) {
           const proportion = taskAmount / totalTaskAmount;
-          const taskDeduction = Math.round(proportion * advanceDeducted * 100) / 100;
+          const taskDeduction =
+            Math.round(proportion * advanceDeducted * 100) / 100;
           adjustedAmount = Math.max(0, taskAmount - taskDeduction);
         }
-        
+
         return {
           booking: task.bookingId,
           bookingNumber: task.bookingNumber,
@@ -1409,6 +1445,73 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   } catch (err) {
     console.error("Salary.create failed:", err.message || err);
     console.error(err.stack || err);
+
+    // Handle duplicate key error (E11000)
+    if (
+      err.code === 11000 ||
+      err.message?.includes("E11000") ||
+      err.message?.includes("duplicate key")
+    ) {
+      console.log(
+        "WARN: Caught Duplicate Key Error, attempting recovery update...",
+      );
+      // Attempt to find the conflicting record and update it
+      // Re-construct query based on what we tried to insert
+      const recoveryQuery = { staff: staffId };
+      if (isDaily) {
+        // This is tricky for daily as index includes date, but let's assume month/year for now if not daily
+        recoveryQuery.date = new Date(payload.date);
+      } else {
+        recoveryQuery.month = month;
+        recoveryQuery.year = year;
+      }
+
+      try {
+        const conflictingSalary = await Salary.findOne(recoveryQuery);
+        if (conflictingSalary) {
+          console.log(
+            "INFO: Found conflicting salary record, updating it...",
+            conflictingSalary._id,
+          );
+          // Update fields
+          Object.assign(conflictingSalary, salaryData);
+          conflictingSalary.isDeleted = false; // revive
+          if (!isPerTask) conflictingSalary.paymentStatus = "pending"; // reset status unless per task?
+
+          // Special handling for per-task paidTasks array merging if needed?
+          // For now, overwrite or append? The logic above for existingSalary used specific logic.
+          // But here we are treating it as a "Create turned into Update".
+          // If we just overwrite, we might lose previous paidTasks?
+          // But if the user intended to Create, they calculated "salaryData" as a fresh record.
+          // However, for per-task, create logic was:
+          // "salaryData.paidTasks = payload.paidTasks.map..."
+          // If we overwrite, we replace the old tasks.
+          // If the old record was "deleted", this is fine.
+          // If the old record was "active" but findOne missed it (weird), overwriting might be dangerous?
+          // But the user is trying to "Save" (likely overwrite/update).
+
+          // Use the same logic as "if (existingSalary)" block for per-task paidTasks appending?
+          // That logic update "existingSalary.paidTasks.push".
+          // Here "salaryData" has "paidTasks" as a full array.
+          // We'll stick to overwriting for recovery to be safe/simple, assuming the user intention was "Create New".
+
+          await conflictingSalary.save();
+          return res
+            .status(200)
+            .json({ success: true, data: conflictingSalary, recovered: true });
+        }
+      } catch (recoveryErr) {
+        console.error("Recovery failed:", recoveryErr);
+      }
+
+      return res.status(409).json({
+        success: false,
+        message:
+          "A salary record already exists for this staff member for the specified period. Please update the existing record instead.",
+        code: "DUPLICATE_SALARY_RECORD",
+        details: err.message,
+      });
+    }
 
     if (err.name === "ValidationError") {
       const details = Object.keys(err.errors || {}).reduce((acc, k) => {

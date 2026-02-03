@@ -106,7 +106,9 @@ const SalaryManagement = () => {
         const advanceResults = await Promise.all(advancePromises);
         const allAdvances = advanceResults.flat().filter(Boolean);
         setAdvances(allAdvances);
-        setModalAdvances((allAdvances || []).filter((a: any) => (a.remaining || 0) > 0));
+        setModalAdvances(
+          (allAdvances || []).filter((a: any) => (a.remaining || 0) > 0),
+        );
       } catch (e) {
         console.error("Failed to refresh advances:", e);
       }
@@ -202,6 +204,8 @@ const SalaryManagement = () => {
     paymentStatus: "paid",
     paymentDate: new Date().toISOString().slice(0, 10),
     paymentMethod: "bank_transfer",
+    transactionId: "",
+    chequeNumber: "",
     distributeAdvance: false,
     distributeMonths: 1,
     notes: "",
@@ -1054,7 +1058,37 @@ const SalaryManagement = () => {
       return;
     }
 
+    // Validation for transaction details
+    if (paymentForm.paymentMethod === "upi" && !paymentForm.transactionId) {
+      addNotification({
+        type: "error",
+        title: "Required",
+        message: "Transaction ID is required for UPI",
+      });
+      return;
+    }
+    if (
+      paymentForm.paymentMethod === "bank_transfer" &&
+      !paymentForm.transactionId
+    ) {
+      addNotification({
+        type: "error",
+        title: "Required",
+        message: "Transaction ID / Ref is required for Bank Transfer",
+      });
+      return;
+    }
+    if (paymentForm.paymentMethod === "cheque" && !paymentForm.chequeNumber) {
+      addNotification({
+        type: "error",
+        title: "Required",
+        message: "Cheque Number is required",
+      });
+      return;
+    }
+
     try {
+      setLoading(true);
       const staff = staffList.find((s) => s._id === modalPaymentStaffId);
       // If staff is per_task, build payload from selectedTaskRows
       let payload: any;
@@ -1071,19 +1105,6 @@ const SalaryManagement = () => {
           (s: number, t: any) => s + (t.amount || 0),
           0,
         );
-
-        // Calculate total advance deduction to apply
-        const totalAdvanceDeduction = Object.keys(selectedAdvanceFlags || {})
-          .filter((k) => selectedAdvanceFlags[k])
-          .reduce((s: number, id: string) => {
-            const raw = Number(selectedAdvanceDeductions[id] || 0) || 0;
-            const adv = (modalAdvances || []).find(
-              (a: any) => (a._id || a.id) == id,
-            );
-            const remaining = adv ? Number(adv.remaining || 0) : raw;
-            const amount = Math.max(0, Math.min(raw, remaining));
-            return s + amount;
-          }, 0);
 
         // Build paidTasks array with full task amounts (backend will handle advance deduction)
         const paidTasks = selectedTasks.map((task: any) => {
@@ -1121,6 +1142,8 @@ const SalaryManagement = () => {
             ? new Date(paymentForm.paymentDate).toISOString()
             : undefined,
           paymentMethod: paymentForm.paymentMethod,
+          transactionId: paymentForm.transactionId,
+          chequeNumber: paymentForm.chequeNumber,
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
           paidTasks: paidTasks,
           // Send selected advances to backend for deduction
@@ -1136,16 +1159,6 @@ const SalaryManagement = () => {
             })
             .filter((a) => a.amount > 0),
         };
-        console.log("DEBUG: Submitting per_task salary with payload:", {
-          paymentDate: paymentForm.paymentDate,
-          paymentStatus: paymentForm.paymentStatus,
-          paidTasksCount: paidTasks.length,
-          basicTotal,
-          totalAdvanceDeduction,
-          basicSalaryBeforeDeduction,
-          selectedAdvances: payload.selectedAdvances,
-          payload: payload,
-        });
       } else {
         const sType = (staff?.staffType || "").toString().toLowerCase();
         // Only per_day staff use date instead of month/year
@@ -1163,6 +1176,8 @@ const SalaryManagement = () => {
             ? new Date(paymentForm.paymentDate).toISOString()
             : undefined,
           paymentMethod: paymentForm.paymentMethod,
+          transactionId: paymentForm.transactionId,
+          chequeNumber: paymentForm.chequeNumber,
           notes: paymentForm.notes,
         };
       }
@@ -1723,19 +1738,30 @@ const SalaryManagement = () => {
                                         repaymentStatus: status,
                                       });
                                       // refresh all advances
-                                      const advancePromises = staffList.map(async (s: any) => {
-                                        try {
-                                          const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
-                                          const advs = Array.isArray(ar)
-                                            ? ar
-                                            : ar.data || ar.data?.data || [];
-                                          return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
-                                        } catch (e) {
-                                          return [];
-                                        }
-                                      });
-                                      const advanceResults = await Promise.all(advancePromises);
-                                      const allAdvances = advanceResults.flat().filter(Boolean);
+                                      const advancePromises = staffList.map(
+                                        async (s: any) => {
+                                          try {
+                                            const ar: any =
+                                              await advanceAPI.listAdvancesForStaff(
+                                                s._id,
+                                              );
+                                            const advs = Array.isArray(ar)
+                                              ? ar
+                                              : ar.data || ar.data?.data || [];
+                                            return advs.map((adv: any) => ({
+                                              ...adv,
+                                              staff: adv.staff || s,
+                                            }));
+                                          } catch (e) {
+                                            return [];
+                                          }
+                                        },
+                                      );
+                                      const advanceResults =
+                                        await Promise.all(advancePromises);
+                                      const allAdvances = advanceResults
+                                        .flat()
+                                        .filter(Boolean);
                                       setAdvances(allAdvances);
                                     } catch (err: any) {
                                       addNotification({
@@ -1804,19 +1830,30 @@ const SalaryManagement = () => {
                                       setLoading(true);
                                       await advanceAPI.deleteAdvance(a._id);
                                       // refresh all advances
-                                      const advancePromises = staffList.map(async (s: any) => {
-                                        try {
-                                          const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
-                                          const advs = Array.isArray(ar)
-                                            ? ar
-                                            : ar.data || ar.data?.data || [];
-                                          return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
-                                        } catch (e) {
-                                          return [];
-                                        }
-                                      });
-                                      const advanceResults = await Promise.all(advancePromises);
-                                      const allAdvances = advanceResults.flat().filter(Boolean);
+                                      const advancePromises = staffList.map(
+                                        async (s: any) => {
+                                          try {
+                                            const ar: any =
+                                              await advanceAPI.listAdvancesForStaff(
+                                                s._id,
+                                              );
+                                            const advs = Array.isArray(ar)
+                                              ? ar
+                                              : ar.data || ar.data?.data || [];
+                                            return advs.map((adv: any) => ({
+                                              ...adv,
+                                              staff: adv.staff || s,
+                                            }));
+                                          } catch (e) {
+                                            return [];
+                                          }
+                                        },
+                                      );
+                                      const advanceResults =
+                                        await Promise.all(advancePromises);
+                                      const allAdvances = advanceResults
+                                        .flat()
+                                        .filter(Boolean);
                                       setAdvances(allAdvances);
                                       addNotification({
                                         type: "success",
@@ -2854,12 +2891,77 @@ const SalaryManagement = () => {
                       }
                       className="w-full px-2 py-1 border rounded"
                     >
+                      <option value="upi">UPI</option>
                       <option value="bank_transfer">Bank Transfer</option>
                       <option value="cash">Cash</option>
                       <option value="cheque">Cheque</option>
                       <option value="other">Other</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Conditional Transaction Fields */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                  {paymentForm.paymentMethod === "upi" && (
+                    <div className="col-span-2">
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Transaction ID <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentForm.transactionId}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            transactionId: e.target.value,
+                          })
+                        }
+                        placeholder="Enter UPI Transaction ID"
+                        className="w-full px-2 py-1 border rounded"
+                      />
+                    </div>
+                  )}
+
+                  {paymentForm.paymentMethod === "bank_transfer" && (
+                    <div className="col-span-2">
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Transaction ID / Ref{" "}
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentForm.transactionId}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            transactionId: e.target.value,
+                          })
+                        }
+                        placeholder="Enter Transaction ID or Reference"
+                        className="w-full px-2 py-1 border rounded"
+                      />
+                    </div>
+                  )}
+
+                  {paymentForm.paymentMethod === "cheque" && (
+                    <div className="col-span-2">
+                      <label className="block text-sm font-semibold text-gray-700 mb-2">
+                        Cheque Number <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentForm.chequeNumber}
+                        onChange={(e) =>
+                          setPaymentForm({
+                            ...paymentForm,
+                            chequeNumber: e.target.value,
+                          })
+                        }
+                        placeholder="Enter Cheque Number"
+                        className="w-full px-2 py-1 border rounded"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-end space-x-3 pt-4">
