@@ -103,7 +103,7 @@ type BalanceSheetData = {
       salary: any[];
       daily: any[];
       loan: any[];
-      outsource: any[]; 
+      outsource: any[];
       fixed: any[];
     };
     total: number;
@@ -306,6 +306,19 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                                   );
                                 const remainingAfterPayment =
                                   (loan.amount || 0) - totalPaidSoFar;
+
+                                // Filter rows by date range
+                                if (startDate && payment.date) {
+                                  const s = new Date(startDate);
+                                  s.setHours(0, 0, 0, 0);
+                                  // Use slightly lenient comparison for safety or exact
+                                  if (new Date(payment.date) < s) return null;
+                                }
+                                if (endDate && payment.date) {
+                                  const e = new Date(endDate);
+                                  e.setHours(23, 59, 59, 999);
+                                  if (new Date(payment.date) > e) return null;
+                                }
 
                                 return (
                                   <tr key={idx}>

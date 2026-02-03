@@ -240,6 +240,11 @@ const SpecialReports = () => {
           const end = endDate ? new Date(endDate) : null;
 
           bookings.forEach((booking: any) => {
+            // Skip bookings with status "enquiry" or "cancelled"
+            const bookingStatus = String(booking.status || "").toLowerCase();
+            if (bookingStatus === "enquiry" || bookingStatus === "cancelled") {
+              return;
+            }
             if (
               booking.functionDetailsList &&
               Array.isArray(booking.functionDetailsList)
@@ -727,12 +732,26 @@ const SpecialReports = () => {
             try {
               const paymentsRes = await paymentAPI.getPayments({
                 client: selectedClientId,
+                startDate,
+                endDate,
                 limit: 1000,
               });
               const payments = Array.isArray(paymentsRes)
                 ? paymentsRes
                 : paymentsRes?.data || paymentsRes?.payments || [];
-              setClientPayments(payments);
+
+              // Filter payments by date if date range is provided
+              const filteredPayments = payments.filter((p: any) => {
+                if (!startDate || !endDate) return true;
+                const paymentDate = p.date ? new Date(p.date) : null;
+                if (!paymentDate) return false;
+                const sDate = new Date(startDate);
+                const eDate = new Date(endDate);
+                eDate.setHours(23, 59, 59, 999);
+                return paymentDate >= sDate && paymentDate <= eDate;
+              });
+
+              setClientPayments(filteredPayments);
             } catch (e) {
               console.warn("Failed to load payments for client:", e);
               setClientPayments([]);
@@ -756,6 +775,8 @@ const SpecialReports = () => {
               try {
                 paymentsRes = await paymentAPI.getPayments({
                   client: selectedClientId,
+                  startDate,
+                  endDate,
                 });
               } catch (e) {
                 console.warn("Failed to load payments for professional:", e);
@@ -1406,6 +1427,11 @@ const SpecialReports = () => {
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
+              // Set end date to end of day for proper comparison
+              if (eDate) {
+                eDate.setHours(23, 59, 59, 999);
+              }
+
               fixed.forEach((exp: any) => {
                 const payments = Array.isArray(exp.payments)
                   ? exp.payments
@@ -1417,6 +1443,7 @@ const SpecialReports = () => {
                   paidAt: p.paidAt || null,
                 }));
 
+                // Filter payments within date range
                 const inRange = normalized.filter((p: any) => {
                   if (!p.date) return false;
                   const pd = new Date(p.date);
@@ -1424,32 +1451,29 @@ const SpecialReports = () => {
                   return true;
                 });
 
-                const row: any = {
-                  name: exp.title || exp.name,
-                  category: exp.category,
-                  frequency: exp.recurrence || exp.frequency,
-                  emiDetails: exp.emiDetails || exp.emiDetail || null,
-                  payments: normalized,
-                  paymentDates: inRange.map((p: any) => p.date),
-                  paid: inRange.some((p: any) => p.paid === true),
-                  amount: inRange.reduce(
-                    (s: number, p: any) => s + (Number(p.amount) || 0),
-                    0,
-                  ),
-                };
+                // Only add expense if there are payments in range OR if no date filter
+                if (inRange.length > 0 || (!sDate && !eDate)) {
+                  const row: any = {
+                    name: exp.title || exp.name,
+                    category: exp.category,
+                    frequency: exp.recurrence || exp.frequency,
+                    emiDetails: exp.emiDetails || exp.emiDetail || null,
+                    payments: normalized,
+                    paymentDates: inRange.map((p: any) => p.date),
+                    paid: inRange.some((p: any) => p.paid === true),
+                    amount: inRange.reduce(
+                      (s: number, p: any) => s + (Number(p.amount) || 0),
+                      0,
+                    ),
+                  };
 
-                if (row.paymentDates.length === 0) {
-                  const expDate = exp.startDate || exp.createdAt || null;
-                  if (expDate) {
-                    const d = new Date(expDate);
-                    if (!sDate || !eDate || (d >= sDate && d <= eDate)) {
-                      row.date = expDate;
-                      row.amount = exp.amount || row.amount || 0;
-                    }
+                  // If no payments in range but date filter exists, skip this expense
+                  if (sDate && eDate && row.amount === 0) {
+                    return;
                   }
-                }
 
-                expenseCategories.fixed.push(row);
+                  expenseCategories.fixed.push(row);
+                }
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
@@ -1876,15 +1900,61 @@ const SpecialReports = () => {
               ? bookingsRes
               : bookingsRes?.data || bookingsRes?.bookings || [];
 
+            // Fetch all payments for the branch to calculate accurate dues
+            const paymentsRes = await paymentAPI.getPayments({
+              branch: selectedBranchId,
+              limit: 10000,
+            });
+            const allPayments = Array.isArray(paymentsRes)
+              ? paymentsRes
+              : paymentsRes?.data || paymentsRes?.payments || [];
+
+            // Create a map of booking ID to total paid amount
+            const paymentsByBooking: Record<string, number> = {};
+
+            allPayments.forEach((payment: any) => {
+              // Handle allocations
+              if (
+                Array.isArray(payment.allocations) &&
+                payment.allocations.length > 0
+              ) {
+                payment.allocations.forEach((allocation: any) => {
+                  const bookingId = String(
+                    allocation.booking?._id || allocation.booking || "",
+                  );
+                  if (bookingId) {
+                    paymentsByBooking[bookingId] =
+                      (paymentsByBooking[bookingId] || 0) +
+                      Number(
+                        allocation.appliedAmount || allocation.amount || 0,
+                      );
+                  }
+                });
+              } else if (payment.booking) {
+                // Direct payment to booking
+                const bookingId = String(
+                  payment.booking?._id || payment.booking || "",
+                );
+                if (bookingId) {
+                  paymentsByBooking[bookingId] =
+                    (paymentsByBooking[bookingId] || 0) +
+                    Number(payment.amount || 0);
+                }
+              }
+            });
+
             const duesRows: any[] = [];
 
             for (const booking of bookings) {
+              const bookingId = String(booking._id || "");
               const totalAmount = Number(booking.pricing?.totalAmount) || 0;
-              const remainingAmount =
-                Number(booking.pricing?.remainingAmount) || 0;
-              const paidAmount = totalAmount - remainingAmount;
 
-              if (remainingAmount > 0) {
+              // Get actual paid amount from payments
+              const paidAmount = paymentsByBooking[bookingId] || 0;
+              const remainingAmount = Math.max(0, totalAmount - paidAmount);
+
+              // Only include bookings with remaining dues
+              if (remainingAmount > 0 && totalAmount > 0) {
                 duesRows.push({
                   bookingNumber: booking.bookingNumber || "-",
                   bookingDate: booking.bookingDate || booking.createdAt,
