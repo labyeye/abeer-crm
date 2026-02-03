@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import { clientAPI, paymentAPI } from "../../services/api";
 import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
 import StatCard from "../ui/StatCard";
@@ -18,6 +19,7 @@ import { useReactToPrint } from "react-to-print";
 import ReceivePDFTemplate from "./ReceivePDFTemplate";
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
+  const { user } = useAuth();
   const [clients, setClients] = useState<any[]>([]);
   const [clientsLoading, setClientsLoading] = useState<boolean>(false);
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
@@ -75,6 +77,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       }
     })();
   }, []);
+
+  useEffect(() => {
+    if (user?.role === "client") {
+      setSelectedClient(user.id);
+    }
+  }, [user]);
 
   // Load all payments on component mount
   useEffect(() => {
@@ -567,16 +575,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       <div className="p-4 page-animate w-full">
         <div className="mx-auto space-y-6">
           <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-gray-900">
-              Receive Payments
-            </h2>
-            <button
-              onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
-            >
-              <Plus className="w-5 h-5" />
-              <span className="font-semibold">Record Payment</span>
-            </button>
+            <h2 className="text-2xl font-bold text-gray-900">Payments</h2>
+            {user?.role !== "client" && (
+              <button
+                onClick={() => setShowModal(true)}
+                className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
+              >
+                <Plus className="w-5 h-5" />
+                <span className="font-semibold">Record Payment</span>
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -731,22 +739,26 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 >
                                   <Download className="w-4 h-4 text-white" />
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleEdit(p)}
-                                  className="px-2 py-1 bg-primary-300 text-black rounded text-xs hover:bg-yellow-500"
-                                  title="Edit Payment"
-                                >
-                                  <Pencil className="w-4 h-4 text-white" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(p)}
-                                  className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-red-600"
-                                  title="Delete Payment"
-                                >
-                                  <Trash className="w-4 h-4 text-white" />
-                                </button>
+                                {user?.role !== "client" && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEdit(p)}
+                                      className="px-2 py-1 bg-primary-300 text-black rounded text-xs hover:bg-yellow-500"
+                                      title="Edit Payment"
+                                    >
+                                      <Pencil className="w-4 h-4 text-white" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDelete(p)}
+                                      className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-red-600"
+                                      title="Delete Payment"
+                                    >
+                                      <Trash className="w-4 h-4 text-white" />
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             </td>
                           </tr>

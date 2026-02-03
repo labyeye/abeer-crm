@@ -26,6 +26,8 @@ const getAllAttendance = asyncHandler(async (req, res) => {
         .json({ success: false, message: "Staff record not found" });
     }
     query.staff = myStaff._id;
+  } else if (userRole === "client") {
+    return res.status(403).json({ success: false, message: "Access denied" });
   } else {
     if (branch) query.branch = branch;
     if (staff) query.staff = staff;
@@ -133,6 +135,13 @@ const getAttendanceById = asyncHandler(async (req, res) => {
         message: "Not authorized to view this attendance record",
       });
     }
+  }
+
+  if (userRole === "client") {
+    return res.status(403).json({
+      success: false,
+      message: "Access denied: Clients cannot view attendance records",
+    });
   }
 
   if (
@@ -503,8 +512,22 @@ const getAttendanceSummary = asyncHandler(async (req, res) => {
   const { branch, startDate, endDate } = req.query;
 
   let query = { isDeleted: false };
-  if (req.user.role === "admin") {
+  if (
+    req.user.role === "admin" ||
+    req.user.role === "branch_admin" ||
+    req.user.role === "manager"
+  ) {
     if (req.user.branch) query.branch = req.user.branch;
+  } else if (req.user.role === "staff") {
+    const Staff = require("../models/Staff");
+    const s = await Staff.findOne({ user: req.user._id });
+    if (s) query.staff = s._id;
+    else
+      return res
+        .status(403)
+        .json({ success: false, message: "Staff record not found" });
+  } else if (req.user.role === "client") {
+    return res.status(403).json({ success: false, message: "Access denied" });
   } else if (branch) {
     query.branch = branch;
   }

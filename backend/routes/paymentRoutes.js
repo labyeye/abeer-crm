@@ -43,12 +43,12 @@ router.post(
       if (clientDoc) {
         const amountToDeduct = Math.min(
           Number(advanceAmount),
-          clientDoc.advanceBalance || 0
+          clientDoc.advanceBalance || 0,
         );
         if (amountToDeduct > 0) {
           clientDoc.advanceBalance = Math.max(
             0,
-            (clientDoc.advanceBalance || 0) - amountToDeduct
+            (clientDoc.advanceBalance || 0) - amountToDeduct,
           );
           await clientDoc.save();
         }
@@ -82,13 +82,13 @@ router.post(
         seq = counter.deletedNumbers[0];
         await Counter.findOneAndUpdate(
           { _id: counterKey },
-          { $pull: { deletedNumbers: seq } }
+          { $pull: { deletedNumbers: seq } },
         );
       } else {
         counter = await Counter.findOneAndUpdate(
           { _id: counterKey },
           { $inc: { seq: 1 } },
-          { new: true, upsert: true }
+          { new: true, upsert: true },
         );
         seq = counter.seq || 1;
       }
@@ -97,7 +97,7 @@ router.post(
     } catch (err) {
       console.warn(
         "Failed to allocate receipt sequence counter, falling back to timestamp id",
-        err && err.message
+        err && err.message,
       );
       receiptNumber = `AMP/${Date.now()}`;
     }
@@ -137,7 +137,7 @@ router.post(
             const bId = a.booking || a;
             const b = await Booking.findById(bId);
             const requested = Number(
-              a.amount || Number(amount || 0) / bookingArray.length
+              a.amount || Number(amount || 0) / bookingArray.length,
             );
 
             if (b && b.pricing) {
@@ -145,7 +145,7 @@ router.post(
               const currentTotalReceived = b.pricing.totalReceived || 0;
               const currentRemaining = Math.max(
                 0,
-                bookingTotal - currentTotalReceived
+                bookingTotal - currentTotalReceived,
               );
               const applied = Math.min(requested, currentRemaining);
               const advanced = Math.max(0, requested - applied);
@@ -155,7 +155,7 @@ router.post(
               // Calculate remaining amount based on cumulative received
               b.pricing.remainingAmount = Math.max(
                 0,
-                bookingTotal - b.pricing.totalReceived
+                bookingTotal - b.pricing.totalReceived,
               );
               // Track overpayment separately
               b.pricing.advanceAmount =
@@ -186,7 +186,7 @@ router.post(
           } catch (e) {
             console.error(
               "Failed to update one of the bookings after payment:",
-              e
+              e,
             );
           }
         }
@@ -201,7 +201,7 @@ router.post(
           totalAppliedToBills -
           (updatedAllocations.reduce(
             (s, a) => s + (a.advancedAmount || 0),
-            0
+            0,
           ) || 0);
         // Note: above formula should normally be zero because advancedAmount in allocations
         // already accounts for per-booking leftovers. Still, handle any unexpected remainder.
@@ -210,7 +210,7 @@ router.post(
           (additionalExcess > 0 ||
             updatedAllocations.reduce(
               (s, a) => s + (a.advancedAmount || 0),
-              0
+              0,
             ) > 0) &&
           client
         ) {
@@ -219,7 +219,7 @@ router.post(
           const totalAdvanced =
             (updatedAllocations.reduce(
               (s, a) => s + (a.advancedAmount || 0),
-              0
+              0,
             ) || 0) + additionalExcess;
           if (clientDoc && totalAdvanced > 0) {
             clientDoc.advanceBalance =
@@ -238,7 +238,7 @@ router.post(
           const currentTotalReceived = b.pricing.totalReceived || 0;
           const currentRemaining = Math.max(
             0,
-            bookingTotal - currentTotalReceived
+            bookingTotal - currentTotalReceived,
           );
           const requested = Number(amount || 0);
           const applied = Math.min(requested, currentRemaining);
@@ -249,7 +249,7 @@ router.post(
           // Calculate remaining amount based on cumulative received
           b.pricing.remainingAmount = Math.max(
             0,
-            bookingTotal - b.pricing.totalReceived
+            bookingTotal - b.pricing.totalReceived,
           );
           // Track overpayment separately
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
@@ -298,18 +298,18 @@ router.post(
     } catch (e) {
       console.error(
         "Failed to apply allocations to bookings after payment:",
-        e
+        e,
       );
     }
 
     res.json({ success: true, data: payment });
-  })
+  }),
 );
 
 // List payments (optionally filter by client)
 router.get(
   "/",
-  authorize("chairman", "admin", "manager"),
+  authorize("chairman", "admin", "manager", "client"),
   asyncHandler(async (req, res) => {
     const { client, limit = 100, branch, startDate, endDate } = req.query;
     const q = {};
@@ -346,9 +346,12 @@ router.get(
         }).select("_id");
         q.client = { $in: branchClients.map((c) => c._id) };
       }
+    } else if (userRole === "client") {
+      // Client can only view their own payments
+      q.client = req.user._id;
     }
 
-    if (client) q.client = client;
+    if (client && userRole !== "client") q.client = client;
 
     // Date range filtering for payments
     if (startDate || endDate) {
@@ -374,7 +377,7 @@ router.get(
       .limit(Number(limit))
       .populate("client booking invoice");
     res.json(payments);
-  })
+  }),
 );
 
 // Helper: list bookings for a client (convenience endpoint)
@@ -388,7 +391,7 @@ router.get(
       isDeleted: { $ne: true },
     }).sort({ date: -1 });
     res.json(bookings);
-  })
+  }),
 );
 
 // Update a payment
@@ -433,17 +436,17 @@ router.put(
               const appliedAmount = Number(a.applied || a.appliedAmount || 0);
               bPrev.pricing.totalReceived = Math.max(
                 0,
-                (bPrev.pricing.totalReceived || 0) - appliedAmount
+                (bPrev.pricing.totalReceived || 0) - appliedAmount,
               );
               bPrev.pricing.remainingAmount = Math.max(
                 0,
                 (bPrev.pricing.totalAmount || 0) -
-                  (bPrev.pricing.totalReceived || 0)
+                  (bPrev.pricing.totalReceived || 0),
               );
               bPrev.pricing.advanceAmount = Math.max(
                 0,
                 (bPrev.pricing.advanceAmount || 0) -
-                  Number(a.advanced || a.advancedAmount || 0)
+                  Number(a.advanced || a.advancedAmount || 0),
               );
               await bPrev.save();
             }
@@ -451,7 +454,7 @@ router.put(
             console.error(
               "Failed to revert previous allocation for booking",
               a.booking,
-              e
+              e,
             );
           }
         }
@@ -462,16 +465,16 @@ router.put(
           // revert: reduce total received and recalculate remaining
           bPrev.pricing.totalReceived = Math.max(
             0,
-            (bPrev.pricing.totalReceived || 0) - Number(prevAmount || 0)
+            (bPrev.pricing.totalReceived || 0) - Number(prevAmount || 0),
           );
           bPrev.pricing.remainingAmount = Math.max(
             0,
             (bPrev.pricing.totalAmount || 0) -
-              (bPrev.pricing.totalReceived || 0)
+              (bPrev.pricing.totalReceived || 0),
           );
           bPrev.pricing.advanceAmount = Math.max(
             0,
-            (bPrev.pricing.advanceAmount || 0) - Number(prevAmount || 0)
+            (bPrev.pricing.advanceAmount || 0) - Number(prevAmount || 0),
           );
           await bPrev.save();
         }
@@ -493,7 +496,7 @@ router.put(
               const currentTotalReceived = b.pricing.totalReceived || 0;
               const currentRemaining = Math.max(
                 0,
-                bookingTotal - currentTotalReceived
+                bookingTotal - currentTotalReceived,
               );
               applied = Math.min(requested, currentRemaining);
               advanced = Math.max(0, requested - applied);
@@ -502,11 +505,11 @@ router.put(
             if (b && b.pricing) {
               b.pricing.totalReceived = Math.max(
                 0,
-                (b.pricing.totalReceived || 0) + applied
+                (b.pricing.totalReceived || 0) + applied,
               );
               b.pricing.remainingAmount = Math.max(
                 0,
-                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
               );
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
@@ -519,7 +522,7 @@ router.put(
           } catch (e) {
             console.error(
               "Failed to apply allocation to booking after payment update",
-              e
+              e,
             );
           }
         }
@@ -534,14 +537,14 @@ router.put(
               const currentTotalReceived = b.pricing.totalReceived || 0;
               const currentRemaining = Math.max(
                 0,
-                bookingTotal - currentTotalReceived
+                bookingTotal - currentTotalReceived,
               );
               const applied = Math.min(share, currentRemaining);
               const advanced = Math.max(0, share - applied);
               b.pricing.totalReceived = currentTotalReceived + applied;
               b.pricing.remainingAmount = Math.max(
                 0,
-                bookingTotal - b.pricing.totalReceived
+                bookingTotal - b.pricing.totalReceived,
               );
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
@@ -555,7 +558,7 @@ router.put(
             console.error(
               "Failed to apply equal-split allocation to booking",
               bId,
-              e
+              e,
             );
           }
         }
@@ -566,7 +569,7 @@ router.put(
           const currentTotalReceived = b.pricing.totalReceived || 0;
           const currentRemaining = Math.max(
             0,
-            bookingTotal - currentTotalReceived
+            bookingTotal - currentTotalReceived,
           );
           const requested = Number(payment.amount || 0);
           const applied = Math.min(requested, currentRemaining);
@@ -574,7 +577,7 @@ router.put(
           b.pricing.totalReceived = currentTotalReceived + applied;
           b.pricing.remainingAmount = Math.max(
             0,
-            bookingTotal - b.pricing.totalReceived
+            bookingTotal - b.pricing.totalReceived,
           );
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
@@ -596,13 +599,13 @@ router.put(
           if (invPrev && invPrev.pricing) {
             invPrev.pricing.advancePaid = Math.max(
               0,
-              (invPrev.pricing.advancePaid || 0) - Number(prevAmount || 0)
+              (invPrev.pricing.advancePaid || 0) - Number(prevAmount || 0),
             );
             invPrev.pricing.remainingAmount = Math.max(
               0,
               (invPrev.pricing.remainingAmount ||
                 invPrev.pricing.finalAmount ||
-                0) + Number(prevAmount || 0)
+                0) + Number(prevAmount || 0),
             );
             invPrev.status =
               invPrev.pricing.remainingAmount === 0 ? "paid" : invPrev.status;
@@ -617,7 +620,7 @@ router.put(
             inv.pricing.remainingAmount = Math.max(
               0,
               (inv.pricing.remainingAmount || inv.pricing.finalAmount || 0) -
-                Number(payment.amount || 0)
+                Number(payment.amount || 0),
             );
             if (inv.pricing.remainingAmount === 0) inv.status = "paid";
             await inv.save();
@@ -629,7 +632,7 @@ router.put(
     }
 
     res.json(payment);
-  })
+  }),
 );
 
 // Delete a payment
@@ -654,15 +657,15 @@ router.delete(
               const advanced = Number(a.advancedAmount || a.advanced || 0);
               b.pricing.totalReceived = Math.max(
                 0,
-                (b.pricing.totalReceived || 0) - applied
+                (b.pricing.totalReceived || 0) - applied,
               );
               b.pricing.remainingAmount = Math.max(
                 0,
-                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
               );
               b.pricing.advanceAmount = Math.max(
                 0,
-                (b.pricing.advanceAmount || 0) - advanced
+                (b.pricing.advanceAmount || 0) - advanced,
               );
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
@@ -674,7 +677,7 @@ router.delete(
             console.error(
               "Failed to revert allocation during payment deletion for booking",
               a.booking,
-              e
+              e,
             );
           }
         }
@@ -687,15 +690,15 @@ router.delete(
             if (b && b.pricing) {
               b.pricing.totalReceived = Math.max(
                 0,
-                (b.pricing.totalReceived || 0) - share
+                (b.pricing.totalReceived || 0) - share,
               );
               b.pricing.remainingAmount = Math.max(
                 0,
-                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
               );
               b.pricing.advanceAmount = Math.max(
                 0,
-                (b.pricing.advanceAmount || 0) - share
+                (b.pricing.advanceAmount || 0) - share,
               );
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
@@ -707,7 +710,7 @@ router.delete(
             console.error(
               "Failed to revert equal-split allocation during deletion for booking",
               bId,
-              e
+              e,
             );
           }
         }
@@ -721,28 +724,28 @@ router.delete(
             const advanced = Number(a.advancedAmount || a.advanced || 0);
             b.pricing.totalReceived = Math.max(
               0,
-              (b.pricing.totalReceived || 0) - applied
+              (b.pricing.totalReceived || 0) - applied,
             );
             b.pricing.remainingAmount = Math.max(
               0,
-              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
             );
             b.pricing.advanceAmount = Math.max(
               0,
-              (b.pricing.advanceAmount || 0) - advanced
+              (b.pricing.advanceAmount || 0) - advanced,
             );
           } else {
             b.pricing.totalReceived = Math.max(
               0,
-              (b.pricing.totalReceived || 0) - Number(payment.amount || 0)
+              (b.pricing.totalReceived || 0) - Number(payment.amount || 0),
             );
             b.pricing.remainingAmount = Math.max(
               0,
-              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0)
+              (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
             );
             b.pricing.advanceAmount = Math.max(
               0,
-              (b.pricing.advanceAmount || 0) - Number(payment.amount || 0)
+              (b.pricing.advanceAmount || 0) - Number(payment.amount || 0),
             );
           }
           // adjust paymentStatus
@@ -755,13 +758,13 @@ router.delete(
     } catch (e) {
       console.error(
         "Failed to revert linked booking/invoice during payment deletion",
-        e
+        e,
       );
     }
 
     await payment.deleteOne();
     res.json({ success: true });
-  })
+  }),
 );
 
 module.exports = router;

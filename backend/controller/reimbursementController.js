@@ -9,13 +9,15 @@ const ErrorResponse = require("../utils/ErrorResponse");
 // @access  Private
 exports.createReimbursement = asyncHandler(async (req, res, next) => {
   const { staff, booking, items, notes, branch } = req.body;
-  
+
   // RBAC: Role-based access control
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  const Staff = require('../models/Staff');
-  const Client = require('../models/Client');
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+  const Staff = require("../models/Staff");
+  const Client = require("../models/Client");
   let branchToUse = branch;
-  
+
   // Staff can only create reimbursement for themselves
   if (userRole === "staff") {
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -23,19 +25,64 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse("Staff record not found", 403));
     }
     if (staff && staff !== staffRecord._id.toString()) {
-      return next(new ErrorResponse("Access denied: You can only create reimbursement for yourself", 403));
+      return next(
+        new ErrorResponse(
+          "Access denied: You can only create reimbursement for yourself",
+          403,
+        ),
+      );
     }
     branchToUse = staffRecord.branch;
+
+    // Verify staff is assigned to the booking
+    const Booking = require("../models/Booking");
+    const bookingRecord = await Booking.findById(booking);
+    if (!bookingRecord) {
+      return next(new ErrorResponse("Booking not found", 404));
+    }
+
+    const isAssigned =
+      (bookingRecord.functionDetailsList &&
+        bookingRecord.functionDetailsList.some(
+          (fd) =>
+            fd.assignedStaff &&
+            fd.assignedStaff.some(
+              (s) => s.toString() === staffRecord._id.toString(),
+            ),
+        )) ||
+      (bookingRecord.staffAssignment &&
+        bookingRecord.staffAssignment.some(
+          (sa) =>
+            sa.staff && sa.staff.toString() === staffRecord._id.toString(),
+        ));
+
+    if (!isAssigned) {
+      return next(
+        new ErrorResponse(
+          "Access denied: You are not assigned to this booking",
+          403,
+        ),
+      );
+    }
   } else if (userRole === "client") {
     // Professional clients can request reimbursement
     const clientRecord = await Client.findOne({ email: req.user.email });
-    if (!clientRecord || clientRecord.category !== 'professional') {
-      return next(new ErrorResponse("Access denied: Only professional clients can request reimbursements", 403));
+    if (!clientRecord || clientRecord.category !== "professional") {
+      return next(
+        new ErrorResponse(
+          "Access denied: Only professional clients can request reimbursements",
+          403,
+        ),
+      );
     }
     branchToUse = clientRecord.branch;
-  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  } else if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     // Branch Admin: Can only create for their branch
-    const Branch = require('../models/Branch');
+    const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return next(new ErrorResponse("Branch not found for admin user", 400));
@@ -50,7 +97,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
 
   if (!items || !Array.isArray(items) || items.length === 0) {
     return next(
-      new ErrorResponse("At least one reimbursement item is required", 400)
+      new ErrorResponse("At least one reimbursement item is required", 400),
     );
   }
 
@@ -60,8 +107,8 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       return next(
         new ErrorResponse(
           "Each item must have purpose, amount, and reimbursement type",
-          400
-        )
+          400,
+        ),
       );
     }
 
@@ -77,8 +124,8 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
         return next(
           new ErrorResponse(
             "Bank account details are required for bank transfer",
-            400
-          )
+            400,
+          ),
         );
       }
     }
@@ -128,12 +175,14 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
 
   // Build filter
   const filter = {};
-  
+
   // RBAC: Role-based filtering
-  const userRole = String(req.user.role || "").trim().toLowerCase();
-  const Staff = require('../models/Staff');
-  const Client = require('../models/Client');
-  
+  const userRole = String(req.user.role || "")
+    .trim()
+    .toLowerCase();
+  const Staff = require("../models/Staff");
+  const Client = require("../models/Client");
+
   if (userRole === "staff") {
     // Staff can only view their own reimbursements
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -148,9 +197,13 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
       return next(new ErrorResponse("Client record not found", 403));
     }
     filter.branch = clientRecord.branch;
-  } else if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
+  } else if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
     // Branch Admin: Only reimbursements for their branch
-    const Branch = require('../models/Branch');
+    const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return next(new ErrorResponse("Branch not found", 403));
@@ -223,7 +276,7 @@ exports.getReimbursementById = asyncHandler(async (req, res, next) => {
     reimbursement.branch?.toString() !== req.user.branchId.toString()
   ) {
     return next(
-      new ErrorResponse("Not authorized to access this reimbursement", 403)
+      new ErrorResponse("Not authorized to access this reimbursement", 403),
     );
   }
 
@@ -250,7 +303,7 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
     reimbursement.branch?.toString() !== req.user.branchId.toString()
   ) {
     return next(
-      new ErrorResponse("Not authorized to update this reimbursement", 403)
+      new ErrorResponse("Not authorized to update this reimbursement", 403),
     );
   }
 
@@ -260,7 +313,7 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
   if (items) {
     if (!Array.isArray(items) || items.length === 0) {
       return next(
-        new ErrorResponse("At least one reimbursement item is required", 400)
+        new ErrorResponse("At least one reimbursement item is required", 400),
       );
     }
 
@@ -269,8 +322,8 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
         return next(
           new ErrorResponse(
             "Each item must have purpose, amount, and reimbursement type",
-            400
-          )
+            400,
+          ),
         );
       }
 
@@ -285,15 +338,15 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
           return next(
             new ErrorResponse(
               "Bank account details are required for bank transfer",
-              400
-            )
+              400,
+            ),
           );
         }
       }
 
       if (item.reimbursementType === "upi" && !item.upiId) {
         return next(
-          new ErrorResponse("UPI ID is required for UPI payment", 400)
+          new ErrorResponse("UPI ID is required for UPI payment", 400),
         );
       }
     }
@@ -305,7 +358,7 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
     {
       new: true,
       runValidators: true,
-    }
+    },
   )
     .populate("staff", "name employeeId designation phone email")
     .populate("booking", "bookingNumber functionDetails client")
@@ -334,7 +387,7 @@ exports.deleteReimbursement = asyncHandler(async (req, res, next) => {
     reimbursement.branch?.toString() !== req.user.branchId.toString()
   ) {
     return next(
-      new ErrorResponse("Not authorized to delete this reimbursement", 403)
+      new ErrorResponse("Not authorized to delete this reimbursement", 403),
     );
   }
 
@@ -385,7 +438,7 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
       let counter = await Counter.findOneAndUpdate(
         { _id: counterKey },
         { $inc: { seq: 1 } },
-        { new: true, upsert: true }
+        { new: true, upsert: true },
       );
 
       const seq = counter.seq || 1;
@@ -422,7 +475,7 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
       });
 
       console.log(
-        `Expense ${expenseNumber} created for approved reimbursement item`
+        `Expense ${expenseNumber} created for approved reimbursement item`,
       );
     } catch (error) {
       console.error("Error creating expense from reimbursement:", error);

@@ -152,12 +152,10 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
       const Branch = require("../models/Branch");
       const branchDoc = await Branch.findOne({ code: req.body.branch });
       if (!branchDoc)
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message: "Branch not found for provided code",
-          });
+        return res.status(400).json({
+          success: false,
+          message: "Branch not found for provided code",
+        });
       req.body.branch = branchDoc._id;
     }
   } else if (!req.body.branch) {
@@ -178,7 +176,7 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
   } catch (err) {
     console.warn(
       "Failed to auto-create fixed expense from inventory EMI",
-      err && err.message ? err.message : err
+      err && err.message ? err.message : err,
     );
   }
 
@@ -332,11 +330,11 @@ exports.updateQuantity = asyncHandler(async (req, res, next) => {
 });
 
 exports.getInventoryStats = asyncHandler(async (req, res, next) => {
-  if (!["chairman", "admin", "manager"].includes(req.user.role)) {
+  if (!["chairman", "admin", "manager", "staff"].includes(req.user.role)) {
     return res.status(403).json({
       success: false,
       message:
-        "Access denied. Only chairman, admin, and manager can view inventory statistics.",
+        "Access denied. Only chairman, admin, manager and staff can view inventory statistics.",
     });
   }
 
@@ -443,7 +441,7 @@ exports.searchInventory = asyncHandler(async (req, res, next) => {
 
   const inventory = await Inventory.find(
     { $text: { $search: q } },
-    { score: { $meta: "textScore" } }
+    { score: { $meta: "textScore" } },
   )
     .populate("createdBy", "name email")
     .populate("company", "name")

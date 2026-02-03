@@ -61,7 +61,7 @@ interface StaffStat {
 const Dashboard = () => {
   const { user } = useAuth();
   const [inventoryStats, setInventoryStats] = useState<any>(null);
-    const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); // Initialize bookingStats
+  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); // Initialize bookingStats
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -92,21 +92,25 @@ const Dashboard = () => {
   const startOfToday = new Date(
     today.getFullYear(),
     today.getMonth(),
-    today.getDate()
+    today.getDate(),
   ).getTime();
 
   const hasRole = (role: string) =>
-    user?.role === role || (Array.isArray(user?.additionalRoles) && user?.additionalRoles.includes(role));
+    user?.role === role ||
+    (Array.isArray(user?.additionalRoles) &&
+      user?.additionalRoles.includes(role));
 
   const hasAnyRole = (roles: string[]) => roles.some((r) => hasRole(r));
 
-  useEffect(() => { fetchDashboardStats(); }, []);
+  useEffect(() => {
+    fetchDashboardStats();
+  }, []);
 
   useEffect(() => {
     const handler = () => {
       try {
         console.debug(
-          "[Dashboard] booking:updated event received, refreshing stats"
+          "[Dashboard] booking:updated event received, refreshing stats",
         );
       } catch (err) {}
       fetchDashboardStats();
@@ -115,7 +119,7 @@ const Dashboard = () => {
     const loanHandler = () => {
       try {
         console.debug(
-          "[Dashboard] loan:updated/loan:repay event received, refreshing stats"
+          "[Dashboard] loan:updated/loan:repay event received, refreshing stats",
         );
       } catch (err) {}
       fetchDashboardStats();
@@ -146,7 +150,7 @@ const Dashboard = () => {
             st.perTaskRate ||
             st.per_task_rate ||
             st.salary ||
-            0
+            0,
         ) || 0;
       if (st._id) staffRateMap[String(st._id)] = rate;
     });
@@ -162,12 +166,12 @@ const Dashboard = () => {
         Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
           ? b.functionDetailsList
           : b.servicesSchedule?.length
-          ? b.servicesSchedule
-          : b.services?.length
-          ? b.services
-          : b.items?.length
-          ? b.items
-          : [];
+            ? b.servicesSchedule
+            : b.services?.length
+              ? b.services
+              : b.items?.length
+                ? b.items
+                : [];
 
       perServiceEntries.forEach((svc: any) => {
         const svcAssigned = svc.assignedStaff || svc.staffAssignment || [];
@@ -185,7 +189,7 @@ const Dashboard = () => {
               svc.rate ||
               svc.price ||
               svc.taskRate ||
-              0
+              0,
           ) || 0;
 
         // consider task completed/paid if marked or has amount
@@ -277,16 +281,16 @@ const Dashboard = () => {
       }
       payments.forEach((p: any) => {
         const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
         );
         const daysAgo = Math.floor(
-          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
+          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24),
         );
         if (daysAgo >= 0 && daysAgo < 7) {
           const idx = 6 - daysAgo;
           if (idx >= 0 && idx < dataPoints.length) {
             dataPoints[idx].value += Number(
-              p.amount || p.totalAmount || p.value || 0
+              p.amount || p.totalAmount || p.value || 0,
             );
           }
         }
@@ -302,16 +306,16 @@ const Dashboard = () => {
       }
       payments.forEach((p: any) => {
         const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
         );
         const daysAgo = Math.floor(
-          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
+          (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24),
         );
         if (daysAgo >= 0 && daysAgo < 30) {
           const weekIdx = 3 - Math.floor(daysAgo / 7);
           if (weekIdx >= 0 && weekIdx < dataPoints.length) {
             dataPoints[weekIdx].value += Number(
-              p.amount || p.totalAmount || p.value || 0
+              p.amount || p.totalAmount || p.value || 0,
             );
           }
         }
@@ -324,13 +328,13 @@ const Dashboard = () => {
       }
       payments.forEach((p: any) => {
         const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now()
+          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
         );
         const idx = dataPoints.findIndex((m) => {
           const mDate = new Date(
             now.getFullYear(),
             now.getMonth() - (5 - dataPoints.indexOf(m)),
-            1
+            1,
           );
           return (
             mDate.getMonth() === date.getMonth() &&
@@ -339,7 +343,7 @@ const Dashboard = () => {
         });
         if (idx >= 0)
           dataPoints[idx].value += Number(
-            p.amount || p.totalAmount || p.value || 0
+            p.amount || p.totalAmount || p.value || 0,
           );
       });
     }
@@ -350,14 +354,20 @@ const Dashboard = () => {
   const fmtCurrency = (v: number) => `₹${v.toLocaleString("en-IN")}`;
 
   const fetchDashboardStats = async () => {
-    try { setLoading(true); const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).toISOString();
+    try {
+      setLoading(true);
+      const monthStart = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        1,
+      ).toISOString();
       const monthEnd = new Date(
         today.getFullYear(),
         today.getMonth() + 1,
         0,
         23,
         59,
-        59
+        59,
       ).toISOString();
 
       if (user?.role === "staff" && !hasRole("chairman")) {
@@ -376,7 +386,34 @@ const Dashboard = () => {
         setFixedExpenseTotal(0);
         setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
         setReimbursements([]);
-      } else {
+      } else if (user?.role === "client") {
+        try {
+          const bookingRes = await bookingAPI.getBookings({ limit: 100 });
+          setBookingStats(bookingRes.data);
+        } catch (e) {
+          console.debug("[Dashboard] failed to fetch client bookings", e);
+          setBookingStats([]);
+        }
+        setInventoryStats(null);
+        setStaffStats([]);
+        setPayments([]);
+        setExpenses([]);
+        setExpensesAnalytics(null);
+        setDailyExpenses([]);
+        setFixedExpenseTotal(0);
+        setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
+        setReimbursements([]);
+      } else if (
+        user &&
+        hasAnyRole([
+          "chairman",
+          "admin",
+          "manager",
+          "branch_head",
+          "company_admin",
+          "branch_admin",
+        ])
+      ) {
         const fixedExpenseParams: Record<string, string> = {};
         const isAdminRole = hasAnyRole([
           "chairman",
@@ -441,25 +478,18 @@ const Dashboard = () => {
         const reimbursementsData =
           reimbursementsRes?.data ?? reimbursementsRes ?? [];
         setReimbursements(
-          Array.isArray(reimbursementsData) ? reimbursementsData : []
+          Array.isArray(reimbursementsData) ? reimbursementsData : [],
         );
         try {
           const loansData = loansRes?.data ?? loansRes ?? [];
           const loansArr = Array.isArray(loansData)
             ? loansData
-            : loansData.data ?? [];
+            : (loansData.data ?? []);
           const now = new Date();
           const month = now.getMonth();
           const year = now.getFullYear();
           let dueTotal = 0;
           let repaymentsThisMonth = 0;
-
-          console.log("[Dashboard] Processing loans data:", {
-            loansDataStructure: typeof loansData,
-            isArray: Array.isArray(loansData),
-            loansArrLength: loansArr?.length,
-            firstLoan: loansArr?.[0],
-          });
 
           (loansArr || []).forEach((ln: any) => {
             if (!ln) return;
@@ -490,10 +520,6 @@ const Dashboard = () => {
             });
           });
 
-          console.log("[Dashboard] Loan calculations:", {
-            dueTotal,
-            repaymentsThisMonth,
-          });
           setLoanMonthlyDueTotal(Math.round(dueTotal));
           setLoanRepaymentsThisMonth(Math.round(repaymentsThisMonth));
         } catch (e) {
@@ -537,11 +563,20 @@ const Dashboard = () => {
   };
 
   const getStatsByRole = () => {
-    if (user?.role === "staff") { const todayStr = new Date().toISOString().split("T")[0]; const todaysRecords = myAttendanceHistory.filter((r: any) => { const d = r.date ? typeof r.date === "string" ? r.date.split("T")[0] : new Date(r.date).toISOString().split("T")[0] : null; return d === todayStr; });
+    if (user?.role === "staff") {
+      const todayStr = new Date().toISOString().split("T")[0];
+      const todaysRecords = myAttendanceHistory.filter((r: any) => {
+        const d = r.date
+          ? typeof r.date === "string"
+            ? r.date.split("T")[0]
+            : new Date(r.date).toISOString().split("T")[0]
+          : null;
+        return d === todayStr;
+      });
 
       const todaysHours = todaysRecords.reduce(
         (sum: number, r: any) => sum + (parseFloat(r.workingHours || "0") || 0),
-        0
+        0,
       );
       const todaysStatusRaw =
         todaysRecords.length > 0
@@ -594,6 +629,36 @@ const Dashboard = () => {
       ];
     }
 
+    if (user?.role === "client") {
+      const totalBookings = bookingStats ? bookingStats.length : 0;
+      const upcomingBookings = bookingStats
+        ? bookingStats.filter(
+            (b) => b.status === "confirmed" || b.status === "scheduled",
+          ).length
+        : 0;
+
+      return [
+        {
+          title: "My Bookings",
+          value: totalBookings.toLocaleString("en-IN"),
+          change: "Total bookings made",
+          changeType: "neutral" as const,
+          icon: Calendar,
+          iconColor: "text-white",
+          color: "bg-primary",
+        },
+        {
+          title: "Upcoming Events",
+          value: upcomingBookings.toLocaleString("en-IN"),
+          change: "Scheduled events",
+          changeType: "neutral" as const,
+          icon: Calendar,
+          iconColor: "text-white",
+          color: "bg-secondary",
+        },
+      ];
+    }
+
     return [
       {
         title: "Total Bookings",
@@ -608,7 +673,7 @@ const Dashboard = () => {
           ? bookingStats
               .filter(
                 (b: BookingStat) =>
-                  b.status === "in_progress" || b.status === "confirmed"
+                  b.status === "in_progress" || b.status === "confirmed",
               )
               .length.toLocaleString("en-IN")
           : "0",
@@ -624,7 +689,7 @@ const Dashboard = () => {
               .reduce(
                 (sum: number, b: BookingStat) =>
                   sum + (b.pricing?.totalAmount || 0),
-                0
+                0,
               )
               .toLocaleString("en-IN")}`
           : "₹0",
@@ -646,15 +711,43 @@ const Dashboard = () => {
 
   const stats = getStatsByRole();
 
-  const monthlyIncome = useMemo(() => { if (!payments || payments.length === 0) return 0; const now = new Date(); const month = now.getMonth(); const year = now.getFullYear(); return payments.reduce((sum: number, p: any) => { const d = p.date ? new Date(p.date) : null; if (!d) return sum; if (d.getMonth() === month && d.getFullYear() === year) return sum + (Number(p.amount) || 0); return sum; }, 0);
+  const monthlyIncome = useMemo(() => {
+    if (!payments || payments.length === 0) return 0;
+    const now = new Date();
+    const month = now.getMonth();
+    const year = now.getFullYear();
+    return payments.reduce((sum: number, p: any) => {
+      const d = p.date ? new Date(p.date) : null;
+      if (!d) return sum;
+      if (d.getMonth() === month && d.getFullYear() === year)
+        return sum + (Number(p.amount) || 0);
+      return sum;
+    }, 0);
   }, [payments]);
 
   const statsWithPayments = useMemo(() => {
-    const base = stats.slice(); if (hasAnyRole(["chairman", "company_admin", "branch_head"])) { base.splice(2, 0, { title: "Monthly Income", value: `₹${monthlyIncome.toLocaleString("en-IN")}`, icon: IndianRupee, iconColor: "text-white", color: "bg-primary", }); } return base;
+    const base = stats.slice();
+    if (hasAnyRole(["chairman", "company_admin", "branch_head"])) {
+      base.splice(2, 0, {
+        title: "Monthly Income",
+        value: `₹${monthlyIncome.toLocaleString("en-IN")}`,
+        icon: IndianRupee,
+        iconColor: "text-white",
+        color: "bg-primary",
+      });
+    }
+    return base;
   }, [stats, monthlyIncome, user?.role, user?.additionalRoles]);
 
   const monthlyExpenseTotal = useMemo(() => {
-    const expSum = (Array.isArray(expenses) ? expenses : []).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0); const dailySum = (Array.isArray(dailyExpenses) ? dailyExpenses : []).reduce((sum: number, d: any) => sum + (Number(d.amount) || 0), 0);
+    const expSum = (Array.isArray(expenses) ? expenses : []).reduce(
+      (sum: number, e: any) => sum + (Number(e.amount) || 0),
+      0,
+    );
+    const dailySum = (Array.isArray(dailyExpenses) ? dailyExpenses : []).reduce(
+      (sum: number, d: any) => sum + (Number(d.amount) || 0),
+      0,
+    );
 
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
 
@@ -662,13 +755,13 @@ const Dashboard = () => {
       Array.isArray(reimbursements) ? reimbursements : []
     ).reduce((sum: number, reimb: any) => {
       const approvedItems = (reimb.items || []).filter(
-        (item: any) => item.status === "approved"
+        (item: any) => item.status === "approved",
       );
       return (
         sum +
         approvedItems.reduce(
           (itemSum: number, item: any) => itemSum + (Number(item.amount) || 0),
-          0
+          0,
         )
       );
     }, 0);
@@ -714,7 +807,11 @@ const Dashboard = () => {
   ]);
 
   const inventoryPurchasesThisMonth = useMemo(() => {
-    if (!expenses || expenses.length === 0) return 0; const categories = ["equipment", "office_supplies"]; return expenses.filter((e: any) => categories.includes((e.category || "").toLowerCase())).reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
+    if (!expenses || expenses.length === 0) return 0;
+    const categories = ["equipment", "office_supplies"];
+    return expenses
+      .filter((e: any) => categories.includes((e.category || "").toLowerCase()))
+      .reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
   }, [expenses]);
 
   const inventoryStatsCards = inventoryStats
@@ -1007,7 +1104,7 @@ const Dashboard = () => {
             change={
               inventoryPurchasesThisMonth > 0
                 ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString(
-                    "en-IN"
+                    "en-IN",
                   )}`
                 : undefined
             }
@@ -1041,7 +1138,8 @@ const Dashboard = () => {
       )}
 
       {}
-      {inventoryStats && hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
+      {inventoryStats &&
+        hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
           <>
             <div className="mt-8">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">
@@ -1056,190 +1154,204 @@ const Dashboard = () => {
           </>
         )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Incomplete Assignments
-          </h2>
-          <p className="text-sm text-gray-500 mt-1">
-            Bookings missing staff and/or inventory assignment
-          </p>
-        </div>
-        <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
-          <table className="min-w-[1000px] w-full">
-            <thead>
-              <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  📅 Date
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  🎫 Booking
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  👤 Client
-                </th>
-                <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  📸 Services
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {bookingStats && bookingStats.length > 0 ? (
-                bookingStats
-                  .flatMap((b: any) => {
-                    if (b.status === "enquiry") {
-                      return [];
-                    }
+      {(hasAnyRole([
+        "chairman",
+        "admin",
+        "manager",
+        "branch_head",
+        "company_admin",
+        "branch_admin",
+      ]) ||
+        (user?.role === "staff" &&
+          user?.additionalRoles &&
+          user.additionalRoles.length > 0)) && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Incomplete Assignments
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Bookings missing staff and/or inventory assignment
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
+            <table className="min-w-[1000px] w-full">
+              <thead>
+                <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                    📅 Date
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                    🎫 Booking
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                    👤 Client
+                  </th>
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                    📸 Services
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {bookingStats && bookingStats.length > 0 ? (
+                  bookingStats
+                    .flatMap((b: any) => {
+                      if (b.status === "enquiry") {
+                        return [];
+                      }
 
-                    const perServiceEntries =
-                      Array.isArray(b.functionDetailsList) &&
-                      b.functionDetailsList.length
-                        ? b.functionDetailsList
-                        : b.servicesSchedule?.length
-                        ? b.servicesSchedule
-                        : b.services?.length
-                        ? b.services
-                        : b.items?.length
-                        ? b.items
-                        : [];
+                      const perServiceEntries =
+                        Array.isArray(b.functionDetailsList) &&
+                        b.functionDetailsList.length
+                          ? b.functionDetailsList
+                          : b.servicesSchedule?.length
+                            ? b.servicesSchedule
+                            : b.services?.length
+                              ? b.services
+                              : b.items?.length
+                                ? b.items
+                                : [];
 
-                    return perServiceEntries
-                      .map((svc: any) => {
-                        const hasStaff =
-                          (Array.isArray(svc.assignedStaff) &&
-                            svc.assignedStaff.length > 0) ||
-                          (Array.isArray(svc.staffAssignment) &&
-                            svc.staffAssignment.length > 0) ||
-                          (Array.isArray(svc.outsourceStaff) &&
-                            svc.outsourceStaff.length > 0);
+                      return perServiceEntries
+                        .map((svc: any) => {
+                          const hasStaff =
+                            (Array.isArray(svc.assignedStaff) &&
+                              svc.assignedStaff.length > 0) ||
+                            (Array.isArray(svc.staffAssignment) &&
+                              svc.staffAssignment.length > 0) ||
+                            (Array.isArray(svc.outsourceStaff) &&
+                              svc.outsourceStaff.length > 0);
 
-                        const hasInv =
-                          (Array.isArray(svc.inventorySelection) &&
-                            svc.inventorySelection.length > 0) ||
-                          (Array.isArray(svc.inventory) &&
-                            svc.inventory.length > 0) ||
-                          (Array.isArray(svc.outsourceEquipment) &&
-                            svc.outsourceEquipment.length > 0);
+                          const hasInv =
+                            (Array.isArray(svc.inventorySelection) &&
+                              svc.inventorySelection.length > 0) ||
+                            (Array.isArray(svc.inventory) &&
+                              svc.inventory.length > 0) ||
+                            (Array.isArray(svc.outsourceEquipment) &&
+                              svc.outsourceEquipment.length > 0);
 
-                        if (!hasStaff || !hasInv) {
-                          const serviceName =
-                            svc.service ||
-                            svc.serviceName ||
-                            svc.name ||
-                            svc.title ||
-                            "Service";
-                          const serviceType = Array.isArray(svc.serviceType)
-                            ? svc.serviceType.join(", ")
-                            : svc.serviceType || svc.type || "";
-                          const displayService = serviceType
-                            ? `${serviceName} (${serviceType})`
-                            : serviceName;
+                          if (!hasStaff || !hasInv) {
+                            const serviceName =
+                              svc.service ||
+                              svc.serviceName ||
+                              svc.name ||
+                              svc.title ||
+                              "Service";
+                            const serviceType = Array.isArray(svc.serviceType)
+                              ? svc.serviceType.join(", ")
+                              : svc.serviceType || svc.type || "";
+                            const displayService = serviceType
+                              ? `${serviceName} (${serviceType})`
+                              : serviceName;
 
-                          const rawDate =
-                            svc.date ||
-                            b?.functionDetails?.date ||
-                            b?.date ||
-                            b?.scheduledDate ||
-                            b?.createdAt ||
-                            null;
+                            const rawDate =
+                              svc.date ||
+                              b?.functionDetails?.date ||
+                              b?.date ||
+                              b?.scheduledDate ||
+                              b?.createdAt ||
+                              null;
 
-                          return {
-                            booking: b,
-                            service: displayService,
-                            hasStaff,
-                            hasInv,
-                            dateObj: rawDate ? new Date(rawDate) : null,
-                          };
-                        }
-                        return null;
-                      })
-                      .filter((row: any) => row !== null);
-                  })
-                  .map((row: any, index: number) => {
-                    return (
-                      <tr
-                        key={`${row.booking._id}-${row.service}-${index}`}
-                        className="border-b border-gray-200 hover:bg-gray-50"
-                      >
-                        <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
-                          <div className="flex flex-col">
-                            <span className="font-bold">
-                              {row.dateObj
-                                ? row.dateObj.toLocaleDateString("en-IN", {
-                                    month: "short",
-                                    day: "numeric",
-                                  })
-                                : "—"}
+                            return {
+                              booking: b,
+                              service: displayService,
+                              hasStaff,
+                              hasInv,
+                              dateObj: rawDate ? new Date(rawDate) : null,
+                            };
+                          }
+                          return null;
+                        })
+                        .filter((row: any) => row !== null);
+                    })
+                    .map((row: any, index: number) => {
+                      return (
+                        <tr
+                          key={`${row.booking._id}-${row.service}-${index}`}
+                          className="border-b border-gray-200 hover:bg-gray-50"
+                        >
+                          <td className="px-5 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-r border-gray-200">
+                            <div className="flex flex-col">
+                              <span className="font-bold">
+                                {row.dateObj
+                                  ? row.dateObj.toLocaleDateString("en-IN", {
+                                      month: "short",
+                                      day: "numeric",
+                                    })
+                                  : "—"}
+                              </span>
+                              <span className="text-xs text-gray-500">
+                                {row.dateObj
+                                  ? row.dateObj.toLocaleDateString("en-IN", {
+                                      weekday: "short",
+                                    })
+                                  : ""}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 whitespace-nowrap text-sm border-r border-gray-200">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-100 text-gray-800 font-semibold">
+                              {row.booking.bookingNumber || row.booking._id}
                             </span>
-                            <span className="text-xs text-gray-500">
-                              {row.dateObj
-                                ? row.dateObj.toLocaleDateString("en-IN", {
-                                    weekday: "short",
-                                  })
-                                : ""}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-5 py-4 whitespace-nowrap text-sm border-r border-gray-200">
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-gray-100 text-gray-800 font-semibold">
-                            {row.booking.bookingNumber || row.booking._id}
-                          </span>
-                        </td>
-                        <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
-                          {row.booking.client?.name || "Unknown"}
-                        </td>
-                        <td className="px-5 py-4 border-r border-gray-200">
-                          <div
-                            className={`flex items-center justify-between p-2 rounded-lg ${
-                              row.hasStaff && row.hasInv
-                                ? "bg-green-50"
-                                : "bg-red-50"
-                            } border border-gray-200`}
-                          >
-                            <span className="text-sm font-medium text-gray-800">
-                              {row.service}
-                            </span>
-                            <div className="flex items-center gap-4">
-                              <div className="flex items-center gap-1">
-                                <span className="text-xs text-gray-600">
-                                  Staff:
-                                </span>
-                                {row.hasStaff ? (
-                                  <CheckCircle className="w-4 h-4 text-green-600" />
-                                ) : (
-                                  <XCircle className="w-4 h-4 text-red-600" />
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <span className="text-xs text-gray-600">
-                                  Inventory:
-                                </span>
-                                {row.hasInv ? (
-                                  <CheckCircle className="w-4 h-4 text-green-600" />
-                                ) : (
-                                  <XCircle className="w-4 h-4 text-red-600" />
-                                )}
+                          </td>
+                          <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
+                            {row.booking.client?.name || "Unknown"}
+                          </td>
+                          <td className="px-5 py-4 border-r border-gray-200">
+                            <div
+                              className={`flex items-center justify-between p-2 rounded-lg ${
+                                row.hasStaff && row.hasInv
+                                  ? "bg-green-50"
+                                  : "bg-red-50"
+                              } border border-gray-200`}
+                            >
+                              <span className="text-sm font-medium text-gray-800">
+                                {row.service}
+                              </span>
+                              <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs text-gray-600">
+                                    Staff:
+                                  </span>
+                                  {row.hasStaff ? (
+                                    <CheckCircle className="w-4 h-4 text-green-600" />
+                                  ) : (
+                                    <XCircle className="w-4 h-4 text-red-600" />
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-xs text-gray-600">
+                                    Inventory:
+                                  </span>
+                                  {row.hasInv ? (
+                                    <CheckCircle className="w-4 h-4 text-green-600" />
+                                  ) : (
+                                    <XCircle className="w-4 h-4 text-red-600" />
+                                  )}
+                                </div>
                               </div>
                             </div>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-              ) : (
-                <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center">
-                    <div className="flex flex-col items-center justify-center text-gray-500">
-                      <Package className="w-12 h-12 mb-2 opacity-30" />
-                      <p className="text-sm">No incomplete assignments found</p>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                          </td>
+                        </tr>
+                      );
+                    })
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-8 text-center">
+                      <div className="flex flex-col items-center justify-center text-gray-500">
+                        <Package className="w-12 h-12 mb-2 opacity-30" />
+                        <p className="text-sm">
+                          No incomplete assignments found
+                        </p>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
       {}
       <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 p-6 transform transition-all duration-300 hover:shadow-xl">
         <div className="mb-6 pb-4 border-b-2 border-gray-200">
@@ -1329,40 +1441,41 @@ const Dashboard = () => {
                         b.functionDetailsList.length
                           ? b.functionDetailsList
                           : b.servicesSchedule?.length
-                          ? b.servicesSchedule
-                          : b.services?.length
-                          ? b.services.map((svc: any) => ({
-                              date:
-                                b.functionDetails?.date ||
-                                b.date ||
-                                b.scheduledDate,
-                              time: b.functionDetails?.time || {},
-                              venue: b.functionDetails?.venue || {},
-                              service:
-                                svc.service || svc.serviceName || "Service",
-                              serviceType: svc.serviceType || svc.type || [],
-                              event: svc.event || b.event || "",
-                              assignedStaff: [],
-                              inventorySelection: [],
-                            }))
-                          : [
-                              {
-                                date:
-                                  b.functionDetails?.date ||
-                                  b.date ||
-                                  b.scheduledDate,
-                                time: b.functionDetails?.time || {},
-                                venue: b.functionDetails?.venue || {},
-                                service:
-                                  b.functionDetails?.type ||
-                                  b.serviceName ||
-                                  "Service",
-                                serviceType: [],
-                                event: b.event || "",
-                                assignedStaff: [],
-                                inventorySelection: [],
-                              },
-                            ];
+                            ? b.servicesSchedule
+                            : b.services?.length
+                              ? b.services.map((svc: any) => ({
+                                  date:
+                                    b.functionDetails?.date ||
+                                    b.date ||
+                                    b.scheduledDate,
+                                  time: b.functionDetails?.time || {},
+                                  venue: b.functionDetails?.venue || {},
+                                  service:
+                                    svc.service || svc.serviceName || "Service",
+                                  serviceType:
+                                    svc.serviceType || svc.type || [],
+                                  event: svc.event || b.event || "",
+                                  assignedStaff: [],
+                                  inventorySelection: [],
+                                }))
+                              : [
+                                  {
+                                    date:
+                                      b.functionDetails?.date ||
+                                      b.date ||
+                                      b.scheduledDate,
+                                    time: b.functionDetails?.time || {},
+                                    venue: b.functionDetails?.venue || {},
+                                    service:
+                                      b.functionDetails?.type ||
+                                      b.serviceName ||
+                                      "Service",
+                                    serviceType: [],
+                                    event: b.event || "",
+                                    assignedStaff: [],
+                                    inventorySelection: [],
+                                  },
+                                ];
 
                       return perServiceEntries.map((serviceEntry: any) => {
                         const rawDate = serviceEntry.date;
@@ -1375,7 +1488,7 @@ const Dashboard = () => {
                           serviceEntry.title ||
                           "Service";
                         const serviceType = Array.isArray(
-                          serviceEntry.serviceType
+                          serviceEntry.serviceType,
                         )
                           ? serviceEntry.serviceType.join(", ")
                           : serviceEntry.serviceType || serviceEntry.type || "";
@@ -1387,7 +1500,7 @@ const Dashboard = () => {
                         if (Array.isArray(serviceEntry.assignedStaff)) {
                           serviceEntry.assignedStaff.forEach((staffId: any) => {
                             const staff = staffStats.find(
-                              (s: any) => s._id === (staffId._id || staffId)
+                              (s: any) => s._id === (staffId._id || staffId),
                             );
                             if (staff) serviceStaffNames.push(staff.name);
                             else if (
@@ -1397,7 +1510,7 @@ const Dashboard = () => {
                               serviceStaffNames.push(staffId.name);
                             else if (typeof staffId === "string") {
                               const s2 = staffStats.find(
-                                (s: any) => s._id === staffId
+                                (s: any) => s._id === staffId,
                               );
                               if (s2) serviceStaffNames.push(s2.name);
                             }
@@ -1416,7 +1529,7 @@ const Dashboard = () => {
                                 os.name ||
                                   `${os.firstName || ""} ${
                                     os.lastName || ""
-                                  }`.trim()
+                                  }`.trim(),
                               );
                             else if (os.clientId && os.name)
                               serviceStaffNames.push(os.name);
@@ -1435,7 +1548,7 @@ const Dashboard = () => {
                                 if (resolved) equipmentNames.push(resolved);
                                 else equipmentNames.push(inv);
                               }
-                            }
+                            },
                           );
                         }
                         if (
@@ -1456,8 +1569,12 @@ const Dashboard = () => {
                           dateObj: d,
                           service: displayService,
                           event: serviceEntry.event || "",
-                          venue: serviceEntry.venue || b.functionDetails?.venue || {},
-                          time: serviceEntry.time || b.functionDetails?.time || {},
+                          venue:
+                            serviceEntry.venue ||
+                            b.functionDetails?.venue ||
+                            {},
+                          time:
+                            serviceEntry.time || b.functionDetails?.time || {},
                           serviceStaffNames,
                           equipmentNames,
                         };
@@ -1470,7 +1587,7 @@ const Dashboard = () => {
                       const dOnly = new Date(
                         row.dateObj.getFullYear(),
                         row.dateObj.getMonth(),
-                        row.dateObj.getDate()
+                        row.dateObj.getDate(),
                       ).getTime();
                       if (dOnly < startOfToday) {
                         return false;
@@ -1488,23 +1605,23 @@ const Dashboard = () => {
                         new Date(
                           a.dateObj!.getFullYear(),
                           a.dateObj!.getMonth(),
-                          a.dateObj!.getDate()
+                          a.dateObj!.getDate(),
                         ).getTime() ===
                         new Date(
                           today.getFullYear(),
                           today.getMonth(),
-                          today.getDate()
+                          today.getDate(),
                         ).getTime();
                       const bIsToday =
                         new Date(
                           b.dateObj!.getFullYear(),
                           b.dateObj!.getMonth(),
-                          b.dateObj!.getDate()
+                          b.dateObj!.getDate(),
                         ).getTime() ===
                         new Date(
                           today.getFullYear(),
                           today.getMonth(),
-                          today.getDate()
+                          today.getDate(),
                         ).getTime();
                       if (aIsToday !== bIsToday) return aIsToday ? -1 : 1;
                       return a.dateObj!.getTime() - b.dateObj!.getTime();
@@ -1514,12 +1631,12 @@ const Dashboard = () => {
                         new Date(
                           row.dateObj.getFullYear(),
                           row.dateObj.getMonth(),
-                          row.dateObj.getDate()
+                          row.dateObj.getDate(),
                         ).getTime() ===
                         new Date(
                           today.getFullYear(),
                           today.getMonth(),
-                          today.getDate()
+                          today.getDate(),
                         ).getTime();
                       return (
                         <tr
@@ -1535,13 +1652,13 @@ const Dashboard = () => {
                               <span className="font-bold">
                                 {new Date(row.dateObj).toLocaleDateString(
                                   "en-IN",
-                                  { month: "short", day: "numeric" }
+                                  { month: "short", day: "numeric" },
                                 )}
                               </span>
                               <span className="text-xs text-gray-500">
                                 {new Date(row.dateObj).toLocaleDateString(
                                   "en-IN",
-                                  { weekday: "short" }
+                                  { weekday: "short" },
                                 )}
                               </span>
                             </div>
@@ -1569,26 +1686,50 @@ const Dashboard = () => {
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-indigo-50/30 min-w-[150px]">
                             <span className="leading-snug font-medium">
-                              {typeof row.venue === 'object' ? (row.venue?.name || "—") : (row.venue || "—")}
+                              {typeof row.venue === "object"
+                                ? row.venue?.name || "—"
+                                : row.venue || "—"}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-700 border-r border-gray-200 bg-pink-50/30 min-w-[180px]">
                             <span className="leading-snug text-xs">
-                              {typeof row.venue === 'object' ? (row.venue?.address || row.venue?.location || "—") : "—"}
+                              {typeof row.venue === "object"
+                                ? row.venue?.address ||
+                                  row.venue?.location ||
+                                  "—"
+                                : "—"}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-yellow-50/30">
                             <span className="leading-snug font-medium">
-                              {row.time?.start ? (
-                                typeof row.time.start === 'string' ? row.time.start : new Date(row.time.start).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
-                              ) : "—"}
+                              {row.time?.start
+                                ? typeof row.time.start === "string"
+                                  ? row.time.start
+                                  : new Date(row.time.start).toLocaleTimeString(
+                                      "en-US",
+                                      {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        hour12: true,
+                                      },
+                                    )
+                                : "—"}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-800 border-r border-gray-200 bg-cyan-50/30">
                             <span className="leading-snug font-medium">
-                              {row.time?.end ? (
-                                typeof row.time.end === 'string' ? row.time.end : new Date(row.time.end).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
-                              ) : "—"}
+                              {row.time?.end
+                                ? typeof row.time.end === "string"
+                                  ? row.time.end
+                                  : new Date(row.time.end).toLocaleTimeString(
+                                      "en-US",
+                                      {
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        hour12: true,
+                                      },
+                                    )
+                                : "—"}
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-700 max-w-[200px] border-r border-gray-200 bg-green-50/30">
@@ -1606,7 +1747,7 @@ const Dashboard = () => {
                                         {name}
                                       </span>
                                     </div>
-                                  )
+                                  ),
                                 )}
                               </div>
                             ) : (
@@ -1631,7 +1772,7 @@ const Dashboard = () => {
                                         {e}
                                       </span>
                                     </div>
-                                  )
+                                  ),
                                 )}
                               </div>
                             ) : (
@@ -1644,7 +1785,7 @@ const Dashboard = () => {
                           <td className="px-5 py-4 whitespace-nowrap text-sm text-center">
                             <span
                               className={`inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold shadow-sm ${getStatusBadgeColor(
-                                row.booking.status
+                                row.booking.status,
                               )}`}
                             >
                               {(row.booking.status || "")
@@ -1713,7 +1854,7 @@ const Dashboard = () => {
                       .sort(
                         (a: any, b: any) =>
                           new Date(b.date).getTime() -
-                          new Date(a.date).getTime()
+                          new Date(a.date).getTime(),
                       )
                       .map((p: any) => (
                         <tr key={p._id || `${p.date}-${p.amount}`}>
@@ -1729,8 +1870,8 @@ const Dashboard = () => {
                               (p.bookings && p.bookings.length === 1
                                 ? p.bookings[0]
                                 : p.bookings
-                                ? `${p.bookings.length} bookings`
-                                : "—")}
+                                  ? `${p.bookings.length} bookings`
+                                  : "—")}
                           </td>
                           <td className="px-4 py-3 text-sm text-right text-gray-900">
                             ₹{(Number(p.amount) || 0).toLocaleString("en-IN")}

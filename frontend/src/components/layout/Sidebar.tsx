@@ -42,7 +42,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin", "staff", "client"],
       color: "primary",
     },
-    
+
     // Branch Management - Chairman only
     {
       id: "company",
@@ -52,7 +52,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman"],
       color: "purple",
     },
-    
+
     // Staff Management - Chairman & Branch Admin
     {
       id: "staff",
@@ -62,7 +62,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "teal",
     },
-    
+
     // Salary Management - Chairman & Branch Admin
     {
       id: "salary",
@@ -72,7 +72,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "teal",
     },
-    
+
     // My Salary - Staff only
     {
       id: "my-salary",
@@ -92,7 +92,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "success",
     },
-    
+
     // All Bookings - Chairman & Branch Admin
     {
       id: "bookings",
@@ -102,7 +102,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "secondary",
     },
-    
+
     // My Bookings - Staff & Client
     {
       id: "my-bookings",
@@ -112,7 +112,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["staff", "client"],
       color: "secondary",
     },
-    
+
     // Finance - Chairman & Branch Admin
     {
       id: "finance",
@@ -122,7 +122,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "warning",
     },
-    
+
     // Loan Management - Chairman & Branch Admin
     {
       id: "loans",
@@ -132,7 +132,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "indigo",
     },
-    
+
     // Request Loan - Professional Client only
     {
       id: "request-loan",
@@ -142,7 +142,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["client"],
       color: "indigo",
     },
-    
+
     // Reimbursement Management - Chairman & Branch Admin
     {
       id: "reimbursements",
@@ -152,7 +152,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "emerald",
     },
-    
+
     // Request Reimbursement - Staff & Professional Client
     {
       id: "request-reimbursement",
@@ -162,17 +162,17 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["staff"],
       color: "emerald",
     },
-    
-    // Receive Payments - Chairman & Branch Admin
+
+    // Receive Payments - Chairman & Branch Admin & Client (Read Only)
     {
       id: "receive-payments",
-      name: "Receive Payments",
+      name: "Payments",
       icon: CreditCard,
       permission: "payments",
-      roles: ["chairman", "admin"],
+      roles: ["chairman", "admin", "client"],
       color: "success",
     },
-    
+
     // Inventory - Chairman & Branch Admin
     {
       id: "inventory",
@@ -182,7 +182,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "indigo",
     },
-    
+
     // Attendance Management - Chairman & Branch Admin
     {
       id: "attendance",
@@ -192,7 +192,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "pink",
     },
-    
+
     // My Attendance - Staff only
     {
       id: "my-attendance",
@@ -202,7 +202,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["staff"],
       color: "pink",
     },
-    
+
     // Expenses - Chairman & Branch Admin
     {
       id: "daily-expenses",
@@ -212,7 +212,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "error",
     },
-    
+
     // Categories - Chairman & Branch Admin
     {
       id: "categories",
@@ -222,14 +222,14 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "purple",
     },
-    
-    // Reports - Chairman & Branch Admin
+
+    // Reports - Chairman & Branch Admin & Staff & Client
     {
       id: "special-reports",
       name: "Reports",
       icon: FileText,
       permission: "special_reports",
-      roles: ["chairman", "admin"],
+      roles: ["chairman", "admin", "staff", "client"],
       color: "purple",
     },
   ];
@@ -304,10 +304,10 @@ const Sidebar: React.FC<SidebarProps> = ({
                 >
                   <div className="bg-[#E2EDF8] rounded-md w-8 h-8 flex items-center justify-center">
                     <Icon
-                    className={`w-[18px] h-[18px] ${
-                      isActive ? "text-primary" : "text-gray-500"
-                    }`}
-                  />
+                      className={`w-[18px] h-[18px] ${
+                        isActive ? "text-primary" : "text-gray-500"
+                      }`}
+                    />
                   </div>
                   <span
                     className={`text-[13px] font-medium ${

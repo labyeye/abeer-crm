@@ -124,7 +124,7 @@ const DashboardLayout = () => {
         return <ReimbursementManagement />;
 
       case "receive-payments":
-        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        if (!hasAccess(["chairman", "admin", "client"])) return <Dashboard />;
         return <ReceivePayment />;
 
       case "inventory":
@@ -148,7 +148,8 @@ const DashboardLayout = () => {
         return <CategoryManagement />;
 
       case "special-reports":
-        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        if (!hasAccess(["chairman", "admin", "staff", "client"]))
+          return <Dashboard />;
         return <SpecialReports />;
 
       case "analytics":

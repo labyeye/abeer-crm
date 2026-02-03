@@ -58,6 +58,11 @@ const SpecialReports = () => {
     () => new Date().toISOString().split("T")[0],
   );
 
+  useEffect(() => {
+    if (user?.role === "staff") setActiveReport("task");
+    if (user?.role === "client") setActiveReport("client");
+  }, [user]);
+
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<any>(null);
@@ -111,23 +116,56 @@ const SpecialReports = () => {
   const duesPdfRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const loadBranches = async () => {
-      try {
-        const res = await branchAPI.getBranches();
-        const list = Array.isArray(res)
-          ? res
-          : res?.data || res?.branches || [];
-        setBranches(list);
-
-        if (user?.branchId && user?.role !== "chairman") {
+    const fetchMyIdentity = async () => {
+      if (user?.role === "chairman") {
+        try {
+          const res = await branchAPI.getBranches();
+          const list = Array.isArray(res)
+            ? res
+            : res?.data || res?.branches || [];
+          setBranches(list);
+        } catch (err) {
+          console.error("Failed to load branches:", err);
+        }
+      } else if (user?.role === "admin") {
+        if (user.branchId) {
           setSelectedBranchId(user.branchId);
         }
-      } catch (err: any) {
-        console.error("Failed to load branches:", err);
+      } else if (user?.role === "staff") {
+        try {
+          const res = await staffAPI.getStaff();
+          const list = Array.isArray(res) ? res : res?.data || [];
+          const me = list.find(
+            (s: any) =>
+              s.user === user.id ||
+              (s.user && (s.user._id === user.id || s.user === user.id)),
+          );
+          if (me) {
+            setSelectedStaffId(me._id);
+            setSelectedBranchId(me.branch?._id || me.branch || "");
+          }
+        } catch (e) {}
+      } else if (user?.role === "client") {
+        setSelectedClientId(user.id);
       }
     };
-    loadBranches();
+    fetchMyIdentity();
   }, [user]);
+
+  useEffect(() => {
+    if (user?.role === "client" && selectedClientId) {
+      const findClientBranch = async () => {
+        try {
+          const res = await clientAPI.getClient(selectedClientId);
+          const c = res?.data || res;
+          if (c?.branch) {
+            setSelectedBranchId(c.branch._id || c.branch);
+          }
+        } catch (e) {}
+      };
+      findClientBranch();
+    }
+  }, [selectedClientId, user]);
 
   useEffect(() => {
     if (activeReport === "staff" && selectedBranchId) {
@@ -2087,7 +2125,7 @@ const SpecialReports = () => {
     }
   };
 
-  const reportTypes = [
+  const allReportTypes = [
     { id: "task", label: "Task Statement", icon: ClipboardList },
     { id: "staff", label: "Staff Statement", icon: Users },
     { id: "loan", label: "Loan Statement", icon: IndianRupee },
@@ -2097,6 +2135,13 @@ const SpecialReports = () => {
     { id: "balanceSheet", label: "Balance Sheet", icon: FileText },
     { id: "dues", label: "Dues Statement", icon: IndianRupee },
   ];
+
+  const reportTypes = allReportTypes.filter((type) => {
+    if (user?.role === "staff")
+      return type.id === "task" || type.id === "staff";
+    if (user?.role === "client") return type.id === "client";
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -2116,8 +2161,7 @@ const SpecialReports = () => {
           </div>
         </div>
 
-        {(user?.role === "chairman" ||
-          user?.additionalRoles?.includes("chairman")) && (
+        {user?.role === "chairman" && (
           <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
             <div className="flex items-center gap-2 mb-4">
               <Building2 className="h-5 w-5 text-blue-600" />
@@ -2156,20 +2200,16 @@ const SpecialReports = () => {
                 : "Select Report Type"}
             </h3>
           </div>
-          {(user?.role === "chairman" ||
-            user?.additionalRoles?.includes("chairman")) &&
-            !selectedBranchId && (
-              <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                <p className="text-yellow-800 text-sm">
-                  Please select a branch first to continue
-                </p>
-              </div>
-            )}
+          {user?.role === "chairman" && !selectedBranchId && (
+            <div className="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+              <p className="text-yellow-800 text-sm">
+                Please select a branch first to continue
+              </p>
+            </div>
+          )}
           <div
-            className={`grid grid-cols-2 md:grid-cols-3 gap-4 ${
-              (user?.role === "chairman" ||
-                user?.additionalRoles?.includes("chairman")) &&
-              !selectedBranchId
+            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 ${
+              user?.role === "chairman" && !selectedBranchId
                 ? "opacity-50 pointer-events-none"
                 : ""
             }`}
@@ -2262,7 +2302,7 @@ const SpecialReports = () => {
                 </div>
               )}
 
-            {activeReport === "staff" && (
+            {activeReport === "staff" && user?.role !== "staff" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <Users className="inline h-4 w-4 mr-1" />
@@ -2283,7 +2323,7 @@ const SpecialReports = () => {
               </div>
             )}
 
-            {activeReport === "client" && (
+            {activeReport === "client" && user?.role !== "client" && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   <Users className="inline h-4 w-4 mr-1" />
