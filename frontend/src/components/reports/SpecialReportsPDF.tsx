@@ -86,6 +86,7 @@ type ExpenseData = {
   loan: any[];
   outsource: any[];
   fixed: any[];
+  reimbursements?: any[];
   total: number;
 };
 
@@ -105,6 +106,7 @@ type BalanceSheetData = {
       loan: any[];
       outsource: any[];
       fixed: any[];
+      reimbursements?: any[];
     };
     total: number;
   };
@@ -2378,6 +2380,10 @@ export const ExpenseStatementPDF = forwardRef<
       0,
     ),
     fixed: data.fixed.reduce((sum, i) => sum + (Number(i.amount) || 0), 0),
+    reimbursements: (data.reimbursements || []).reduce(
+      (sum, i) => sum + (Number(i.amount) || 0),
+      0,
+    ),
   };
 
   const grandTotal = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
@@ -2475,296 +2481,263 @@ export const ExpenseStatementPDF = forwardRef<
                   maximumFractionDigits: 2,
                 })}
               </td>
+              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
+                REIMBURSEMENTS:
+              </td>
+              <td className="text-right font-bold">
+                ₹
+                {(categoryTotals.reimbursements || 0).toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      {/* Daily Expenses Table - Main Content */}
-      {data.daily && data.daily.length > 0 && (
+      {/* Unified Expense Category Tables */}
+      <div>
+        {/* Inventory */}
+        <div className="mb-4">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">INVENTORY EXPENSES</div>
+          <table className="w-full border-collapse text-[7px] mb-3" style={{ tableLayout: "fixed" }}>
+            <thead>
+              <tr className="bg-gray-300" style={{ borderTop: "2px solid #000", borderBottom: "2px solid #000" }}>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Item Name</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Category</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Buying Method</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Supplier</th>
+                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">Qty</th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Price</th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.inventory && data.inventory.length > 0 ? (
+                data.inventory.map((row: any, idx: number) => (
+                  <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9" }}>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.name || "-"}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.category || "-"}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.buyingMethod || "-"}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{(row.supplier && (row.supplier.name || row.supplierName)) || "-"}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">{row.quantity || "-"}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right text-[7px]">{(row.purchasePrice || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">{(row.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="border border-gray-300 px-1 py-0.5 text-gray-500 italic" colSpan={7}>No inventory purchases</td>
+                </tr>
+              )}
+              <tr style={{ backgroundColor: "#e5e5e5", borderTop: "2px solid #000", borderBottom: "2px solid #000", fontWeight: "bold" }}>
+                <td colSpan={6} className="border border-gray-600 px-1 py-1 text-right text-[8px]">INVENTORY SUBTOTAL:</td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">₹{(categoryTotals.inventory || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Salary */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">2. Salary Expenses</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.salary && data.salary.length > 0 ? (
+                data.salary.map((item: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{item.staffName || "Staff"}</td>
+                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No salary expenses</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.salary || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Daily */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">3. Daily Expenses</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.daily && data.daily.length > 0 ? (
+                data.daily.map((row: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{row.purpose || "Expense"}</td>
+                    <td className="py-1 px-2 text-right">{(row.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No daily expenses</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.daily || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Loan */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">4. Loan Repayments</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.loan && data.loan.length > 0 ? (
+                data.loan.map((item: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{item.loanName || "Loan"}</td>
+                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No loan repayments</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.loan || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Outsource */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">5. Outsource Expenses</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.outsource && data.outsource.length > 0 ? (
+                data.outsource.map((item: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{item.type} - {item.name || "Vendor"}</td>
+                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No outsource expenses</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.outsource || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Reimbursements */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">6. Reimbursements (Approved)</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.reimbursements && data.reimbursements.length > 0 ? (
+                data.reimbursements.map((item: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{item.staffName || "Staff"}</td>
+                    <td className="py-1 px-2">{item.bookingNumber || "-"}</td>
+                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={3}>No reimbursements</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td colSpan={2} className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.reimbursements || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Fixed */}
+        <div className="mb-4">
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">7. Fixed Expenses</div>
+          <table className="w-full text-xs mb-3">
+            <tbody>
+              {data.fixed && data.fixed.length > 0 ? (
+                data.fixed.map((item: any, idx: number) => (
+                  <tr key={idx} className="border-b border-gray-200">
+                    <td className="py-1 px-2">{item.name || "Fixed Expense"}</td>
+                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No fixed expenses</td>
+                </tr>
+              )}
+              <tr className="font-semibold bg-gray-50">
+                <td className="py-1 px-2">Subtotal:</td>
+                <td className="py-1 px-2 text-right">{(categoryTotals.fixed || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Reimbursements Section (Approved only) */}
+      {data.reimbursements && data.reimbursements.length > 0 && (
         <>
           <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            DAILY EXPENSES
+            REIMBURSEMENTS (APPROVED)
           </div>
           <table
             className="w-full border-collapse text-[7px] mb-3"
             style={{ tableLayout: "fixed" }}
           >
             <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Purpose
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Category
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Paid By
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Branch
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Notes
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Amount
-                </th>
+              <tr className="bg-gray-300">
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Date</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Staff</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Booking</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Purpose</th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Amount</th>
               </tr>
             </thead>
             <tbody>
-              {data.daily.map((row, idx) => (
-                <tr
-                  key={idx}
-                  style={{
-                    backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                  }}
-                >
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.date ? formatDate(row.date) : "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.purpose || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.category || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {(row.paidBy && (row.paidBy.name || row.paidBy)) || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {(row.branch && (row.branch.name || row.branch)) || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.notes || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                    {(row.amount || 0).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
+              {data.reimbursements.map((row: any, idx: number) => (
+                <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9" }}>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.date ? formatDate(row.date) : "-"}</td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.staffName || "-"}</td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.bookingNumber || "-"}</td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.purpose || "-"}</td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">{(row.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={6}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  DAILY SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {categoryTotals.daily.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
+              <tr className="font-semibold bg-gray-50">
+                <td colSpan={4} className="border border-gray-600 px-1 py-1 text-right text-[8px]">REIMBURSEMENTS SUBTOTAL:</td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">₹{(categoryTotals.reimbursements || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
               </tr>
             </tfoot>
           </table>
         </>
       )}
 
-      {/* Inventory Expenses Summary */}
-      {data.inventory && data.inventory.length > 0 && (
-        <>
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            INVENTORY EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Item Name
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Category
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Buying Method
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Supplier
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">
-                  Qty
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Price
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Total
-                </th>
-              </tr>
-            </thead>
+        <div>
+          <table className="w-full border-collapse text-[7px] mb-3">
             <tbody>
-              {data.inventory.map((row, idx) => (
-                <tr
-                  key={idx}
-                  style={{
-                    backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                  }}
-                >
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.name || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.category || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.buyingMethod || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {(row.supplier &&
-                      (row.supplier.name || row.supplierName)) ||
-                      "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
-                    {row.quantity || "-"}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right text-[7px]">
-                    {(row.purchasePrice || 0).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                    {(row.total || 0).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={6}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  INVENTORY SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {categoryTotals.inventory.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </>
-      )}
-
-      {/* Footer Section - Category Summary */}
-      <div className="border-t-2 border-gray-800 pt-2">
-        <div className="text-[8px] font-bold mb-2">CATEGORY-WISE SUMMARY:</div>
-        <div className="grid grid-cols-3 gap-2">
-          <table className="border border-gray-400 text-[7px]">
-            <tbody>
-              {[
-                { label: "Inventory", value: categoryTotals.inventory },
-                { label: "Salary", value: categoryTotals.salary },
-              ].map((item, idx) => (
-                <tr
-                  key={idx}
-                  className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                >
-                  <td className="border border-gray-300 px-1 py-0.5 font-semibold">
-                    {item.label}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right">
-                    ₹
-                    {item.value.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="border border-gray-400 text-[7px]">
-            <tbody>
-              {[
-                { label: "Daily", value: categoryTotals.daily },
-                { label: "Loan", value: categoryTotals.loan },
-              ].map((item, idx) => (
-                <tr
-                  key={idx}
-                  className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                >
-                  <td className="border border-gray-300 px-1 py-0.5 font-semibold">
-                    {item.label}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right">
-                    ₹
-                    {item.value.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <table className="border border-gray-400 text-[7px]">
-            <tbody>
-              {[
-                { label: "Outsource", value: categoryTotals.outsource },
-                { label: "Fixed", value: categoryTotals.fixed },
-              ].map((item, idx) => (
-                <tr
-                  key={idx}
-                  className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
-                >
-                  <td className="border border-gray-300 px-1 py-0.5 font-semibold">
-                    {item.label}
-                  </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right">
-                    ₹
-                    {item.value.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
-                  </td>
+              {[{ label: "Outsource", value: categoryTotals.outsource }, { label: "Fixed", value: categoryTotals.fixed }].map((item, idx) => (
+                <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                  <td className="border border-gray-300 px-1 py-0.5 font-semibold">{item.label}</td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-right">₹{item.value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </tr>
               ))}
             </tbody>
@@ -2785,7 +2758,7 @@ export const ExpenseStatementPDF = forwardRef<
           <div className="border-t border-gray-800 pt-1">Authorized By</div>
         </div>
       </div>
-    </div>
+    
   );
 });
 
@@ -3071,6 +3044,57 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                       <td className="py-1 px-2 text-right">
                         {renderAmount(
                           data.expense.categories.outsource.reduce(
+                            (s: number, i: any) => s + (i.amount || 0),
+                            0,
+                          ),
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Reimbursements */}
+              <div className="mb-4">
+                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+                  6. Reimbursements (Approved)
+                </div>
+                <table className="w-full text-xs">
+                  <tbody>
+                    {data.expense.categories.reimbursements &&
+                    data.expense.categories.reimbursements.length > 0 ? (
+                      data.expense.categories.reimbursements.map(
+                        (item: any, idx: number) => (
+                          <tr key={idx} className="border-b border-gray-200">
+                            <td className="py-1 px-2">
+                              {item.staffName || "Staff"}
+                            </td>
+                            <td className="py-1 px-2">
+                              {item.bookingNumber || "-"}
+                            </td>
+                            <td className="py-1 px-2 text-right">
+                              {renderAmount(item.amount)}
+                            </td>
+                          </tr>
+                        ),
+                      )
+                    ) : (
+                      <tr>
+                        <td
+                          className="py-1 px-2 text-gray-500 italic"
+                          colSpan={3}
+                        >
+                          No reimbursements
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="font-semibold bg-gray-50">
+                      <td colSpan={2} className="py-1 px-2">
+                        Subtotal:
+                      </td>
+                      <td className="py-1 px-2 text-right">
+                        {renderAmount(
+                          (data.expense.categories.reimbursements || []).reduce(
                             (s: number, i: any) => s + (i.amount || 0),
                             0,
                           ),

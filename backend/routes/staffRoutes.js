@@ -17,6 +17,9 @@ const {
   getStaffPaymentSummary,
   getStaffDailySalaries,
   getUnpaidTasksForStaff
+  ,
+  updateSalary,
+  deleteSalary
 } = require('../controller/staffController');
 const { markBookingsPaid } = require('../controller/staffController');
 const { protect, authorize } = require('../middleware/auth');
@@ -46,6 +49,11 @@ router.route('/:id/performance')
 router.route('/:id/salary')
   .get(authorize('chairman', 'admin', 'manager', 'staff'), getStaffSalary)
   .post(authorize('chairman', 'admin', 'manager'), createStaffSalary);
+
+// Salary management by id (edit / delete)
+router.route('/salary/:salaryId')
+  .put(authorize('chairman', 'admin', 'manager'), updateSalary)
+  .delete(authorize('chairman', 'admin'), deleteSalary);
 
 router.route('/:id/daily-salaries')
   .get(authorize('chairman', 'admin', 'manager'), getStaffDailySalaries);

@@ -27,7 +27,6 @@ const AssignedBookings: React.FC = () => {
   const { addNotification } = useNotification();
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAssigned();
@@ -54,46 +53,6 @@ const AssignedBookings: React.FC = () => {
       setBookings([]);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleStatusUpdate = async (
-    bookingId: string,
-    action: "reached" | "ongoing" | "work_done",
-  ) => {
-    // Map UI actions to backend statuses
-    let status = "in_progress";
-    if (action === "work_done") status = "completed";
-    // reached and ongoing both map to in_progress (we'll optionally add a small note for 'reached')
-
-    setUpdatingId(bookingId);
-    try {
-      await bookingAPI.updateBookingStatus(bookingId, status);
-      if (action === "reached") {
-        // Attempt to send a short note via outputs endpoint (staff allowed)
-        try {
-          await bookingAPI.updateBookingOutputs(bookingId, {
-            notes: "Staff: Reached venue",
-          });
-        } catch (e) {
-          // ignore non-critical failure
-        }
-      }
-      addNotification({
-        type: "success",
-        title: "Updated",
-        message: "Booking status updated.",
-      });
-      // refresh single item locally
-      await fetchAssigned();
-    } catch (err: any) {
-      addNotification({
-        type: "error",
-        title: "Error",
-        message: (err && err.message) || "Failed to update status",
-      });
-    } finally {
-      setUpdatingId(null);
     }
   };
 
@@ -142,32 +101,6 @@ const AssignedBookings: React.FC = () => {
                     <span className="font-medium">{statusLabel(b.status)}</span>
                   </p>
                 </div>
-
-                {user?.role !== "client" && (
-                  <div className="mt-4 md:mt-0 flex gap-2">
-                    <button
-                      disabled={updatingId === b._id}
-                      onClick={() => handleStatusUpdate(b._id, "reached")}
-                      className="px-3 py-2 bg-indigo-50 text-indigo-700 rounded"
-                    >
-                      Reached
-                    </button>
-                    <button
-                      disabled={updatingId === b._id}
-                      onClick={() => handleStatusUpdate(b._id, "ongoing")}
-                      className="px-3 py-2 bg-amber-50 text-amber-700 rounded"
-                    >
-                      Ongoing
-                    </button>
-                    <button
-                      disabled={updatingId === b._id}
-                      onClick={() => handleStatusUpdate(b._id, "work_done")}
-                      className="px-3 py-2 bg-green-50 text-green-700 rounded"
-                    >
-                      Work done
-                    </button>
-                  </div>
-                )}
               </div>
             ))}
           </div>

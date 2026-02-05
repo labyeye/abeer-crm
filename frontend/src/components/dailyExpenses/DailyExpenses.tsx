@@ -298,389 +298,429 @@ const DailyExpenses = () => {
       </div>
 
       {showForm && (
-        <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold mb-4 text-gray-800">
-            Add New Expense
-          </h3>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            {/* Date */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                value={formData.date}
-                onChange={(e) =>
-                  setFormData({ ...formData, date: e.target.value })
-                }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-              {formData.date && (
-                <p className="mt-1 text-xs text-gray-500">
-                  {formatDateDMY(formData.date)}
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg flex justify-between items-center">
+              <div>
+                <h3 className="text-xl font-bold">Add New Expense</h3>
+                <p className="text-primary-100 text-sm mt-1">
+                  Create a new daily expense record
                 </p>
-              )}
-            </div>
-
-            {/* Amount */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Amount (₹) <span className="text-red-500">*</span>
-              </label>
-              <input
-                placeholder="Enter amount"
-                type="text"
-                value={formData.amount}
-                onChange={(e) =>
-                  setFormData({ ...formData, amount: e.target.value })
-                }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-            </div>
-
-            {/* Purpose */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Purpose <span className="text-red-500">*</span>
-              </label>
-              <div className="flex items-center space-x-2">
-                <select
-                  value={formData.purpose}
-                  onChange={(e) =>
-                    setFormData({ ...formData, purpose: e.target.value })
-                  }
-                  className="flex-1 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                >
-                  <option value="">-- Select purpose --</option>
-                  {purposes.map((p) => (
-                    <option key={p._id || p.id || p.name} value={p.name}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => setShowAddPurpose(true)}
-                  className="px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition text-sm"
-                  title="Add purpose"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={() => {
-                    const selected = purposes.find(
-                      (p) => p.name === formData.purpose,
-                    );
-                    if (!selected) return setEditingPurposeId(null);
-                    setEditingPurposeId(selected._id || selected.id || null);
-                    setEditingPurposeName(selected.name || "");
-                  }}
-                  className="px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition text-sm"
-                  title="Edit purpose"
-                >
-                  <Edit className="w-4 h-4" />
-                </button>
               </div>
-            </div>
-
-            {/* Payment Method */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Payment Method
-              </label>
-              <select
-                value={formData.paymentMethod}
-                onChange={(e) =>
-                  setFormData({ ...formData, paymentMethod: e.target.value })
-                }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              <button
+                onClick={() => setShowForm(false)}
+                className="text-white hover:text-primary-100 transition"
               >
-                <option value="cash">Cash</option>
-                <option value="upi">UPI</option>
-                <option value="bank_transfer">Bank Transfer</option>
-                <option value="cheque">Cheque</option>
-              </select>
+                <Plus className="w-6 h-6 rotate-45" />
+              </button>
             </div>
 
-            {/* Method Specific Fields */}
-            {formData.paymentMethod === "upi" && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Transaction ID <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.transactionId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, transactionId: e.target.value })
-                  }
-                  placeholder="Enter UPI details"
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-            )}
-            {formData.paymentMethod === "bank_transfer" && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Transaction ID / Ref <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.transactionId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, transactionId: e.target.value })
-                  }
-                  placeholder="Enter Bank Ref"
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-            )}
-            {formData.paymentMethod === "cheque" && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Cheque Number <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={formData.chequeNumber}
-                  onChange={(e) =>
-                    setFormData({ ...formData, chequeNumber: e.target.value })
-                  }
-                  placeholder="Enter Cheque No"
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                />
-              </div>
-            )}
-
-            {/* Client */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Client (Optional)
-              </label>
-              <select
-                value={formData.client}
-                onChange={(e) =>
-                  setFormData({ ...formData, client: e.target.value })
-                }
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="">-- Select client --</option>
-                {clients.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name} {c.email ? `(${c.email})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Add Purpose Modal */}
-          {showAddPurpose && (
-            <div className="mt-4 p-4 bg-white border border-primary-200 rounded-lg">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">
-                Add New Purpose
-              </h4>
-              <div className="flex items-center space-x-2">
-                <input
-                  placeholder="Enter purpose name"
-                  value={newPurposeName}
-                  onChange={(e) => setNewPurposeName(e.target.value)}
-                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
-                />
-                <button
-                  onClick={async () => {
-                    if (!newPurposeName || !newPurposeName.trim()) return;
-                    try {
-                      const res = await dailyExpensesAPI.createPurpose({
-                        name: newPurposeName.trim(),
-                      });
-                      const created = (res && (res.data || res)) || res;
-                      setPurposes((prev) => [created, ...prev]);
-                      setFormData({
-                        ...formData,
-                        purpose: created.name || created,
-                      });
-                      setNewPurposeName("");
-                      setShowAddPurpose(false);
-                      addNotification({
-                        type: "success",
-                        title: "Added",
-                        message: "Purpose added",
-                      });
-                    } catch (err: any) {
-                      addNotification({
-                        type: "error",
-                        title: "Error",
-                        message:
-                          err?.response?.data?.message ||
-                          "Failed to add purpose",
-                      });
-                    }
-                  }}
-                  className="px-4 py-2 bg-primary  text-white rounded-lg hover:bg-primary  transition"
-                >
-                  Save
-                </button>
-                <button
-                  onClick={() => {
-                    setShowAddPurpose(false);
-                    setNewPurposeName("");
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Edit Purpose Modal */}
-          {editingPurposeId && (
-            <div className="mt-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
-              <h4 className="text-sm font-semibold text-gray-700 mb-2">
-                Edit Purpose
-              </h4>
-              <div className="flex items-center space-x-2">
-                <input
-                  placeholder="Edit purpose name"
-                  value={editingPurposeName}
-                  onChange={(e) => setEditingPurposeName(e.target.value)}
-                  className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-500"
-                />
-                <button
-                  onClick={async () => {
-                    if (!editingPurposeName || !editingPurposeName.trim())
-                      return;
-                    try {
-                      const res = await dailyExpensesAPI.updatePurpose(
-                        editingPurposeId as string,
-                        { name: editingPurposeName.trim() },
-                      );
-                      const updated = (res && (res.data || res)) || res;
-                      setPurposes((prev) =>
-                        prev.map((p) => (p._id === updated._id ? updated : p)),
-                      );
-                      if (
-                        formData.purpose &&
-                        formData.purpose ===
-                          purposes.find((p) => p._id === updated._id)?.name
-                      ) {
-                        setFormData({ ...formData, purpose: updated.name });
+            <div className="p-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Left Column */}
+                <div className="space-y-6">
+                  {/* Date */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Date <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={formData.date}
+                      onChange={(e) =>
+                        setFormData({ ...formData, date: e.target.value })
                       }
-                      setEditingPurposeId(null);
-                      setEditingPurposeName("");
-                      addNotification({
-                        type: "success",
-                        title: "Updated",
-                        message: "Purpose updated",
-                      });
-                    } catch (err: any) {
-                      addNotification({
-                        type: "error",
-                        title: "Error",
-                        message:
-                          err?.response?.data?.message ||
-                          "Failed to update purpose",
-                      });
-                    }
-                  }}
-                  className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition"
-                >
-                  Save
-                </button>
-                <button
-                  onClick={() => {
-                    setEditingPurposeId(null);
-                    setEditingPurposeName("");
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          )}
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    />
+                    {formData.date && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        {formatDateDMY(formData.date)}
+                      </p>
+                    )}
+                  </div>
 
-          {/* Branch Selection */}
-          {user && user.role === "chairman" ? (
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Branch <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={selectedBranch || ""}
-                onChange={(e) => setSelectedBranch(e.target.value)}
-                className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="">-- Select branch --</option>
-                {branches.map((b) => (
-                  <option key={b._id} value={b._id}>
-                    {b.name || b.companyName || b.code}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            user?.branchId && (
-              <div className="mt-4">
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Branch
-                </label>
-                <div className="p-2.5 border border-gray-200 rounded-lg bg-gray-50 text-gray-600">
-                  {getBranchName(user.branchId)}
+                  {/* Amount */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Amount (₹) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      placeholder="Enter amount"
+                      type="text"
+                      value={formData.amount}
+                      onChange={(e) =>
+                        setFormData({ ...formData, amount: e.target.value })
+                      }
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    />
+                  </div>
+
+                  {/* Purpose */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Purpose <span className="text-red-500">*</span>
+                    </label>
+                    <div className="flex items-center space-x-2">
+                      <select
+                        value={formData.purpose}
+                        onChange={(e) =>
+                          setFormData({ ...formData, purpose: e.target.value })
+                        }
+                        className="flex-1 p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      >
+                        <option value="">-- Select purpose --</option>
+                        {purposes.map((p) => (
+                          <option key={p._id || p.id || p.name} value={p.name}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => setShowAddPurpose(true)}
+                        className="px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition text-sm"
+                        title="Add purpose"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          const selected = purposes.find(
+                            (p) => p.name === formData.purpose,
+                          );
+                          if (!selected) return setEditingPurposeId(null);
+                          setEditingPurposeId(
+                            selected._id || selected.id || null,
+                          );
+                          setEditingPurposeName(selected.name || "");
+                        }}
+                        className="px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition text-sm"
+                        title="Edit purpose"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right Column */}
+                <div className="space-y-6">
+                  {/* Payment Method */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Payment Method
+                    </label>
+                    <select
+                      value={formData.paymentMethod}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          paymentMethod: e.target.value,
+                        })
+                      }
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    >
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="bank_transfer">Bank Transfer</option>
+                      <option value="cheque">Cheque</option>
+                    </select>
+                  </div>
+
+                  {/* Method Specific Fields */}
+                  {formData.paymentMethod === "upi" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Transaction ID <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.transactionId}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            transactionId: e.target.value,
+                          })
+                        }
+                        placeholder="Enter UPI details"
+                        className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      />
+                    </div>
+                  )}
+                  {formData.paymentMethod === "bank_transfer" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Transaction ID / Ref{" "}
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.transactionId}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            transactionId: e.target.value,
+                          })
+                        }
+                        placeholder="Enter Bank Ref"
+                        className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      />
+                    </div>
+                  )}
+                  {formData.paymentMethod === "cheque" && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Cheque Number <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.chequeNumber}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            chequeNumber: e.target.value,
+                          })
+                        }
+                        placeholder="Enter Cheque No"
+                        className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      />
+                    </div>
+                  )}
+
+                  {/* Client */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Client (Optional)
+                    </label>
+                    <select
+                      value={formData.client}
+                      onChange={(e) =>
+                        setFormData({ ...formData, client: e.target.value })
+                      }
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    >
+                      <option value="">-- Select client --</option>
+                      {clients.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name} {c.email ? `(${c.email})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
-            )
-          )}
 
-          {/* Notes */}
-          <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Notes (Optional)
-            </label>
-            <textarea
-              placeholder="Enter any additional notes..."
-              value={formData.notes}
-              onChange={(e) =>
-                setFormData({ ...formData, notes: e.target.value })
-              }
-              rows={3}
-              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-          </div>
+              {/* Branch Selection */}
+              {user && user.role === "chairman" ? (
+                <div className="mt-4">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Branch <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={selectedBranch || ""}
+                    onChange={(e) => setSelectedBranch(e.target.value)}
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  >
+                    <option value="">-- Select branch --</option>
+                    {branches.map((b) => (
+                      <option key={b._id} value={b._id}>
+                        {b.name || b.companyName || b.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                user?.branchId && (
+                  <div className="mt-4">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Branch
+                    </label>
+                    <div className="p-2.5 border border-gray-200 rounded-lg bg-gray-50 text-gray-600">
+                      {getBranchName(user.branchId)}
+                    </div>
+                  </div>
+                )
+              )}
 
-          {/* Action Buttons */}
-          <div className="flex justify-end space-x-3 mt-6">
-            <button
-              onClick={() => {
-                setShowForm(false);
-                setFormData({
-                  date: "",
-                  purpose: "",
-                  amount: "",
-                  notes: "",
-                  client: "",
-                });
-              }}
-              className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition font-medium"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleCreate}
-              className="px-5 py-2.5 bg-primary  text-white rounded-lg hover:bg-primary  transition font-medium flex items-center"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Save Expense
-            </button>
+              {/* Notes */}
+              <div className="mt-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Notes (Optional)
+                </label>
+                <textarea
+                  placeholder="Enter any additional notes..."
+                  value={formData.notes}
+                  onChange={(e) =>
+                    setFormData({ ...formData, notes: e.target.value })
+                  }
+                  rows={3}
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                />
+              </div>
+
+              {/* Add Purpose Modal */}
+              {showAddPurpose && (
+                <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                    Add New Purpose
+                  </h4>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      placeholder="Enter purpose name"
+                      value={newPurposeName}
+                      onChange={(e) => setNewPurposeName(e.target.value)}
+                      className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                    />
+                    <button
+                      onClick={async () => {
+                        if (!newPurposeName || !newPurposeName.trim()) return;
+                        try {
+                          const res = await dailyExpensesAPI.createPurpose({
+                            name: newPurposeName.trim(),
+                          });
+                          const created = (res && (res.data || res)) || res;
+                          setPurposes((prev) => [created, ...prev]);
+                          setFormData({
+                            ...formData,
+                            purpose: created.name || created,
+                          });
+                          setNewPurposeName("");
+                          setShowAddPurpose(false);
+                          addNotification({
+                            type: "success",
+                            title: "Added",
+                            message: "Purpose added",
+                          });
+                        } catch (err: any) {
+                          addNotification({
+                            type: "error",
+                            title: "Error",
+                            message:
+                              err?.response?.data?.message ||
+                              "Failed to add purpose",
+                          });
+                        }
+                      }}
+                      className="px-4 py-2 bg-primary  text-white rounded-lg hover:bg-primary  transition"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowAddPurpose(false);
+                        setNewPurposeName("");
+                      }}
+                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Edit Purpose Modal */}
+              {editingPurposeId && (
+                <div className="mt-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
+                  <h4 className="text-sm font-semibold text-gray-700 mb-2">
+                    Edit Purpose
+                  </h4>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      placeholder="Edit purpose name"
+                      value={editingPurposeName}
+                      onChange={(e) => setEditingPurposeName(e.target.value)}
+                      className="flex-1 p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-500"
+                    />
+                    <button
+                      onClick={async () => {
+                        if (!editingPurposeName || !editingPurposeName.trim())
+                          return;
+                        try {
+                          const res = await dailyExpensesAPI.updatePurpose(
+                            editingPurposeId as string,
+                            { name: editingPurposeName.trim() },
+                          );
+                          const updated = (res && (res.data || res)) || res;
+                          setPurposes((prev) =>
+                            prev.map((p) =>
+                              p._id === updated._id ? updated : p,
+                            ),
+                          );
+                          if (
+                            formData.purpose &&
+                            formData.purpose ===
+                              purposes.find((p) => p._id === updated._id)?.name
+                          ) {
+                            setFormData({ ...formData, purpose: updated.name });
+                          }
+                          setEditingPurposeId(null);
+                          setEditingPurposeName("");
+                          addNotification({
+                            type: "success",
+                            title: "Updated",
+                            message: "Purpose updated",
+                          });
+                        } catch (err: any) {
+                          addNotification({
+                            type: "error",
+                            title: "Error",
+                            message:
+                              err?.response?.data?.message ||
+                              "Failed to update purpose",
+                          });
+                        }
+                      }}
+                      className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingPurposeId(null);
+                        setEditingPurposeName("");
+                      }}
+                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex justify-end space-x-3 mt-6">
+                <button
+                  onClick={() => {
+                    setShowForm(false);
+                    setFormData({
+                      date: "",
+                      purpose: "",
+                      amount: "",
+                      notes: "",
+                      client: "",
+                    });
+                  }}
+                  className="px-5 py-2.5 border border-gray-300 rounded-lg hover:bg-gray-50 transition font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCreate}
+                  className="px-5 py-2.5 bg-primary  text-white rounded-lg hover:bg-primary  transition font-medium flex items-center"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Save Expense
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
       {showFixedExpenses && (
-        <div className="mt-4">
-          <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+            <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
+          </div>
         </div>
       )}
 

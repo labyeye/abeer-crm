@@ -617,15 +617,6 @@ const Dashboard = () => {
           iconColor: "text-white",
           color: "bg-secondary",
         },
-        {
-          title: "Working Hours",
-          value: `${todaysHours.toFixed(1)}h`,
-          change: "Today's hours",
-          changeType: "neutral" as const,
-          icon: TrendingUp,
-          iconColor: "text-white",
-          color: "bg-primary",
-        },
       ];
     }
 
@@ -1389,6 +1380,11 @@ const Dashboard = () => {
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   👤 Client
                 </th>
+                {user?.role === "staff" && (
+                  <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
+                    📞 Phone
+                  </th>
+                )}
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[360px] border-r border-gray-200">
                   📸 Services
                 </th>
@@ -1477,7 +1473,28 @@ const Dashboard = () => {
                                   },
                                 ];
 
-                      return perServiceEntries.map((serviceEntry: any) => {
+                      let entriesToRender = perServiceEntries;
+                      if (user?.role === "staff") {
+                        entriesToRender = perServiceEntries.filter(
+                          (svc: any) => {
+                            const assigned =
+                              svc.assignedStaff || svc.staffAssignment || [];
+                            if (Array.isArray(assigned)) {
+                              return assigned.some((s: any) => {
+                                const staffIdToCheck = String(s._id || s);
+                                return (
+                                  (user.staffId &&
+                                    staffIdToCheck === String(user.staffId)) ||
+                                  staffIdToCheck === String(user.id)
+                                );
+                              });
+                            }
+                            return false;
+                          },
+                        );
+                      }
+
+                      return entriesToRender.map((serviceEntry: any) => {
                         const rawDate = serviceEntry.date;
                         const d = rawDate ? new Date(rawDate) : null;
 
@@ -1671,6 +1688,11 @@ const Dashboard = () => {
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium max-w-[220px] break-words border-r border-gray-200">
                             {row.booking.client?.name || "Unknown"}
                           </td>
+                          {user?.role === "staff" && (
+                            <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
+                              {row.booking.client?.phone || "—"}
+                            </td>
+                          )}
                           <td className="px-5 py-4 text-sm text-gray-800 min-w-[360px] border-r border-gray-200 bg-blue-50/30">
                             <div className="flex items-start gap-2">
                               <Camera className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
@@ -1799,7 +1821,7 @@ const Dashboard = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={12}
+                      colSpan={user?.role === "staff" ? 13 : 12}
                       className="px-6 py-4 text-center text-sm text-gray-500"
                     >
                       No bookings available

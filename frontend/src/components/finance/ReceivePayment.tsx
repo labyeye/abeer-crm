@@ -49,7 +49,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [chequeNumber, setChequeNumber] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
   const [saving, setSaving] = useState(false);
-  const [, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [selectedPaymentForPDF, setSelectedPaymentForPDF] = useState<
     any | null
@@ -826,6 +826,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
             <div className="p-6">
               <form className="space-y-6">
+                {error && (
+                  <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg flex items-center gap-2">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
                 {/* Basic Info Section */}
                 <div className="pb-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -864,7 +870,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       </label>
                       <select
                         value={method}
-                        onChange={(e) => setMethod(e.target.value)}
+                        onChange={(e) => {
+                          setMethod(e.target.value);
+                          setError(null);
+                        }}
                         className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white"
                       >
                         <option value="cash">💵 Cash</option>

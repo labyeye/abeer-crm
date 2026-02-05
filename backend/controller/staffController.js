@@ -1184,6 +1184,10 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         "bank_transfer";
       existingSalary.paymentReference =
         payload.paymentReference || existingSalary.paymentReference || "";
+      existingSalary.transactionId =
+        payload.transactionId || existingSalary.transactionId;
+      existingSalary.chequeNumber =
+        payload.chequeNumber || existingSalary.chequeNumber;
       existingSalary.notes = payload.notes || existingSalary.notes || "";
 
       // For per_task: Append new paid tasks with advance-adjusted amounts
@@ -1404,6 +1408,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       },
       paymentMethod: payload.paymentMethod || "bank_transfer",
       paymentReference: payload.paymentReference || "",
+      transactionId: payload.transactionId,
+      chequeNumber: payload.chequeNumber,
       notes: payload.notes || "",
     };
 
@@ -1762,6 +1768,86 @@ const markBookingsPaid = asyncHandler(async (req, res) => {
     success: true,
     data: { totalAmount, processedBookings, advanceUpdates, salary: sal },
   });
+});
+
+// Update an existing salary record (partial updates allowed)
+const updateSalary = asyncHandler(async (req, res, next) => {
+  const salaryId = req.params.salaryId;
+  const payload = req.body || {};
+
+  const salary = await Salary.findById(salaryId);
+  if (!salary || salary.isDeleted) {
+    return next(new ErrorResponse("Salary not found", 404));
+  }
+
+  // RBAC: staff should not be allowed to edit others' salary records via this route
+  // Route-level authorization will enforce roles (chairman/admin/manager)
+
+  // Only allow a safe set of fields to be updated to avoid unique index conflicts
+  const allowedFields = [
+    "basicSalary",
+    "allowances",
+    "overtime",
+    "deductions",
+    "performance",
+    "netSalary",
+    "paymentStatus",
+    "paymentDate",
+    "paymentMethod",
+    "transactionId",
+    "chequeNumber",
+    "paymentReference",
+    "notes",
+    "paidTasks",
+  ];
+
+  allowedFields.forEach((f) => {
+    if (payload[f] !== undefined) salary[f] = payload[f];
+  });
+
+  // Recompute deduction total if deductions object present
+  if (salary.deductions) {
+    salary.deductions.total =
+      Number(salary.deductions.loan || 0) +
+      Number(salary.deductions.emi || 0) +
+      Number(salary.deductions.advance || 0) +
+      Number(salary.deductions.other || 0);
+  }
+
+  // Recompute netSalary if basicSalary / deductions / performance present
+  try {
+    const basic = Number(salary.basicSalary || 0);
+    const deductionsTotal = Number(salary.deductions?.total || 0);
+    const bonus = Number(salary.performance?.bonus || 0);
+    const penalty = Number(salary.performance?.penalty || 0);
+    // For per_task salaries, netSalary is usually sum of paidTasks, but we allow manual override
+    if (!Array.isArray(salary.paidTasks) || salary.paidTasks.length === 0) {
+      salary.netSalary = basic - deductionsTotal + bonus - penalty;
+    } else if (payload.netSalary === undefined) {
+      salary.netSalary = salary.paidTasks.reduce((s, t) => s + (Number(t.amount || 0) || 0), 0);
+    }
+  } catch (e) {
+    // ignore computation errors, save whatever user provided
+  }
+
+  await salary.save();
+
+  res.status(200).json({ success: true, data: salary });
+});
+
+// Soft-delete a salary record
+const deleteSalary = asyncHandler(async (req, res, next) => {
+  const salaryId = req.params.salaryId;
+  const salary = await Salary.findById(salaryId);
+  if (!salary || salary.isDeleted) {
+    return next(new ErrorResponse("Salary not found", 404));
+  }
+
+  // Soft delete - mark isDeleted true so historical references remain
+  salary.isDeleted = true;
+  await salary.save();
+
+  res.status(200).json({ success: true, data: {} });
 });
 
 // Return unpaid bookings for a staff member (bookings where staff hasn't been fully paid for assigned tasks)
@@ -2162,4 +2248,6 @@ module.exports = {
   getStaffPaymentSummary,
   getStaffDailySalaries,
   getUnpaidTasksForStaff,
+  updateSalary,
+  deleteSalary,
 };

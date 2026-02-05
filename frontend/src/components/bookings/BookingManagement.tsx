@@ -931,17 +931,27 @@ const BookingManagement = () => {
         rate: s.price ?? s.rate ?? 0,
         amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
 
-        outsourceStaff: (outsourceStaff[idx] || []).map((o: any) => ({
-          personId: o.clientId || o.personId || o._id || o.client || null,
-          name: o.name || o.displayName || "",
-          phone: o.phone || "",
-          rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
-        })),
-        outsourceEquipment: outsourceEquipment[idx] || [],
+        outsourceStaff: staffOutsourceStates[idx]
+          ? (outsourceStaff[idx] || []).map((o: any) => ({
+              personId: o.clientId || o.personId || o._id || o.client || null,
+              name: o.name || o.displayName || "",
+              phone: o.phone || "",
+              rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
+            }))
+          : [],
+        outsourceEquipment: equipOutsourceStates[idx]
+          ? outsourceEquipment[idx] || []
+          : [],
 
-        assignedStaff: Array.isArray(s.assignedStaff) ? s.assignedStaff : [],
-        inventorySelection: Array.isArray(s.inventorySelection)
-          ? s.inventorySelection
+        assignedStaff: !staffOutsourceStates[idx]
+          ? Array.isArray(s.assignedStaff)
+            ? s.assignedStaff
+            : []
+          : [],
+        inventorySelection: !equipOutsourceStates[idx]
+          ? Array.isArray(s.inventorySelection)
+            ? s.inventorySelection
+            : []
           : [],
       }));
 
@@ -1197,9 +1207,20 @@ const BookingManagement = () => {
       setShowStaffOutsourceModal(true);
     } else {
       const curr = outsourceStaff[index] || [];
-      const next = curr.filter(
-        (o: any) => (o.clientId || o._id || o.client) !== client._id,
-      );
+      const next = curr.filter((o: any) => {
+        let oId;
+        if (o.personId) {
+          if (typeof o.personId === "object" && o.personId._id) {
+            oId = o.personId._id;
+          } else if (typeof o.personId === "string") {
+            oId = o.personId;
+          }
+        }
+        if (!oId) {
+          oId = o.clientId || o._id || o.client;
+        }
+        return oId !== client._id;
+      });
       setOutsourceStaffAndForm(index, next);
     }
   };

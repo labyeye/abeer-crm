@@ -3,6 +3,8 @@ const Expense = require("../models/Expense");
 const Counter = require("../models/Counter");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
+const Notification = require("../models/Notification");
+const User = require("../models/User");
 
 // @desc    Create new reimbursement
 // @route   POST /api/reimbursement
@@ -34,35 +36,37 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     }
     branchToUse = staffRecord.branch;
 
-    // Verify staff is assigned to the booking
-    const Booking = require("../models/Booking");
-    const bookingRecord = await Booking.findById(booking);
-    if (!bookingRecord) {
-      return next(new ErrorResponse("Booking not found", 404));
-    }
+    // Verify staff is assigned to the booking (only if booking is provided)
+    if (booking) {
+      const Booking = require("../models/Booking");
+      const bookingRecord = await Booking.findById(booking);
+      if (!bookingRecord) {
+        return next(new ErrorResponse("Booking not found", 404));
+      }
 
-    const isAssigned =
-      (bookingRecord.functionDetailsList &&
-        bookingRecord.functionDetailsList.some(
-          (fd) =>
-            fd.assignedStaff &&
-            fd.assignedStaff.some(
-              (s) => s.toString() === staffRecord._id.toString(),
-            ),
-        )) ||
-      (bookingRecord.staffAssignment &&
-        bookingRecord.staffAssignment.some(
-          (sa) =>
-            sa.staff && sa.staff.toString() === staffRecord._id.toString(),
-        ));
+      const isAssigned =
+        (bookingRecord.functionDetailsList &&
+          bookingRecord.functionDetailsList.some(
+            (fd) =>
+              fd.assignedStaff &&
+              fd.assignedStaff.some(
+                (s) => s.toString() === staffRecord._id.toString(),
+              ),
+          )) ||
+        (bookingRecord.staffAssignment &&
+          bookingRecord.staffAssignment.some(
+            (sa) =>
+              sa.staff && sa.staff.toString() === staffRecord._id.toString(),
+          ));
 
-    if (!isAssigned) {
-      return next(
-        new ErrorResponse(
-          "Access denied: You are not assigned to this booking",
-          403,
-        ),
-      );
+      if (!isAssigned) {
+        return next(
+          new ErrorResponse(
+            "Access denied: You are not assigned to this booking",
+            403,
+          ),
+        );
+      }
     }
   } else if (userRole === "client") {
     // Professional clients can request reimbursement
@@ -150,6 +154,66 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     { path: "booking", select: "bookingNumber functionDetails client" },
     { path: "branch", select: "name code" },
   ]);
+
+  // Notify Chairman/Admin
+  try {
+    // Find all users with role 'chairman' or 'admin'
+    const adminUsers = await User.find({
+      role: { $in: ["chairman", "admin"] },
+    });
+
+    // Find staff with additionalRole 'chairman'
+    const chairmanStaff = await Staff.find({
+      additionalRoles: "chairman",
+      user: { $exists: true },
+    });
+
+    const recipientIds = new Set();
+
+    adminUsers.forEach((u) => recipientIds.add(u._id.toString()));
+    chairmanStaff.forEach((s) => {
+      if (s.user) recipientIds.add(s.user.toString());
+    });
+
+    // Remove the creator if they are in the list
+    if (req.user?._id) recipientIds.delete(req.user._id.toString());
+
+    const notifications = [];
+    // Get staff name for message
+    let staffName = "Staff Member";
+    if (reimbursement.staff && reimbursement.staff.name) {
+      staffName = reimbursement.staff.name;
+    }
+
+    const totalAmount = items.reduce(
+      (sum, i) => sum + (Number(i.amount) || 0),
+      0,
+    );
+
+    for (const recipientId of recipientIds) {
+      notifications.push({
+        company: req.user?.company,
+        branch: branchToUse,
+        type: "reimbursement_request",
+        recipient: {
+          type: "staff",
+          user: recipientId,
+        },
+        title: "New Reimbursement Request",
+        message: `${staffName} has requested a reimbursement of ₹${totalAmount.toLocaleString()}`,
+        relatedTo: {
+          reimbursement: reimbursement._id,
+        },
+      });
+    }
+
+    if (notifications.length > 0) {
+      await Notification.insertMany(notifications);
+    }
+  } catch (error) {
+    console.error("Error sending notifications:", error);
+    // Don't fail the request if notification fails
+  }
 
   res.status(201).json({
     success: true,

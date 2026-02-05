@@ -114,6 +114,9 @@ router.post(
       allocations: parsedAllocations || [],
       advanceCredit: 0, // Will be updated below if there's excess
       receiptNumber,
+      transactionId: req.body.transactionId,
+      chequeNumber: req.body.chequeNumber,
+      reference: req.body.reference,
     });
 
     let advanceCreditAmount = 0;

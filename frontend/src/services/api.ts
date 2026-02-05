@@ -260,6 +260,14 @@ export const staffAPI = {
     const response = await api.post(`/staff/${id}/salary`, salaryData);
     return response.data;
   },
+  updateSalary: async (salaryId: string, data?: QueryParams) => {
+    const response = await api.put(`/staff/salary/${salaryId}`, data);
+    return response.data;
+  },
+  deleteSalary: async (salaryId: string) => {
+    const response = await api.delete(`/staff/salary/${salaryId}`);
+    return response.data;
+  },
   payBookings: async (id: string, payload?: QueryParams) => {
     const response = await api.post(`/staff/${id}/pay-bookings`, payload);
     return response.data;

@@ -80,7 +80,7 @@ const ReimbursementManagement: React.FC = () => {
   const [reimbursements, setReimbursements] = useState<Reimbursement[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
-  const [branches, setBranches] = useState<any[]>([]);
+  const [, setBranches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -151,11 +151,17 @@ const ReimbursementManagement: React.FC = () => {
   }, []);
 
   // Auto-set staff field for staff users
+  // Auto-set staff field for staff users
   useEffect(() => {
-    if (user?.role === "staff" && user.id && !formData.staff) {
-      setFormData((prev) => ({ ...prev, staff: user.id }));
+    if (user?.role === "staff" && staff.length > 0) {
+      const staffMember = staff.find(
+        (s: any) => (s.user?._id || s.user) === user.id,
+      );
+      if (staffMember && formData.staff !== staffMember._id) {
+        setFormData((prev) => ({ ...prev, staff: staffMember._id }));
+      }
     }
-  }, [user]);
+  }, [user, staff]);
 
   const fetchData = async () => {
     try {
@@ -165,27 +171,42 @@ const ReimbursementManagement: React.FC = () => {
         await Promise.all([
           reimbursementAPI.getReimbursements({ ...params, limit: 1000 }),
           staffAPI.getStaff(params),
-          bookingAPI.getBookings(params),
+          user?.role === "staff" && user.id
+            ? bookingAPI.getBookingsForStaff(user.id, {
+                ...params,
+                limit: 1000,
+              })
+            : bookingAPI.getBookings({ ...params, limit: 1000 }),
           branchAPI.getBranches(),
         ]);
 
       setReimbursements(
-        Array.isArray(reimbursementsRes.data)
-          ? reimbursementsRes.data
-          : reimbursementsRes.data?.data || []
+        Array.isArray(reimbursementsRes)
+          ? reimbursementsRes
+          : Array.isArray(reimbursementsRes.data)
+            ? reimbursementsRes.data
+            : reimbursementsRes.data?.data || [],
       );
       setStaff(
-        Array.isArray(staffRes.data) ? staffRes.data : staffRes.data?.data || []
+        Array.isArray(staffRes)
+          ? staffRes
+          : Array.isArray(staffRes.data)
+            ? staffRes.data
+            : staffRes.data?.data || [],
       );
       setBookings(
-        Array.isArray(bookingsRes.data)
-          ? bookingsRes.data
-          : bookingsRes.data?.data || []
+        Array.isArray(bookingsRes)
+          ? bookingsRes
+          : Array.isArray(bookingsRes.data)
+            ? bookingsRes.data
+            : bookingsRes.data?.data || [],
       );
       setBranches(
-        Array.isArray(branchesRes.data)
-          ? branchesRes.data
-          : branchesRes.data?.data || []
+        Array.isArray(branchesRes)
+          ? branchesRes
+          : Array.isArray(branchesRes.data)
+            ? branchesRes.data
+            : branchesRes.data?.data || [],
       );
     } catch (error: any) {
       addNotification({
@@ -199,8 +220,16 @@ const ReimbursementManagement: React.FC = () => {
   };
 
   const resetForm = () => {
+    let defaultStaff = "";
+    if (user?.role === "staff" && staff.length > 0) {
+      const staffMember = staff.find(
+        (s: any) => (s.user?._id || s.user) === user.id,
+      );
+      if (staffMember) defaultStaff = staffMember._id;
+    }
+
     setFormData({
-      staff: user?.role === "staff" ? user.id || "" : "",
+      staff: defaultStaff,
       booking: "",
       branch: branchId || "",
       notes: "",
@@ -268,7 +297,7 @@ const ReimbursementManagement: React.FC = () => {
     index: number,
     field: string,
     value: any,
-    nested?: string
+    nested?: string,
   ) => {
     const newItems = [...formData.items];
     if (nested) {
@@ -370,7 +399,7 @@ const ReimbursementManagement: React.FC = () => {
       if (selectedReimbursement) {
         await reimbursementAPI.updateReimbursement(
           selectedReimbursement._id,
-          payload
+          payload,
         );
         addNotification({
           type: "success",
@@ -467,7 +496,7 @@ const ReimbursementManagement: React.FC = () => {
   const handleStatusChange = async (
     reimbursementId: string,
     itemId: string,
-    status: string
+    status: string,
   ) => {
     try {
       await reimbursementAPI.updateItemStatus(reimbursementId, itemId, status);
@@ -479,9 +508,8 @@ const ReimbursementManagement: React.FC = () => {
       fetchData();
       // Refresh view modal if open
       if (showViewModal && selectedReimbursement) {
-        const updated = await reimbursementAPI.getReimbursementById(
-          reimbursementId
-        );
+        const updated =
+          await reimbursementAPI.getReimbursementById(reimbursementId);
         setSelectedReimbursement(updated.data);
       }
     } catch (error: any) {
@@ -518,18 +546,13 @@ const ReimbursementManagement: React.FC = () => {
   };
 
   const filteredReimbursements = reimbursements.filter((r) => {
-    // Staff can only see their own reimbursements
-    if (user?.role === "staff" && r.staff._id !== user.id) {
-      return false;
-    }
-
     const matchesSearch =
       r.staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.booking?.bookingNumber
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
       r.items.some((item) =>
-        item.purpose.toLowerCase().includes(searchTerm.toLowerCase())
+        item.purpose.toLowerCase().includes(searchTerm.toLowerCase()),
       );
 
     const matchesStatus =
@@ -546,14 +569,14 @@ const ReimbursementManagement: React.FC = () => {
   const stats = {
     total: filteredReimbursements.length,
     pending: filteredReimbursements.filter((r) =>
-      r.items.some((item) => item.status === "pending")
+      r.items.some((item) => item.status === "pending"),
     ).length,
     approved: filteredReimbursements.filter((r) =>
-      r.items.every((item) => item.status === "approved")
+      r.items.every((item) => item.status === "approved"),
     ).length,
     totalAmount: filteredReimbursements.reduce(
       (sum, r) => sum + r.totalAmount,
-      0
+      0,
     ),
   };
 
@@ -778,12 +801,12 @@ const ReimbursementManagement: React.FC = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-wrap gap-1">
                             {Array.from(
-                              new Set(reimbursement.items.map((i) => i.status))
+                              new Set(reimbursement.items.map((i) => i.status)),
                             ).map((status) => (
                               <span
                                 key={status}
                                 className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
-                                  status
+                                  status,
                                 )}`}
                               >
                                 {status}
@@ -794,12 +817,12 @@ const ReimbursementManagement: React.FC = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
                             {new Date(
-                              reimbursement.createdAt
+                              reimbursement.createdAt,
                             ).toLocaleDateString()}
                           </div>
                           <div className="text-xs text-gray-500">
                             {new Date(
-                              reimbursement.createdAt
+                              reimbursement.createdAt,
                             ).toLocaleTimeString()}
                           </div>
                         </td>
@@ -907,7 +930,7 @@ const ReimbursementManagement: React.FC = () => {
                       <p className="font-semibold text-gray-900">
                         ₹
                         {selectedReimbursement.totalAmount.toLocaleString(
-                          "en-IN"
+                          "en-IN",
                         )}
                       </p>
                     </div>
@@ -950,11 +973,11 @@ const ReimbursementManagement: React.FC = () => {
                                     handleStatusChange(
                                       selectedReimbursement._id,
                                       item._id!,
-                                      e.target.value
+                                      e.target.value,
                                     )
                                   }
                                   className={`px-3 py-1 rounded-full text-sm font-medium border-none ${getStatusColor(
-                                    item.status
+                                    item.status,
                                   )}`}
                                 >
                                   <option value="pending">Pending</option>
@@ -964,7 +987,7 @@ const ReimbursementManagement: React.FC = () => {
                               ) : (
                                 <span
                                   className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(
-                                    item.status
+                                    item.status,
                                   )}`}
                                 >
                                   {item.status}
@@ -1099,8 +1122,8 @@ const ReimbursementManagement: React.FC = () => {
                   {selectedReimbursement
                     ? "Edit Reimbursement"
                     : user?.role === "staff"
-                    ? "Request Reimbursement"
-                    : "Add New Reimbursement"}
+                      ? "Request Reimbursement"
+                      : "Add New Reimbursement"}
                 </h2>
                 <button
                   onClick={() => {
@@ -1138,7 +1161,7 @@ const ReimbursementManagement: React.FC = () => {
                           .filter(
                             (s) =>
                               !formData.branch ||
-                              s.branch?._id === formData.branch
+                              s.branch?._id === formData.branch,
                           )
                           .map((s) => (
                             <option key={s._id} value={s._id}>
@@ -1170,21 +1193,6 @@ const ReimbursementManagement: React.FC = () => {
                           )
                             return false;
 
-                          // For staff, show only assigned bookings
-                          if (user?.role === "staff") {
-                            const isAssigned =
-                              b.staffAssignment?.some(
-                                (sa: any) =>
-                                  sa.staff?._id === user.id ||
-                                  sa.staff === user.id
-                              ) ||
-                              b.functionDetailsList?.some((fd: any) =>
-                                fd.assignedStaff?.some(
-                                  (as: any) => (as?._id || as) === user.id
-                                )
-                              );
-                            return isAssigned;
-                          }
                           return true;
                         })
                         .map((b) => (
@@ -1259,7 +1267,7 @@ const ReimbursementManagement: React.FC = () => {
                                 handleItemChange(
                                   index,
                                   "purpose",
-                                  e.target.value
+                                  e.target.value,
                                 )
                               }
                               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1280,7 +1288,7 @@ const ReimbursementManagement: React.FC = () => {
                                 handleItemChange(
                                   index,
                                   "qty",
-                                  Number(e.target.value)
+                                  Number(e.target.value),
                                 )
                               }
                               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1301,7 +1309,7 @@ const ReimbursementManagement: React.FC = () => {
                                 handleItemChange(
                                   index,
                                   "amount",
-                                  Number(e.target.value)
+                                  Number(e.target.value),
                                 )
                               }
                               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1321,7 +1329,7 @@ const ReimbursementManagement: React.FC = () => {
                                 handleItemChange(
                                   index,
                                   "reimbursementType",
-                                  e.target.value
+                                  e.target.value,
                                 )
                               }
                               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1370,7 +1378,7 @@ const ReimbursementManagement: React.FC = () => {
                                       index,
                                       "holderName",
                                       e.target.value,
-                                      "bankAccountDetails"
+                                      "bankAccountDetails",
                                     )
                                   }
                                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1389,7 +1397,7 @@ const ReimbursementManagement: React.FC = () => {
                                       index,
                                       "bankName",
                                       e.target.value,
-                                      "bankAccountDetails"
+                                      "bankAccountDetails",
                                     )
                                   }
                                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1408,7 +1416,7 @@ const ReimbursementManagement: React.FC = () => {
                                       index,
                                       "accountNumber",
                                       e.target.value,
-                                      "bankAccountDetails"
+                                      "bankAccountDetails",
                                     )
                                   }
                                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1427,7 +1435,7 @@ const ReimbursementManagement: React.FC = () => {
                                       index,
                                       "ifscCode",
                                       e.target.value.toUpperCase(),
-                                      "bankAccountDetails"
+                                      "bankAccountDetails",
                                     )
                                   }
                                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1456,7 +1464,7 @@ const ReimbursementManagement: React.FC = () => {
                                   handleItemChange(
                                     index,
                                     "upiId",
-                                    e.target.value
+                                    e.target.value,
                                   )
                                 }
                                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -1508,8 +1516,8 @@ const ReimbursementManagement: React.FC = () => {
                       {submitting
                         ? "Saving..."
                         : selectedReimbursement
-                        ? "Update Reimbursement"
-                        : "Create Reimbursement"}
+                          ? "Update Reimbursement"
+                          : "Create Reimbursement"}
                     </span>
                   </button>
                 </div>

@@ -16,8 +16,6 @@ import {
   ClientReportPDF,
   IncomeStatementPDF,
   ExpenseStatementPDF,
-  BalanceSheetPDF,
-  DuesStatementPDF,
 } from "../components/reports/SpecialReportsPDF";
 import {
   loanAPI,
@@ -30,6 +28,7 @@ import {
   expenseAPI,
   fixedExpenseAPI,
   inventoryAPI,
+  reimbursementAPI,
   advanceAPI,
 } from "../services/api";
 
@@ -288,6 +287,16 @@ const SpecialReports = () => {
               Array.isArray(booking.functionDetailsList)
             ) {
               booking.functionDetailsList.forEach((service: any) => {
+                // If current user is staff, only include services assigned to them
+                if (user?.role === "staff" && selectedStaffId) {
+                  const assigned = Array.isArray(service.assignedStaff)
+                    ? service.assignedStaff.some(
+                        (s: any) =>
+                          s?._id === selectedStaffId || s === selectedStaffId,
+                      )
+                    : false;
+                  if (!assigned) return;
+                }
                 const serviceDate = service.date
                   ? new Date(service.date)
                   : null;
@@ -1221,6 +1230,7 @@ const SpecialReports = () => {
               loan: [],
               outsource: [],
               fixed: [],
+              reimbursements: [],
               total: 0,
             };
 
@@ -1589,6 +1599,42 @@ const SpecialReports = () => {
               console.warn("Failed to load fixed expenses:", e);
             }
 
+            try {
+              const reimbRes = await reimbursementAPI.getReimbursements({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+                limit: 1000,
+              });
+              const reimbursements = Array.isArray(reimbRes)
+                ? reimbRes
+                : reimbRes?.data || reimbRes?.reimbursements || [];
+
+              reimbursements.forEach((r: any) => {
+                const items = Array.isArray(r.items) ? r.items : [];
+                items.forEach((it: any) => {
+                  // only approved items count as expense
+                  if (String(it.status || "").toLowerCase() !== "approved")
+                    return;
+                  expenseCategories.reimbursements.push({
+                    staffName:
+                      r.staff?.name || (r.staff && r.staff.name) || "-",
+                    staff: r.staff || null,
+                    bookingNumber:
+                      (r.booking && (r.booking.bookingNumber || r.booking)) ||
+                      "-",
+                    booking: r.booking || null,
+                    purpose: it.purpose || "-",
+                    amount: it.amount || 0,
+                    date: it.date || r.createdAt || null,
+                    reimbursementId: r._id,
+                  });
+                });
+              });
+            } catch (e) {
+              console.warn("Failed to load reimbursements:", e);
+            }
+
             const total =
               expenseCategories.inventory.reduce(
                 (s: number, i: any) => s + (i.total || 0),
@@ -1614,8 +1660,12 @@ const SpecialReports = () => {
                 (s: number, i: any) => s + (i.amount || 0),
                 0,
               );
+            // include reimbursements (approved items) in total expense
+            const reimburseTotal = (
+              expenseCategories.reimbursements || []
+            ).reduce((s: number, i: any) => s + (i.amount || 0), 0);
 
-            expenseCategories.total = total;
+            expenseCategories.total = total + reimburseTotal;
             setExpenseData(expenseCategories);
           } catch (err) {
             console.error("Failed to generate expense statement:", err);
@@ -1656,6 +1706,7 @@ const SpecialReports = () => {
               loan: [],
               outsource: [],
               fixed: [],
+              reimbursements: [],
               total: 0,
             };
 
@@ -1759,6 +1810,43 @@ const SpecialReports = () => {
               }
             } catch (e) {
               console.warn("Failed to load salary expenses:", e);
+            }
+
+            // Load approved reimbursements and include in balance sheet expenses
+            try {
+              const reimbRes = await reimbursementAPI.getReimbursements({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+                limit: 1000,
+              });
+              const reimbursements = Array.isArray(reimbRes)
+                ? reimbRes
+                : reimbRes?.data || reimbRes?.reimbursements || [];
+
+              reimbursements.forEach((r: any) => {
+                const items = Array.isArray(r.items) ? r.items : [];
+                items.forEach((it: any) => {
+                  if (String(it.status || "").toLowerCase() !== "approved")
+                    return;
+                  expenseCategories.reimbursements.push({
+                    staffName: r.staff?.name || "-",
+                    staff: r.staff || null,
+                    bookingNumber:
+                      (r.booking && (r.booking.bookingNumber || r.booking)) ||
+                      "-",
+                    booking: r.booking || null,
+                    amount: it.amount || 0,
+                    date: it.date || r.createdAt || null,
+                    purpose: it.purpose || "-",
+                  });
+                });
+              });
+            } catch (e) {
+              console.warn(
+                "Failed to load reimbursements for balance sheet:",
+                e,
+              );
             }
 
             try {
@@ -1966,7 +2054,14 @@ const SpecialReports = () => {
                 0,
               );
 
-            const profitOrLoss = totalIncome - totalExpense;
+            // include reimbursements (approved items) in total expense
+            const reimburseTotal = (
+              expenseCategories.reimbursements || []
+            ).reduce((s: number, i: any) => s + (i.amount || 0), 0);
+
+            const totalExpenseWithReimburse = totalExpense + reimburseTotal;
+
+            const profitOrLoss = totalIncome - totalExpenseWithReimburse;
 
             setBalanceSheetData({
               income: {
@@ -1979,7 +2074,7 @@ const SpecialReports = () => {
                 })),
               },
               expense: {
-                total: totalExpense,
+                total: totalExpenseWithReimburse,
                 categories: expenseCategories,
               },
               profit: profitOrLoss > 0 ? profitOrLoss : 0,
@@ -2435,7 +2530,7 @@ const SpecialReports = () => {
                   endDate={endDate}
                 />
               )}
-
+{/* 
               {activeReport === "balanceSheet" && balanceSheetData && (
                 <BalanceSheetPDF
                   ref={balanceSheetPdfRef}
@@ -2454,7 +2549,7 @@ const SpecialReports = () => {
                   startDate={startDate}
                   endDate={endDate}
                 />
-              )}
+              )} */}
 
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
