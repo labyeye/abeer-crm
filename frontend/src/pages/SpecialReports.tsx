@@ -1396,8 +1396,13 @@ const SpecialReports = () => {
                 amount: exp.amount || 0,
                 category: exp.category,
 
-                paidBy: exp.paidBy || exp.paidByName || exp.paidById || null,
-                branch: exp.branch || exp.branchName || exp.branchId || null,
+                paidBy: exp.paidBy?.name || exp.paidBy || exp.paidByName || "-",
+                branch:
+                  exp.branch?.name ||
+                  exp.branch?.code ||
+                  exp.branch ||
+                  exp.branchName ||
+                  "-",
                 notes: exp.notes || exp.note || exp.description || "",
               }));
             } catch (e) {
@@ -2530,7 +2535,7 @@ const SpecialReports = () => {
                   endDate={endDate}
                 />
               )}
-{/* 
+              {/* 
               {activeReport === "balanceSheet" && balanceSheetData && (
                 <BalanceSheetPDF
                   ref={balanceSheetPdfRef}

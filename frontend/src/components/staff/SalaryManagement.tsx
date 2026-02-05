@@ -1624,16 +1624,24 @@ const SalaryManagement = () => {
                       No advances found
                     </div>
                   ) : (
-                    <table className="w-full text-sm divide-y divide-gray-100">
-                      <thead>
-                        <tr className="text-left text-xs text-gray-500">
-                          <th className="py-2">Staff</th>
-                          <th className="py-2">Date</th>
-                          <th className="py-2">Amount</th>
-                          <th className="py-2">Status</th>
+                    <table className="min-w-full divide-y divide-gray-200">
+                      <thead className="bg-gray-50">
+                        <tr>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            Staff
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            Date
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            Amount
+                          </th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            Status
+                          </th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="bg-white divide-y divide-gray-200">
                         {advances.slice(0, 6).map((a: any, i: number) => {
                           const staffName = a.staff
                             ? a.staff.name || a.staff
@@ -1646,19 +1654,21 @@ const SalaryManagement = () => {
                               ? "applied"
                               : "pending";
                           return (
-                            <tr key={i} className="hover:bg-gray-50">
-                              <td className="py-2">{staffName}</td>
-                              <td className="py-2">
+                            <tr key={i} className="hover:bg-gray-50 transition">
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                {staffName}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                                 {a.createdAt
                                   ? new Date(a.createdAt).toLocaleDateString()
                                   : a.date
                                     ? new Date(a.date).toLocaleDateString()
                                     : "-"}
                               </td>
-                              <td className="py-2 font-medium">
+                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                                 ₹{(a.amount || 0).toLocaleString()}
                               </td>
-                              <td className="py-2">
+                              <td className="px-4 py-3 whitespace-nowrap">
                                 <span
                                   className={getStatusBadgeClasses(statusText)}
                                 >
@@ -1677,21 +1687,32 @@ const SalaryManagement = () => {
               <div className="bg-white p-4 rounded-lg shadow-sm">
                 <h3 className="font-medium mb-3">Advance History</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm divide-y divide-gray-100">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-600">
-                        <th className="py-2">Staff Name</th>
-                        <th className="py-2">Date</th>
-                        <th className="py-2">Amount</th>
-                        <th className="py-2">Notes</th>
-                        <th className="py-2">Status</th>
-                        <th className="py-2">Status</th>
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Staff Name
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Date
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Amount
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Notes
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Status
+                        </th>
                         {user?.role !== "staff" && (
-                          <th className="py-2 text-right">Actions</th>
+                          <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                            Actions
+                          </th>
                         )}
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="bg-white divide-y divide-gray-200">
                       {advances.map((a: any) => {
                         const staffObj = a.staff
                           ? typeof a.staff === "object"
@@ -1709,20 +1730,25 @@ const SalaryManagement = () => {
                               ? "partial"
                               : "pending";
                         return (
-                          <tr key={a._id} className="border-t hover:bg-gray-50">
-                            <td className="py-2 font-medium">{staffName}</td>
-                            <td className="py-2">
+                          <tr
+                            key={a._id}
+                            className="hover:bg-gray-50 transition"
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                              {staffName}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                               {new Date(
                                 a.date || a.createdAt,
                               ).toLocaleDateString()}
                             </td>
-                            <td className="py-2 font-medium">
+                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
                               ₹{(a.amount || 0).toLocaleString()}
                             </td>
-                            <td className="py-2 text-gray-600">
+                            <td className="px-4 py-3 text-sm text-gray-500">
                               {a.notes || "-"}
                             </td>
-                            <td className="py-2">
+                            <td className="px-4 py-3 whitespace-nowrap">
                               <span
                                 className={getStatusBadgeClasses(statusText)}
                               >
@@ -1731,7 +1757,7 @@ const SalaryManagement = () => {
                             </td>
 
                             {user?.role !== "staff" && (
-                              <td className="py-2 text-right">
+                              <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                                 <div className="flex items-center justify-end space-x-2">
                                   <select
                                     value={a.repaymentStatus || "not_repaid"}

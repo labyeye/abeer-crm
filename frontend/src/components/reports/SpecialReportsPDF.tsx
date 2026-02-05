@@ -1471,10 +1471,14 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               ? new Date(exp.date).toISOString().split("T")[0]
               : "",
             purpose: exp.purpose || exp.description || "",
-            category: exp.category || "",
-            amount: exp.amount || 0,
-            paymentMethod: exp.paymentMethod || "",
-            notes: exp.notes || "",
+            paidBy: exp.paidBy?.name || exp.paidBy || exp.paidByName || "-",
+            branch:
+              exp.branch?.name ||
+              exp.branch?.code ||
+              exp.branch ||
+              exp.branchName ||
+              "-",
+            notes: exp.notes || exp.note || exp.description || "",
           }));
           setClientExpenses(rows);
         } catch (e) {
@@ -2500,40 +2504,115 @@ export const ExpenseStatementPDF = forwardRef<
       <div>
         {/* Inventory */}
         <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">INVENTORY EXPENSES</div>
-          <table className="w-full border-collapse text-[7px] mb-3" style={{ tableLayout: "fixed" }}>
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            INVENTORY EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
             <thead>
-              <tr className="bg-gray-300" style={{ borderTop: "2px solid #000", borderBottom: "2px solid #000" }}>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Item Name</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Category</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Buying Method</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Supplier</th>
-                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">Qty</th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Price</th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Total</th>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Item Name
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Category
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Buying Method
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Supplier
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">
+                  Qty
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Price
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Total
+                </th>
               </tr>
             </thead>
             <tbody>
               {data.inventory && data.inventory.length > 0 ? (
                 data.inventory.map((row: any, idx: number) => (
-                  <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9" }}>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.name || "-"}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.category || "-"}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.buyingMethod || "-"}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{(row.supplier && (row.supplier.name || row.supplierName)) || "-"}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">{row.quantity || "-"}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right text-[7px]">{(row.purchasePrice || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">{(row.total || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.name || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.category || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.buyingMethod || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {(row.supplier &&
+                        (row.supplier.name || row.supplierName)) ||
+                        "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
+                      {row.quantity || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right text-[7px]">
+                      {(row.purchasePrice || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.total || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="border border-gray-300 px-1 py-0.5 text-gray-500 italic" colSpan={7}>No inventory purchases</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic"
+                    colSpan={7}
+                  >
+                    No inventory purchases
+                  </td>
                 </tr>
               )}
-              <tr style={{ backgroundColor: "#e5e5e5", borderTop: "2px solid #000", borderBottom: "2px solid #000", fontWeight: "bold" }}>
-                <td colSpan={6} className="border border-gray-600 px-1 py-1 text-right text-[8px]">INVENTORY SUBTOTAL:</td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">₹{(categoryTotals.inventory || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={6}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  INVENTORY SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.inventory || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2541,24 +2620,104 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Salary */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">2. Salary Expenses</div>
-          <table className="w-full text-xs mb-3">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            SALARY EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Staff Name
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Staff Type
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Booking
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Service
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">
+                  Task Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Amount
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.salary && data.salary.length > 0 ? (
-                data.salary.map((item: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{item.staffName || "Staff"}</td>
-                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                data.salary.map((row: any, idx: number) => (
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.staffName || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] uppercase">
+                      {row.staffType || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.bookingNumber || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.service || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
+                      {row.taskDate ? formatDate(row.taskDate) : "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No salary expenses</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
+                    colSpan={6}
+                  >
+                    No salary expenses
+                  </td>
                 </tr>
               )}
-              <tr className="font-semibold bg-gray-50">
-                <td className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.salary || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={5}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  SALARY SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.salary || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2566,24 +2725,108 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Daily */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">3. Daily Expenses</div>
-          <table className="w-full text-xs mb-3">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            DAILY EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Purpose
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Category
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Paid By
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Branch
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Amount
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.daily && data.daily.length > 0 ? (
                 data.daily.map((row: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{row.purpose || "Expense"}</td>
-                    <td className="py-1 px-2 text-right">{(row.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.date ? formatDate(row.date) : "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.purpose || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
+                      {row.category || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {typeof row.paidBy === "object"
+                        ? row.paidBy?.name || "-"
+                        : row.paidBy || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {typeof row.branch === "object"
+                        ? row.branch?.name || "-"
+                        : row.branch || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No daily expenses</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
+                    colSpan={6}
+                  >
+                    No daily expenses
+                  </td>
                 </tr>
               )}
-              <tr className="font-semibold bg-gray-50">
-                <td className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.daily || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={5}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  DAILY SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.daily || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2591,24 +2834,86 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Loan */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">4. Loan Repayments</div>
-          <table className="w-full text-xs mb-3">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            LOAN REPAYMENT EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Loan Source/Name
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Repayment Amount
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.loan && data.loan.length > 0 ? (
-                data.loan.map((item: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{item.loanName || "Loan"}</td>
-                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                data.loan.map((row: any, idx: number) => (
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.date ? formatDate(row.date) : "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.loanName || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No loan repayments</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
+                    colSpan={3}
+                  >
+                    No loan repayments
+                  </td>
                 </tr>
               )}
-              <tr className="font-semibold bg-gray-50">
-                <td className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.loan || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={2}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  LOAN SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.loan || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2616,24 +2921,98 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Outsource */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">5. Outsource Expenses</div>
-          <table className="w-full text-xs mb-3">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            OUTSOURCE EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Type
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Name/Vendor
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Booking
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Amount
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.outsource && data.outsource.length > 0 ? (
-                data.outsource.map((item: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{item.type} - {item.name || "Vendor"}</td>
-                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                data.outsource.map((row: any, idx: number) => (
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.date ? formatDate(row.date) : "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.type || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.name || row.vendor || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.booking || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No outsource expenses</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
+                    colSpan={5}
+                  >
+                    No outsource expenses
+                  </td>
                 </tr>
               )}
-              <tr className="font-semibold bg-gray-50">
-                <td className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.outsource || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={4}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  OUTSOURCE SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.outsource || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2641,7 +3020,9 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Reimbursements */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">6. Reimbursements (Approved)</div>
+          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
+            6. Reimbursements (Approved)
+          </div>
           <table className="w-full text-xs mb-3">
             <tbody>
               {data.reimbursements && data.reimbursements.length > 0 ? (
@@ -2649,17 +3030,31 @@ export const ExpenseStatementPDF = forwardRef<
                   <tr key={idx} className="border-b border-gray-200">
                     <td className="py-1 px-2">{item.staffName || "Staff"}</td>
                     <td className="py-1 px-2">{item.bookingNumber || "-"}</td>
-                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    <td className="py-1 px-2 text-right">
+                      {(item.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={3}>No reimbursements</td>
+                  <td className="py-1 px-2 text-gray-500 italic" colSpan={3}>
+                    No reimbursements
+                  </td>
                 </tr>
               )}
               <tr className="font-semibold bg-gray-50">
-                <td colSpan={2} className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.reimbursements || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td colSpan={2} className="py-1 px-2">
+                  Subtotal:
+                </td>
+                <td className="py-1 px-2 text-right">
+                  {(categoryTotals.reimbursements || 0).toLocaleString(
+                    "en-IN",
+                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                  )}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2667,24 +3062,92 @@ export const ExpenseStatementPDF = forwardRef<
 
         {/* Fixed */}
         <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">7. Fixed Expenses</div>
-          <table className="w-full text-xs mb-3">
+          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
+            FIXED EXPENSES
+          </div>
+          <table
+            className="w-full border-collapse text-[7px] mb-3"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Expense Name
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Category
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Frequency
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Paid Amount
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.fixed && data.fixed.length > 0 ? (
-                data.fixed.map((item: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{item.name || "Fixed Expense"}</td>
-                    <td className="py-1 px-2 text-right">{(item.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                data.fixed.map((row: any, idx: number) => (
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                    }}
+                  >
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                      {row.name || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
+                      {row.category || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
+                      {row.frequency || "-"}
+                    </td>
+                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                      {(row.amount || 0).toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={2}>No fixed expenses</td>
+                  <td
+                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
+                    colSpan={4}
+                  >
+                    No fixed expenses
+                  </td>
                 </tr>
               )}
-              <tr className="font-semibold bg-gray-50">
-                <td className="py-1 px-2">Subtotal:</td>
-                <td className="py-1 px-2 text-right">{(categoryTotals.fixed || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <tr
+                style={{
+                  backgroundColor: "#e5e5e5",
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                  fontWeight: "bold",
+                }}
+              >
+                <td
+                  colSpan={3}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  FIXED SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.fixed || 0).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2703,62 +3166,114 @@ export const ExpenseStatementPDF = forwardRef<
           >
             <thead>
               <tr className="bg-gray-300">
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Date</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Staff</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Booking</th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">Purpose</th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">Amount</th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Staff
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Booking
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                  Purpose
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                  Amount
+                </th>
               </tr>
             </thead>
             <tbody>
               {data.reimbursements.map((row: any, idx: number) => (
-                <tr key={idx} style={{ backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9" }}>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.date ? formatDate(row.date) : "-"}</td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.staffName || "-"}</td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.bookingNumber || "-"}</td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">{row.purpose || "-"}</td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">{(row.amount || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <tr
+                  key={idx}
+                  style={{
+                    backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                  }}
+                >
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                    {row.date ? formatDate(row.date) : "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                    {row.staffName || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                    {row.bookingNumber || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
+                    {row.purpose || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
+                    {(row.amount || 0).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
               <tr className="font-semibold bg-gray-50">
-                <td colSpan={4} className="border border-gray-600 px-1 py-1 text-right text-[8px]">REIMBURSEMENTS SUBTOTAL:</td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">₹{(categoryTotals.reimbursements || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td
+                  colSpan={4}
+                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                >
+                  REIMBURSEMENTS SUBTOTAL:
+                </td>
+                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
+                  ₹
+                  {(categoryTotals.reimbursements || 0).toLocaleString(
+                    "en-IN",
+                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+                  )}
+                </td>
               </tr>
             </tfoot>
           </table>
         </>
       )}
 
-        <div>
-          <table className="w-full border-collapse text-[7px] mb-3">
-            <tbody>
-              {[{ label: "Outsource", value: categoryTotals.outsource }, { label: "Fixed", value: categoryTotals.fixed }].map((item, idx) => (
-                <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                  <td className="border border-gray-300 px-1 py-0.5 font-semibold">{item.label}</td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right">₹{item.value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Grand Total */}
-        <div className="mt-2 bg-gray-800 text-white px-2 py-1 text-center font-bold text-[9px]">
-          GRAND TOTAL EXPENSES: ₹
-          {grandTotal.toLocaleString("en-IN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })}
-        </div>
-
-        {/* Signature Section */}
-        <div className="mt-3 text-center text-[7px]">
-          <div className="border-t border-gray-800 pt-1">Authorized By</div>
-        </div>
+      <div>
+        <table className="w-full border-collapse text-[7px] mb-3">
+          <tbody>
+            {[
+              { label: "Outsource", value: categoryTotals.outsource },
+              { label: "Fixed", value: categoryTotals.fixed },
+            ].map((item, idx) => (
+              <tr
+                key={idx}
+                className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+              >
+                <td className="border border-gray-300 px-1 py-0.5 font-semibold">
+                  {item.label}
+                </td>
+                <td className="border border-gray-300 px-1 py-0.5 text-right">
+                  ₹
+                  {item.value.toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-    
+
+      {/* Grand Total */}
+      <div className="mt-2 bg-gray-800 text-white px-2 py-1 text-center font-bold text-[9px]">
+        GRAND TOTAL EXPENSES: ₹
+        {grandTotal.toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}
+      </div>
+
+      {/* Signature Section */}
+      <div className="mt-3 text-center text-[7px]">
+        <div className="border-t border-gray-800 pt-1">Authorized By</div>
+      </div>
+    </div>
   );
 });
 
