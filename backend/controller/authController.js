@@ -151,10 +151,18 @@ exports.login = asyncHandler(async (req, res, next) => {
 });
 
 exports.getMe = asyncHandler(async (req, res, next) => {
-  const user = await User.findById(req.user.id);
-  let availableRoles = [user.role];
+  // Use user/client already attached by protect middleware
+  const user = req.user;
+
+  if (!user) {
+    return res.status(401).json({ success: false, message: "Not authorized" });
+  }
+
+  let availableRoles = [user.role || "client"];
   let staffRecord = null;
-  let effectiveRole = user.role;
+  let effectiveRole = user.role || "client";
+
+  // Additional logic for staff role switching
   if (user.role === "staff") {
     staffRecord = await Staff.findOne({ user: user._id });
     if (staffRecord) {
@@ -190,7 +198,7 @@ exports.getMe = asyncHandler(async (req, res, next) => {
       email: user.email,
       role: effectiveRole,
       phone: user.phone,
-      branchId: user.branch,
+      branchId: user.branch || user.branchId,
       availableRoles: availableRoles,
       staffId: staffRecord ? staffRecord._id : null,
     },

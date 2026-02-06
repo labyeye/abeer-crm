@@ -7,7 +7,7 @@ import {
   bookingAPI,
   fixedExpenseAPI,
 } from "../../services/api";
-import { IndianRupee, Loader2 } from "lucide-react";
+import { IndianRupee, Loader2, Pencil, Trash2 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 
 const SalaryManagement = () => {
@@ -163,7 +163,38 @@ const SalaryManagement = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [modalPaymentStaffId, setModalPaymentStaffId] = useState<string>("");
   const [availableAdvance, setAvailableAdvance] = useState<number>(0);
+  const [editSalaryId, setEditSalaryId] = useState<string | null>(null);
+  const [salarySearchTerm, setSalarySearchTerm] = useState("");
+  const [salaryStatusFilter, setSalaryStatusFilter] = useState("all");
   const [, setIncludeAdvance] = useState<boolean>(false);
+
+  // Helper to sort salaries newest first
+  const sortSalaries = (recs: any[]) => {
+    return [...recs].sort((a: any, b: any) => {
+      const getVal = (r: any) => {
+        if (r.paymentDate) return new Date(r.paymentDate).getTime();
+        if (r.date) return new Date(r.date).getTime();
+        if (r.createdAt) return new Date(r.createdAt).getTime();
+        if (r.year && r.month) return new Date(r.year, r.month - 1).getTime();
+        return 0;
+      };
+      const valA = getVal(a);
+      const valB = getVal(b);
+      return valB - valA;
+    });
+  };
+
+  // Helper to sort advances newest first
+  const sortAdvances = (advs: any[]) => {
+    return [...advs].sort((a: any, b: any) => {
+      const getVal = (v: any) => {
+        if (v.date) return new Date(v.date).getTime();
+        if (v.createdAt) return new Date(v.createdAt).getTime();
+        return 0;
+      };
+      return getVal(b) - getVal(a);
+    });
+  };
 
   // helper: compute expected base amount for a staff (used for auto-advance detection)
   const getExpectedBasicForStaff = (staff: any) => {
@@ -195,6 +226,49 @@ const SalaryManagement = () => {
     chairmanDue: 0,
     totalThisMonth: 0,
   });
+
+  const filteredSalaryRecords = useMemo(() => {
+    if (!salarySearchTerm.trim()) return salaryRecords;
+    const term = salarySearchTerm.toLowerCase();
+    return salaryRecords.filter((s: any) => {
+      const staffName = (
+        s.staff?.name ||
+        s.staffName ||
+        staffList.find((st) => st._id === (s.staffId || s.staff))?.name ||
+        ""
+      ).toLowerCase();
+      const monthStr = s.month ? s.month.toString() : "";
+      const yearStr = s.year ? s.year.toString() : "";
+      const statusMatches =
+        salaryStatusFilter === "all" ||
+        (s.paymentStatus || "paid").toLowerCase() ===
+          salaryStatusFilter.toLowerCase();
+      return (
+        statusMatches &&
+        (staffName.includes(term) ||
+          monthStr.includes(term) ||
+          yearStr.includes(term) ||
+          (s.notes || "").toLowerCase().includes(term))
+      );
+    });
+  }, [salaryRecords, salarySearchTerm, salaryStatusFilter, staffList]);
+
+  const filteredAdvances = useMemo(() => {
+    if (!salarySearchTerm.trim()) return advances;
+    const term = salarySearchTerm.toLowerCase();
+    return advances.filter((a: any) => {
+      const staffName = (
+        a.staff?.name ||
+        a.staffName ||
+        staffList.find((st) => st._id === (a.staffId || a.staff))?.name ||
+        ""
+      ).toLowerCase();
+      return (
+        staffName.includes(term) || (a.notes || "").toLowerCase().includes(term)
+      );
+    });
+  }, [advances, salarySearchTerm, staffList]);
+
   const [paymentForm, setPaymentForm] = useState({
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
@@ -276,7 +350,7 @@ const SalaryManagement = () => {
         });
         const salaryResults = await Promise.all(salaryPromises);
         if (!mounted) return;
-        const allSalaryRecords = salaryResults.flat();
+        const allSalaryRecords = sortSalaries(salaryResults.flat());
 
         // Load all advances for all staff
         const advancePromises = staffList.map(async (s: any) => {
@@ -292,23 +366,7 @@ const SalaryManagement = () => {
           }
         });
         const advanceResults = await Promise.all(advancePromises);
-        if (!mounted) return;
-        const allAdvances = advanceResults.flat().filter(Boolean);
-
-        // Sort salary records by payment date descending
-        allSalaryRecords.sort((a: any, b: any) => {
-          const ad = a.paymentDate
-            ? new Date(a.paymentDate).getTime()
-            : a.year && a.month
-              ? new Date(a.year, a.month - 1).getTime()
-              : 0;
-          const bd = b.paymentDate
-            ? new Date(b.paymentDate).getTime()
-            : b.year && b.month
-              ? new Date(b.year, b.month - 1).getTime()
-              : 0;
-          return bd - ad;
-        });
+        const allAdvances = sortAdvances(advanceResults.flat().filter(Boolean));
 
         setSalaryRecords(allSalaryRecords);
         setAdvances(allAdvances);
@@ -515,6 +573,8 @@ const SalaryManagement = () => {
           } catch (e) {
             setMonthlyFixedPaid(false);
           }
+          // Final update for current staff's records (with merged fixed expenses)
+          setSalaryRecords(sortSalaries(allSalaryRecords));
         }
       } catch (err: any) {
         addNotification({
@@ -733,9 +793,96 @@ const SalaryManagement = () => {
     }));
     setSelectedTaskRows({});
     setModalPaymentStaffId("");
+    setEditSalaryId(null);
     setIncludeAdvance(false);
     setAvailableAdvance(0);
     setShowPaymentModal(true);
+  };
+
+  const openEditSalaryModal = (salary: any) => {
+    const staffId = salary.staff?._id || salary.staffId || salary.staff;
+    setModalPaymentStaffId(staffId);
+    setEditSalaryId(salary._id);
+
+    const sType = (salary.staff?.staffType || "").toString().toLowerCase();
+
+    setPaymentForm({
+      month: salary.month || new Date().getMonth() + 1,
+      year: salary.year || new Date().getFullYear(),
+      date: salary.date
+        ? new Date(salary.date).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+      basicSalary: salary.basicSalary || 0,
+      deductions: salary.deductions || {
+        advance: 0,
+        loan: 0,
+        emi: 0,
+        other: 0,
+      },
+      paymentStatus: salary.paymentStatus || "paid",
+      paymentDate: salary.paymentDate
+        ? new Date(salary.paymentDate).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10),
+      paymentMethod: salary.paymentMethod || "bank_transfer",
+      transactionId: salary.transactionId || "",
+      chequeNumber: salary.chequeNumber || "",
+      distributeAdvance: false,
+      distributeMonths: 1,
+      notes: salary.notes || "",
+      applyAdvance: false,
+      customAdvanceAmount: 0,
+      useCustomAdvance: false,
+    });
+
+    if (sType === "per_task" && salary.paidTasks) {
+      const taskRows: Record<string, boolean> = {};
+      salary.paidTasks.forEach((t: any) => {
+        if (t.taskKey) taskRows[t.taskKey] = true;
+      });
+      setSelectedTaskRows(taskRows);
+    }
+
+    setShowPaymentModal(true);
+  };
+
+  const handleDeleteSalary = async (salaryId: string) => {
+    if (!window.confirm("Are you sure you want to delete this salary record?"))
+      return;
+    try {
+      setLoading(true);
+      await staffAPI.deleteSalary(salaryId);
+      addNotification({
+        type: "success",
+        title: "Deleted",
+        message: "Salary record deleted successfully",
+      });
+
+      // Refresh data
+      const refreshFor = selectedStaffId;
+      if (refreshFor) {
+        const refreshed: any = await staffAPI.getStaffSalary(refreshFor);
+        let recs: any[] = [];
+        if (Array.isArray(refreshed)) recs = refreshed;
+        else if (Array.isArray(refreshed.data)) recs = refreshed.data;
+        else if (Array.isArray(refreshed.data?.data))
+          recs = refreshed.data.data;
+        else recs = refreshed.data || refreshed.data?.data || [];
+        setSalaryRecords(sortSalaries(recs));
+      } else {
+        // reload staff list to trigger refresh of all salaries
+        const res = await staffAPI.getStaff();
+        const list = Array.isArray(res.data) ? res.data : res.data || [];
+        setStaffList(list);
+      }
+    } catch (err: any) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: err?.message || "Failed to delete salary record",
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleStaffSelectForPayment = async (staffId: string) => {
@@ -1216,13 +1363,20 @@ const SalaryManagement = () => {
       }
 
       try {
-        await staffAPI.createStaffSalary(modalPaymentStaffId, payload as any);
+        if (editSalaryId) {
+          await staffAPI.updateSalary(editSalaryId, payload as any);
+        } else {
+          await staffAPI.createStaffSalary(modalPaymentStaffId, payload as any);
+        }
         addNotification({
           type: "success",
           title: "Saved",
-          message: "Salary record saved",
+          message: editSalaryId
+            ? "Salary record updated"
+            : "Salary record saved",
         });
         setShowPaymentModal(false);
+        setEditSalaryId(null);
         // If per_task, consider marking tasks as paid in UI: we'll refresh bookings and salary records
         if (staff && (staff.staffType || "").toString() === "per_task") {
           // refresh assigned bookings and salary records
@@ -1335,7 +1489,7 @@ const SalaryManagement = () => {
           const advs = Array.isArray(advRes)
             ? advRes
             : advRes.data || advRes.data?.data || [];
-          setAdvances(advs);
+          setAdvances(sortAdvances(advs));
           setModalAdvances(
             (advs || []).filter((a: any) => (a.remaining || 0) > 0),
           );
@@ -1350,7 +1504,7 @@ const SalaryManagement = () => {
           else if (Array.isArray(refreshed.data?.data))
             recs = refreshed.data.data;
           else recs = refreshed.data || refreshed.data?.data || [];
-          setSalaryRecords(recs);
+          setSalaryRecords(sortSalaries(recs));
         } catch (e) {
           // non-fatal
         }
@@ -1608,9 +1762,43 @@ const SalaryManagement = () => {
         {/* Recent Salary and Advances */}
         {(true || user?.role !== "staff") && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between mt-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-3">
               <div className="text-sm text-gray-500">
                 Showing recent entries
+              </div>
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                <div className="relative w-full sm:w-64">
+                  <input
+                    type="text"
+                    placeholder="Search by staff name..."
+                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    value={salarySearchTerm}
+                    onChange={(e) => setSalarySearchTerm(e.target.value)}
+                  />
+                  <svg
+                    className="absolute left-3 top-2.5 h-4 w-4 text-gray-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    />
+                  </svg>
+                </div>
+                <select
+                  className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none transition-all bg-white min-w-[120px]"
+                  value={salaryStatusFilter}
+                  onChange={(e) => setSalaryStatusFilter(e.target.value)}
+                >
+                  <option value="all">All Status</option>
+                  <option value="paid">Paid</option>
+                  <option value="pending">Pending</option>
+                  <option value="partial">Partial</option>
+                </select>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-5">
@@ -1619,9 +1807,9 @@ const SalaryManagement = () => {
                   <h4 className="font-medium">Recent Advances</h4>
                 </div>
                 <div className="overflow-x-auto">
-                  {advances.length === 0 ? (
+                  {filteredAdvances.length === 0 ? (
                     <div className="text-sm text-gray-500 py-4 text-center">
-                      No advances found
+                      No matching records found
                     </div>
                   ) : (
                     <table className="min-w-full divide-y divide-gray-200">
@@ -1641,43 +1829,50 @@ const SalaryManagement = () => {
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="bg-white divide-y divide-gray-200">
-                        {advances.slice(0, 6).map((a: any, i: number) => {
-                          const staffName = a.staff
-                            ? a.staff.name || a.staff
-                            : staffList.find(
-                                (st) =>
-                                  st._id === (a.staffId || selectedStaffId),
-                              )?.name || "-";
-                          const statusText =
-                            a.applyToSalary || a.repaymentStatus === "paid"
-                              ? "applied"
-                              : "pending";
-                          return (
-                            <tr key={i} className="hover:bg-gray-50 transition">
-                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                {staffName}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                {a.createdAt
-                                  ? new Date(a.createdAt).toLocaleDateString()
-                                  : a.date
-                                    ? new Date(a.date).toLocaleDateString()
-                                    : "-"}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                ₹{(a.amount || 0).toLocaleString()}
-                              </td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span
-                                  className={getStatusBadgeClasses(statusText)}
-                                >
-                                  {statusText}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                      <tbody className="divide-y divide-gray-100">
+                        {filteredAdvances
+                          .slice(0, 6)
+                          .map((a: any, i: number) => {
+                            const staffName = a.staff
+                              ? a.staff.name || a.staff
+                              : staffList.find(
+                                  (st) =>
+                                    st._id === (a.staffId || selectedStaffId),
+                                )?.name || "-";
+                            const statusText =
+                              a.applyToSalary || a.repaymentStatus === "paid"
+                                ? "applied"
+                                : "pending";
+                            return (
+                              <tr
+                                key={i}
+                                className="hover:bg-gray-50 transition"
+                              >
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                  {staffName}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                  {a.createdAt
+                                    ? new Date(a.createdAt).toLocaleDateString()
+                                    : a.date
+                                      ? new Date(a.date).toLocaleDateString()
+                                      : "-"}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                  ₹{(a.amount || 0).toLocaleString()}
+                                </td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span
+                                    className={getStatusBadgeClasses(
+                                      statusText,
+                                    )}
+                                  >
+                                    {statusText}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
                       </tbody>
                     </table>
                   )}
@@ -1713,210 +1908,229 @@ const SalaryManagement = () => {
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {advances.map((a: any) => {
-                        const staffObj = a.staff
-                          ? typeof a.staff === "object"
-                            ? a.staff
-                            : staffList.find((st) => st._id === a.staff)
-                          : staffList.find(
-                              (st) => st._id === (a.staffId || selectedStaffId),
-                            );
-                        const staffName =
-                          staffObj?.name || staffObj?.staffName || "-";
-                        const statusText =
-                          a.repaymentStatus === "paid"
-                            ? "applied"
-                            : a.repaymentStatus === "partial"
-                              ? "partial"
-                              : "pending";
-                        return (
-                          <tr
-                            key={a._id}
-                            className="hover:bg-gray-50 transition"
+                      {filteredAdvances.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="py-4 text-center text-gray-500 text-sm"
                           >
-                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                              {staffName}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                              {new Date(
-                                a.date || a.createdAt,
-                              ).toLocaleDateString()}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                              ₹{(a.amount || 0).toLocaleString()}
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-500">
-                              {a.notes || "-"}
-                            </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
-                              <span
-                                className={getStatusBadgeClasses(statusText)}
-                              >
-                                {statusText}
-                              </span>
-                            </td>
+                            No matching records found
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredAdvances.map((a: any) => {
+                          const staffObj = a.staff
+                            ? typeof a.staff === "object"
+                              ? a.staff
+                              : staffList.find((st) => st._id === a.staff)
+                            : staffList.find(
+                                (st) =>
+                                  st._id === (a.staffId || selectedStaffId),
+                              );
+                          const staffName =
+                            staffObj?.name || staffObj?.staffName || "-";
+                          const statusText =
+                            a.repaymentStatus === "paid"
+                              ? "applied"
+                              : a.repaymentStatus === "partial"
+                                ? "partial"
+                                : "pending";
+                          return (
+                            <tr
+                              key={a._id}
+                              className="hover:bg-gray-50 transition"
+                            >
+                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                {staffName}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                                {new Date(
+                                  a.date || a.createdAt,
+                                ).toLocaleDateString()}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                                ₹{(a.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 text-sm text-gray-500">
+                                {a.notes || "-"}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className={getStatusBadgeClasses(statusText)}
+                                >
+                                  {statusText}
+                                </span>
+                              </td>
 
-                            {user?.role !== "staff" && (
-                              <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
-                                <div className="flex items-center justify-end space-x-2">
-                                  <select
-                                    value={a.repaymentStatus || "not_repaid"}
-                                    onChange={async (e) => {
-                                      const status = e.target.value;
-                                      try {
-                                        setLoading(true);
-                                        await advanceAPI.updateAdvance(a._id, {
-                                          repaymentStatus: status,
-                                        });
-                                        // refresh all advances
-                                        const advancePromises = staffList.map(
-                                          async (s: any) => {
-                                            try {
-                                              const ar: any =
-                                                await advanceAPI.listAdvancesForStaff(
-                                                  s._id,
-                                                );
-                                              const advs = Array.isArray(ar)
-                                                ? ar
-                                                : ar.data ||
-                                                  ar.data?.data ||
-                                                  [];
-                                              return advs.map((adv: any) => ({
-                                                ...adv,
-                                                staff: adv.staff || s,
-                                              }));
-                                            } catch (e) {
-                                              return [];
-                                            }
-                                          },
-                                        );
-                                        const advanceResults =
-                                          await Promise.all(advancePromises);
-                                        const allAdvances = advanceResults
-                                          .flat()
-                                          .filter(Boolean);
-                                        setAdvances(allAdvances);
-                                      } catch (err: any) {
-                                        addNotification({
-                                          type: "error",
-                                          title: "Error",
-                                          message:
-                                            err?.response?.data?.message ||
-                                            err?.message ||
-                                            "Failed to update advance",
-                                        });
-                                      } finally {
-                                        setLoading(false);
-                                      }
-                                    }}
-                                    className={`px-2 py-1 border rounded text-xs transition-colors ${
-                                      a.repaymentStatus === "paid"
-                                        ? "bg-green-50 border-green-300 text-green-800 hover:border-green-400"
-                                        : a.repaymentStatus === "partial"
-                                          ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
-                                          : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
-                                    }`}
-                                  >
-                                    <option value="not_repaid">Not Done</option>
-                                    <option value="partial">Partial</option>
-                                    <option value="paid">Done</option>
-                                  </select>
+                              {user?.role !== "staff" && (
+                                <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                                  <div className="flex items-center justify-end space-x-2">
+                                    <select
+                                      value={a.repaymentStatus || "not_repaid"}
+                                      onChange={async (e) => {
+                                        const status = e.target.value;
+                                        try {
+                                          setLoading(true);
+                                          await advanceAPI.updateAdvance(
+                                            a._id,
+                                            {
+                                              repaymentStatus: status,
+                                            },
+                                          );
+                                          // refresh all advances
+                                          const advancePromises = staffList.map(
+                                            async (s: any) => {
+                                              try {
+                                                const ar: any =
+                                                  await advanceAPI.listAdvancesForStaff(
+                                                    s._id,
+                                                  );
+                                                const advs = Array.isArray(ar)
+                                                  ? ar
+                                                  : ar.data ||
+                                                    ar.data?.data ||
+                                                    [];
+                                                return advs.map((adv: any) => ({
+                                                  ...adv,
+                                                  staff: adv.staff || s,
+                                                }));
+                                              } catch (e) {
+                                                return [];
+                                              }
+                                            },
+                                          );
+                                          const advanceResults =
+                                            await Promise.all(advancePromises);
+                                          const allAdvances = advanceResults
+                                            .flat()
+                                            .filter(Boolean);
+                                          setAdvances(allAdvances);
+                                        } catch (err: any) {
+                                          addNotification({
+                                            type: "error",
+                                            title: "Error",
+                                            message:
+                                              err?.response?.data?.message ||
+                                              err?.message ||
+                                              "Failed to update advance",
+                                          });
+                                        } finally {
+                                          setLoading(false);
+                                        }
+                                      }}
+                                      className={`px-2 py-1 border rounded text-xs transition-colors ${
+                                        a.repaymentStatus === "paid"
+                                          ? "bg-green-50 border-green-300 text-green-800 hover:border-green-400"
+                                          : a.repaymentStatus === "partial"
+                                            ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
+                                            : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
+                                      }`}
+                                    >
+                                      <option value="not_repaid">
+                                        Not Done
+                                      </option>
+                                      <option value="partial">Partial</option>
+                                      <option value="paid">Done</option>
+                                    </select>
 
-                                  {/* Edit button */}
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      // open advance modal in edit mode
-                                      setEditAdvanceId(a._id);
-                                      setAdvanceForm((f) => ({
-                                        ...f,
-                                        staffId:
-                                          a.staff?._id || a.staff || f.staffId,
-                                        amount: a.amount || 0,
-                                        date: a.date
-                                          ? new Date(a.date)
-                                              .toISOString()
-                                              .slice(0, 10)
-                                          : a.createdAt
-                                            ? new Date(a.createdAt)
+                                    {/* Edit button */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        // open advance modal in edit mode
+                                        setEditAdvanceId(a._id);
+                                        setAdvanceForm((f) => ({
+                                          ...f,
+                                          staffId:
+                                            a.staff?._id ||
+                                            a.staff ||
+                                            f.staffId,
+                                          amount: a.amount || 0,
+                                          date: a.date
+                                            ? new Date(a.date)
                                                 .toISOString()
                                                 .slice(0, 10)
-                                            : new Date()
-                                                .toISOString()
-                                                .slice(0, 10),
-                                        notes: a.notes || "",
-                                      }));
-                                      setShowAdvanceModal(true);
-                                    }}
-                                    className="px-2 py-1 border rounded text-xs bg-white hover:bg-gray-50"
-                                  >
-                                    Edit
-                                  </button>
+                                            : a.createdAt
+                                              ? new Date(a.createdAt)
+                                                  .toISOString()
+                                                  .slice(0, 10)
+                                              : new Date()
+                                                  .toISOString()
+                                                  .slice(0, 10),
+                                          notes: a.notes || "",
+                                        }));
+                                        setShowAdvanceModal(true);
+                                      }}
+                                      className="px-2 py-1 border rounded text-xs bg-white hover:bg-gray-50"
+                                    >
+                                      Edit
+                                    </button>
 
-                                  {/* Delete button */}
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      if (!confirm("Delete this advance?"))
-                                        return;
-                                      try {
-                                        setLoading(true);
-                                        await advanceAPI.deleteAdvance(a._id);
-                                        // refresh all advances
-                                        const advancePromises = staffList.map(
-                                          async (s: any) => {
-                                            try {
-                                              const ar: any =
-                                                await advanceAPI.listAdvancesForStaff(
-                                                  s._id,
-                                                );
-                                              const advs = Array.isArray(ar)
-                                                ? ar
-                                                : ar.data ||
-                                                  ar.data?.data ||
-                                                  [];
-                                              return advs.map((adv: any) => ({
-                                                ...adv,
-                                                staff: adv.staff || s,
-                                              }));
-                                            } catch (e) {
-                                              return [];
-                                            }
-                                          },
-                                        );
-                                        const advanceResults =
-                                          await Promise.all(advancePromises);
-                                        const allAdvances = advanceResults
-                                          .flat()
-                                          .filter(Boolean);
-                                        setAdvances(allAdvances);
-                                        addNotification({
-                                          type: "success",
-                                          title: "Deleted",
-                                          message: "Advance removed",
-                                        });
-                                      } catch (err: any) {
-                                        addNotification({
-                                          type: "error",
-                                          title: "Error",
-                                          message:
-                                            err?.message ||
-                                            "Failed to delete advance",
-                                        });
-                                      } finally {
-                                        setLoading(false);
-                                      }
-                                    }}
-                                    className="px-2 py-1 border rounded text-xs text-red-600 bg-white hover:bg-red-50"
-                                  >
-                                    Delete
-                                  </button>
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
+                                    {/* Delete button */}
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        if (!confirm("Delete this advance?"))
+                                          return;
+                                        try {
+                                          setLoading(true);
+                                          await advanceAPI.deleteAdvance(a._id);
+                                          // refresh all advances
+                                          const advancePromises = staffList.map(
+                                            async (s: any) => {
+                                              try {
+                                                const ar: any =
+                                                  await advanceAPI.listAdvancesForStaff(
+                                                    s._id,
+                                                  );
+                                                const advs = Array.isArray(ar)
+                                                  ? ar
+                                                  : ar.data ||
+                                                    ar.data?.data ||
+                                                    [];
+                                                return advs.map((adv: any) => ({
+                                                  ...adv,
+                                                  staff: adv.staff || s,
+                                                }));
+                                              } catch (e) {
+                                                return [];
+                                              }
+                                            },
+                                          );
+                                          const advanceResults =
+                                            await Promise.all(advancePromises);
+                                          const allAdvances = advanceResults
+                                            .flat()
+                                            .filter(Boolean);
+                                          setAdvances(allAdvances);
+                                          addNotification({
+                                            type: "success",
+                                            title: "Deleted",
+                                            message: "Advance removed",
+                                          });
+                                        } catch (err: any) {
+                                          addNotification({
+                                            type: "error",
+                                            title: "Error",
+                                            message:
+                                              err?.message ||
+                                              "Failed to delete advance",
+                                          });
+                                        } finally {
+                                          setLoading(false);
+                                        }
+                                      }}
+                                      className="px-2 py-1 border rounded text-xs text-red-600 bg-white hover:bg-red-50"
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1956,10 +2170,13 @@ const SalaryManagement = () => {
                               Payment Date
                             </th>
                             <th className="px-4 py-3 text-center">Status</th>
+                            {user?.role !== "staff" && (
+                              <th className="px-4 py-3 text-right">Actions</th>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
-                          {salaryRecords
+                          {filteredSalaryRecords
                             .filter((s: any) => {
                               const st = s.staff;
                               const staffId =
@@ -2055,6 +2272,28 @@ const SalaryManagement = () => {
                                     {s.paymentStatus || "paid"}
                                   </span>
                                 </td>
+                                {user?.role !== "staff" && (
+                                  <td className="py-2 text-right">
+                                    <div className="flex justify-end gap-2">
+                                      <button
+                                        onClick={() => openEditSalaryModal(s)}
+                                        className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                                        title="Edit"
+                                      >
+                                        <Pencil className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() =>
+                                          handleDeleteSalary(s._id)
+                                        }
+                                        className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                        title="Delete"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                )}
                               </tr>
                             ))}
                           {salaryRecords.filter((s: any) => {
@@ -2122,13 +2361,16 @@ const SalaryManagement = () => {
                             <th className="py-2">Task Amount</th>
                             <th className="py-2">Payment Date</th>
                             <th className="py-2">Status</th>
+                            {user?.role !== "staff" && (
+                              <th className="py-2 text-right">Actions</th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>
                           {(() => {
                             // Flatten all per_task salary records into individual task rows
                             const taskRows: any[] = [];
-                            salaryRecords
+                            filteredSalaryRecords
                               .filter((s: any) => {
                                 const st = s.staff;
                                 const staffId =
@@ -2179,6 +2421,7 @@ const SalaryManagement = () => {
                                       amount: task.amount || 0,
                                       paymentDate: s.paymentDate,
                                       paymentStatus: s.paymentStatus || "paid",
+                                      originalRecord: s,
                                     });
                                   });
                                 } else {
@@ -2190,6 +2433,7 @@ const SalaryManagement = () => {
                                     amount: s.netSalary || s.basicSalary || 0,
                                     paymentDate: s.paymentDate,
                                     paymentStatus: s.paymentStatus || "paid",
+                                    originalRecord: s,
                                   });
                                 }
                               });
@@ -2220,6 +2464,34 @@ const SalaryManagement = () => {
                                       {row.paymentStatus}
                                     </span>
                                   </td>
+                                  {user?.role !== "staff" && (
+                                    <td className="py-2 text-right">
+                                      <div className="flex justify-end gap-2">
+                                        <button
+                                          onClick={() =>
+                                            openEditSalaryModal(
+                                              row.originalRecord,
+                                            )
+                                          }
+                                          className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                                          title="Edit"
+                                        >
+                                          <Pencil className="w-4 h-4" />
+                                        </button>
+                                        <button
+                                          onClick={() =>
+                                            handleDeleteSalary(
+                                              row.originalRecord?._id,
+                                            )
+                                          }
+                                          className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                          title="Delete"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    </td>
+                                  )}
                                 </tr>
                               ));
                           })()}
@@ -2286,10 +2558,13 @@ const SalaryManagement = () => {
                             <th className="py-2">Amount</th>
                             <th className="py-2">Payment Date</th>
                             <th className="py-2">Status</th>
+                            {user?.role !== "staff" && (
+                              <th className="py-2 text-right">Actions</th>
+                            )}
                           </tr>
                         </thead>
                         <tbody>
-                          {salaryRecords
+                          {filteredSalaryRecords
                             .filter((s: any) => {
                               const st = s.staff;
                               const staffId =
@@ -2365,6 +2640,28 @@ const SalaryManagement = () => {
                                     {s.paymentStatus || "paid"}
                                   </span>
                                 </td>
+                                {user?.role !== "staff" && (
+                                  <td className="py-2 text-right">
+                                    <div className="flex justify-end gap-2 px-4">
+                                      <button
+                                        onClick={() => openEditSalaryModal(s)}
+                                        className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                                        title="Edit"
+                                      >
+                                        <Pencil className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() =>
+                                          handleDeleteSalary(s._id)
+                                        }
+                                        className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                        title="Delete"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                )}
                               </tr>
                             ))}
                           {salaryRecords.filter((s: any) => {
@@ -2411,7 +2708,7 @@ const SalaryManagement = () => {
           <div className="bg-white shadow-2xl rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4 border-b-2 border-green-700">
               <h3 className="text-xl font-bold text-white">
-                Record Salary Payment
+                {editSalaryId ? "Edit Salary" : "Record Salary Payment"}
               </h3>
               <p className="text-green-100 text-sm mt-1">
                 Record payments and manage advances
