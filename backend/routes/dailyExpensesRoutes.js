@@ -8,22 +8,35 @@ const { updateBranchStats } = require("../utils/branchUtils");
 router.get(
   "/",
   protect,
-  authorize(["chairman", "company_admin", "branch_head", "branch_staff"]),
+  authorize([
+    "chairman",
+    "company_admin",
+    "branch_head",
+    "branch_staff",
+    "client",
+  ]),
   async (req, res) => {
     try {
       const query = {};
-      // branch scoping: non-chairman users see only their branch; chairman can pass branch in query
-      if (!(req.user && req.user.role === "chairman")) {
+      const userRole = String(req.user.role || "")
+        .trim()
+        .toLowerCase();
+
+      // branch scoping: non-chairman/non-client users see only their branch; chairman can pass branch in query
+      if (userRole === "client") {
+        query.client = req.user._id;
+      } else if (userRole !== "chairman") {
         if (req.user.branchId) query.branch = req.user.branchId;
       } else if (req.query.branch) {
         query.branch = req.query.branch;
       }
-
-      // optional date range filtering (frontend sends startDate/endDate for month views)
-      const { startDate, endDate } = req.query || {};
+      const { startDate, endDate, client } = req.query || {};
       if (startDate && endDate) {
-        // use the DailyExpense.date field for filtering
         query.date = { $gte: new Date(startDate), $lte: new Date(endDate) };
+      }
+
+      if (client) {
+        query.client = client;
       }
 
       const expenses = await DailyExpense.find(query)
@@ -109,12 +122,10 @@ router.put(
         _id: { $ne: id },
       });
       if (existing) {
-        return res
-          .status(409)
-          .json({
-            success: false,
-            message: "Purpose with this name already exists",
-          });
+        return res.status(409).json({
+          success: false,
+          message: "Purpose with this name already exists",
+        });
       }
 
       const updated = await DailyExpensePurpose.findByIdAndUpdate(

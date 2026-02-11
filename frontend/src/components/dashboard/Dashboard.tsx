@@ -388,18 +388,28 @@ const Dashboard = () => {
         setReimbursements([]);
       } else if (user?.role === "client") {
         try {
-          const bookingRes = await bookingAPI.getBookings({ limit: 100 });
-          setBookingStats(bookingRes.data);
+          const [bookingRes, paymentsRes, dailyExpensesRes] = await Promise.all(
+            [
+              bookingAPI.getBookings({ limit: 1000 }),
+              paymentAPI.getPayments({ limit: 1000 }),
+              dailyExpensesAPI.getExpenses({ limit: 1000 }),
+            ],
+          );
+          setBookingStats(bookingRes.data || bookingRes || []);
+          const paymentsData = paymentsRes?.data ?? paymentsRes ?? [];
+          setPayments(Array.isArray(paymentsData) ? paymentsData : []);
+          const dailyData = dailyExpensesRes?.data ?? dailyExpensesRes ?? [];
+          setDailyExpenses(Array.isArray(dailyData) ? dailyData : []);
         } catch (e) {
-          console.debug("[Dashboard] failed to fetch client bookings", e);
+          console.debug("[Dashboard] failed to fetch client stats", e);
           setBookingStats([]);
+          setPayments([]);
+          setDailyExpenses([]);
         }
         setInventoryStats(null);
         setStaffStats([]);
-        setPayments([]);
         setExpenses([]);
         setExpensesAnalytics(null);
-        setDailyExpenses([]);
         setFixedExpenseTotal(0);
         setFixedExpenseStatus({ paidTotal: 0, unpaidTotal: 0 });
         setReimbursements([]);
@@ -574,10 +584,6 @@ const Dashboard = () => {
         return d === todayStr;
       });
 
-      const todaysHours = todaysRecords.reduce(
-        (sum: number, r: any) => sum + (parseFloat(r.workingHours || "0") || 0),
-        0,
-      );
       const todaysStatusRaw =
         todaysRecords.length > 0
           ? todaysRecords[0].status || "present"
@@ -621,31 +627,110 @@ const Dashboard = () => {
     }
 
     if (user?.role === "client") {
-      const totalBookings = bookingStats ? bookingStats.length : 0;
-      const upcomingBookings = bookingStats
-        ? bookingStats.filter(
-            (b) => b.status === "confirmed" || b.status === "scheduled",
-          ).length
-        : 0;
+      const ownBookings = bookingStats.filter(
+        (b: any) => (b.client?._id || b.client) === user?.id,
+      );
+      const ownBookingsTotal = ownBookings.reduce(
+        (sum: number, b: any) => sum + (b.pricing?.totalAmount || 0),
+        0,
+      );
+
+      let assignedBookingsTotal = 0;
+      bookingStats.forEach((b: any) => {
+        if (b.functionDetailsList) {
+          b.functionDetailsList.forEach((fd: any) => {
+            // Outsource Staff rent
+            if (fd.outsourceStaff) {
+              fd.outsourceStaff.forEach((os: any) => {
+                const personId = os.personId?._id || os.personId;
+                if (personId === user?.id) {
+                  assignedBookingsTotal += os.rentingAmount || 0;
+                }
+              });
+            }
+            // Outsource Equipment rent
+            if (fd.outsourceEquipment) {
+              fd.outsourceEquipment.forEach((oe: any) => {
+                const vendorId =
+                  oe.rentingFromPersonId?._id || oe.rentingFromPersonId;
+                if (vendorId === user?.id) {
+                  assignedBookingsTotal +=
+                    (oe.rentingAmount || 0) * (oe.qty || 1);
+                }
+              });
+            }
+          });
+        }
+      });
+
+      const paymentReceivedDailyExpenses = dailyExpenses.reduce(
+        (sum: number, de: any) => sum + (de.amount || 0),
+        0,
+      );
+      const paymentGivenReceivedPayment = payments.reduce(
+        (sum: number, p: any) => sum + (p.amount || 0),
+        0,
+      );
+
+      const remainingPaymentReceived =
+        assignedBookingsTotal - paymentReceivedDailyExpenses;
+      const remainingPaymentGiven =
+        ownBookingsTotal - paymentGivenReceivedPayment;
 
       return [
         {
-          title: "My Bookings",
-          value: totalBookings.toLocaleString("en-IN"),
-          change: "Total bookings made",
+          title: "Total Amount: Your Bookings",
+          value: fmtCurrency(ownBookingsTotal),
+          change: "Own Bookings",
           changeType: "neutral" as const,
-          icon: Calendar,
+          icon: IndianRupee,
           iconColor: "text-white",
-          color: "bg-primary",
+          color: "bg-indigo-600",
         },
         {
-          title: "Upcoming Events",
-          value: upcomingBookings.toLocaleString("en-IN"),
-          change: "Scheduled events",
+          title: "Total Amount: Bookings Assigned",
+          value: fmtCurrency(assignedBookingsTotal),
+          change: "Given Bookings",
           changeType: "neutral" as const,
-          icon: Calendar,
+          icon: IndianRupee,
           iconColor: "text-white",
-          color: "bg-secondary",
+          color: "bg-emerald-600",
+        },
+        {
+          title: "Total Amount: Payment Received",
+          value: fmtCurrency(paymentReceivedDailyExpenses),
+          change: "Daily Expenses",
+          changeType: "increase" as const,
+          icon: IndianRupee,
+          iconColor: "text-white",
+          color: "bg-amber-600",
+        },
+        {
+          title: "Total Amount: Payment Given",
+          value: fmtCurrency(paymentGivenReceivedPayment),
+          change: "Received Payment",
+          changeType: "decrease" as const,
+          icon: IndianRupee,
+          iconColor: "text-white",
+          color: "bg-rose-600",
+        },
+        {
+          title: "Total Amount: Remaining",
+          value: fmtCurrency(remainingPaymentReceived),
+          change: "Payment Received",
+          changeType: "neutral" as const,
+          icon: IndianRupee,
+          iconColor: "text-white",
+          color: "bg-blue-600",
+        },
+        {
+          title: "Total Amount: Remaining",
+          value: fmtCurrency(remainingPaymentGiven),
+          change: "Payment Given",
+          changeType: "neutral" as const,
+          icon: IndianRupee,
+          iconColor: "text-white",
+          color: "bg-violet-600",
         },
       ];
     }
@@ -1355,7 +1440,9 @@ const Dashboard = () => {
               <p className="text-sm text-gray-600 mt-2">
                 {user?.role === "staff"
                   ? "Bookings assigned to you"
-                  : "Upcoming bookings and assignments"}
+                  : user?.role === "client"
+                    ? "Your upcoming schedule and tasks"
+                    : "Upcoming bookings and assignments"}
               </p>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-lg">
@@ -1492,6 +1579,44 @@ const Dashboard = () => {
                             return false;
                           },
                         );
+                      } else if (user?.role === "client") {
+                        const clientEmail = user.email;
+                        const isMainClient =
+                          (b.client && b.client.email === clientEmail) ||
+                          b.email === clientEmail;
+
+                        if (!isMainClient) {
+                          entriesToRender = perServiceEntries.filter(
+                            (svc: any) => {
+                              const outsourceList = svc.outsourceStaff || [];
+                              if (Array.isArray(outsourceList)) {
+                                return outsourceList.some((os: any) => {
+                                  const userAny = user as any;
+                                  const userPhone =
+                                    userAny.phone || userAny.mobile;
+                                  const osPhone =
+                                    os.phone || os.personId?.phone;
+                                  const osEmail =
+                                    os.personId?.email || os.email;
+
+                                  if (osEmail && osEmail === user.email) {
+                                    return true;
+                                  }
+                                  if (
+                                    userPhone &&
+                                    osPhone &&
+                                    String(userPhone).replace(/\D/g, "") ===
+                                      String(osPhone).replace(/\D/g, "")
+                                  ) {
+                                    return true;
+                                  }
+                                  return false;
+                                });
+                              }
+                              return false;
+                            },
+                          );
+                        }
                       }
 
                       return entriesToRender.map((serviceEntry: any) => {
@@ -1835,7 +1960,7 @@ const Dashboard = () => {
       </div>
 
       {}
-      {user?.role !== "staff" && (
+      {user?.role !== "staff" && user?.role !== "client" && (
         <>
           {}
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">

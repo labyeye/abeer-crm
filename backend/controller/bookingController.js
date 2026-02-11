@@ -47,7 +47,15 @@ const getBookings = asyncHandler(async (req, res) => {
         .status(403)
         .json({ success: false, message: "Client record not found" });
     }
-    query.client = clientRecord._id;
+    // Professional clients should see both their own bookings (sales) and assignments
+    query.$or = [
+      { client: clientRecord._id },
+      { "functionDetailsList.outsourceStaff.personId": clientRecord._id },
+      {
+        "functionDetailsList.outsourceEquipment.rentingFromPersonId":
+          clientRecord._id,
+      },
+    ];
   } else if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -105,10 +113,31 @@ const getBookings = asyncHandler(async (req, res) => {
     }
   }
   if (search) {
-    query.$or = [
+    const searchConditions = [
       { bookingNumber: { $regex: search, $options: "i" } },
       { "functionDetails.venue.name": { $regex: search, $options: "i" } },
     ];
+
+    if (query.$or) {
+      // If we already have an $or (e.g. from role filters or date filters that didn't use $and yet),
+      // we must merge it using $and to avoid overwriting.
+      // However, if strict role filters like 'staff' set $or, we absolutely must preserve them.
+      const existingOr = query.$or;
+      delete query.$or;
+
+      // Initialize $and if it doesn't exist
+      query.$and = query.$and || [];
+      query.$and.push({ $or: existingOr });
+      query.$and.push({ $or: searchConditions });
+    } else {
+      // If $and exists (e.g. from date filters), just append to it
+      if (query.$and) {
+        query.$and.push({ $or: searchConditions });
+      } else {
+        // No existing complex filters, just set $or
+        query.$or = searchConditions;
+      }
+    }
   }
 
   let total;
@@ -127,7 +156,11 @@ const getBookings = asyncHandler(async (req, res) => {
     .populate("branch", "name code")
     .populate("client", "name phone email address")
     .populate("functionDetailsList.assignedStaff", "name employeeId")
-    .populate("functionDetailsList.outsourceStaff.personId", "name phone")
+    .populate("functionDetailsList.outsourceStaff.personId", "name phone email")
+    .populate(
+      "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+      "name phone",
+    )
     .populate("functionDetailsList.inventorySelection", "name category")
     .populate("staffAssignment.staff", "user name")
     .populate("equipmentAssignment.equipment", "name sku category")
@@ -169,7 +202,7 @@ const getBooking = asyncHandler(async (req, res) => {
       "functionDetailsList.inventorySelection",
       "name category quantity",
     )
-    .populate("functionDetailsList.outsourceStaff.personId", "name phone")
+    .populate("functionDetailsList.outsourceStaff.personId", "name phone email")
     .populate(
       "functionDetailsList.outsourceEquipment.rentingFromPersonId",
       "name phone",
@@ -222,13 +255,36 @@ const getBooking = asyncHandler(async (req, res) => {
 
   if (userRole === "client") {
     const clientRecord = await Client.findOne({ email: req.user.email });
-    if (
-      !clientRecord ||
-      booking.client._id.toString() !== clientRecord._id.toString()
-    ) {
+    if (!clientRecord) {
       return res.status(403).json({
         success: false,
-        message: "Access denied: You can only view your own bookings",
+        message: "Client record not found",
+      });
+    }
+
+    const isOwner =
+      booking.client._id.toString() === clientRecord._id.toString();
+    const isAssigned = booking.functionDetailsList?.some(
+      (fd) =>
+        (fd.outsourceStaff &&
+          fd.outsourceStaff.some(
+            (os) =>
+              os.personId &&
+              os.personId.toString() === clientRecord._id.toString(),
+          )) ||
+        (fd.outsourceEquipment &&
+          fd.outsourceEquipment.some(
+            (oe) =>
+              oe.rentingFromPersonId &&
+              oe.rentingFromPersonId.toString() === clientRecord._id.toString(),
+          )),
+    );
+
+    // Allow access if they are the owner OR they are assigned as outsource staff/equipment
+    if (!isOwner && !isAssigned) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: You are not authorized to view this booking",
       });
     }
   }

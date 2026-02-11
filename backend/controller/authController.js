@@ -151,7 +151,6 @@ exports.login = asyncHandler(async (req, res, next) => {
 });
 
 exports.getMe = asyncHandler(async (req, res, next) => {
-  // Use user/client already attached by protect middleware
   const user = req.user;
 
   if (!user) {
@@ -161,8 +160,6 @@ exports.getMe = asyncHandler(async (req, res, next) => {
   let availableRoles = [user.role || "client"];
   let staffRecord = null;
   let effectiveRole = user.role || "client";
-
-  // Additional logic for staff role switching
   if (user.role === "staff") {
     staffRecord = await Staff.findOne({ user: user._id });
     if (staffRecord) {

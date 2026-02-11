@@ -77,6 +77,13 @@ interface Booking {
     totalAmount: number;
     advanceAmount: number;
     remainingAmount?: number;
+    totalReceived?: number;
+    balanceAmount?: number;
+    gstRate?: number;
+    gstIncluded?: boolean;
+    discountAmount?: number;
+    manualTotal?: boolean;
+    applyGST?: boolean;
   };
   status:
     | "pending"
@@ -1787,7 +1794,9 @@ const BookingManagement = () => {
                           <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
                             Partial
                           </span>
-                        ) : (booking as any).pricing?.remainingAmount ? (
+                        ) : booking.status !== "enquiry" &&
+                          booking.status !== "cancelled" &&
+                          (booking as any).pricing?.remainingAmount ? (
                           <span className="text-sm text-gray-600">
                             Remaining: ₹
                             {Number(
@@ -1804,16 +1813,26 @@ const BookingManagement = () => {
                         : "-"}
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-right">
-                      {typeof booking.pricing?.advanceAmount === "number" &&
-                      booking.pricing.advanceAmount > 0
-                        ? `₹${booking.pricing.advanceAmount.toLocaleString("en-IN")}`
+                      {typeof booking.pricing?.totalReceived === "number" &&
+                      booking.pricing.totalReceived > 0
+                        ? `₹${booking.pricing.totalReceived.toLocaleString("en-IN")}`
                         : "-"}
                     </td>
-                    <td className="px-4 py-2 whitespace-nowrap text-right">
-                      {typeof booking.pricing?.remainingAmount === "number" &&
-                      booking.pricing.remainingAmount > 0
-                        ? `₹${booking.pricing.remainingAmount.toLocaleString("en-IN")}`
-                        : "-"}
+                    <td className="px-4 py-2 whitespace-nowrap text-right text-sm text-gray-700">
+                      {(() => {
+                        if (
+                          booking.status === "enquiry" ||
+                          booking.status === "cancelled"
+                        )
+                          return "-";
+                        const rem =
+                          (booking.pricing as any).remainingAmount ??
+                          (booking.pricing as any).balanceAmount;
+                        if (typeof rem === "number" && rem > 0) {
+                          return `₹${rem.toLocaleString("en-IN")}`;
+                        }
+                        return "-";
+                      })()}
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-sm font-medium">
                       <div className="flex space-x-2">
@@ -2021,7 +2040,9 @@ const BookingManagement = () => {
                   <div>
                     <div className="text-xs text-gray-500 mb-1">Balance</div>
                     <div className="text-sm font-semibold text-orange-600">
-                      {typeof booking.pricing?.remainingAmount === "number" &&
+                      {booking.status !== "enquiry" &&
+                      booking.status !== "cancelled" &&
+                      typeof booking.pricing?.remainingAmount === "number" &&
                       booking.pricing.remainingAmount > 0
                         ? `₹${booking.pricing.remainingAmount.toLocaleString("en-IN")}`
                         : "-"}

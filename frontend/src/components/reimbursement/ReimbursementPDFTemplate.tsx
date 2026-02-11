@@ -22,11 +22,17 @@ interface ReimbursementItem {
 
 interface ReimbursementData {
   _id: string;
-  staff: {
+  staff?: {
     _id: string;
     name: string;
     employeeId?: string;
     designation?: string;
+    phone?: string;
+    email?: string;
+  };
+  client?: {
+    _id: string;
+    name: string;
     phone?: string;
     email?: string;
   };
@@ -216,8 +222,7 @@ const ReimbursementPDFTemplate = forwardRef<
                 Abeer Motion Picture Pvt. Ltd.
               </div>
               <div className="mb-0.5">
-                Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001,
-                INDIA
+                Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001, INDIA
               </div>
               <div className="mb-0.5">
                 Mobile: +91 9835654377 +91 9939392175
@@ -233,34 +238,38 @@ const ReimbursementPDFTemplate = forwardRef<
           {/* Voucher Details */}
           <div className="w-1/2 pl-3 border-l-2 border-black text-[9px]">
             <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
-              <div className="font-semibold">Staff Name:</div>
-              <div className="font-semibold">{data.staff.name}</div>
+              <div className="font-semibold">
+                {data.staff ? "Staff Name:" : "Client Name:"}
+              </div>
+              <div className="font-semibold">
+                {data.staff?.name || data.client?.name || "N/A"}
+              </div>
 
-              {data.staff.employeeId && (
+              {data.staff?.employeeId && (
                 <>
                   <div>Employee ID:</div>
                   <div>{data.staff.employeeId}</div>
                 </>
               )}
 
-              {data.staff.designation && (
+              {data.staff?.designation && (
                 <>
                   <div>Designation:</div>
                   <div>{data.staff.designation}</div>
                 </>
               )}
 
-              {data.staff.phone && (
+              {(data.staff?.phone || data.client?.phone) && (
                 <>
                   <div>Phone:</div>
-                  <div>{data.staff.phone}</div>
+                  <div>{data.staff?.phone || data.client?.phone}</div>
                 </>
               )}
 
-              {data.staff.email && (
+              {(data.staff?.email || data.client?.email) && (
                 <>
                   <div>Email:</div>
-                  <div>{data.staff.email}</div>
+                  <div>{data.staff?.email || data.client?.email}</div>
                 </>
               )}
 
@@ -441,8 +450,8 @@ const ReimbursementPDFTemplate = forwardRef<
           <div>
             <div className="text-gray-600">Approved Items:</div>
             <div className="font-semibold text-green-600">
-              {data.items.filter((i) => i.status === "approved").length} items
-              | ₹{Number(approvedAmount).toLocaleString("en-IN")}
+              {data.items.filter((i) => i.status === "approved").length} items |
+              ₹{Number(approvedAmount).toLocaleString("en-IN")}
             </div>
           </div>
           <div>
@@ -455,8 +464,8 @@ const ReimbursementPDFTemplate = forwardRef<
           <div>
             <div className="text-gray-600">Rejected Items:</div>
             <div className="font-semibold text-red-600">
-              {data.items.filter((i) => i.status === "rejected").length} items
-              | ₹
+              {data.items.filter((i) => i.status === "rejected").length} items |
+              ₹
               {data.items
                 .filter((i) => i.status === "rejected")
                 .reduce((s, i) => s + i.amount, 0)
@@ -470,8 +479,12 @@ const ReimbursementPDFTemplate = forwardRef<
       <div className="flex justify-between mt-16 mb-8 px-4">
         <div className="text-center">
           <div className="border-t border-black w-48 mb-1"></div>
-          <div className="text-[9px] font-semibold">Employee Signature</div>
-          <div className="text-[8px] text-gray-600">{data.staff.name}</div>
+          <div className="text-[9px] font-semibold">
+            {data.staff ? "Employee Signature" : "Client Signature"}
+          </div>
+          <div className="text-[8px] text-gray-600">
+            {data.staff?.name || data.client?.name}
+          </div>
         </div>
         <div className="text-center">
           <div className="border-t border-black w-48 mb-1"></div>

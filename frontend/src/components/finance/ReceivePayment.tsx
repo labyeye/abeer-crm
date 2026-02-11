@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useAuth } from "../../contexts/AuthContext";
-import { clientAPI, paymentAPI } from "../../services/api";
+import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
 import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
 import StatCard from "../ui/StatCard";
 import {
@@ -36,6 +36,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [, setBookingPaymentsLoading] = useState<boolean>(false);
   const [allPayments, setAllPayments] = useState<any[]>([]);
   const [allPaymentsLoading, setAllPaymentsLoading] = useState<boolean>(false);
+  const [dailyExpenses, setDailyExpenses] = useState<any[]>([]);
+  const [dailyExpensesLoading, setDailyExpensesLoading] =
+    useState<boolean>(false);
   const [clientAdvanceBalance, setClientAdvanceBalance] = useState<number>(0);
   const [useAdvanceForPayment, setUseAdvanceForPayment] =
     useState<boolean>(false);
@@ -103,6 +106,28 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       }
     })();
   }, []);
+
+  // Load daily expenses for client
+  useEffect(() => {
+    if (user?.role === "client" || selectedClient) {
+      (async () => {
+        setDailyExpensesLoading(true);
+        try {
+          const res = await dailyExpensesAPI.getExpenses({ limit: 1000 });
+          const list = Array.isArray(res)
+            ? res
+            : res && res.data
+              ? res.data
+              : res || [];
+          setDailyExpenses(list);
+        } catch (err) {
+          console.error("Failed to load daily expenses", err);
+        } finally {
+          setDailyExpensesLoading(false);
+        }
+      })();
+    }
+  }, [user, selectedClient]);
 
   // Derived aggregates used for stats cards
   const totalReceived = allPayments.reduce(
@@ -618,144 +643,169 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           </div>
 
           {/* Payment History & Invoice Actions */}
-          <div className="mx-auto mt-6">
+          <div className="mx-auto mt-6 space-y-8">
+            {/* Table 1: Payments Given (Client -> Business) */}
             <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">
-                  All Payment History & Bills
+                <h3 className="text-xl font-bold text-gray-800">
+                  {user?.role === "client"
+                    ? "Payments Given (Receipts)"
+                    : "All Payment History & Bills"}
                 </h3>
-                <div className="text-sm text-gray-500">
-                  Total Payments: {allPayments.length} | Total Amount: ₹
+                <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+                  Total Records: {allPayments.length} | Total Amount: ₹
                   {allPayments
                     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
                     .toLocaleString("en-IN")}
                 </div>
               </div>
               {allPaymentsLoading ? (
-                <div className="text-sm text-gray-500 py-8 text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-2 border-emerald-500 border-t-transparent mx-auto mb-2" />
-                  Loading all payments...
+                <div className="text-sm text-gray-500 py-12 text-center">
+                  <div className="animate-spin rounded-full h-10 w-10 border-3 border-emerald-500 border-t-transparent mx-auto mb-3" />
+                  Loading payment history...
                 </div>
               ) : allPayments && allPayments.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm table-auto">
+                <div className="overflow-x-auto rounded-lg border border-gray-100">
+                  <table className="w-full text-sm table-auto border-collapse">
                     <thead>
-                      <tr className="text-left text-gray-600 bg-gray-50">
-                        <th className="px-3 py-3 font-semibold">Date</th>
-                        <th className="px-3 py-3 font-semibold">Amount (₹)</th>
-                        <th className="px-3 py-3 font-semibold">Method</th>
-                        <th className="px-3 py-3 font-semibold">Client</th>
-                        <th className="px-3 py-3 font-semibold">Booking</th>
-                        <th className="px-3 py-3 font-semibold">
+                      <tr className="text-left text-gray-700 bg-gray-50/80 backdrop-blur-sm sticky top-0">
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Date
+                        </th>
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Amount (₹)
+                        </th>
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Method
+                        </th>
+                        {user?.role !== "client" && (
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Client
+                          </th>
+                        )}
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Booking
+                        </th>
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
                           Advance Credit
                         </th>
-                        <th className="px-3 py-3 font-semibold">Notes</th>
-                        <th className="px-3 py-3 font-semibold">Action</th>
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Notes
+                        </th>
+                        <th className="px-4 py-4 font-bold border-b border-gray-200">
+                          Action
+                        </th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-gray-100 bg-white">
                       {allPayments.map((p: any) => {
-                        // Use advanceCredit field directly from payment record
                         const advanceCredit = Number(p.advanceCredit || 0);
 
                         return (
                           <tr
                             key={p._id}
-                            className="border-t border-gray-100 hover:bg-gray-50"
+                            className="hover:bg-gray-50/80 transition-all duration-150"
                           >
-                            <td className="px-3 py-3">
-                              {new Date(p.date).toLocaleDateString("en-IN")}
+                            <td className="px-4 py-4 text-gray-600 font-medium">
+                              {new Date(
+                                p.date || p.createdAt,
+                              ).toLocaleDateString("en-IN")}
                             </td>
-                            <td className="px-3 py-3 font-medium">
+                            <td className="px-4 py-4 font-bold text-gray-900">
                               ₹{Number(p.amount).toLocaleString("en-IN")}
                             </td>
-                            <td className="px-3 py-3">
-                              <span className="block px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs w-fit">
-                                {p.method}
+                            <td className="px-4 py-4">
+                              <span className="inline-flex items-center px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-md text-xs font-bold ring-1 ring-inset ring-indigo-700/10">
+                                {String(p.method).toUpperCase()}
                               </span>
                               {(p.method === "upi" ||
                                 p.method === "bank_transfer") &&
                                 (p.transactionId || p.reference) && (
-                                  <span className="block text-[10px] text-gray-500 mt-1">
+                                  <span className="block text-[10px] text-gray-400 mt-1.5 font-medium truncate max-w-[120px]">
                                     Ref: {p.transactionId || p.reference}
                                   </span>
                                 )}
                               {p.method === "cheque" && p.chequeNumber && (
-                                <span className="block text-[10px] text-gray-500 mt-1">
+                                <span className="block text-[10px] text-gray-400 mt-1.5 font-medium">
                                   Chq: {p.chequeNumber}
                                 </span>
                               )}
                             </td>
-                            <td className="px-3 py-3">
-                              {(p.client &&
-                                (p.client.name || p.client.displayName)) ||
-                                clients.find((c) => c._id === p.client)?.name ||
-                                "—"}
-                            </td>
-                            <td className="px-3 py-3">
+                            {user?.role !== "client" && (
+                              <td className="px-4 py-4 text-gray-600 font-medium">
+                                {(p.client &&
+                                  (p.client.name || p.client.displayName)) ||
+                                  clients.find((c) => c._id === p.client)
+                                    ?.name ||
+                                  "—"}
+                              </td>
+                            )}
+                            <td className="px-4 py-4">
                               {p.bookings &&
                               Array.isArray(p.bookings) &&
                               p.bookings.length > 1 ? (
-                                <span className="text-xs bg-purple-100 text-purple-800 px-2 py-1 rounded">
-                                  Multi ({p.bookings.length} bookings)
+                                <span className="text-xs bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-bold ring-1 ring-inset ring-purple-700/10">
+                                  Multi ({p.bookings.length})
                                 </span>
                               ) : (
-                                (p.booking &&
-                                  (p.booking.bookingNumber ||
-                                    p.booking.title)) ||
-                                bookings.find((b) => b._id === p.booking)
-                                  ?.bookingNumber ||
-                                (p.bookings &&
-                                  p.bookings[0] &&
-                                  (p.bookings[0].bookingNumber ||
-                                    p.bookings[0].title)) ||
-                                "—"
+                                <span className="text-gray-600 font-medium">
+                                  {(p.booking &&
+                                    (p.booking.bookingNumber ||
+                                      p.booking.title)) ||
+                                    bookings.find((b) => b._id === p.booking)
+                                      ?.bookingNumber ||
+                                    (p.bookings &&
+                                      p.bookings[0] &&
+                                      (p.bookings[0].bookingNumber ||
+                                        p.bookings[0].title)) ||
+                                    "—"}
+                                </span>
                               )}
                             </td>
-                            <td className="px-3 py-3">
+                            <td className="px-4 py-4">
                               {advanceCredit > 0 ? (
-                                <span className="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">
+                                <span className="inline-flex items-center px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md text-xs font-bold ring-1 ring-inset ring-emerald-700/10">
                                   +₹{advanceCredit.toLocaleString("en-IN")}
                                 </span>
                               ) : (
-                                <span className="text-gray-400 text-xs">—</span>
+                                <span className="text-gray-300">—</span>
                               )}
                             </td>
-                            <td className="px-3 py-3">
-                              <span className="text-xs text-gray-600">
-                                {p.notes || "—"}
+                            <td className="px-4 py-4">
+                              <span className="text-xs text-gray-500 font-medium italic truncate max-w-[150px] block">
+                                {p.notes || "No notes"}
                               </span>
                             </td>
-                            <td className="px-3 py-3">
-                              <div className="flex items-center gap-1">
+                            <td className="px-4 py-4">
+                              <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setSelectedPaymentForPDF(p);
                                     setTimeout(() => handlePrint(), 100);
                                   }}
-                                  className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-emerald-700"
+                                  className="p-2 bg-primary-50 text-primary-600 rounded-lg translate hover:bg-primary-100"
                                   title="Download Receipt"
                                 >
-                                  <Download className="w-4 h-4 text-white" />
+                                  <Download className="w-4.5 h-4.5" />
                                 </button>
                                 {user?.role !== "client" && (
                                   <>
                                     <button
                                       type="button"
                                       onClick={() => handleEdit(p)}
-                                      className="px-2 py-1 bg-primary-300 text-black rounded text-xs hover:bg-yellow-500"
+                                      className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100"
                                       title="Edit Payment"
                                     >
-                                      <Pencil className="w-4 h-4 text-white" />
+                                      <Pencil className="w-4.5 h-4.5" />
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleDelete(p)}
-                                      className="px-2 py-1 bg-primary-300 text-white rounded text-xs hover:bg-red-600"
+                                      className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
                                       title="Delete Payment"
                                     >
-                                      <Trash className="w-4 h-4 text-white" />
+                                      <Trash className="w-4.5 h-4.5" />
                                     </button>
                                   </>
                                 )}
@@ -768,32 +818,115 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </table>
                 </div>
               ) : (
-                <div className="text-center py-12">
-                  <div className="text-gray-400 mb-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-12 w-12 mx-auto"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                      />
-                    </svg>
-                  </div>
-                  <div className="text-sm text-gray-500">
-                    No payments recorded yet
-                  </div>
-                  <div className="text-xs text-gray-400">
-                    Start by creating your first payment above
+                <div className="text-center py-16 bg-gray-50/50 rounded-lg border-2 border-dashed border-gray-200">
+                  <ReceiptIndianRupee className="h-14 w-14 text-gray-300 mx-auto mb-4" />
+                  <div className="text-base font-bold text-gray-500">
+                    No payments record found
                   </div>
                 </div>
               )}
             </div>
+
+            {/* Table 2: Payments Received (Business -> Client) via Daily Expenses */}
+            {(user?.role === "client" || selectedClient) && (
+              <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-xl font-bold text-gray-800">
+                    {user?.role === "client"
+                      ? "Payments Received (from Daily Expenses)"
+                      : "Payments Made to Client (from Daily Expenses)"}
+                  </h3>
+                  <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
+                    Total Records: {dailyExpenses.length} | Total Amount: ₹
+                    {dailyExpenses
+                      .reduce((sum, d) => sum + Number(d.amount || 0), 0)
+                      .toLocaleString("en-IN")}
+                  </div>
+                </div>
+                {dailyExpensesLoading ? (
+                  <div className="text-sm text-gray-500 py-12 text-center">
+                    <div className="animate-spin rounded-full h-10 w-10 border-3 border-secondary-500 border-t-transparent mx-auto mb-3" />
+                    Loading expenses...
+                  </div>
+                ) : dailyExpenses && dailyExpenses.length ? (
+                  <div className="overflow-x-auto rounded-lg border border-gray-100">
+                    <table className="w-full text-sm table-auto border-collapse">
+                      <thead>
+                        <tr className="text-left text-gray-700 bg-gray-50/80 backdrop-blur-sm sticky top-0">
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Date
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Amount (₹)
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Payment Method
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Purpose
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Notes
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 bg-white">
+                        {dailyExpenses.map((d: any) => (
+                          <tr
+                            key={d._id}
+                            className="hover:bg-gray-50/80 transition-all duration-150"
+                          >
+                            <td className="px-4 py-4 text-gray-600 font-medium">
+                              {new Date(
+                                d.date || d.createdAt,
+                              ).toLocaleDateString("en-IN")}
+                            </td>
+                            <td className="px-4 py-4 font-bold text-gray-900 text-lg">
+                              ₹{Number(d.amount).toLocaleString("en-IN")}
+                            </td>
+                            <td className="px-4 py-4">
+                              <span className="inline-flex items-center px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md text-xs font-bold ring-1 ring-inset ring-emerald-700/10">
+                                {String(
+                                  d.paymentMethod || "cash",
+                                ).toUpperCase()}
+                              </span>
+                              {(d.paymentMethod === "upi" ||
+                                d.paymentMethod === "bank_transfer") &&
+                                d.transactionId && (
+                                  <span className="block text-[10px] text-gray-400 mt-1.5 font-medium">
+                                    Ref: {d.transactionId}
+                                  </span>
+                                )}
+                              {d.paymentMethod === "cheque" &&
+                                d.chequeNumber && (
+                                  <span className="block text-[10px] text-gray-400 mt-1.5 font-medium">
+                                    Chq: {d.chequeNumber}
+                                  </span>
+                                )}
+                            </td>
+                            <td className="px-4 py-4 text-gray-600 font-semibold">
+                              {d.purpose || "—"}
+                            </td>
+                            <td className="px-4 py-4">
+                              <span className="text-xs text-gray-500 font-medium italic truncate max-w-[200px] block">
+                                {d.notes || "No notes"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="text-center py-16 bg-gray-50/50 rounded-lg border-2 border-dashed border-gray-200">
+                    <ReceiptIndianRupee className="h-14 w-14 text-gray-300 mx-auto mb-4" />
+                    <div className="text-base font-bold text-gray-500">
+                      No received payments recorded
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Hidden PDF Template for Printing */}

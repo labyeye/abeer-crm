@@ -20,7 +20,7 @@ const BankAccountSchema = new mongoose.Schema(
       uppercase: true,
     },
   },
-  { _id: false }
+  { _id: false },
 );
 
 const ReimbursementItemSchema = new mongoose.Schema(
@@ -77,7 +77,7 @@ const ReimbursementItemSchema = new mongoose.Schema(
       default: Date.now,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
 const ReimbursementSchema = new mongoose.Schema(
@@ -85,7 +85,13 @@ const ReimbursementSchema = new mongoose.Schema(
     staff: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Staff",
-      required: [true, "Staff is required"],
+      required: false,
+      index: true,
+    },
+    client: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Client",
+      required: false,
       index: true,
     },
     booking: {
@@ -123,7 +129,7 @@ const ReimbursementSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Pre-save middleware to calculate totals
@@ -132,7 +138,7 @@ ReimbursementSchema.pre("save", function (next) {
     this.totalQty = this.items.reduce((sum, item) => sum + (item.qty || 0), 0);
     this.totalAmount = this.items.reduce(
       (sum, item) => sum + (item.amount || 0),
-      0
+      0,
     );
   } else {
     this.totalQty = 0;

@@ -133,13 +133,13 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "indigo",
     },
 
-    // Request Loan - Professional Client only
+    // Request Loan - Disabled for client as per request
     {
       id: "request-loan",
       name: "Request Loan",
       icon: HandCoins,
       permission: "request_loan",
-      roles: ["client"],
+      roles: [], // Removed "client"
       color: "indigo",
     },
 
@@ -159,7 +159,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       name: "Request Reimbursement",
       icon: Wallet,
       permission: "request_reimbursement",
-      roles: ["staff"],
+      roles: ["staff", "client"],
       color: "emerald",
     },
 

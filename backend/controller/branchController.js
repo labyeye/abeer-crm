@@ -37,6 +37,15 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
     } else {
       return res.status(200).json({ success: true, count: 0, data: [] });
     }
+  } else if (userRole === "client") {
+    // Client: Only see their own branch
+    const Client = require("../models/Client");
+    const clientRecord = await Client.findOne({ email: req.user.email });
+    if (clientRecord && clientRecord.branch) {
+      query._id = clientRecord.branch;
+    } else {
+      return res.status(200).json({ success: true, count: 0, data: [] });
+    }
   }
 
   if (company) query.companyName = { $regex: company, $options: "i" };

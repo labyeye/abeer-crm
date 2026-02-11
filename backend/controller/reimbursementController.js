@@ -10,7 +10,7 @@ const User = require("../models/User");
 // @route   POST /api/reimbursement
 // @access  Private
 exports.createReimbursement = asyncHandler(async (req, res, next) => {
-  const { staff, booking, items, notes, branch } = req.body;
+  const { staff, client, booking, items, notes, branch } = req.body;
 
   // RBAC: Role-based access control
   const userRole = String(req.user.role || "")
@@ -80,6 +80,43 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       );
     }
     branchToUse = clientRecord.branch;
+
+    // Verify client is assigned to the booking (only if booking is provided)
+    if (booking) {
+      const Booking = require("../models/Booking");
+      const bookingRecord = await Booking.findById(booking);
+      if (!bookingRecord) {
+        return next(new ErrorResponse("Booking not found", 404));
+      }
+
+      const isAssigned =
+        bookingRecord.functionDetailsList &&
+        bookingRecord.functionDetailsList.some(
+          (fd) =>
+            (fd.outsourceStaff &&
+              fd.outsourceStaff.some(
+                (os) =>
+                  os.personId &&
+                  os.personId.toString() === clientRecord._id.toString(),
+              )) ||
+            (fd.outsourceEquipment &&
+              fd.outsourceEquipment.some(
+                (oe) =>
+                  oe.rentingFromPersonId &&
+                  oe.rentingFromPersonId.toString() ===
+                    clientRecord._id.toString(),
+              )),
+        );
+
+      if (!isAssigned) {
+        return next(
+          new ErrorResponse(
+            "Access denied: You are not assigned to this booking",
+            403,
+          ),
+        );
+      }
+    }
   } else if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -95,8 +132,8 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
   }
 
   // Validation
-  if (!staff) {
-    return next(new ErrorResponse("Staff is required", 400));
+  if (!staff && !client) {
+    return next(new ErrorResponse("Staff or Client is required", 400));
   }
 
   if (!items || !Array.isArray(items) || items.length === 0) {
@@ -141,7 +178,8 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
   }
 
   const reimbursement = await Reimbursement.create({
-    staff,
+    staff: staff || undefined,
+    client: client || undefined,
     booking,
     items,
     notes,
@@ -151,6 +189,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
   // Populate staff and booking details
   await reimbursement.populate([
     { path: "staff", select: "name employeeId designation phone email" },
+    { path: "client", select: "name phone email" },
     { path: "booking", select: "bookingNumber functionDetails client" },
     { path: "branch", select: "name code" },
   ]);
@@ -179,10 +218,12 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     if (req.user?._id) recipientIds.delete(req.user._id.toString());
 
     const notifications = [];
-    // Get staff name for message
-    let staffName = "Staff Member";
+    // Get requester name for message
+    let requesterName = "Staff Member";
     if (reimbursement.staff && reimbursement.staff.name) {
-      staffName = reimbursement.staff.name;
+      requesterName = reimbursement.staff.name;
+    } else if (reimbursement.client && reimbursement.client.name) {
+      requesterName = reimbursement.client.name;
     }
 
     const totalAmount = items.reduce(
@@ -199,8 +240,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
           type: "staff",
           user: recipientId,
         },
-        title: "New Reimbursement Request",
-        message: `${staffName} has requested a reimbursement of ₹${totalAmount.toLocaleString()}`,
+        message: `${requesterName} has requested a reimbursement of ₹${totalAmount.toLocaleString()}`,
         relatedTo: {
           reimbursement: reimbursement._id,
         },
@@ -226,7 +266,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.getReimbursements = asyncHandler(async (req, res, next) => {
   const {
-    staff,
+    client,
     booking,
     status,
     reimbursementType,
@@ -260,7 +300,25 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     if (!clientRecord) {
       return next(new ErrorResponse("Client record not found", 403));
     }
-    filter.branch = clientRecord.branch;
+
+    // Find all bookings where this client is assigned as outsource staff or equipment provider
+    const Booking = require("../models/Booking");
+    const assignedBookings = await Booking.find({
+      $or: [
+        { "functionDetailsList.outsourceStaff.personId": clientRecord._id },
+        {
+          "functionDetailsList.outsourceEquipment.rentingFromPersonId":
+            clientRecord._id,
+        },
+      ],
+    }).select("_id");
+    const bookingIds = assignedBookings.map((b) => b._id);
+
+    // Only show reimbursements where they are the recipient OR linked to an assigned booking
+    filter.$or = [
+      { client: clientRecord._id },
+      { booking: { $in: bookingIds } },
+    ];
   } else if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -276,6 +334,7 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
   } else {
     // Chairman: can filter
     if (staff) filter.staff = staff;
+    if (client) filter.client = client;
     if (branch) filter.branch = branch;
   }
 
@@ -298,6 +357,7 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
 
   const reimbursements = await Reimbursement.find(filter)
     .populate("staff", "name employeeId designation phone email")
+    .populate("client", "name phone email")
     .populate("booking", "bookingNumber functionDetails client")
     .populate("branch", "name code")
     .sort({ createdAt: -1 })
@@ -322,6 +382,7 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
 exports.getReimbursementById = asyncHandler(async (req, res, next) => {
   const reimbursement = await Reimbursement.findById(req.params.id)
     .populate("staff", "name employeeId designation phone email")
+    .populate("client", "name phone email")
     .populate({
       path: "booking",
       select: "bookingNumber functionDetails client pricing",
@@ -371,7 +432,7 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
     );
   }
 
-  const { staff, booking, items, notes, branch } = req.body;
+  const { staff, client, booking, items, notes, branch } = req.body;
 
   // Validate items if provided
   if (items) {
@@ -418,13 +479,14 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
 
   reimbursement = await Reimbursement.findByIdAndUpdate(
     req.params.id,
-    { staff, booking, items, notes, branch },
+    { staff, client, booking, items, notes, branch },
     {
       new: true,
       runValidators: true,
     },
   )
     .populate("staff", "name employeeId designation phone email")
+    .populate("client", "name phone email")
     .populate("booking", "bookingNumber functionDetails client")
     .populate("branch", "name code");
 
@@ -475,7 +537,8 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Invalid status value", 400));
   }
 
-  const reimbursement = await Reimbursement.findById(id).populate("staff");
+  const reimbursement =
+    await Reimbursement.findById(id).populate("staff client");
 
   if (!reimbursement) {
     return next(new ErrorResponse("Reimbursement not found", 404));
@@ -524,8 +587,8 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
         category: "other",
         subCategory: "Reimbursement",
         title: `Reimbursement: ${item.purpose}`,
-        description: `Staff reimbursement for ${
-          reimbursement.staff?.name || "staff"
+        description: `Reimbursement for ${
+          reimbursement.staff?.name || reimbursement.client?.name || "Member"
         } - ${item.purpose}`,
         amount: item.amount,
         expenseDate: item.date || new Date(),
@@ -549,6 +612,7 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
 
   await reimbursement.populate([
     { path: "staff", select: "name employeeId designation phone email" },
+    { path: "client", select: "name phone email" },
     { path: "booking", select: "bookingNumber functionDetails client" },
     { path: "branch", select: "name code" },
   ]);

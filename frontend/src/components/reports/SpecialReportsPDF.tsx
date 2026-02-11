@@ -306,11 +306,9 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                                 const remainingAfterPayment =
                                   (loan.amount || 0) - totalPaidSoFar;
 
-                                // Filter rows by date range
                                 if (startDate && payment.date) {
                                   const s = new Date(startDate);
                                   s.setHours(0, 0, 0, 0);
-                                  // Use slightly lenient comparison for safety or exact
                                   if (new Date(payment.date) < s) return null;
                                 }
                                 if (endDate && payment.date) {
@@ -442,7 +440,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
     const pageStyle: React.CSSProperties = {
       width: "100%",
       minHeight: "210mm",
-      padding: "15px 15px 15px 15px", // Equal padding on all sides
+      padding: "15px 15px 15px 15px",
       backgroundColor: "white",
       fontFamily: "Arial, sans-serif",
       boxSizing: "border-box",
@@ -450,7 +448,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       position: "relative",
     };
 
-    // 2. Header Style
     const headerRowStyle: React.CSSProperties = {
       display: "flex",
       justifyContent: "space-between",
@@ -460,7 +457,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       paddingBottom: "10px",
     };
 
-    // 3. Table Header
     const thStyle: React.CSSProperties = {
       backgroundColor: "#f3f4f6",
       border: "1px solid #9ca3af",
@@ -470,20 +466,16 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       textAlign: "center",
     };
 
-    // 4. The Cell Style
     const tdStyle: React.CSSProperties = {
       border: "1px solid #9ca3af",
-      padding: "0", // CRITICAL: NO PADDING ON TD
+      padding: "0",
       margin: "0",
-      verticalAlign: "top", // Attempt standard fix
+      verticalAlign: "top",
       fontSize: "9px",
     };
-
-    // 5. The Wrapper Div (The "Nuclear" Fix)
-    // We put this INSIDE every TD. It acts as a fresh container.
     const contentDivStyle: React.CSSProperties = {
-      display: "block", // Standard block element
-      padding: "4px", // Padding goes here, not on TD
+      display: "block",
+      padding: "4px",
       width: "100%",
       boxSizing: "border-box",
       textAlign: "left",
@@ -500,7 +492,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
 
     return (
       <div ref={ref} className="task-pdf" style={pageStyle}>
-        {/* CSS Reset for Print */}
         <style
           dangerouslySetInnerHTML={{
             __html: `
@@ -513,8 +504,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
           `,
           }}
         />
-
-        {/* --- HEADER --- */}
         <div style={headerRowStyle}>
           <div style={{ display: "flex", alignItems: "center" }}>
             <img
@@ -593,7 +582,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                 task.outsourceEquipment?.map((e: any) => e.name).join(", ") ||
                 "-";
 
-              // This Helper renders the "Isolation Div"
               const Cell = ({ children, bold = false, sub = null }: any) => (
                 <td style={tdStyle}>
                   <div style={contentDivStyle}>
@@ -799,11 +787,8 @@ export const StaffStatementPDF = forwardRef<
   const isPerDay = salaryType.toLowerCase().includes("day");
   const isMonthly = salaryType.toLowerCase().includes("month");
 
-  // Calculate ledger transactions
   const ledgerTransactions: any[] = [];
   let openingBalance = 0;
-
-  // Process advances as Credit (staff owes to company)
   const advances = Array.isArray(data?.advances) ? data.advances : [];
   advances.forEach((adv: any) => {
     const advanceDate = adv.date || adv.createdAt;
@@ -817,7 +802,6 @@ export const StaffStatementPDF = forwardRef<
       type: "advance",
     });
 
-    // Add repayments as Debit (staff pays back)
     if (adv.repayments && Array.isArray(adv.repayments)) {
       adv.repayments.forEach((rep: any) => {
         ledgerTransactions.push({
@@ -831,9 +815,31 @@ export const StaffStatementPDF = forwardRef<
         });
       });
     }
+
+    // Handle 'returned' status - treat as full repayment/reversal
+    if (adv.status === "returned") {
+      let returnDate = adv.updatedAt || adv.date;
+      if (Array.isArray(adv.history)) {
+        const returnedEntry = adv.history.find(
+          (h: any) => h.status === "returned",
+        );
+        if (returnedEntry && returnedEntry.date) {
+          returnDate = returnedEntry.date;
+        }
+      }
+
+      ledgerTransactions.push({
+        date: returnDate,
+        particulars: `Advance Returned (Not Used)`,
+        voucherType: "Receipt",
+        voucherNo: "-",
+        debit: Number(adv.amount) || 0,
+        credit: 0,
+        type: "advance_return",
+      });
+    }
   });
 
-  // Process salary transactions
   if (isPerTask && Array.isArray(data?.tasks)) {
     const staffSalaryPerTask =
       data?.staff?.salary ||
@@ -843,7 +849,6 @@ export const StaffStatementPDF = forwardRef<
 
     data.tasks.forEach((task: any) => {
       const taskDate = task.scheduledDate || task.date;
-      // task.grossSalary is calculated in SpecialReports.tsx now
       const grossSalary =
         task.grossSalary ||
         task.taskRate ||
@@ -851,13 +856,10 @@ export const StaffStatementPDF = forwardRef<
         staffSalaryPerTask;
       const netPaid = task.salaryPaid || 0;
 
-      // Calculate deduction if paid
       let deduction = 0;
       if (task.paymentStatus === "paid") {
         deduction = Math.max(0, grossSalary - netPaid);
       }
-
-      // Debit entry for salary earned (GROSS)
       ledgerTransactions.push({
         date: taskDate,
         particulars: `${task.title || task.bookingService || "Service"} - ${task.serviceType}`,
@@ -871,7 +873,6 @@ export const StaffStatementPDF = forwardRef<
         venueAddress: task.venueAddress,
       });
 
-      // Credit entry when salary is paid (NET)
       if (task.paymentStatus === "paid" && task.paymentDate) {
         ledgerTransactions.push({
           date: task.paymentDate,
@@ -883,7 +884,6 @@ export const StaffStatementPDF = forwardRef<
           type: "salary_paid",
         });
 
-        // Add virtual transaction for Deduction Repayment info
         if (deduction > 0) {
           ledgerTransactions.push({
             date: task.paymentDate,
@@ -892,7 +892,7 @@ export const StaffStatementPDF = forwardRef<
             voucherNo: "-",
             debit: 0,
             credit: 0,
-            deduction: deduction, // Custom field for summary
+            deduction: deduction,
             type: "repayment_auto",
           });
         }
@@ -902,12 +902,7 @@ export const StaffStatementPDF = forwardRef<
     data.attendance.forEach((att: any) => {
       const attDate = att.date;
       const salaryAmount = att.salaryPaid || data?.staff?.salary || 0;
-      // Note: Logic for monthly/daily deduction is harder without explicit field.
-      // Assuming handled via separate advance repayment or similar.
-      // For now keeping existing logic for non-task staff, but using salaryPaid as likely Gross?
-      // Actually salaryPaid in attendance is usually the daily rate.
 
-      // Debit entry for attendance
       if (salaryAmount > 0) {
         ledgerTransactions.push({
           date: attDate,
@@ -928,7 +923,6 @@ export const StaffStatementPDF = forwardRef<
           type: "salary_earned",
         });
 
-        // Credit entry when salary is paid
         if (att.paymentDate) {
           ledgerTransactions.push({
             date: att.paymentDate,
@@ -949,14 +943,12 @@ export const StaffStatementPDF = forwardRef<
     });
   }
 
-  // Sort transactions by date
   ledgerTransactions.sort((a, b) => {
     const dateA = new Date(a.date || "1900-01-01").getTime();
     const dateB = new Date(b.date || "1900-01-01").getTime();
     return dateA - dateB;
   });
 
-  // Calculate running balance
   let runningBalance = openingBalance;
   const ledgerWithBalance = ledgerTransactions.map((txn) => {
     runningBalance += txn.debit - txn.credit;
@@ -1055,8 +1047,6 @@ export const StaffStatementPDF = forwardRef<
           </div>
         </div>
       </div>
-
-      {/* Tally-Style Ledger Table */}
       <div className="mb-6">
         <h3 className="text-sm font-bold mb-3 text-center bg-gray-200 p-2 border border-gray-600">
           LEDGER ACCOUNT
@@ -1089,7 +1079,6 @@ export const StaffStatementPDF = forwardRef<
             </tr>
           </thead>
           <tbody>
-            {/* Opening Balance Row */}
             <tr className="bg-blue-50 font-semibold">
               <td className="border border-gray-600 p-2" colSpan={4}>
                 Opening Balance
@@ -1115,7 +1104,6 @@ export const StaffStatementPDF = forwardRef<
               </td>
             </tr>
 
-            {/* Transaction Rows */}
             {ledgerWithBalance.length > 0 ? (
               ledgerWithBalance.map((txn, idx) => (
                 <tr
@@ -1188,7 +1176,6 @@ export const StaffStatementPDF = forwardRef<
               </tr>
             )}
 
-            {/* Closing Balance Row */}
             {ledgerWithBalance.length > 0 && (
               <tr className="bg-blue-100 font-bold text-sm">
                 <td className="border border-gray-600 p-2" colSpan={4}>
@@ -1218,7 +1205,6 @@ export const StaffStatementPDF = forwardRef<
               </tr>
             )}
 
-            {/* Total Row */}
             {ledgerWithBalance.length > 0 && (
               <tr className="bg-gray-700 text-white font-bold">
                 <td className="border border-gray-600 p-2" colSpan={4}>
@@ -1241,7 +1227,6 @@ export const StaffStatementPDF = forwardRef<
         </table>
       </div>
 
-      {/* Summary Section */}
       {ledgerWithBalance.length > 0 && (
         <div className="mb-6 grid grid-cols-2 gap-4">
           <div className="border border-gray-400 p-3 bg-gray-50">
@@ -1337,7 +1322,6 @@ export const StaffStatementPDF = forwardRef<
         </div>
       )}
 
-      {/* Net Amount Due */}
       {ledgerWithBalance.length > 0 && (
         <div className="mb-6 border border-blue-600 bg-blue-50 p-4">
           <div className="flex justify-between items-center">
@@ -1361,7 +1345,6 @@ export const StaffStatementPDF = forwardRef<
         </div>
       )}
 
-      {/* Legend */}
       <div className="mb-6 text-[10px] bg-gray-100 p-2 border border-gray-300">
         <p className="font-semibold mb-1">Legend:</p>
         <div className="grid grid-cols-3 gap-2">
@@ -1494,11 +1477,9 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
 
     const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 landscape; margin: 6mm 8mm 8mm 8mm; } }`;
 
-    // Build Tally-style ledger transactions
     const ledgerTransactions: any[] = [];
     let openingBalance = 0;
 
-    // Process booking services as Debit (client owes to company - sales)
     (bookingRows || []).forEach((row: any) => {
       if (row.amountForService && row.amountForService > 0) {
         ledgerTransactions.push({
@@ -1522,7 +1503,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     });
     (rows || []).forEach((row: any) => {
       if (row.type === "professional") {
-        // Staff rent as credit (we owe to client)
         if (row.professionalPaidAmount && row.professionalPaidAmount > 0) {
           ledgerTransactions.push({
             date: row.bookingDate,
@@ -1542,8 +1522,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             },
           });
         }
-
-        // Inventory rent as credit (we owe to client)
         if (row.inventoryRentAmount && row.inventoryRentAmount > 0) {
           ledgerTransactions.push({
             date: row.bookingDate,
@@ -1565,8 +1543,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         }
       }
     });
-
-    // Process payments received from client as Credit
     (payments || []).forEach((payment: any) => {
       const paymentAmount = Number(payment.amount || 0);
       if (paymentAmount > 0) {
@@ -1593,7 +1569,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       }
     });
 
-    // Process expenses/payments to client as Debit
     clientExpenses.forEach((exp: any) => {
       if (exp.amount && exp.amount > 0) {
         ledgerTransactions.push({
@@ -1612,14 +1587,12 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       }
     });
 
-    // Sort transactions by date
     ledgerTransactions.sort((a, b) => {
       const dateA = new Date(a.date || "1900-01-01").getTime();
       const dateB = new Date(b.date || "1900-01-01").getTime();
       return dateA - dateB;
     });
 
-    // Calculate running balance
     let runningBalance = openingBalance;
     const ledgerWithBalance = ledgerTransactions.map((txn) => {
       runningBalance += txn.debit - txn.credit;
@@ -2108,7 +2081,6 @@ export const IncomeStatementPDF = forwardRef<
   const uniqueClients = new Set(data.map((r) => r.clientName)).size;
   const averageReceiptAmount = data.length > 0 ? totalIncome / data.length : 0;
 
-  // Group by payment method
   const methodSummary = Array.from(
     new Set(data.map((r) => r.method).filter(Boolean)),
   ).map((method) => {

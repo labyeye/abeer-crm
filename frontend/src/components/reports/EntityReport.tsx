@@ -8,6 +8,7 @@ import {
   bookingAPI,
   inventoryAPI,
   expenseAPI,
+  dailyExpensesAPI,
 } from "../../services/api";
 import { useReactToPrint } from "react-to-print";
 import {
@@ -38,7 +39,7 @@ const EntityReport: React.FC = () => {
   const printRef = useRef<HTMLDivElement>(null);
 
   const [entityType, setEntityType] = useState<"client" | "branch" | "staff">(
-    "branch"
+    "branch",
   );
   const [options, setOptions] = useState<
     Array<{ value: string; label: string }>
@@ -48,6 +49,7 @@ const EntityReport: React.FC = () => {
   const [entityDetails, setEntityDetails] = useState<any | null>(null);
   const [clientBookings, setClientBookings] = useState<any[] | null>(null);
   const [clientInvoices, setClientInvoices] = useState<any[] | null>(null);
+  const [clientExpenses, setClientExpenses] = useState<any[] | null>(null);
   const [branchStaff, setBranchStaff] = useState<any[] | null>(null);
   const [branchInventory, setBranchInventory] = useState<any[] | null>(null);
   const [branchBookings, setBranchBookings] = useState<any[] | null>(null);
@@ -77,7 +79,7 @@ const EntityReport: React.FC = () => {
             list.map((c: any) => ({
               value: c._id,
               label: `${c.name || c.email} (${c.phone || ""})`,
-            }))
+            })),
           );
         } else if (entityType === "branch") {
           // If user belongs to a branch and is not chairman, only show that branch
@@ -105,7 +107,7 @@ const EntityReport: React.FC = () => {
                 list.map((b: any) => ({
                   value: b._id,
                   label: `${b.name || b.code}`,
-                }))
+                })),
               );
             }
           } else {
@@ -115,7 +117,7 @@ const EntityReport: React.FC = () => {
               list.map((b: any) => ({
                 value: b._id,
                 label: `${b.name || b.code}`,
-              }))
+              })),
             );
           }
         } else if (entityType === "staff") {
@@ -131,7 +133,7 @@ const EntityReport: React.FC = () => {
             list.map((s: any) => ({
               value: s._id,
               label: `${s.name} — ${s.designation || ""}`,
-            }))
+            })),
           );
         }
       } catch (err: any) {
@@ -152,6 +154,7 @@ const EntityReport: React.FC = () => {
     setEntityDetails(null);
     setClientBookings(null);
     setClientInvoices(null);
+    setClientExpenses(null);
     setBranchStaff(null);
     setBranchInventory(null);
     setBranchBookings(null);
@@ -167,6 +170,15 @@ const EntityReport: React.FC = () => {
         setClientBookings(getArrayFromResponse(bookingsRes));
         const invoicesRes = await clientAPI.getClientInvoices(selectedEntityId);
         setClientInvoices(getArrayFromResponse(invoicesRes));
+
+        try {
+          const expenseRes = await dailyExpensesAPI.getExpenses({
+            client: selectedEntityId,
+          });
+          setClientExpenses(getArrayFromResponse(expenseRes));
+        } catch (e) {
+          console.warn("Failed to fetch client expenses", e);
+        }
       } else if (entityType === "branch") {
         const detailsRes = await branchAPI.getBranch(selectedEntityId);
         const details = getSingleFromResponse(detailsRes);
@@ -187,7 +199,7 @@ const EntityReport: React.FC = () => {
           // If no data with branch filter, try getting all inventory for debugging
           if (inventoryData.length === 0) {
             console.log(
-              "No inventory found with branch filter, trying to fetch all inventory..."
+              "No inventory found with branch filter, trying to fetch all inventory...",
             );
             const allInventoryRes = await inventoryAPI.getInventory({});
             console.log("All Inventory Response:", allInventoryRes);
@@ -195,7 +207,7 @@ const EntityReport: React.FC = () => {
             console.log("All Inventory Data:", allInventoryData);
             console.log(
               "Total inventory items found:",
-              allInventoryData.length
+              allInventoryData.length,
             );
 
             // Filter manually to see if any items match the branch
@@ -204,7 +216,7 @@ const EntityReport: React.FC = () => {
                 item.branch === selectedEntityId ||
                 (item.branch &&
                   typeof item.branch === "object" &&
-                  item.branch._id === selectedEntityId)
+                  item.branch._id === selectedEntityId),
             );
             console.log("Manually filtered inventory:", manuallyFiltered);
 
@@ -280,7 +292,7 @@ const EntityReport: React.FC = () => {
             const found = statsData.data.breakdowns.find(
               (d: any) =>
                 String(d.branchId) === String(selectedEntityId) ||
-                String(d._id) === String(selectedEntityId)
+                String(d._id) === String(selectedEntityId),
             );
             if (found) {
               const r = found.totalRevenue || found.revenue || 0;
@@ -313,7 +325,7 @@ const EntityReport: React.FC = () => {
             const revenueFromBookings = allBookings.reduce(
               (sum: number, b: any) =>
                 sum + (Number(b.amount || b.paid || 0) || 0),
-              0
+              0,
             );
             setBranchRevenue(revenueFromBookings);
 
@@ -324,7 +336,7 @@ const EntityReport: React.FC = () => {
             const expenseSum = expList.reduce(
               (sum: number, ex: any) =>
                 sum + (Number(ex.amount || ex.value || 0) || 0),
-              0
+              0,
             );
             setBranchExpense(expenseSum);
             setBranchProfit(revenueFromBookings - expenseSum);
@@ -336,13 +348,11 @@ const EntityReport: React.FC = () => {
         const detailsRes = await staffAPI.getStaffMember(selectedEntityId);
         const details = getSingleFromResponse(detailsRes);
         setEntityDetails(details);
-        const bookingsRes = await bookingAPI.getBookingsForStaff(
-          selectedEntityId
-        );
+        const bookingsRes =
+          await bookingAPI.getBookingsForStaff(selectedEntityId);
         setStaffBookings(getArrayFromResponse(bookingsRes));
-        const attendanceRes = await staffAPI.getStaffAttendance(
-          selectedEntityId
-        );
+        const attendanceRes =
+          await staffAPI.getStaffAttendance(selectedEntityId);
         setStaffAttendance(getArrayFromResponse(attendanceRes));
       }
     } catch (err: any) {
@@ -378,7 +388,7 @@ const EntityReport: React.FC = () => {
   }
 
   const mergedClientHistory = (() => {
-    if (!clientBookings && !clientInvoices) return [];
+    if (!clientBookings && !clientInvoices && !clientExpenses) return [];
     const bookings = (clientBookings || []).map((b: any) => ({
       type: "booking",
       id: b._id,
@@ -399,16 +409,27 @@ const EntityReport: React.FC = () => {
       raw: inv,
     }));
 
-    return [...bookings, ...invoices].sort(
+    const expenses = (clientExpenses || []).map((exp: any) => ({
+      type: "payment",
+      id: exp._id,
+      date: exp.date || exp.createdAt,
+      title: exp.purpose || "Payment to Client",
+      amount: exp.amount || 0,
+      status: "completed",
+      raw: exp,
+      vchType: "Payment",
+    }));
+
+    return [...bookings, ...invoices, ...expenses].sort(
       (a, b) =>
-        new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+        new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime(),
     );
   })();
 
   const clientTotalSpent =
     clientInvoices?.reduce(
       (sum, inv) => sum + Number(inv.paid || inv.total || 0),
-      0
+      0,
     ) ?? 0;
   const clientBookingsCount = clientBookings?.length ?? 0;
 
@@ -514,7 +535,7 @@ const EntityReport: React.FC = () => {
                   onChange={(e) => {
                     setSelectedEntityId("");
                     setEntityType(
-                      e.target.value as "client" | "branch" | "staff"
+                      e.target.value as "client" | "branch" | "staff",
                     );
                   }}
                   value={entityType}
@@ -819,14 +840,14 @@ const EntityReport: React.FC = () => {
                       {(branchProfit !== null
                         ? branchProfit
                         : branchRevenue !== null && branchExpense !== null
-                        ? branchRevenue - branchExpense
-                        : null) !== null
+                          ? branchRevenue - branchExpense
+                          : null) !== null
                         ? formatCurrency(
                             branchProfit !== null
                               ? branchProfit
                               : branchRevenue !== null && branchExpense !== null
-                              ? branchRevenue - branchExpense
-                              : 0
+                                ? branchRevenue - branchExpense
+                                : 0,
                           )
                         : "N/A"}
                     </dd>
@@ -1079,14 +1100,14 @@ const EntityReport: React.FC = () => {
                             {item.purchasePrice
                               ? formatCurrency(item.purchasePrice)
                               : item.price
-                              ? formatCurrency(item.price)
-                              : "Not set"}
+                                ? formatCurrency(item.price)
+                                : "Not set"}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
                             {item.purchasePrice || item.price
                               ? formatCurrency(
                                   (item.purchasePrice || item.price) *
-                                    (item.quantity || 0)
+                                    (item.quantity || 0),
                                 )
                               : "N/A"}
                           </td>
@@ -1302,7 +1323,7 @@ const EntityReport: React.FC = () => {
                       <dd className="text-2xl font-semibold text-gray-900">
                         {clientBookingsCount > 0
                           ? formatCurrency(
-                              clientTotalSpent / clientBookingsCount
+                              clientTotalSpent / clientBookingsCount,
                             )
                           : formatCurrency(0)}
                       </dd>
@@ -1519,7 +1540,7 @@ const EntityReport: React.FC = () => {
                             </p>
                           </div>
                           {getStatusBadge(
-                            attendance.status || attendance.type || "present"
+                            attendance.status || attendance.type || "present",
                           )}
                         </div>
                       </div>

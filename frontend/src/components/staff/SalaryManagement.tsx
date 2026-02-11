@@ -1930,11 +1930,15 @@ const SalaryManagement = () => {
                           const staffName =
                             staffObj?.name || staffObj?.staffName || "-";
                           const statusText =
-                            a.repaymentStatus === "paid"
-                              ? "applied"
-                              : a.repaymentStatus === "partial"
-                                ? "partial"
-                                : "pending";
+                            a.status === "returned"
+                              ? "returned"
+                              : a.status === "deducted"
+                                ? "deducted"
+                                : a.repaymentStatus === "paid"
+                                  ? "applied"
+                                  : a.repaymentStatus === "partial"
+                                    ? "partial"
+                                    : "pending";
                           return (
                             <tr
                               key={a._id}
@@ -1966,15 +1970,23 @@ const SalaryManagement = () => {
                                 <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                                   <div className="flex items-center justify-end space-x-2">
                                     <select
-                                      value={a.repaymentStatus || "not_repaid"}
+                                      value={a.status || "pending"}
                                       onChange={async (e) => {
                                         const status = e.target.value;
+                                        if (status === "returned") {
+                                          if (
+                                            !window.confirm(
+                                              "Are you sure? This will mark the advance as returned and reverse any salary deduction.",
+                                            )
+                                          )
+                                            return;
+                                        }
                                         try {
                                           setLoading(true);
                                           await advanceAPI.updateAdvance(
                                             a._id,
                                             {
-                                              repaymentStatus: status,
+                                              status: status,
                                             },
                                           );
                                           // refresh all advances
@@ -2019,18 +2031,21 @@ const SalaryManagement = () => {
                                         }
                                       }}
                                       className={`px-2 py-1 border rounded text-xs transition-colors ${
-                                        a.repaymentStatus === "paid"
-                                          ? "bg-green-50 border-green-300 text-green-800 hover:border-green-400"
-                                          : a.repaymentStatus === "partial"
-                                            ? "bg-yellow-50 border-yellow-300 text-yellow-800 hover:border-yellow-400"
-                                            : "bg-red-50 border-red-300 text-red-800 hover:border-red-400"
+                                        a.status === "returned"
+                                          ? "bg-purple-50 border-purple-300 text-purple-800"
+                                          : a.status === "deducted" ||
+                                              a.repaymentStatus === "paid"
+                                            ? "bg-green-50 border-green-300 text-green-800"
+                                            : "bg-yellow-50 border-yellow-300 text-yellow-800"
                                       }`}
                                     >
-                                      <option value="not_repaid">
-                                        Not Done
+                                      <option value="pending">Pending</option>
+                                      <option value="deducted">
+                                        Deduct from Salary
                                       </option>
-                                      <option value="partial">Partial</option>
-                                      <option value="paid">Done</option>
+                                      <option value="returned">
+                                        Returned Back
+                                      </option>
                                     </select>
 
                                     {/* Edit button */}

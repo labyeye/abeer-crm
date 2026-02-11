@@ -18,6 +18,7 @@ import {
 import {
   reimbursementAPI,
   staffAPI,
+  clientAPI,
   bookingAPI,
   branchAPI,
 } from "../../services/api";
@@ -49,11 +50,19 @@ interface ReimbursementItem {
 
 interface Reimbursement {
   _id: string;
-  staff: {
+  staff?: {
     _id: string;
     name: string;
     employeeId?: string;
     designation?: string;
+    phone?: string;
+    email?: string;
+  };
+  client?: {
+    _id: string;
+    name: string;
+    phone?: string;
+    email?: string;
   };
   booking?: {
     _id: string;
@@ -79,6 +88,7 @@ const ReimbursementManagement: React.FC = () => {
 
   const [reimbursements, setReimbursements] = useState<Reimbursement[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
+  const [clients, setClients] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
   const [, setBranches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -104,6 +114,7 @@ const ReimbursementManagement: React.FC = () => {
 
   const [formData, setFormData] = useState<{
     staff: string;
+    client: string;
     booking: string;
     branch: string;
     notes: string;
@@ -124,6 +135,7 @@ const ReimbursementManagement: React.FC = () => {
     }>;
   }>({
     staff: "",
+    client: "",
     booking: "",
     branch: branchId || "",
     notes: "",
@@ -150,35 +162,53 @@ const ReimbursementManagement: React.FC = () => {
     fetchData();
   }, []);
 
-  // Auto-set staff field for staff users
-  // Auto-set staff field for staff users
+  // Auto-set requester field when modal opens or user/staff/clients change
   useEffect(() => {
+    if (!showModal || selectedReimbursement) return;
+
     if (user?.role === "staff" && staff.length > 0) {
       const staffMember = staff.find(
-        (s: any) => (s.user?._id || s.user) === user.id,
+        (s: any) =>
+          (s.user?._id || s.user) === ((user as any).id || (user as any)._id),
       );
       if (staffMember && formData.staff !== staffMember._id) {
-        setFormData((prev) => ({ ...prev, staff: staffMember._id }));
+        setFormData((prev) => ({
+          ...prev,
+          staff: staffMember._id,
+          client: "",
+        }));
+      }
+    } else if (user?.role === "client" && clients.length > 0) {
+      const clientData = clients.find((c: any) => c.email === user.email);
+      if (clientData && formData.client !== clientData._id) {
+        setFormData((prev) => ({
+          ...prev,
+          client: clientData._id,
+          staff: "",
+        }));
       }
     }
-  }, [user, staff]);
+  }, [user, staff, clients, showModal, selectedReimbursement]);
 
   const fetchData = async () => {
     try {
       setLoading(true);
       const params = appendBranchFilter();
-      const [reimbursementsRes, staffRes, bookingsRes, branchesRes] =
-        await Promise.all([
-          reimbursementAPI.getReimbursements({ ...params, limit: 1000 }),
-          staffAPI.getStaff(params),
-          user?.role === "staff" && user.id
-            ? bookingAPI.getBookingsForStaff(user.id, {
-                ...params,
-                limit: 1000,
-              })
-            : bookingAPI.getBookings({ ...params, limit: 1000 }),
-          branchAPI.getBranches(),
-        ]);
+      const [
+        reimbursementsRes,
+        staffRes,
+        clientsRes,
+        bookingsRes,
+        branchesRes,
+      ] = await Promise.all([
+        reimbursementAPI.getReimbursements({ ...params, limit: 1000 }),
+        user?.role !== "client"
+          ? staffAPI.getStaff(params)
+          : Promise.resolve({ success: true, data: [] }),
+        clientAPI.getClients({ ...params, limit: 1000 }),
+        bookingAPI.getBookings({ ...params, limit: 1000 }),
+        branchAPI.getBranches(),
+      ]);
 
       setReimbursements(
         Array.isArray(reimbursementsRes)
@@ -194,6 +224,14 @@ const ReimbursementManagement: React.FC = () => {
             ? staffRes.data
             : staffRes.data?.data || [],
       );
+      // New state for clients
+      const clientList = Array.isArray(clientsRes)
+        ? clientsRes
+        : Array.isArray(clientsRes.data)
+          ? clientsRes.data
+          : clientsRes.data?.data || [];
+      setClients(clientList);
+
       setBookings(
         Array.isArray(bookingsRes)
           ? bookingsRes
@@ -221,15 +259,21 @@ const ReimbursementManagement: React.FC = () => {
 
   const resetForm = () => {
     let defaultStaff = "";
+    let defaultClient = "";
+
     if (user?.role === "staff" && staff.length > 0) {
       const staffMember = staff.find(
-        (s: any) => (s.user?._id || s.user) === user.id,
+        (s: any) => (s.user?._id || s.user) === (user.id || (user as any)._id),
       );
       if (staffMember) defaultStaff = staffMember._id;
+    } else if (user?.role === "client" && clients.length > 0) {
+      const clientData = clients.find((c: any) => c.email === user.email);
+      if (clientData) defaultClient = clientData._id;
     }
 
     setFormData({
       staff: defaultStaff,
+      client: defaultClient,
       booking: "",
       branch: branchId || "",
       notes: "",
@@ -317,11 +361,11 @@ const ReimbursementManagement: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!formData.staff) {
+    if (!formData.staff && !formData.client) {
       addNotification({
         type: "error",
         title: "Error",
-        message: "Please select a staff member",
+        message: "Please select a staff member or client",
       });
       return;
     }
@@ -377,7 +421,8 @@ const ReimbursementManagement: React.FC = () => {
     setSubmitting(true);
     try {
       const payload = {
-        staff: formData.staff,
+        staff: formData.staff || undefined,
+        client: formData.client || undefined,
         booking: formData.booking || undefined,
         notes: formData.notes,
         items: formData.items.map((item) => ({
@@ -433,7 +478,8 @@ const ReimbursementManagement: React.FC = () => {
   const handleEdit = (reimbursement: Reimbursement) => {
     setSelectedReimbursement(reimbursement);
     setFormData({
-      staff: reimbursement.staff._id,
+      staff: reimbursement.staff?._id || "",
+      client: reimbursement.client?._id || "",
       booking: reimbursement.booking?._id || "",
       branch: reimbursement.branch?._id || branchId || "",
       notes: reimbursement.notes || "",
@@ -547,8 +593,9 @@ const ReimbursementManagement: React.FC = () => {
 
   const filteredReimbursements = reimbursements.filter((r) => {
     const matchesSearch =
-      r.staff.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.booking?.bookingNumber
+      (r.staff?.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (r.client?.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (r.booking?.bookingNumber || "")
         .toLowerCase()
         .includes(searchTerm.toLowerCase()) ||
       r.items.some((item) =>
@@ -575,7 +622,7 @@ const ReimbursementManagement: React.FC = () => {
       r.items.every((item) => item.status === "approved"),
     ).length,
     totalAmount: filteredReimbursements.reduce(
-      (sum, r) => sum + r.totalAmount,
+      (sum, r) => sum + (r.totalAmount || 0),
       0,
     ),
   };
@@ -714,7 +761,7 @@ const ReimbursementManagement: React.FC = () => {
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Staff
+                      Staff / Client
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Booking
@@ -764,11 +811,17 @@ const ReimbursementManagement: React.FC = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex flex-col">
                             <div className="text-sm font-medium text-gray-900">
-                              {reimbursement.staff.name}
+                              {reimbursement.staff?.name ||
+                                reimbursement.client?.name}
                             </div>
-                            {reimbursement.staff.employeeId && (
+                            {reimbursement.staff?.employeeId && (
                               <div className="text-xs text-gray-500">
                                 {reimbursement.staff.employeeId}
+                              </div>
+                            )}
+                            {!reimbursement.staff && reimbursement.client && (
+                              <div className="text-xs text-blue-500">
+                                (Client)
                               </div>
                             )}
                           </div>
@@ -896,15 +949,24 @@ const ReimbursementManagement: React.FC = () => {
                   {/* Basic Info */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="p-4 bg-gray-50 rounded-lg">
-                      <p className="text-sm text-gray-600 mb-1">Staff</p>
-                      <p className="font-semibold text-gray-900">
-                        {selectedReimbursement.staff.name}
+                      <p className="text-sm text-gray-600 mb-1">
+                        {selectedReimbursement.staff ? "Staff" : "Client"}
                       </p>
-                      {selectedReimbursement.staff.employeeId && (
+                      <p className="font-semibold text-gray-900">
+                        {selectedReimbursement.staff?.name ||
+                          selectedReimbursement.client?.name}
+                      </p>
+                      {selectedReimbursement.staff?.employeeId && (
                         <p className="text-sm text-gray-600">
                           {selectedReimbursement.staff.employeeId}
                         </p>
                       )}
+                      {!selectedReimbursement.staff &&
+                        selectedReimbursement.client && (
+                          <p className="text-xs text-blue-500 font-medium">
+                            Professional Client
+                          </p>
+                        )}
                     </div>
 
                     {selectedReimbursement.booking && (
@@ -1138,38 +1200,95 @@ const ReimbursementManagement: React.FC = () => {
 
               <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Basic Info */}
-                <div
-                  className={`grid grid-cols-1 ${
-                    user?.role === "staff" ? "md:grid-cols-1" : "md:grid-cols-2"
-                  } gap-4`}
-                >
-                  {user?.role !== "staff" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {user?.role === "client" ? (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Staff *
+                        Client
                       </label>
-                      <select
-                        required
-                        value={formData.staff}
-                        onChange={(e) =>
-                          setFormData({ ...formData, staff: e.target.value })
-                        }
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                      >
-                        <option value="">Select Staff</option>
-                        {staff
-                          .filter(
-                            (s) =>
-                              !formData.branch ||
-                              s.branch?._id === formData.branch,
-                          )
-                          .map((s) => (
-                            <option key={s._id} value={s._id}>
-                              {s.name} - {s.employeeId}
-                            </option>
-                          ))}
-                      </select>
+                      <input
+                        type="text"
+                        readOnly
+                        value={user.name || "N/A"}
+                        className="w-full px-4 py-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-600 outline-none"
+                      />
                     </div>
+                  ) : user?.role === "staff" ? (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Staff
+                      </label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={user.name || "N/A"}
+                        className="w-full px-4 py-2 border border-gray-200 bg-gray-50 rounded-lg text-gray-600 outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Staff Member
+                        </label>
+                        <select
+                          value={formData.staff}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              staff: e.target.value,
+                              client: "",
+                            })
+                          }
+                          disabled={!!formData.client}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        >
+                          <option value="">Select Staff</option>
+                          {staff
+                            .filter(
+                              (s: any) =>
+                                !formData.branch ||
+                                s.branch?._id === formData.branch,
+                            )
+                            .map((s: any) => (
+                              <option key={s._id} value={s._id}>
+                                {s.name} - {s.employeeId}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          OR Client
+                        </label>
+                        <select
+                          value={formData.client}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              client: e.target.value,
+                              staff: "",
+                            })
+                          }
+                          disabled={!!formData.staff}
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                        >
+                          <option value="">Select Client</option>
+                          {clients
+                            .filter(
+                              (c: any) =>
+                                !formData.branch ||
+                                c.branch?._id === formData.branch,
+                            )
+                            .map((c: any) => (
+                              <option key={c._id} value={c._id}>
+                                {c.name}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    </>
                   )}
 
                   <div>
@@ -1192,6 +1311,58 @@ const ReimbursementManagement: React.FC = () => {
                             b.branch?._id !== formData.branch
                           )
                             return false;
+
+                          // Requester filter (Staff or Client)
+                          if (formData.staff) {
+                            const isAssigned =
+                              (b.assignedStaff &&
+                                Array.isArray(b.assignedStaff) &&
+                                b.assignedStaff.some(
+                                  (s: any) => (s._id || s) === formData.staff,
+                                )) ||
+                              (b.staffAssignment &&
+                                Array.isArray(b.staffAssignment) &&
+                                b.staffAssignment.some(
+                                  (sa: any) =>
+                                    (sa.staff?._id || sa.staff) ===
+                                    formData.staff,
+                                ));
+                            if (!isAssigned) return false;
+                          } else if (formData.client) {
+                            // Professional clients: check if assigned to any service in this booking
+                            const clientData = clients.find(
+                              (c) => c._id === formData.client,
+                            );
+                            const isProfessional =
+                              clientData?.category === "professional";
+
+                            if (isProfessional) {
+                              const isAssignedToService =
+                                b.functionDetailsList?.some(
+                                  (fd: any) =>
+                                    (fd.outsourceStaff &&
+                                      fd.outsourceStaff.some(
+                                        (os: any) =>
+                                          (os.personId?._id || os.personId) ===
+                                          formData.client,
+                                      )) ||
+                                    (fd.outsourceEquipment &&
+                                      fd.outsourceEquipment.some(
+                                        (oe: any) =>
+                                          (oe.rentingFromPersonId?._id ||
+                                            oe.rentingFromPersonId) ===
+                                          formData.client,
+                                      )),
+                                );
+                              if (!isAssignedToService) return false;
+                            } else {
+                              // Individual clients: check if it's their own booking
+                              if (
+                                (b.client?._id || b.client) !== formData.client
+                              )
+                                return false;
+                            }
+                          }
 
                           return true;
                         })

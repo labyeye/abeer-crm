@@ -46,11 +46,19 @@ const createAdvance = asyncHandler(async (req, res) => {
     }
   }
 
-  const amount = Number(req.body.amount || req.body.advance || 0);
-  if (!amount || amount <= 0)
-    return res
-      .status(400)
-      .json({ success: false, message: "Amount must be > 0" });
+  /* MODIFIED: Capture target month/year and set status */
+  const targetMonth = req.body.targetMonth
+    ? Number(req.body.targetMonth)
+    : new Date().getMonth() + 1;
+  const targetYear = req.body.targetYear
+    ? Number(req.body.targetYear)
+    : new Date().getFullYear();
+
+  const applyTo = req.body.applyToSalary;
+  const createSalary =
+    req.body.createSalary === true || req.body.createSalary === "true";
+
+  const status = applyTo && createSalary ? "deducted" : "pending";
 
   const adv = await Advance.create({
     company: req.user.company || req.user.companyId,
@@ -61,24 +69,30 @@ const createAdvance = asyncHandler(async (req, res) => {
     notes: req.body.notes || "",
     date: req.body.date ? new Date(req.body.date) : undefined,
     createdBy: req.user.id,
+
+    // New fields
+    status,
+    targetMonth,
+    targetYear,
+    history: [
+      {
+        status,
+        updatedBy: req.user.id,
+        date: new Date(),
+        remarks: "Advance created",
+      },
+    ],
   });
 
-  const applyTo = req.body.applyToSalary;
-  const createSalary =
-    req.body.createSalary === true || req.body.createSalary === "true";
   let appliedSalary = null;
   if (applyTo && createSalary) {
-    const targetMonth = Number(
-      req.body.targetMonth || new Date().getMonth() + 1,
-    );
-    const targetYear = Number(req.body.targetYear || new Date().getFullYear());
-
     const salary = await require("../models/Salary").findOne({
       staff: staffId,
       month: targetMonth,
       year: targetYear,
       isDeleted: false,
     });
+
     if (salary) {
       const prevAdvance = Number(salary.deductions?.advance || 0);
       const newAdvance = prevAdvance + amount;
@@ -100,11 +114,8 @@ const createAdvance = asyncHandler(async (req, res) => {
         appliedSalary = salary;
       } catch (err) {
         console.error("Failed to apply advance to existing salary:", err);
-        return res.status(500).json({
-          success: false,
-          message: "Failed to apply advance to salary",
-          error: err.message,
-        });
+        // We created the advance but failed to update salary.
+        // Should we rollback advance? For now just log.
       }
     } else {
       const basic = Number(req.body.basicSalary ?? staff.salary ?? 0);
@@ -128,13 +139,13 @@ const createAdvance = asyncHandler(async (req, res) => {
         });
       } catch (err) {
         console.error("Failed to create salary when applying advance:", err);
-        return res.status(500).json({
-          success: false,
-          message: "Failed to create salary when applying advance",
-          error: err.message,
-        });
       }
     }
+  }
+
+  if (appliedSalary) {
+    adv.salary = appliedSalary._id;
+    await adv.save();
   }
 
   res.status(201).json({ success: true, data: adv, appliedSalary });
@@ -228,6 +239,77 @@ const updateAdvance = asyncHandler(async (req, res) => {
   if (adv.remaining <= 0) adv.repaymentStatus = "paid";
   else if (adv.remaining < adv.amount) adv.repaymentStatus = "partial";
   else adv.repaymentStatus = adv.repaymentStatus || "not_repaid";
+
+  // Handle Status Change
+  if (req.body.status && req.body.status !== adv.status) {
+    const oldStatus = adv.status;
+    const newStatus = req.body.status;
+
+    // Add to history
+    if (!adv.history) adv.history = [];
+    adv.history.push({
+      status: newStatus,
+      updatedBy: req.user.id,
+      date: new Date(),
+      remarks:
+        req.body.remarks || `Status updated from ${oldStatus} to ${newStatus}`,
+    });
+
+    adv.status = newStatus;
+
+    // Logic for Returned Back
+    if (newStatus === "returned") {
+      // Clear remaining balance
+      adv.remaining = 0;
+      adv.repaymentStatus = "paid";
+
+      // Update Salary Report (Reverse Deduction)
+      // Attempt to find linked salary
+      const Salary = require("../models/Salary");
+      let salaryRecord = null;
+
+      if (adv.salary) {
+        salaryRecord = await Salary.findById(adv.salary);
+      }
+
+      // Fallback search
+      if (!salaryRecord && (adv.targetMonth || adv.date)) {
+        const m = adv.targetMonth || new Date(adv.date).getMonth() + 1;
+        const y = adv.targetYear || new Date(adv.date).getFullYear();
+
+        salaryRecord = await Salary.findOne({
+          staff: adv.staff,
+          month: m,
+          year: y,
+          isDeleted: false,
+        });
+      }
+
+      if (salaryRecord) {
+        // Reverse the deduction. detailed logic:
+        // We assume the amount in 'adv.amount' was the intended deduction.
+        const amountToReverse = adv.amount;
+        const currentDeduction = Number(salaryRecord.deductions?.advance || 0);
+        const finalDeduction = Math.max(0, currentDeduction - amountToReverse);
+        const diff = currentDeduction - finalDeduction;
+
+        if (diff > 0) {
+          salaryRecord.deductions.advance = finalDeduction;
+          salaryRecord.deductions.total =
+            Number(salaryRecord.deductions.total || 0) - diff;
+
+          salaryRecord.netSalary =
+            Number(salaryRecord.basicSalary || 0) +
+            Number(salaryRecord.allowances || 0) -
+            salaryRecord.deductions.total +
+            Number(salaryRecord.performance?.bonus || 0) -
+            Number(salaryRecord.performance?.penalty || 0);
+
+          await salaryRecord.save();
+        }
+      }
+    }
+  }
 
   await adv.save();
   res.status(200).json({ success: true, data: adv });

@@ -120,7 +120,7 @@ const DashboardLayout = () => {
         return <ReimbursementManagement />;
 
       case "request-reimbursement":
-        if (!hasAccess(["staff"])) return <Dashboard />;
+        if (!hasAccess(["staff", "client"])) return <Dashboard />;
         return <ReimbursementManagement />;
 
       case "receive-payments":

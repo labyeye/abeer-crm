@@ -30,6 +30,7 @@ import {
   inventoryAPI,
   reimbursementAPI,
   advanceAPI,
+  dailyExpensesAPI,
 } from "../services/api";
 
 type ReportType =
@@ -88,15 +89,13 @@ const SpecialReports = () => {
     fixed: [],
     total: 0,
   });
-  const [balanceSheetData, setBalanceSheetData] = useState<any>({
+  const [, setBalanceSheetData] = useState<any>({
     income: { total: 0, details: [] },
     expense: { total: 0, details: [] },
     profit: 0,
     loss: 0,
   });
   const [duesData, setDuesData] = useState<any[]>([]);
-
-  // Data loading logic and state management...
 
   const [loanData, setLoanData] = useState<any[]>([]);
   const [taskData, setTaskData] = useState<any[]>([]);
@@ -111,9 +110,6 @@ const SpecialReports = () => {
   const clientPdfRef = useRef<HTMLDivElement>(null);
   const incomePdfRef = useRef<HTMLDivElement>(null);
   const expensePdfRef = useRef<HTMLDivElement>(null);
-  const balanceSheetPdfRef = useRef<HTMLDivElement>(null);
-  const duesPdfRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     const fetchMyIdentity = async () => {
       if (user?.role === "chairman") {
@@ -277,7 +273,6 @@ const SpecialReports = () => {
           const end = endDate ? new Date(endDate) : null;
 
           bookings.forEach((booking: any) => {
-            // Skip bookings with status "enquiry" or "cancelled"
             const bookingStatus = String(booking.status || "").toLowerCase();
             if (bookingStatus === "enquiry" || bookingStatus === "cancelled") {
               return;
@@ -287,7 +282,6 @@ const SpecialReports = () => {
               Array.isArray(booking.functionDetailsList)
             ) {
               booking.functionDetailsList.forEach((service: any) => {
-                // If current user is staff, only include services assigned to them
                 if (user?.role === "staff" && selectedStaffId) {
                   const assigned = Array.isArray(service.assignedStaff)
                     ? service.assignedStaff.some(
@@ -359,6 +353,21 @@ const SpecialReports = () => {
 
           console.log("Staff Salary Type:", salaryType);
           console.log("Is Per Task:", isPerTask);
+
+          let staffDefaultRate = 0;
+          if (typeof staff?.salary === "number") {
+            staffDefaultRate = staff.salary;
+          } else if (
+            typeof staff?.salary === "object" &&
+            staff.salary !== null
+          ) {
+            staffDefaultRate =
+              Number(staff.salary.basic || staff.salary.rate || 0) || 0;
+          } else if (staff?.salary) {
+            staffDefaultRate = Number(staff.salary) || 0;
+          } else if (staff?.rate) {
+            staffDefaultRate = Number(staff.rate) || 0;
+          }
 
           let advances: any[] = [];
           try {
@@ -530,7 +539,6 @@ const SpecialReports = () => {
                             ? service.serviceType
                             : [];
 
-                        // Attempt to find original rate from booking services (if not paid yet)
                         let estimatedRate = 0;
                         if (
                           booking.services &&
@@ -541,16 +549,30 @@ const SpecialReports = () => {
                               s.service === service.service ||
                               s.service === booking.serviceNeeded,
                           );
-                          if (match)
-                            estimatedRate = match.staffRate || match.rate || 0;
+
+                          if (staffDefaultRate > 0) {
+                            estimatedRate = staffDefaultRate;
+                          } else if (
+                            match &&
+                            match.staffRate !== undefined &&
+                            match.staffRate !== null
+                          ) {
+                            estimatedRate = match.staffRate;
+                          }
                         }
 
-                        // Use paid task rate if available, otherwise estimated
-                        const finalTaskRate =
+                        if (estimatedRate === 0 && staffDefaultRate > 0) {
+                          estimatedRate = staffDefaultRate;
+                        }
+
+                        let finalTaskRate =
                           salaryInfo.taskRate || estimatedRate || 0;
-                        const grossSalary = salaryInfo.taskRate
-                          ? salaryInfo.taskRate * (salaryInfo.taskCount || 1)
-                          : 0;
+                        if (staffDefaultRate > 0) {
+                          finalTaskRate = staffDefaultRate;
+                        }
+
+                        const grossSalary =
+                          finalTaskRate * (salaryInfo.taskCount || 1);
 
                         const taskObj = {
                           _id: `${bookingIdStr}-${service.date}`,
@@ -569,7 +591,11 @@ const SpecialReports = () => {
                           date: service.date || booking.functionDetails?.date,
                           salaryPaid: salaryInfo.amount || 0,
                           taskRate: finalTaskRate,
-                          grossSalary: grossSalary || salaryInfo.amount || 0,
+                          grossSalary:
+                            grossSalary ||
+                            salaryInfo.amount ||
+                            finalTaskRate ||
+                            0,
                           paymentDate: salaryInfo.paymentDate,
                           paymentStatus: salaryInfo.paymentStatus || "pending",
                           eventName:
@@ -724,7 +750,6 @@ const SpecialReports = () => {
                 ? booking.functionDetailsList
                 : [];
 
-              // Get total booking amount
               const totalBookingAmount =
                 booking.pricing?.totalAmount ||
                 booking.totalAmount ||
@@ -760,6 +785,13 @@ const SpecialReports = () => {
                 });
                 const serviceRate = matchItem?.rate ?? 0;
 
+                let finalServiceAmount = serviceRate;
+                const pricingSubtotal = booking.pricing?.subtotal || 0;
+                if (pricingSubtotal > 0 && totalBookingAmount > 0) {
+                  finalServiceAmount =
+                    (serviceRate / pricingSubtotal) * totalBookingAmount;
+                }
+
                 rows.push({
                   booking: booking,
                   type: "own",
@@ -784,7 +816,7 @@ const SpecialReports = () => {
                   serviceType: Array.isArray(svc.serviceType)
                     ? svc.serviceType
                     : [],
-                  amountForService: serviceRate,
+                  amountForService: finalServiceAmount,
                   totalBookingAmount: totalBookingAmount,
                   venueName:
                     (typeof svc.venue === "string"
@@ -830,7 +862,6 @@ const SpecialReports = () => {
                 ? paymentsRes
                 : paymentsRes?.data || paymentsRes?.payments || [];
 
-              // Filter payments by date if date range is provided
               const filteredPayments = payments.filter((p: any) => {
                 if (!startDate || !endDate) return true;
                 const paymentDate = p.date ? new Date(p.date) : null;
@@ -841,7 +872,48 @@ const SpecialReports = () => {
                 return paymentDate >= sDate && paymentDate <= eDate;
               });
 
-              setClientPayments(filteredPayments);
+              // Fetch daily expenses (payments given TO client)
+              let clientExpenses: any[] = [];
+              try {
+                const expenseRes = await dailyExpensesAPI.getExpenses({
+                  client: selectedClientId,
+                  startDate,
+                  endDate,
+                });
+                const expenseData = Array.isArray(expenseRes)
+                  ? expenseRes
+                  : expenseRes?.data ||
+                    expenseRes?.expenses ||
+                    expenseRes?.items ||
+                    [];
+                clientExpenses = Array.isArray(expenseData) ? expenseData : [];
+              } catch (expErr) {
+                console.warn("Failed to fetch client expenses", expErr);
+              }
+
+              const formattedExpenses = clientExpenses.map((exp: any) => ({
+                _id: exp._id,
+                date: exp.date || exp.createdAt,
+                amount: exp.amount,
+                method: exp.paymentMethod || "cash",
+                receiptNumber:
+                  "PAY-" + (exp.transactionId || exp._id.slice(-6)),
+                notes: exp.purpose,
+                isExpense: true,
+                vchType: "Payment",
+                client: { name: selectedClient?.name || "Client" },
+              }));
+
+              const allTransactions = [
+                ...filteredPayments,
+                ...formattedExpenses,
+              ].sort(
+                (a, b) =>
+                  new Date(a.date || 0).getTime() -
+                  new Date(b.date || 0).getTime(),
+              );
+
+              setClientPayments(allTransactions);
             } catch (e) {
               console.warn("Failed to load payments for client:", e);
               setClientPayments([]);
@@ -1087,72 +1159,38 @@ const SpecialReports = () => {
               return da - db;
             });
 
-            // Aggregate booking rows - grouped by booking AND date
             const bookingRows: any[] = [];
             const serviceRows: any[] = [];
 
-            // Map key: "bookingNumber|date" -> [rows]
-            const groups = new Map<string, any[]>();
+            // Separate logic for "own" bookings vs "professional" services
+            // The USER requested that even if 2 services are on the same date for the same booking,
+            // they should appear as separate rows (Vch Type Sales).
+            // So we DO NOT group them by bookingNumber|date. We treat each row as distinct.
 
             rows.forEach((r: any) => {
               if (r.type === "own") {
-                const key = `${r.bookingNumber}|${r.bookingDate}`;
-                if (!groups.has(key)) {
-                  groups.set(key, []);
-                }
-                groups.get(key)?.push(r);
+                // Directly push each "own" row as a booking row
+                bookingRows.push({
+                  booking: r.booking,
+                  bookingNumber: r.bookingNumber,
+                  bookingDate: r.bookingDate,
+                  eventName: r.eventName || "",
+                  serviceNeeded: r.serviceName || "", // Single service name
+                  serviceType: r.serviceType || [],
+                  venueName: r.venueName || r.venue?.name || "",
+                  venueAddress: r.venueAddress || r.venue?.address || "",
+                  startTime: r.startTime || r.time?.start || "",
+                  endTime: r.endTime || r.time?.end || "",
+                  paymentStatus:
+                    r.paymentStatus || r.booking?.paymentStatus || "pending",
+                  amountForService: Number(r.amountForService) || 0,
+                });
               } else {
+                // Professional services go here
                 serviceRows.push(r);
               }
             });
 
-            // Convert groups to bookingRows
-            groups.forEach((groupRows) => {
-              const first = groupRows[0];
-              const totalAmount = groupRows.reduce(
-                (sum, row) => sum + (Number(row.amountForService) || 0),
-                0,
-              );
-
-              bookingRows.push({
-                booking: first.booking,
-                bookingNumber: first.bookingNumber,
-                bookingDate: first.bookingDate,
-                eventName: first.eventName || "",
-                serviceNeeded: groupRows
-                  .map((s: any) => s.serviceName)
-                  .filter(Boolean)
-                  .join(", "),
-                serviceType: [
-                  ...new Set(
-                    groupRows.flatMap((s: any) => s.serviceType || []),
-                  ),
-                ],
-                venueName: [
-                  ...new Set(
-                    groupRows
-                      .map((r: any) => r.venueName || r.venue?.name)
-                      .filter(Boolean),
-                  ),
-                ].join(", "),
-                venueAddress: [
-                  ...new Set(
-                    groupRows
-                      .map((r: any) => r.venueAddress || r.venue?.address)
-                      .filter(Boolean),
-                  ),
-                ].join(", "),
-                startTime: first.startTime || first.time?.start || "",
-                endTime: first.endTime || first.time?.end || "",
-                paymentStatus:
-                  first.paymentStatus ||
-                  first.booking?.paymentStatus ||
-                  "pending",
-                amountForService: totalAmount,
-              });
-            });
-
-            // Sort bookingRows by date
             bookingRows.sort((a, b) => {
               const da = new Date(a.bookingDate || 0).getTime();
               const db = new Date(b.bookingDate || 0).getTime();
@@ -1552,7 +1590,6 @@ const SpecialReports = () => {
               const sDate = startDate ? new Date(startDate) : null;
               const eDate = endDate ? new Date(endDate) : null;
 
-              // Set end date to end of day for proper comparison
               if (eDate) {
                 eDate.setHours(23, 59, 59, 999);
               }
@@ -1568,7 +1605,6 @@ const SpecialReports = () => {
                   paidAt: p.paidAt || null,
                 }));
 
-                // Filter payments within date range
                 const inRange = normalized.filter((p: any) => {
                   if (!p.date) return false;
                   const pd = new Date(p.date);
@@ -1576,7 +1612,6 @@ const SpecialReports = () => {
                   return true;
                 });
 
-                // Only add expense if there are payments in range OR if no date filter
                 if (inRange.length > 0 || (!sDate && !eDate)) {
                   const row: any = {
                     name: exp.title || exp.name,
@@ -1592,7 +1627,6 @@ const SpecialReports = () => {
                     ),
                   };
 
-                  // If no payments in range but date filter exists, skip this expense
                   if (sDate && eDate && row.amount === 0) {
                     return;
                   }
@@ -1618,7 +1652,6 @@ const SpecialReports = () => {
               reimbursements.forEach((r: any) => {
                 const items = Array.isArray(r.items) ? r.items : [];
                 items.forEach((it: any) => {
-                  // only approved items count as expense
                   if (String(it.status || "").toLowerCase() !== "approved")
                     return;
                   expenseCategories.reimbursements.push({
@@ -1665,7 +1698,7 @@ const SpecialReports = () => {
                 (s: number, i: any) => s + (i.amount || 0),
                 0,
               );
-            // include reimbursements (approved items) in total expense
+
             const reimburseTotal = (
               expenseCategories.reimbursements || []
             ).reduce((s: number, i: any) => s + (i.amount || 0), 0);
@@ -1817,7 +1850,6 @@ const SpecialReports = () => {
               console.warn("Failed to load salary expenses:", e);
             }
 
-            // Load approved reimbursements and include in balance sheet expenses
             try {
               const reimbRes = await reimbursementAPI.getReimbursements({
                 branch: selectedBranchId,
@@ -2059,7 +2091,6 @@ const SpecialReports = () => {
                 0,
               );
 
-            // include reimbursements (approved items) in total expense
             const reimburseTotal = (
               expenseCategories.reimbursements || []
             ).reduce((s: number, i: any) => s + (i.amount || 0), 0);
@@ -2110,7 +2141,6 @@ const SpecialReports = () => {
               ? bookingsRes
               : bookingsRes?.data || bookingsRes?.bookings || [];
 
-            // Fetch all payments for the branch to calculate accurate dues
             const paymentsRes = await paymentAPI.getPayments({
               branch: selectedBranchId,
               limit: 10000,
@@ -2119,11 +2149,9 @@ const SpecialReports = () => {
               ? paymentsRes
               : paymentsRes?.data || paymentsRes?.payments || [];
 
-            // Create a map of booking ID to total paid amount
             const paymentsByBooking: Record<string, number> = {};
 
             allPayments.forEach((payment: any) => {
-              // Handle allocations
               if (
                 Array.isArray(payment.allocations) &&
                 payment.allocations.length > 0
@@ -2141,7 +2169,6 @@ const SpecialReports = () => {
                   }
                 });
               } else if (payment.booking) {
-                // Direct payment to booking
                 const bookingId = String(
                   payment.booking?._id || payment.booking || "",
                 );
@@ -2153,13 +2180,11 @@ const SpecialReports = () => {
               }
             });
 
-            // Group by client
             const clientDuesMap: Record<string, any> = {};
 
             for (const booking of bookings) {
               const status = String(booking.status || "").toLowerCase();
 
-              // Skip cancelled and enquiry bookings
               if (status === "enquiry" || status === "cancelled") {
                 continue;
               }
@@ -2193,7 +2218,6 @@ const SpecialReports = () => {
               clientDuesMap[clientId].bookingCount += 1;
             }
 
-            // Convert to array and filter only clients with dues
             const duesRows = Object.values(clientDuesMap)
               .filter((client: any) => client.totalDuesAmount > 0)
               .sort((a: any, b: any) => b.totalDuesAmount - a.totalDuesAmount);
@@ -2535,26 +2559,6 @@ const SpecialReports = () => {
                   endDate={endDate}
                 />
               )}
-              {/* 
-              {activeReport === "balanceSheet" && balanceSheetData && (
-                <BalanceSheetPDF
-                  ref={balanceSheetPdfRef}
-                  data={balanceSheetData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "dues" && duesData && (
-                <DuesStatementPDF
-                  ref={duesPdfRef}
-                  data={duesData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )} */}
 
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
