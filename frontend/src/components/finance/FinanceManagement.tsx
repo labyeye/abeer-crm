@@ -16,15 +16,14 @@ import {
   CreditCard,
   Wallet,
   PieChart,
-  Download,
   Receipt,
   Calendar,
   ArrowUpRight,
   ArrowDownRight,
-  Filter,
   Users,
   DollarSign,
   FileText,
+  ChevronDown,
 } from "lucide-react";
 import {
   AreaChart,
@@ -44,8 +43,6 @@ import {
 import FixedExpenses from "./FixedExpenses";
 import { useNotification } from "../../contexts/NotificationContext";
 import StatCard from "../ui/StatCard";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 
 const FinanceManagement = () => {
   const [filterPeriod, setFilterPeriod] = useState("month");
@@ -82,12 +79,8 @@ const FinanceManagement = () => {
   const [salaries, setSalaries] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<any[]>([]);
-
-  // Enhanced filter states
-  const [dateRange, setDateRange] = useState({ start: "", end: "" });
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
-  const [expenseTypeFilter, setExpenseTypeFilter] = useState<string>("all");
-  const [showFilters, setShowFilters] = useState(false);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [isPeriodDropdownOpen, setIsPeriodDropdownOpen] = useState(false);
 
   const financialStats = {
     totalRevenue: totals.revenue || 0,
@@ -594,221 +587,6 @@ const FinanceManagement = () => {
     }
   };
 
-  const handleGenerateReport = () => {
-    try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-
-      // Header
-      doc.setFontSize(20);
-      doc.setTextColor(44, 89, 157); // Primary color
-      doc.text("Financial Report", pageWidth / 2, 20, { align: "center" });
-
-      doc.setFontSize(10);
-      doc.setTextColor(100);
-      doc.text(
-        `Generated on: ${new Date().toLocaleDateString()}`,
-        pageWidth / 2,
-        28,
-        { align: "center" },
-      );
-      doc.text(
-        `Period: ${filterPeriod.charAt(0).toUpperCase() + filterPeriod.slice(1)}`,
-        pageWidth / 2,
-        34,
-        { align: "center" },
-      );
-
-      let yPos = 45;
-
-      // Summary Section
-      doc.setFontSize(14);
-      doc.setTextColor(0);
-      doc.text("Financial Summary", 14, yPos);
-      yPos += 8;
-
-      const summaryData = [
-        ["Total Revenue", `₹${totals.revenue.toLocaleString()}`],
-        ["Total Expenses", `₹${totals.expenses.toLocaleString()}`],
-        ["Net Profit/Loss", `₹${totals.net.toLocaleString()}`],
-        [
-          "Profit Margin",
-          `${totals.revenue > 0 ? ((totals.net / totals.revenue) * 100).toFixed(2) : 0}%`,
-        ],
-        [
-          "Pending Payments",
-          `₹${financialStats.pendingPayments.toLocaleString()}`,
-        ],
-        ["Total Bookings", bookings.length.toString()],
-      ];
-
-      autoTable(doc, {
-        startY: yPos,
-        head: [["Metric", "Value"]],
-        body: summaryData,
-        theme: "grid",
-        headStyles: { fillColor: [44, 89, 157] },
-        margin: { left: 14, right: 14 },
-      });
-
-      yPos = (doc as any).lastAutoTable.finalY + 10;
-
-      // Expense Breakdown
-      if (yPos > 250) {
-        doc.addPage();
-        yPos = 20;
-      }
-
-      doc.setFontSize(14);
-      doc.text("Expense Breakdown by Category", 14, yPos);
-      yPos += 8;
-
-      const expenseData = expenseCategories.map((cat) => [
-        cat.category.charAt(0).toUpperCase() + cat.category.slice(1),
-        `₹${cat.amount.toLocaleString()}`,
-        `${cat.percentage}%`,
-      ]);
-
-      autoTable(doc, {
-        startY: yPos,
-        head: [["Category", "Amount", "Percentage"]],
-        body: expenseData,
-        theme: "striped",
-        headStyles: { fillColor: [248, 129, 37] },
-        margin: { left: 14, right: 14 },
-      });
-
-      yPos = (doc as any).lastAutoTable.finalY + 10;
-
-      // Salary Expenses
-      if (salaries.length > 0) {
-        if (yPos > 230) {
-          doc.addPage();
-          yPos = 20;
-        }
-
-        doc.setFontSize(14);
-        doc.text("Salary Expenses", 14, yPos);
-        yPos += 8;
-
-        const totalSalaries = salaries.reduce(
-          (sum, sal) => sum + (sal.netSalary || 0),
-          0,
-        );
-        const paidSalaries = salaries
-          .filter((s) => s.paymentStatus === "paid")
-          .reduce((sum, sal) => sum + (sal.netSalary || 0), 0);
-        const pendingSalaries = totalSalaries - paidSalaries;
-
-        const salaryData = [
-          ["Total Salary Expenses", `₹${totalSalaries.toLocaleString()}`],
-          ["Paid Salaries", `₹${paidSalaries.toLocaleString()}`],
-          ["Pending Salaries", `₹${pendingSalaries.toLocaleString()}`],
-          ["Number of Staff", staff.length.toString()],
-        ];
-
-        autoTable(doc, {
-          startY: yPos,
-          head: [["Description", "Amount"]],
-          body: salaryData,
-          theme: "grid",
-          headStyles: { fillColor: [91, 132, 196] },
-          margin: { left: 14, right: 14 },
-        });
-
-        yPos = (doc as any).lastAutoTable.finalY + 10;
-      }
-
-      // Fixed Expenses
-      if (fixedExpenses.length > 0) {
-        if (yPos > 230) {
-          doc.addPage();
-          yPos = 20;
-        }
-
-        doc.setFontSize(14);
-        doc.text("Fixed Expenses", 14, yPos);
-        yPos += 8;
-
-        const totalFixed = fixedExpenses.reduce(
-          (sum, exp) => sum + (exp.amount || 0),
-          0,
-        );
-        const activeFixed = fixedExpenses
-          .filter((e) => e.isActive)
-          .reduce((sum, exp) => sum + (exp.amount || 0), 0);
-
-        const fixedData = [
-          ["Total Fixed Expenses", `₹${totalFixed.toLocaleString()}`],
-          ["Active Fixed Expenses", `₹${activeFixed.toLocaleString()}`],
-          ["Number of Fixed Items", fixedExpenses.length.toString()],
-        ];
-
-        autoTable(doc, {
-          startY: yPos,
-          head: [["Description", "Amount"]],
-          body: fixedData,
-          theme: "grid",
-          headStyles: { fillColor: [25, 58, 111] },
-          margin: { left: 14, right: 14 },
-        });
-
-        yPos = (doc as any).lastAutoTable.finalY + 10;
-      }
-
-      // Branch Performance
-      if (branchPerformanceData.length > 0) {
-        doc.addPage();
-        yPos = 20;
-
-        doc.setFontSize(14);
-        doc.text("Branch-wise Performance", 14, yPos);
-        yPos += 8;
-
-        const branchData = branchPerformanceData.map((branch) => [
-          branch.name,
-          `₹${branch.revenue.toLocaleString()}`,
-          `₹${branch.expenses.toLocaleString()}`,
-          `₹${branch.profit.toLocaleString()}`,
-          branch.revenue > 0
-            ? `${((branch.profit / branch.revenue) * 100).toFixed(1)}%`
-            : "0%",
-        ]);
-
-        autoTable(doc, {
-          startY: yPos,
-          head: [["Branch", "Revenue", "Expenses", "Profit", "Margin"]],
-          body: branchData,
-          theme: "striped",
-          headStyles: { fillColor: [44, 89, 157] },
-          margin: { left: 14, right: 14 },
-        });
-      }
-
-      // Save PDF
-      doc.save(
-        `Financial_Report_${new Date().toISOString().split("T")[0]}.pdf`,
-      );
-
-      addNotification({
-        type: "success",
-        title: "Report Generated",
-        message:
-          "Financial report has been generated and downloaded successfully",
-      });
-    } catch (error) {
-      console.error("Error generating report:", error);
-      addNotification({
-        type: "error",
-        title: "Error",
-        message: "Failed to generate financial report",
-      });
-    }
-  };
-
-  // Ensure maxAmount is at least 1 to avoid division by zero and NaN widths
-  // Removed as it's no longer used with Recharts
-
   const branchKeysSet = new Set<string>();
   (revenueByBranch || []).forEach((r: any) => {
     const id = r._id || r.branch;
@@ -1023,7 +801,7 @@ const FinanceManagement = () => {
     <div className="space-y-6 page-animate">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary-dark to-primary p-6 rounded-xl shadow-sm">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
           <div>
             <h1 className="text-3xl font-bold text-black">Finance Dashboard</h1>
             <p className="text-primary-lightest mt-1">
@@ -1031,117 +809,62 @@ const FinanceManagement = () => {
             </p>
           </div>
           <div className="flex space-x-3">
-            <select
-              value={selectedBranch}
-              onChange={(e) => onBranchChange(e.target.value)}
-              className="px-4 py-2 border border-white/20 bg-white/10 text-white rounded-lg backdrop-blur-sm focus:ring-2 focus:ring-white/50"
-            >
-              <option value="" className="text-gray-900">
-                All Branches
-              </option>
-              {branches.map((b) => (
-                <option key={b._id} value={b._id} className="text-gray-900">
-                  {b.name} ({b.code})
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={handleGenerateReport}
-              className="bg-white text-primary px-4 py-2 rounded-lg hover:bg-gray-50 transition-all font-medium shadow-sm hover:shadow-md flex items-center"
-            >
-              <Download className="w-4 h-4 mr-2" />
-              Export Report
-            </button>
+            <div className="relative">
+              <button
+                onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                className="flex items-center justify-between px-4 py-2 border border-black bg-white/10 text-black rounded-lg backdrop-blur-sm focus:ring-2 focus:ring-white/50 transition-all min-w-[160px]"
+              >
+                <span className="truncate mr-2">
+                  {selectedBranch
+                    ? branches.find((b) => b._id === selectedBranch)?.name ||
+                      "All Branches"
+                    : "All Branches"}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isBranchDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setIsBranchDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full right-0 mt-2 w-56 bg-white rounded-xl shadow-xl z-20 py-1 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+                    <button
+                      onClick={() => {
+                        onBranchChange("");
+                        setIsBranchDropdownOpen(false);
+                      }}
+                      className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${!selectedBranch ? "bg-primary/10 text-primary font-bold" : "text-gray-700 hover:bg-gray-50"}`}
+                    >
+                      All Branches
+                    </button>
+                    {branches.map((b) => (
+                      <button
+                        key={b._id}
+                        onClick={() => {
+                          onBranchChange(b._id);
+                          setIsBranchDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${selectedBranch === b._id ? "bg-primary/10 text-primary font-bold" : "text-gray-700 hover:bg-gray-50"}`}
+                      >
+                        <div className="font-medium">{b.name}</div>
+                        <div className="text-[10px] opacity-60">
+                          Code: {b.code}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
-
-      {/* Advanced Filters */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center space-x-2">
-            <Filter className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-semibold text-gray-900">Filters</h2>
-          </div>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className="text-primary hover:text-primary-dark font-medium text-sm"
-          >
-            {showFilters ? "Hide Filters" : "Show Filters"}
-          </button>
-        </div>
-
-        {showFilters && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Start Date
-              </label>
-              <input
-                type="date"
-                value={dateRange.start}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, start: e.target.value })
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                End Date
-              </label>
-              <input
-                type="date"
-                value={dateRange.end}
-                onChange={(e) =>
-                  setDateRange({ ...dateRange, end: e.target.value })
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Category
-              </label>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-              >
-                <option value="">All Categories</option>
-                {expenseCategories.map((cat) => (
-                  <option key={cat.category} value={cat.category}>
-                    {cat.category.charAt(0).toUpperCase() +
-                      cat.category.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Expense Type
-              </label>
-              <select
-                value={expenseTypeFilter}
-                onChange={(e) => setExpenseTypeFilter(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-              >
-                <option value="all">All Types</option>
-                <option value="regular">Regular Expenses</option>
-                <option value="daily">Daily Expenses</option>
-                <option value="salary">Salary</option>
-                <option value="fixed">Fixed Expenses</option>
-              </select>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Revenue"
           value={`₹${financialStats.totalRevenue.toLocaleString()}`}
@@ -1252,7 +975,7 @@ const FinanceManagement = () => {
       {!loadingFinance && (
         <>
           {/* Financial Trends Chart */}
-          <div className="grid grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <div className="flex justify-between items-center mb-6">
                 <div>
@@ -1272,16 +995,57 @@ const FinanceManagement = () => {
                     financial performance overview
                   </p>
                 </div>
-                <select
-                  value={filterPeriod}
-                  onChange={(e) => setFilterPeriod(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                >
-                  <option value="week">This Week</option>
-                  <option value="month">This Month</option>
-                  <option value="quarter">This Quarter</option>
-                  <option value="year">This Year</option>
-                </select>
+                <div className="relative">
+                  <button
+                    onClick={() =>
+                      setIsPeriodDropdownOpen(!isPeriodDropdownOpen)
+                    }
+                    className="flex items-center justify-between px-3 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent transition-all min-w-[130px] text-sm font-medium text-gray-700"
+                  >
+                    <span>
+                      {(() => {
+                        const opt = [
+                          { id: "week", label: "This Week" },
+                          { id: "month", label: "This Month" },
+                          { id: "quarter", label: "This Quarter" },
+                          { id: "year", label: "This Year" },
+                        ].find((o) => o.id === filterPeriod);
+                        return opt ? opt.label : "This Month";
+                      })()}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 ml-2 transition-transform duration-200 ${isPeriodDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isPeriodDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setIsPeriodDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full right-0 mt-2 w-40 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "week", label: "This Week" },
+                          { id: "month", label: "This Month" },
+                          { id: "quarter", label: "This Quarter" },
+                          { id: "year", label: "This Year" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            onClick={() => {
+                              setFilterPeriod(opt.id);
+                              setIsPeriodDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterPeriod === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
               <ResponsiveContainer width="100%" height={350}>
                 <AreaChart data={filteredMonthlyData}>
@@ -1572,7 +1336,7 @@ const FinanceManagement = () => {
           </div>
 
           {/* Recent Transactions */}
-          <div className="grid grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
                 Recent Transactions

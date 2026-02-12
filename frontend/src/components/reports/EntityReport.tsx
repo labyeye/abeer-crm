@@ -31,6 +31,7 @@ import {
   FileText,
   Activity,
   Award,
+  ChevronDown,
 } from "lucide-react";
 
 const EntityReport: React.FC = () => {
@@ -45,6 +46,10 @@ const EntityReport: React.FC = () => {
     Array<{ value: string; label: string }>
   >([]);
   const [selectedEntityId, setSelectedEntityId] = useState("");
+  const [isEntityTypeDropdownOpen, setIsEntityTypeDropdownOpen] =
+    useState(false);
+  const [isSelectedEntityDropdownOpen, setIsSelectedEntityDropdownOpen] =
+    useState(false);
 
   const [entityDetails, setEntityDetails] = useState<any | null>(null);
   const [clientBookings, setClientBookings] = useState<any[] | null>(null);
@@ -530,23 +535,67 @@ const EntityReport: React.FC = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Entity Type
                 </label>
-                <select
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                  onChange={(e) => {
-                    setSelectedEntityId("");
-                    setEntityType(
-                      e.target.value as "client" | "branch" | "staff",
-                    );
-                  }}
-                  value={entityType}
-                  disabled={
-                    !!user?.branchId && user?.role !== "chairman" && false
-                  }
-                >
-                  <option value="client">👤 Client</option>
-                  <option value="branch">🏢 Branch</option>
-                  <option value="staff">👥 Staff</option>
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsEntityTypeDropdownOpen(!isEntityTypeDropdownOpen)
+                    }
+                    disabled={
+                      !!user?.branchId && user?.role !== "chairman" && false
+                    }
+                    className={`w-full flex items-center justify-between px-4 py-3 bg-white border ${
+                      isEntityTypeDropdownOpen
+                        ? "border-blue-500 ring-2 ring-blue-500/20"
+                        : "border-gray-300"
+                    } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm hover:border-blue-400 disabled:bg-gray-100 disabled:cursor-not-allowed`}
+                  >
+                    <span className="truncate flex items-center gap-2">
+                      {entityType === "client" && "👤 Client"}
+                      {entityType === "branch" && "🏢 Branch"}
+                      {entityType === "staff" && "👥 Staff"}
+                    </span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                        isEntityTypeDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isEntityTypeDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsEntityTypeDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "client", label: "👤 Client" },
+                          { id: "branch", label: "🏢 Branch" },
+                          { id: "staff", label: "👥 Staff" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedEntityId("");
+                              setEntityType(
+                                opt.id as "client" | "branch" | "staff",
+                              );
+                              setIsEntityTypeDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-3 text-base transition-colors ${
+                              entityType === opt.id
+                                ? "bg-blue-50 text-blue-700 font-bold"
+                                : "text-gray-700 hover:bg-blue-50/50"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
                 {user?.branchId && user?.role !== "chairman" && (
                   <p className="text-xs text-gray-500 mt-2">
                     Limited to your branch
@@ -560,18 +609,71 @@ const EntityReport: React.FC = () => {
                   {entityType.charAt(0).toUpperCase() + entityType.slice(1)}
                 </label>
                 <div className="flex gap-3">
-                  <select
-                    className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                    value={selectedEntityId}
-                    onChange={(e) => setSelectedEntityId(e.target.value)}
-                  >
-                    <option value="">-- Select {entityType} --</option>
-                    {options.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative flex-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIsSelectedEntityDropdownOpen(
+                          !isSelectedEntityDropdownOpen,
+                        )
+                      }
+                      className={`w-full flex items-center justify-between px-4 py-3 bg-white border ${
+                        isSelectedEntityDropdownOpen
+                          ? "border-blue-500 ring-2 ring-blue-500/20"
+                          : "border-gray-300"
+                      } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm hover:border-blue-400`}
+                    >
+                      <span className="truncate">
+                        {selectedEntityId
+                          ? options.find(
+                              (opt) => opt.value === selectedEntityId,
+                            )?.label || selectedEntityId
+                          : `-- Select ${entityType} --`}
+                      </span>
+                      <ChevronDown
+                        className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                          isSelectedEntityDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {isSelectedEntityDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[60]"
+                          onClick={() => setIsSelectedEntityDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedEntityId("");
+                              setIsSelectedEntityDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-3 text-base text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                          >
+                            -- Select {entityType} --
+                          </button>
+                          {options.map((opt) => (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                setSelectedEntityId(opt.value);
+                                setIsSelectedEntityDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-3 text-base transition-colors border-b border-gray-50 last:border-0 ${
+                                selectedEntityId === opt.value
+                                  ? "bg-blue-50 text-blue-700 font-bold"
+                                  : "text-gray-700 hover:bg-blue-50/50"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                   <button
                     className="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-6 py-3 rounded-lg font-medium transition-colors disabled:cursor-not-allowed flex items-center gap-2"
                     onClick={async () => await loadEntityDetails()}

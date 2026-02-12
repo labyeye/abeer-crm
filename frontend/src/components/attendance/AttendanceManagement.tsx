@@ -6,6 +6,7 @@ import {
   CheckCircle,
   XCircle,
   AlertTriangle,
+  ChevronDown,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -125,6 +126,10 @@ const AttendanceManagement = () => {
   const [editToDate, setEditToDate] = useState<string>("");
   const [editLoading, setEditLoading] = useState(false);
   const [editNotes, setEditNotes] = useState<string>("");
+  const [isEmergencyStaffDropdownOpen, setIsEmergencyStaffDropdownOpen] =
+    useState(false);
+  const [isRecordPanelStaffDropdownOpen, setIsRecordPanelStaffDropdownOpen] =
+    useState(false);
   const { addNotification } = useNotification();
   const { user } = useAuth();
 
@@ -912,7 +917,7 @@ const AttendanceManagement = () => {
       </div>
 
       {/* Today's attendance summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
           title="Present Today"
           value={todayAttendance.filter((a) => a.status === "present").length}
@@ -1538,20 +1543,78 @@ const AttendanceManagement = () => {
                     </button>
                   </div>
                   <label className="text-sm block mb-1">Staff</label>
-                  <select
-                    className="w-full border p-2 rounded"
-                    value={emergencyStaffId ?? ""}
-                    onChange={(e) =>
-                      setEmergencyStaffId(e.target.value || null)
-                    }
-                  >
-                    <option value="">Select staff</option>
-                    {staffList.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name} {s.employeeId ? `(${s.employeeId})` : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIsEmergencyStaffDropdownOpen(
+                          !isEmergencyStaffDropdownOpen,
+                        )
+                      }
+                      className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${
+                        isEmergencyStaffDropdownOpen
+                          ? "border-blue-500 ring-2 ring-blue-500/20"
+                          : "border-gray-200"
+                      } rounded outline-none text-sm text-gray-700 shadow-sm transition-all`}
+                    >
+                      <span className="truncate">
+                        {emergencyStaffId
+                          ? (() => {
+                              const s = staffList.find(
+                                (s) => s._id === emergencyStaffId,
+                              );
+                              return s
+                                ? `${s.name}${
+                                    s.employeeId ? ` (${s.employeeId})` : ""
+                                  }`
+                                : "Select staff";
+                            })()
+                          : "Select staff"}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                          isEmergencyStaffDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {isEmergencyStaffDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[60]"
+                          onClick={() => setIsEmergencyStaffDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEmergencyStaffId(null);
+                              setIsEmergencyStaffDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                          >
+                            Select staff
+                          </button>
+                          {staffList.map((s) => (
+                            <button
+                              key={s._id}
+                              type="button"
+                              onClick={() => {
+                                setEmergencyStaffId(s._id);
+                                setIsEmergencyStaffDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                emergencyStaffId === s._id
+                                  ? "bg-blue-50 text-blue-600 font-bold"
+                                  : "text-gray-700 hover:bg-gray-50"
+                              }`}
+                            >
+                              {s.name} {s.employeeId ? `(${s.employeeId})` : ""}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="text-sm block mb-1">Purpose</label>
@@ -1902,20 +1965,78 @@ const AttendanceManagement = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Select Staff
                       </label>
-                      <select
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                        value={emergencyStaffId ?? ""}
-                        onChange={(e) =>
-                          setEmergencyStaffId(e.target.value || null)
-                        }
-                      >
-                        <option value="">Select staff member</option>
-                        {staffList.map((s) => (
-                          <option key={s._id} value={s._id}>
-                            {s.name} - {s.employeeId}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIsRecordPanelStaffDropdownOpen(
+                              !isRecordPanelStaffDropdownOpen,
+                            )
+                          }
+                          className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                            isRecordPanelStaffDropdownOpen
+                              ? "border-primary ring-2 ring-primary/20"
+                              : "border-gray-300"
+                          } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm hover:border-primary/50`}
+                        >
+                          <span className="truncate">
+                            {emergencyStaffId
+                              ? (() => {
+                                  const s = staffList.find(
+                                    (s) => s._id === emergencyStaffId,
+                                  );
+                                  return s
+                                    ? `${s.name} - ${s.employeeId || ""}`
+                                    : "Select staff member";
+                                })()
+                              : "Select staff member"}
+                          </span>
+                          <ChevronDown
+                            className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                              isRecordPanelStaffDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {isRecordPanelStaffDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() =>
+                                setIsRecordPanelStaffDropdownOpen(false)
+                              }
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEmergencyStaffId(null);
+                                  setIsRecordPanelStaffDropdownOpen(false);
+                                }}
+                                className="w-full text-left px-4 py-3 text-base text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                              >
+                                Select staff member
+                              </button>
+                              {staffList.map((s) => (
+                                <button
+                                  key={s._id}
+                                  type="button"
+                                  onClick={() => {
+                                    setEmergencyStaffId(s._id);
+                                    setIsRecordPanelStaffDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-3 text-base transition-colors border-b border-gray-50 last:border-0 ${
+                                    emergencyStaffId === s._id
+                                      ? "bg-primary/5 text-primary font-bold"
+                                      : "text-gray-700 hover:bg-gray-50"
+                                  }`}
+                                >
+                                  {s.name} - {s.employeeId}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     {/* Purpose */}

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { loanAPI, branchAPI, clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import StatCard from "../ui/StatCard";
-import { CreditCard, Calendar, CheckCircle } from "lucide-react";
+import { CreditCard, Calendar, CheckCircle, ChevronDown } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 
 const LoanManagement: React.FC = () => {
@@ -67,6 +67,28 @@ const LoanManagement: React.FC = () => {
     purpose: "",
   });
 
+  // Dropdown states
+  const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
+  const [isInterestPeriodDropdownOpen, setIsInterestPeriodDropdownOpen] =
+    useState(false);
+  const [isTenureUnitDropdownOpen, setIsTenureUnitDropdownOpen] =
+    useState(false);
+
+  // Edit Modal Dropdown states
+  const [isEditTypeDropdownOpen, setIsEditTypeDropdownOpen] = useState(false);
+  const [isEditBranchDropdownOpen, setIsEditBranchDropdownOpen] =
+    useState(false);
+  const [isEditClientDropdownOpen, setIsEditClientDropdownOpen] =
+    useState(false);
+  const [
+    isEditInterestPeriodDropdownOpen,
+    setIsEditInterestPeriodDropdownOpen,
+  ] = useState(false);
+  const [isEditTenureUnitDropdownOpen, setIsEditTenureUnitDropdownOpen] =
+    useState(false);
+
   useEffect(() => {
     (async () => {
       try {
@@ -75,7 +97,7 @@ const LoanManagement: React.FC = () => {
         // If user belongs to a branch and is not chairman, limit visible branches
         if (user?.branchId && user?.role !== "chairman") {
           const only = allBranches.filter(
-            (br: any) => String(br._id) === String(user.branchId)
+            (br: any) => String(br._id) === String(user.branchId),
           );
           setBranches(only);
           // ensure form default branch is set
@@ -92,7 +114,7 @@ const LoanManagement: React.FC = () => {
             allClients.filter((cl: any) => {
               const cb = cl.branch?._id || cl.branch || cl.branchId || "";
               return String(cb) === String(user.branchId);
-            })
+            }),
           );
         } else {
           setClients(allClients);
@@ -119,8 +141,8 @@ const LoanManagement: React.FC = () => {
               return String(bid) === String(user.branchId);
             })
           : Array.isArray(loansList)
-          ? loansList
-          : [];
+            ? loansList
+            : [];
       setLoans(visibleLoans);
       // compute richer summary client-side: totalTaken, totalPaid (sum repayments), totalRemaining (principal), totalRemainingWithInterest (principal + accrued interest)
       try {
@@ -134,7 +156,7 @@ const LoanManagement: React.FC = () => {
           totalTaken += Number(ln.amount || 0);
           const paid = (ln.repayments || []).reduce(
             (s: number, r: any) => s + Number(r.amount || 0),
-            0
+            0,
           );
           // sum repayments that happened this month
           (ln.repayments || []).forEach((r: any) => {
@@ -142,8 +164,8 @@ const LoanManagement: React.FC = () => {
               const rd = r.date
                 ? new Date(r.date)
                 : r.createdAt
-                ? new Date(r.createdAt)
-                : null;
+                  ? new Date(r.createdAt)
+                  : null;
               if (
                 rd &&
                 rd.getMonth() === now.getMonth() &&
@@ -382,7 +404,7 @@ const LoanManagement: React.FC = () => {
       const amount = Math.round((principalPart + interest) * 100) / 100;
       outstanding = Math.round((outstanding - principalPart) * 100) / 100;
       installmentDate = new Date(
-        installmentDate.setMonth(installmentDate.getMonth() + 1)
+        installmentDate.setMonth(installmentDate.getMonth() + 1),
       );
       scheduleArr.push({
         instalment: i,
@@ -400,11 +422,11 @@ const LoanManagement: React.FC = () => {
   const computeScheduleTotals = (scheduleArr: any[]) => {
     const totalPrincipal = scheduleArr.reduce(
       (s, it) => s + (it.principalPart || 0),
-      0
+      0,
     );
     const totalInterest = scheduleArr.reduce(
       (s, it) => s + (it.interest || 0),
-      0
+      0,
     );
     const totalPayable = scheduleArr.reduce((s, it) => s + (it.amount || 0), 0);
     return {
@@ -434,8 +456,8 @@ const LoanManagement: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 page-animate">
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+    <div className="space-y-6 page-animate py-10">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard
           title="Loans"
           value={summary.count || 0}
@@ -477,83 +499,214 @@ const LoanManagement: React.FC = () => {
         </h3>
         <form
           onSubmit={submit}
-          className="grid grid-cols-1 md:grid-cols-8 gap-4"
+          className="grid grid-cols-2 md:grid-cols-8 gap-4"
         >
           <div>
-            <label className="text-sm">Type</label>
-            <select
-              value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value })}
-              className="w-full border px-2 py-1 rounded-md"
-            >
-              <option value="bank">Bank</option>
-              <option value="third_party">Third Party</option>
-            </select>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Type
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
+                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTypeDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+              >
+                <span className="truncate">
+                  {form.type === "bank" ? "Bank" : "Third Party"}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTypeDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isTypeDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setIsTypeDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                    {[
+                      { id: "bank", label: "Bank" },
+                      { id: "third_party", label: "Third Party" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, type: opt.id });
+                          setIsTypeDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.type === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
+
           <div>
-            <label className="text-sm">Branch</label>
-            <select
-              value={form.branch}
-              onChange={(e) => setForm({ ...form, branch: e.target.value })}
-              className="w-full border px-2 py-1 rounded-md"
-              disabled={!!user?.branchId && user?.role !== "chairman"}
-            >
-              <option value="">-- Select --</option>
-              {branches.map((b) => (
-                <option key={b._id} value={b._id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Branch
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                disabled={!!user?.branchId && user?.role !== "chairman"}
+                onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : !!user?.branchId && user?.role !== "chairman" ? "bg-gray-50 border-gray-200 cursor-not-allowed" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+              >
+                <span className="truncate">
+                  {form.branch
+                    ? branches.find((b) => b._id === form.branch)?.name ||
+                      "Select Branch"
+                    : "Select Branch"}
+                </span>
+                {!(!!user?.branchId && user?.role !== "chairman") && (
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                )}
+              </button>
+
+              {isBranchDropdownOpen &&
+                !(!!user?.branchId && user?.role !== "chairman") && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setIsBranchDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, branch: "" });
+                          setIsBranchDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.branch ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        -- Select --
+                      </button>
+                      {branches.map((b) => (
+                        <button
+                          key={b._id}
+                          type="button"
+                          onClick={() => {
+                            setForm({ ...form, branch: b._id });
+                            setIsBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.branch === b._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          {b.name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+            </div>
           </div>
+
           {form.type === "bank" ? (
             <>
               <div>
-                <label className="text-sm">Bank Name</label>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Bank Name
+                </label>
                 <input
                   value={form.bankName || ""}
                   onChange={(e) =>
                     setForm({ ...form, bankName: e.target.value })
                   }
-                  className="w-full border px-2 py-1 rounded-md"
+                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                 />
               </div>
               <div>
-                <label className="text-sm">Account No</label>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Account No
+                </label>
                 <input
                   value={form.bankAccountNumber || ""}
                   onChange={(e) =>
                     setForm({ ...form, bankAccountNumber: e.target.value })
                   }
-                  className="w-full border px-2 py-1 rounded-md"
+                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                 />
               </div>
               <div>
-                <label className="text-sm">Bank Branch</label>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Bank Branch
+                </label>
                 <input
                   value={form.bankBranch || ""}
                   onChange={(e) =>
                     setForm({ ...form, bankBranch: e.target.value })
                   }
-                  className="w-full border px-2 py-1 rounded-md"
+                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                 />
               </div>
             </>
           ) : (
             <div>
-              <label className="text-sm">Client</label>
-              <select
-                value={form.client || ""}
-                onChange={(e) => setForm({ ...form, client: e.target.value })}
-                className="w-full border px-2 py-1 rounded-md"
-              >
-                <option value="">-- Select Client --</option>
-                {clients.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                Client
+              </label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsClientDropdownOpen(!isClientDropdownOpen)}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                >
+                  <span className="truncate">
+                    {form.client
+                      ? clients.find((c) => c._id === form.client)?.name ||
+                        "Select Client"
+                      : "Select Client"}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isClientDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isClientDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setIsClientDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, client: "" });
+                          setIsClientDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        -- Select Client --
+                      </button>
+                      {clients.map((c) => (
+                        <button
+                          key={c._id}
+                          type="button"
+                          onClick={() => {
+                            setForm({ ...form, client: c._id });
+                            setIsClientDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          <div className="font-medium">{c.name}</div>
+                          <div className="text-[10px] opacity-60">
+                            {c.phone}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
 
@@ -582,53 +735,129 @@ const LoanManagement: React.FC = () => {
           </div>
 
           <div>
-            <label className="text-sm">Interest Rate (%)</label>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Interest Rate (%)
+            </label>
             <input
               type="text"
               value={form.interestRate || 0}
               onChange={(e) =>
                 setForm({ ...form, interestRate: Number(e.target.value) })
               }
-              className="w-full border px-2 py-1 rounded-md"
+              className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
             />
           </div>
 
           <div>
-            <label className="text-sm">Interest Period</label>
-            <select
-              value={form.interestPeriodUnit}
-              onChange={(e) =>
-                setForm({ ...form, interestPeriodUnit: e.target.value })
-              }
-              className="w-full border px-2 py-1 rounded-md"
-            >
-              <option value="monthly">Monthly</option>
-              <option value="yearly">Yearly</option>
-            </select>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Interest Period
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() =>
+                  setIsInterestPeriodDropdownOpen(!isInterestPeriodDropdownOpen)
+                }
+                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isInterestPeriodDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+              >
+                <span className="truncate">
+                  {form.interestPeriodUnit === "monthly" ? "Monthly" : "Yearly"}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isInterestPeriodDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isInterestPeriodDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setIsInterestPeriodDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                    {[
+                      { id: "monthly", label: "Monthly" },
+                      { id: "yearly", label: "Yearly" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, interestPeriodUnit: opt.id });
+                          setIsInterestPeriodDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.interestPeriodUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
           <div>
-            <label className="text-sm">Tenure</label>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Tenure
+            </label>
             <input
               type="text"
               value={form.tenure || 0}
               onChange={(e) =>
                 setForm({ ...form, tenure: Number(e.target.value) })
               }
-              className="w-full border px-2 py-1 rounded-md"
+              className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
             />
           </div>
 
           <div>
-            <label className="text-sm">Tenure Unit</label>
-            <select
-              value={form.tenureUnit}
-              onChange={(e) => setForm({ ...form, tenureUnit: e.target.value })}
-              className="w-full border px-2 py-1 rounded-md"
-            >
-              <option value="months">Months</option>
-              <option value="years">Years</option>
-            </select>
+            <label className="text-sm font-medium text-gray-700 block mb-1.5">
+              Tenure Unit
+            </label>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() =>
+                  setIsTenureUnitDropdownOpen(!isTenureUnitDropdownOpen)
+                }
+                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTenureUnitDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+              >
+                <span className="truncate">
+                  {form.tenureUnit === "months" ? "Months" : "Years"}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTenureUnitDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isTenureUnitDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-10"
+                    onClick={() => setIsTenureUnitDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                    {[
+                      { id: "months", label: "Months" },
+                      { id: "years", label: "Years" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setForm({ ...form, tenureUnit: opt.id });
+                          setIsTenureUnitDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.tenureUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
           <div className="md:col-span-3">
@@ -746,50 +975,130 @@ const LoanManagement: React.FC = () => {
               <div className="grid grid-cols-1 gap-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-sm">Type</label>
-                    <select
-                      value={form.type}
-                      onChange={(e) =>
-                        setForm({ ...form, type: e.target.value })
-                      }
-                      className="w-full border px-2 py-1 rounded-md"
-                    >
-                      <option value="bank">Bank</option>
-                      <option value="third_party">Third Party</option>
-                    </select>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Type
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsEditTypeDropdownOpen(!isEditTypeDropdownOpen)
+                        }
+                        className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isEditTypeDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {form.type === "bank" ? "Bank" : "Third Party"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditTypeDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isEditTypeDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsEditTypeDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                            {[
+                              { id: "bank", label: "Bank" },
+                              { id: "third_party", label: "Third Party" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setForm({ ...form, type: opt.id });
+                                  setIsEditTypeDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.type === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div>
-                    <label className="text-sm">Branch</label>
-                    <select
-                      value={form.branch}
-                      onChange={(e) =>
-                        setForm({ ...form, branch: e.target.value })
-                      }
-                      className="w-full border px-2 py-1 rounded-md"
-                    >
-                      <option value="">-- Select --</option>
-                      {branches.map((b) => (
-                        <option key={b._id} value={b._id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Branch
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsEditBranchDropdownOpen(!isEditBranchDropdownOpen)
+                        }
+                        className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isEditBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {form.branch
+                            ? branches.find((b) => b._id === form.branch)
+                                ?.name || "Select Branch"
+                            : "Select Branch"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditBranchDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isEditBranchDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsEditBranchDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 shadow-2xl">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForm({ ...form, branch: "" });
+                                setIsEditBranchDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.branch ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                            >
+                              -- Select --
+                            </button>
+                            {branches.map((b) => (
+                              <button
+                                key={b._id}
+                                type="button"
+                                onClick={() => {
+                                  setForm({ ...form, branch: b._id });
+                                  setIsEditBranchDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.branch === b._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {b.name}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
                 {form.type === "bank" ? (
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="text-sm">Bank Name</label>
+                      <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                        Bank Name
+                      </label>
                       <input
                         value={form.bankName || ""}
                         onChange={(e) =>
                           setForm({ ...form, bankName: e.target.value })
                         }
-                        className="w-full border px-2 py-1 rounded-md"
+                        className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                       />
                     </div>
                     <div>
-                      <label className="text-sm">Account No</label>
+                      <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                        Account No
+                      </label>
                       <input
                         value={form.bankAccountNumber || ""}
                         onChange={(e) =>
@@ -798,65 +1107,117 @@ const LoanManagement: React.FC = () => {
                             bankAccountNumber: e.target.value,
                           })
                         }
-                        className="w-full border px-2 py-1 rounded-md"
+                        className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                       />
                     </div>
                     <div>
-                      <label className="text-sm">Bank Branch</label>
+                      <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                        Bank Branch
+                      </label>
                       <input
                         value={form.bankBranch || ""}
                         onChange={(e) =>
                           setForm({ ...form, bankBranch: e.target.value })
                         }
-                        className="w-full border px-2 py-1 rounded-md"
+                        className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                       />
                     </div>
                   </div>
                 ) : (
                   <div>
-                    <label className="text-sm">Client</label>
-                    <select
-                      value={form.client || ""}
-                      onChange={(e) =>
-                        setForm({ ...form, client: e.target.value })
-                      }
-                      className="w-full border px-2 py-1 rounded-md"
-                    >
-                      <option value="">-- Select Client --</option>
-                      {clients.map((c) => (
-                        <option key={c._id} value={c._id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Client
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsEditClientDropdownOpen(!isEditClientDropdownOpen)
+                        }
+                        className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isEditClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {form.client
+                            ? clients.find((c) => c._id === form.client)
+                                ?.name || "Select Client"
+                            : "Select Client"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditClientDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isEditClientDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsEditClientDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200 shadow-2xl">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setForm({ ...form, client: "" });
+                                setIsEditClientDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                            >
+                              -- Select Client --
+                            </button>
+                            {clients.map((c) => (
+                              <button
+                                key={c._id}
+                                type="button"
+                                onClick={() => {
+                                  setForm({ ...form, client: c._id });
+                                  setIsEditClientDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                <div className="font-medium">{c.name}</div>
+                                <div className="text-[10px] opacity-60">
+                                  {c.phone}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="text-sm">Amount</label>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Amount
+                    </label>
                     <input
                       type="text"
                       value={form.amount || 0}
                       onChange={(e) =>
                         setForm({ ...form, amount: Number(e.target.value) })
                       }
-                      className="w-full border px-2 py-1 rounded-md"
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                     />
                   </div>
                   <div>
-                    <label className="text-sm">Date Received</label>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Date Received
+                    </label>
                     <input
                       type="date"
                       value={form.dateReceived}
                       onChange={(e) =>
                         setForm({ ...form, dateReceived: e.target.value })
                       }
-                      className="w-full border px-2 py-1 rounded-md"
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                     />
                   </div>
                   <div>
-                    <label className="text-sm">Interest Rate (%)</label>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Interest Rate (%)
+                    </label>
                     <input
                       type="text"
                       value={form.interestRate || 0}
@@ -866,48 +1227,133 @@ const LoanManagement: React.FC = () => {
                           interestRate: Number(e.target.value),
                         })
                       }
-                      className="w-full border px-2 py-1 rounded-md"
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label className="text-sm">Interest Period</label>
-                    <select
-                      value={form.interestPeriodUnit}
-                      onChange={(e) =>
-                        setForm({ ...form, interestPeriodUnit: e.target.value })
-                      }
-                      className="w-full border px-2 py-1 rounded-md"
-                    >
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly</option>
-                    </select>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Interest Period
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsEditInterestPeriodDropdownOpen(
+                            !isEditInterestPeriodDropdownOpen,
+                          )
+                        }
+                        className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isEditInterestPeriodDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {form.interestPeriodUnit === "monthly"
+                            ? "Monthly"
+                            : "Yearly"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditInterestPeriodDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isEditInterestPeriodDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() =>
+                              setIsEditInterestPeriodDropdownOpen(false)
+                            }
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                            {[
+                              { id: "monthly", label: "Monthly" },
+                              { id: "yearly", label: "Yearly" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setForm({
+                                    ...form,
+                                    interestPeriodUnit: opt.id,
+                                  });
+                                  setIsEditInterestPeriodDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.interestPeriodUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div>
-                    <label className="text-sm">Tenure</label>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Tenure
+                    </label>
                     <input
                       type="text"
                       value={form.tenure || 0}
                       onChange={(e) =>
                         setForm({ ...form, tenure: Number(e.target.value) })
                       }
-                      className="w-full border px-2 py-1 rounded-md"
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                     />
                   </div>
                   <div>
-                    <label className="text-sm">Tenure Unit</label>
-                    <select
-                      value={form.tenureUnit}
-                      onChange={(e) =>
-                        setForm({ ...form, tenureUnit: e.target.value })
-                      }
-                      className="w-full border px-2 py-1 rounded-md"
-                    >
-                      <option value="months">Months</option>
-                      <option value="years">Years</option>
-                    </select>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Tenure Unit
+                    </label>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsEditTenureUnitDropdownOpen(
+                            !isEditTenureUnitDropdownOpen,
+                          )
+                        }
+                        className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isEditTenureUnitDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {form.tenureUnit === "months" ? "Months" : "Years"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditTenureUnitDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isEditTenureUnitDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() =>
+                              setIsEditTenureUnitDropdownOpen(false)
+                            }
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                            {[
+                              { id: "months", label: "Months" },
+                              { id: "years", label: "Years" },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setForm({ ...form, tenureUnit: opt.id });
+                                  setIsEditTenureUnitDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.tenureUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1064,19 +1510,19 @@ const LoanManagement: React.FC = () => {
                             <td className="py-2 px-3">
                               ₹
                               {(totals.totalPrincipal || 0).toLocaleString(
-                                "en-IN"
+                                "en-IN",
                               )}
                             </td>
                             <td className="py-2 px-3">
                               ₹
                               {(totals.totalInterest || 0).toLocaleString(
-                                "en-IN"
+                                "en-IN",
                               )}
                             </td>
                             <td className="py-2 px-3">
                               ₹
                               {(totals.totalPayable || 0).toLocaleString(
-                                "en-IN"
+                                "en-IN",
                               )}
                             </td>
                             <td className="py-2 px-3"></td>

@@ -266,6 +266,7 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
 // @access  Private
 exports.getReimbursements = asyncHandler(async (req, res, next) => {
   const {
+    staff,
     client,
     booking,
     status,
@@ -293,7 +294,15 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     if (!staffRecord) {
       return next(new ErrorResponse("Staff record not found", 403));
     }
-    filter.staff = staffRecord._id;
+
+    // RBAC: If staff has additionalRole 'chairman', they can view all records
+    const isChairman =
+      staffRecord.additionalRoles &&
+      staffRecord.additionalRoles.includes("chairman");
+
+    if (!isChairman) {
+      filter.staff = staffRecord._id;
+    }
   } else if (userRole === "client") {
     // Professional clients can view their own reimbursements
     const clientRecord = await Client.findOne({ email: req.user.email });

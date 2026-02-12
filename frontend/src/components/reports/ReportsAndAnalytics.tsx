@@ -13,6 +13,7 @@ import {
   Target,
   Award,
   MapPin,
+  ChevronDown,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -30,9 +31,18 @@ const ReportsAndAnalytics = () => {
   const [filterBranch, setFilterBranch] = useState("all");
   const { addNotification } = useNotification();
 
+  const [isFilterPeriodDropdownOpen, setIsFilterPeriodDropdownOpen] =
+    useState(false);
+  const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
+    useState(false);
+  const [isEntityTypeDropdownOpen, setIsEntityTypeDropdownOpen] =
+    useState(false);
+  const [isSelectedEntityDropdownOpen, setIsSelectedEntityDropdownOpen] =
+    useState(false);
+
   // Entity report state
   const [entityType, setEntityType] = useState<"client" | "branch" | "staff">(
-    "client"
+    "client",
   );
   const [options, setOptions] = useState<
     Array<{ value: string; label: string }>
@@ -53,7 +63,7 @@ const ReportsAndAnalytics = () => {
   const clientTotalSpent =
     clientInvoices?.reduce(
       (sum, inv) => sum + Number(inv.paid || inv.total || 0),
-      0
+      0,
     ) ?? 0;
   const clientBookingsCount = clientBookings?.length ?? 0;
 
@@ -81,7 +91,7 @@ const ReportsAndAnalytics = () => {
 
     return [...bookings, ...invoices].sort(
       (a, b) =>
-        new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+        new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime(),
     );
   })();
 
@@ -96,7 +106,7 @@ const ReportsAndAnalytics = () => {
             list.map((c: any) => ({
               value: c._id,
               label: `${c.name || c.email} (${c.phone || ""})`,
-            }))
+            })),
           );
         } else if (entityType === "branch") {
           const res = await branchAPI.getBranches();
@@ -105,13 +115,13 @@ const ReportsAndAnalytics = () => {
             list.map((b: any) => ({
               value: b._id,
               label: `${b.name || b.code}`,
-            }))
+            })),
           );
         } else if (entityType === "staff") {
           const res = await staffAPI.getStaff();
           const list = getArrayFromResponse(res);
           setOptions(
-            list.map((s: any) => ({ value: s._id, label: `${s.name}` }))
+            list.map((s: any) => ({ value: s._id, label: `${s.name}` })),
           );
         }
       } catch (err: any) {
@@ -165,13 +175,11 @@ const ReportsAndAnalytics = () => {
         const detailsRes = await staffAPI.getStaffMember(selectedEntityId);
         const details = getSingleFromResponse(detailsRes);
         setEntityDetails(details);
-        const bookingsRes = await bookingAPI.getBookingsForStaff(
-          selectedEntityId
-        );
+        const bookingsRes =
+          await bookingAPI.getBookingsForStaff(selectedEntityId);
         setStaffBookings(getArrayFromResponse(bookingsRes));
-        const attendanceRes = await staffAPI.getStaffAttendance(
-          selectedEntityId
-        );
+        const attendanceRes =
+          await staffAPI.getStaffAttendance(selectedEntityId);
         setStaffAttendance(getArrayFromResponse(attendanceRes));
       }
     } catch (err: any) {
@@ -625,29 +633,127 @@ const ReportsAndAnalytics = () => {
             <div className="flex items-center space-x-4">
               <div className="flex items-center">
                 <Filter className="w-4 h-4 text-gray-400 mr-2" />
-                <select
-                  value={filterPeriod}
-                  onChange={(e) => setFilterPeriod(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="week">This Week</option>
-                  <option value="month">This Month</option>
-                  <option value="quarter">This Quarter</option>
-                  <option value="year">This Year</option>
-                  <option value="custom">Custom Range</option>
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsFilterPeriodDropdownOpen(!isFilterPeriodDropdownOpen)
+                    }
+                    className={`flex items-center justify-between px-3 py-2 bg-white border ${
+                      isFilterPeriodDropdownOpen
+                        ? "border-blue-500 ring-2 ring-blue-500/20"
+                        : "border-gray-300"
+                    } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400 min-w-[140px]`}
+                  >
+                    <span className="truncate capitalize">
+                      {filterPeriod === "custom"
+                        ? "Custom Range"
+                        : `This ${
+                            filterPeriod.charAt(0).toUpperCase() +
+                            filterPeriod.slice(1)
+                          }`}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 ml-2 transition-transform duration-200 ${
+                        isFilterPeriodDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isFilterPeriodDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsFilterPeriodDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 min-w-[140px] animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "week", label: "This Week" },
+                          { id: "month", label: "This Month" },
+                          { id: "quarter", label: "This Quarter" },
+                          { id: "year", label: "This Year" },
+                          { id: "custom", label: "Custom Range" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setFilterPeriod(opt.id);
+                              setIsFilterPeriodDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                              filterPeriod === opt.id
+                                ? "bg-blue-50 text-blue-700 font-bold"
+                                : "text-gray-700 hover:bg-blue-50/50"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
-              <select
-                value={filterBranch}
-                onChange={(e) => setFilterBranch(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="all">All Branches</option>
-                <option value="manhattan">Manhattan</option>
-                <option value="brooklyn">Brooklyn</option>
-                <option value="queens">Queens</option>
-                <option value="los-angeles">Los Angeles</option>
-              </select>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIsFilterBranchDropdownOpen(!isFilterBranchDropdownOpen)
+                  }
+                  className={`flex items-center justify-between px-3 py-2 bg-white border ${
+                    isFilterBranchDropdownOpen
+                      ? "border-blue-500 ring-2 ring-blue-500/20"
+                      : "border-gray-300"
+                  } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400 min-w-[140px]`}
+                >
+                  <span className="truncate capitalize">
+                    {filterBranch === "all"
+                      ? "All Branches"
+                      : filterBranch
+                          .split("-")
+                          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                          .join(" ")}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 ml-2 transition-transform duration-200 ${
+                      isFilterBranchDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isFilterBranchDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[60]"
+                      onClick={() => setIsFilterBranchDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 min-w-[140px] animate-in fade-in slide-in-from-top-2 duration-200">
+                      {[
+                        { id: "all", label: "All Branches" },
+                        { id: "manhattan", label: "Manhattan" },
+                        { id: "brooklyn", label: "Brooklyn" },
+                        { id: "queens", label: "Queens" },
+                        { id: "los-angeles", label: "Los Angeles" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setFilterBranch(opt.id);
+                            setIsFilterBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                            filterBranch === opt.id
+                              ? "bg-blue-50 text-blue-700 font-bold"
+                              : "text-gray-700 hover:bg-blue-50/50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1015,7 +1121,7 @@ const ReportsAndAnalytics = () => {
                     {Object.entries(financialBreakdown.revenue).map(
                       ([category, amount]) => {
                         const total = Object.values(
-                          financialBreakdown.revenue
+                          financialBreakdown.revenue,
                         ).reduce((sum, val) => sum + val, 0);
                         const percentage = (amount / total) * 100;
 
@@ -1040,7 +1146,7 @@ const ReportsAndAnalytics = () => {
                             </div>
                           </div>
                         );
-                      }
+                      },
                     )}
                   </div>
                 </div>
@@ -1054,7 +1160,7 @@ const ReportsAndAnalytics = () => {
                     {Object.entries(financialBreakdown.expenses).map(
                       ([category, amount]) => {
                         const total = Object.values(
-                          financialBreakdown.expenses
+                          financialBreakdown.expenses,
                         ).reduce((sum, val) => sum + val, 0);
                         const percentage = (amount / total) * 100;
 
@@ -1079,7 +1185,7 @@ const ReportsAndAnalytics = () => {
                             </div>
                           </div>
                         );
-                      }
+                      },
                     )}
                   </div>
                 </div>
@@ -1116,11 +1222,11 @@ const ReportsAndAnalytics = () => {
                       {(
                         Object.values(financialBreakdown.revenue).reduce(
                           (sum, val) => sum + val,
-                          0
+                          0,
                         ) -
                         Object.values(financialBreakdown.expenses).reduce(
                           (sum, val) => sum + val,
-                          0
+                          0,
                         )
                       ).toLocaleString()}
                     </p>
@@ -1144,20 +1250,64 @@ const ReportsAndAnalytics = () => {
                       <label className="text-sm text-gray-600">
                         Entity Type
                       </label>
-                      <select
-                        className="w-full px-3 py-2 border rounded-lg"
-                        onChange={async (e) => {
-                          setSelectedEntityId("");
-                          setEntityType(
-                            e.target.value as "client" | "branch" | "staff"
-                          );
-                        }}
-                        value={entityType}
-                      >
-                        <option value="client">Client</option>
-                        <option value="branch">Branch</option>
-                        <option value="staff">Staff</option>
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIsEntityTypeDropdownOpen(
+                              !isEntityTypeDropdownOpen,
+                            )
+                          }
+                          className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${
+                            isEntityTypeDropdownOpen
+                              ? "border-blue-500 ring-2 ring-blue-500/20"
+                              : "border-gray-300"
+                          } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
+                        >
+                          <span className="truncate capitalize">
+                            {entityType}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                              isEntityTypeDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {isEntityTypeDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() => setIsEntityTypeDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                              {[
+                                { id: "client", label: "Client" },
+                                { id: "branch", label: "Branch" },
+                                { id: "staff", label: "Staff" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEntityId("");
+                                    setEntityType(
+                                      opt.id as "client" | "branch" | "staff",
+                                    );
+                                    setIsEntityTypeDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                    entityType === opt.id
+                                      ? "bg-blue-50 text-blue-700 font-bold"
+                                      : "text-gray-700 hover:bg-blue-50/50"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     <div className="md:col-span-2">
@@ -1165,18 +1315,73 @@ const ReportsAndAnalytics = () => {
                         Select {entityType}
                       </label>
                       <div className="flex space-x-2">
-                        <select
-                          className="w-full px-3 py-2 border rounded-lg"
-                          value={selectedEntityId}
-                          onChange={(e) => setSelectedEntityId(e.target.value)}
-                        >
-                          <option value="">-- Select --</option>
-                          {options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="relative w-full">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setIsSelectedEntityDropdownOpen(
+                                !isSelectedEntityDropdownOpen,
+                              )
+                            }
+                            className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${
+                              isSelectedEntityDropdownOpen
+                                ? "border-blue-500 ring-2 ring-blue-500/20"
+                                : "border-gray-300"
+                            } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
+                          >
+                            <span className="truncate">
+                              {selectedEntityId
+                                ? options.find(
+                                    (opt) => opt.value === selectedEntityId,
+                                  )?.label || selectedEntityId
+                                : "-- Select --"}
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                                isSelectedEntityDropdownOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                          {isSelectedEntityDropdownOpen && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() =>
+                                  setIsSelectedEntityDropdownOpen(false)
+                                }
+                              />
+                              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedEntityId("");
+                                    setIsSelectedEntityDropdownOpen(false);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                                >
+                                  -- Select --
+                                </button>
+                                {options.map((opt) => (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedEntityId(opt.value);
+                                      setIsSelectedEntityDropdownOpen(false);
+                                    }}
+                                    className={`w-full text-left px-4 py-2 text-sm transition-colors border-b border-gray-50 last:border-0 ${
+                                      selectedEntityId === opt.value
+                                        ? "bg-blue-50 text-blue-700 font-bold"
+                                        : "text-gray-700 hover:bg-blue-50/50"
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
                         <button
                           className="btn-primary px-4"
                           onClick={async () => await loadEntityDetails()}
@@ -1252,7 +1457,7 @@ const ReportsAndAnalytics = () => {
                                   <div className="text-xs text-gray-500">
                                     {item.type.toUpperCase()} •{" "}
                                     {new Date(
-                                      item.date || item.raw?.createdAt
+                                      item.date || item.raw?.createdAt,
                                     ).toLocaleString()}
                                   </div>
                                 </div>
@@ -1366,7 +1571,7 @@ const ReportsAndAnalytics = () => {
                               <div className="text-sm text-gray-600">
                                 Date:{" "}
                                 {new Date(
-                                  b.date || b.createdAt
+                                  b.date || b.createdAt,
                                 ).toLocaleString()}
                               </div>
                             </li>

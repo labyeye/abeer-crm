@@ -15,6 +15,8 @@ import {
   AlertCircle,
   FileText,
   Download,
+  ChevronDown,
+  Filter,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import BookingPDFTemplate from "./BookingPDFTemplate";
@@ -206,6 +208,30 @@ const BookingManagement = () => {
   const [showPDFModal, setShowPDFModal] = useState(false);
   const [pdfBookingData, setPdfBookingData] = useState<any>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
+
+  const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
+    useState(false);
+  const [isFilterClientDropdownOpen, setIsFilterClientDropdownOpen] =
+    useState(false);
+  const [isFilterStatusDropdownOpen, setIsFilterStatusDropdownOpen] =
+    useState(false);
+  const [isFormClientDropdownOpen, setIsFormClientDropdownOpen] =
+    useState(false);
+  const [isFormBranchDropdownOpen, setIsFormBranchDropdownOpen] =
+    useState(false);
+  const [isFormStatusDropdownOpen, setIsFormStatusDropdownOpen] =
+    useState(false);
+  const [formServiceDropdownStates, setFormServiceDropdownStates] = useState<{
+    [key: number]: boolean;
+  }>({});
+  const [formTypeDropdownStates, setFormTypeDropdownStates] = useState<{
+    [key: number]: boolean;
+  }>({});
+  const [rentingFromDropdownStates, setRentingFromDropdownStates] = useState<{
+    [key: string]: boolean;
+  }>({});
+  const [isEquipModalRentingFromOpen, setIsEquipModalRentingFromOpen] =
+    useState(false);
 
   const [formData, setFormData] = useState({
     clientId: "",
@@ -1541,7 +1567,7 @@ const BookingManagement = () => {
     <>
       <div className="space-y-6 page-animate w-full">
         {}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard
             title="Total Bookings"
             value={stats.total}
@@ -1580,7 +1606,7 @@ const BookingManagement = () => {
         </div>
 
         {}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <StatCard
             title="Total Booking Amount"
             value={`₹${financialStats.totalBookingAmount.toLocaleString(
@@ -1621,58 +1647,197 @@ const BookingManagement = () => {
                 className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
-            <select
-              value={filterBranch}
-              onChange={(e) => setFilterBranch(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Branches</option>
-              {branches &&
-                branches.map((br: any) => (
-                  <option key={br._id} value={br._id}>
-                    {br.name}
-                  </option>
-                ))}
-            </select>
+            <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+              <div className="hidden sm:block p-2 bg-gray-50 rounded-lg border border-gray-100">
+                <Filter className="w-4 h-4 text-gray-500" />
+              </div>
 
-            <select
-              value={filterClient}
-              onChange={(e) => setFilterClient(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Clients</option>
-              {clients &&
-                clients.map((cl: any) => (
-                  <option key={cl._id} value={cl._id}>
-                    {cl.name}
-                  </option>
-                ))}
-            </select>
+              <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+                {/* Branch Filter */}
+                <div className="relative flex-1 sm:min-w-[160px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsFilterBranchDropdownOpen(
+                        !isFilterBranchDropdownOpen,
+                      );
+                      setIsFilterClientDropdownOpen(false);
+                      setIsFilterStatusDropdownOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                  >
+                    <span className="truncate">
+                      {filterBranch === "all"
+                        ? "All Branches"
+                        : branches.find((b) => b._id === filterBranch)?.name ||
+                          "All Branches"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterBranchDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
 
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Status</option>
-              <option value="enquiry">Enquiry</option>
-              <option value="pending">Pending</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
+                  {isFilterBranchDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsFilterBranchDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto scrollbar-hide">
+                        <button
+                          onClick={() => {
+                            setFilterBranch("all");
+                            setIsFilterBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          All Branches
+                        </button>
+                        {branches.map((br) => (
+                          <button
+                            key={br._id}
+                            onClick={() => {
+                              setFilterBranch(br._id);
+                              setIsFilterBranchDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === br._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {br.name}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Client Filter */}
+                <div className="relative flex-1 sm:min-w-[160px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsFilterClientDropdownOpen(
+                        !isFilterClientDropdownOpen,
+                      );
+                      setIsFilterBranchDropdownOpen(false);
+                      setIsFilterStatusDropdownOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                  >
+                    <span className="truncate">
+                      {filterClient === "all"
+                        ? "All Clients"
+                        : clients.find((c) => c._id === filterClient)?.name ||
+                          "All Clients"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterClientDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isFilterClientDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsFilterClientDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto scrollbar-hide">
+                        <button
+                          onClick={() => {
+                            setFilterClient("all");
+                            setIsFilterClientDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          All Clients
+                        </button>
+                        {clients.map((cl) => (
+                          <button
+                            key={cl._id}
+                            onClick={() => {
+                              setFilterClient(cl._id);
+                              setIsFilterClientDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === cl._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {cl.name}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Status Filter */}
+              <div className="relative w-full sm:min-w-[160px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFilterStatusDropdownOpen(!isFilterStatusDropdownOpen);
+                    setIsFilterBranchDropdownOpen(false);
+                    setIsFilterClientDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                >
+                  <span className="truncate">
+                    {filterStatus === "all"
+                      ? "All Status"
+                      : filterStatus.charAt(0).toUpperCase() +
+                        filterStatus.slice(1).replace("_", " ")}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterStatusDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isFilterStatusDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[60]"
+                      onClick={() => setIsFilterStatusDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                      {[
+                        "all",
+                        "enquiry",
+                        "pending",
+                        "confirmed",
+                        "in_progress",
+                        "completed",
+                        "cancelled",
+                      ].map((status) => (
+                        <button
+                          key={status}
+                          onClick={() => {
+                            setFilterStatus(status);
+                            setIsFilterStatusDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          {status === "all"
+                            ? "All Status"
+                            : status.charAt(0).toUpperCase() +
+                              status.slice(1).replace("_", " ")}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
         {user?.role !== "staff" && (
-          <button
-            onClick={handleAddBooking}
-            className="inline-flex items-center px-4 py-2 bg-primary-300 text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
-          >
-            <Plus className="w-5 h-5 mr-2" />
-            Add Booking
-          </button>
+          <div className="flex justify-end">
+            <button
+              onClick={handleAddBooking}
+              className="inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Add Booking</span>
+            </button>
+          </div>
         )}
 
         {}
@@ -2190,65 +2355,146 @@ const BookingManagement = () => {
                     Client Information
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                    <div>
+                    <div className="relative">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Client *
                       </label>
-                      <select
-                        required
-                        value={formData.clientId}
-                        onChange={(e) =>
-                          setFormData({ ...formData, clientId: e.target.value })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      >
-                        <option value="">Select a client</option>
-                        {(() => {
-                          const bookingBranchToUse =
-                            formData.bookingBranch || user?.branchId || "";
-                          const visible = (clients || []).filter(
-                            (client: any) => {
-                              if (!bookingBranchToUse) return true;
-                              const cb =
-                                client.branch?._id ||
-                                client.branch ||
-                                client.branchId ||
-                                "";
-                              return String(cb) === String(bookingBranchToUse);
-                            },
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFormClientDropdownOpen(
+                            !isFormClientDropdownOpen,
                           );
-                          return visible.map((client: any) => (
-                            <option key={client._id} value={client._id}>
-                              {client.name} - {client.phone}
-                            </option>
-                          ));
-                        })()}
-                      </select>
+                          setIsFormBranchDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-[9px] bg-white border ${isFormClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {formData.clientId
+                            ? (clients || []).find(
+                                (c) => c._id === formData.clientId,
+                              )?.name || "Select a client"
+                            : "Select a client"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormClientDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isFormClientDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsFormClientDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[300px] overflow-y-auto scrollbar-hide">
+                            {(() => {
+                              const bookingBranchToUse =
+                                formData.bookingBranch || user?.branchId || "";
+                              const visible = (clients || []).filter(
+                                (client: any) => {
+                                  if (!bookingBranchToUse) return true;
+                                  const cb =
+                                    client.branch?._id ||
+                                    client.branch ||
+                                    client.branchId ||
+                                    "";
+                                  return (
+                                    String(cb) === String(bookingBranchToUse)
+                                  );
+                                },
+                              );
+                              if (visible.length === 0)
+                                return (
+                                  <div className="px-4 py-3 text-sm text-gray-500 text-center">
+                                    No clients found for this branch
+                                  </div>
+                                );
+                              return visible.map((client: any) => (
+                                <button
+                                  key={client._id}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      clientId: client._id,
+                                    });
+                                    setIsFormClientDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.clientId === client._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                >
+                                  <div className="font-medium">
+                                    {client.name}
+                                  </div>
+                                  <div className="text-[10px] opacity-70">
+                                    {client.phone}
+                                  </div>
+                                </button>
+                              ));
+                            })()}
+                          </div>
+                        </>
+                      )}
                     </div>
 
-                    <div>
+                    <div className="relative">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Booking Branch *
                       </label>
-                      <select
-                        required
-                        value={formData.bookingBranch}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            bookingBranch: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      <button
+                        type="button"
                         disabled={!!user?.branchId}
+                        onClick={() => {
+                          setIsFormBranchDropdownOpen(
+                            !isFormBranchDropdownOpen,
+                          );
+                          setIsFormClientDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-[9px] bg-white border ${isFormBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : user?.branchId ? "bg-gray-50 border-gray-200 cursor-not-allowed" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
                       >
-                        <option value="">Select branch</option>
-                        {branches.map((branch) => (
-                          <option key={branch._id} value={branch._id}>
-                            {branch.name} ({branch.code})
-                          </option>
-                        ))}
-                      </select>
+                        <span className="truncate">
+                          {formData.bookingBranch
+                            ? branches.find(
+                                (b) => b._id === formData.bookingBranch,
+                              )?.name || "Select branch"
+                            : "Select branch"}
+                        </span>
+                        {!user?.branchId && (
+                          <ChevronDown
+                            className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormBranchDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        )}
+                      </button>
+
+                      {isFormBranchDropdownOpen && !user?.branchId && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsFormBranchDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[300px] overflow-y-auto scrollbar-hide">
+                            {branches.map((branch) => (
+                              <button
+                                key={branch._id}
+                                type="button"
+                                onClick={() => {
+                                  setFormData({
+                                    ...formData,
+                                    bookingBranch: branch._id,
+                                  });
+                                  setIsFormBranchDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.bookingBranch === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                <div className="font-medium">{branch.name}</div>
+                                <div className="text-[10px] opacity-70">
+                                  Code: {branch.code}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2281,30 +2527,83 @@ const BookingManagement = () => {
                             <div>
                               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
                                 <div>
-                                  <label className="text-sm text-gray-600">
+                                  <label className="text-sm text-gray-600 block mb-1">
                                     Service
                                   </label>
-                                  <select
-                                    value={entry.serviceCategoryId || ""}
-                                    onChange={(e) =>
-                                      updateScheduleEntry(
-                                        idx,
-                                        "serviceCategoryId",
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="w-full px-3 py-2 border rounded"
-                                  >
-                                    <option value="">Select</option>
-                                    {(categories || []).map((c: any) => (
-                                      <option key={c._id} value={c._id}>
-                                        {c.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setFormServiceDropdownStates(
+                                          (prev) => ({
+                                            ...prev,
+                                            [idx]: !prev[idx],
+                                          }),
+                                        );
+                                        setFormTypeDropdownStates((prev) => ({
+                                          ...prev,
+                                          [idx]: false,
+                                        }));
+                                      }}
+                                      className="w-full h-10 px-3 flex items-center justify-between border rounded text-sm bg-white hover:border-gray-400 transition-all text-left truncate"
+                                    >
+                                      <span>
+                                        {entry.serviceCategoryId
+                                          ? (categories || []).find(
+                                              (c: any) =>
+                                                c._id ===
+                                                entry.serviceCategoryId,
+                                            )?.name || "Select"
+                                          : "Select"}
+                                      </span>
+                                      <ChevronDown
+                                        className={`w-4 h-4 text-gray-400 transition-transform ${formServiceDropdownStates[idx] ? "rotate-180" : ""}`}
+                                      />
+                                    </button>
+
+                                    {formServiceDropdownStates[idx] && (
+                                      <>
+                                        <div
+                                          className="fixed inset-0 z-[60]"
+                                          onClick={() =>
+                                            setFormServiceDropdownStates(
+                                              (prev) => ({
+                                                ...prev,
+                                                [idx]: false,
+                                              }),
+                                            )
+                                          }
+                                        />
+                                        <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-lg shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-150 max-h-[200px] overflow-y-auto">
+                                          {(categories || []).map((c: any) => (
+                                            <button
+                                              key={c._id}
+                                              type="button"
+                                              onClick={() => {
+                                                updateScheduleEntry(
+                                                  idx,
+                                                  "serviceCategoryId",
+                                                  c._id,
+                                                );
+                                                setFormServiceDropdownStates(
+                                                  (prev) => ({
+                                                    ...prev,
+                                                    [idx]: false,
+                                                  }),
+                                                );
+                                              }}
+                                              className={`w-full text-left px-3 py-2 text-sm transition-colors ${entry.serviceCategoryId === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                            >
+                                              {c.name}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
                                 <div>
-                                  <label className="text-sm text-gray-600">
+                                  <label className="text-sm text-gray-600 block mb-1">
                                     Type
                                   </label>
                                   {entry.serviceCategoryId ? (
@@ -2319,34 +2618,81 @@ const BookingManagement = () => {
                                         cat.types.length > 0
                                       ) {
                                         return (
-                                          <select
-                                            value={
-                                              Array.isArray(entry.serviceType)
-                                                ? entry.serviceType[0] || ""
-                                                : entry.serviceType || ""
-                                            }
-                                            onChange={(e) =>
-                                              updateScheduleEntry(
-                                                idx,
-                                                "serviceType",
-                                                e.target.value
-                                                  ? [e.target.value]
-                                                  : [],
-                                              )
-                                            }
-                                            className="w-full px-3 py-2 border rounded"
-                                          >
-                                            <option value="">
-                                              Select type
-                                            </option>
-                                            {cat.types.map(
-                                              (t: string, i: number) => (
-                                                <option key={i} value={t}>
-                                                  {t}
-                                                </option>
-                                              ),
+                                          <div className="relative">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setFormTypeDropdownStates(
+                                                  (prev) => ({
+                                                    ...prev,
+                                                    [idx]: !prev[idx],
+                                                  }),
+                                                );
+                                                setFormServiceDropdownStates(
+                                                  (prev) => ({
+                                                    ...prev,
+                                                    [idx]: false,
+                                                  }),
+                                                );
+                                              }}
+                                              className="w-full h-10 px-3 flex items-center justify-between border rounded text-sm bg-white hover:border-gray-400 transition-all text-left truncate"
+                                            >
+                                              <span>
+                                                {Array.isArray(
+                                                  entry.serviceType,
+                                                )
+                                                  ? entry.serviceType[0] ||
+                                                    "Select type"
+                                                  : entry.serviceType ||
+                                                    "Select type"}
+                                              </span>
+                                              <ChevronDown
+                                                className={`w-4 h-4 text-gray-400 transition-transform ${formTypeDropdownStates[idx] ? "rotate-180" : ""}`}
+                                              />
+                                            </button>
+
+                                            {formTypeDropdownStates[idx] && (
+                                              <>
+                                                <div
+                                                  className="fixed inset-0 z-[60]"
+                                                  onClick={() =>
+                                                    setFormTypeDropdownStates(
+                                                      (prev) => ({
+                                                        ...prev,
+                                                        [idx]: false,
+                                                      }),
+                                                    )
+                                                  }
+                                                />
+                                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-lg shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-150 max-h-[200px] overflow-y-auto">
+                                                  {cat.types.map(
+                                                    (t: string, i: number) => (
+                                                      <button
+                                                        key={i}
+                                                        type="button"
+                                                        onClick={() => {
+                                                          updateScheduleEntry(
+                                                            idx,
+                                                            "serviceType",
+                                                            t ? [t] : [],
+                                                          );
+                                                          setFormTypeDropdownStates(
+                                                            (prev) => ({
+                                                              ...prev,
+                                                              [idx]: false,
+                                                            }),
+                                                          );
+                                                        }}
+                                                        className={`w-full text-left px-3 py-2 text-sm transition-colors ${(Array.isArray(entry.serviceType) ? entry.serviceType[0] === t : entry.serviceType === t) ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                                      >
+                                                        {t}
+                                                      </button>
+                                                    ),
+                                                  )}
+                                                </div>
+                                              </>
                                             )}
-                                          </select>
+                                          </div>
                                         );
                                       }
                                       return (
@@ -2367,13 +2713,13 @@ const BookingManagement = () => {
                                             )
                                           }
                                           placeholder="Type"
-                                          className="w-full px-3 py-2 border rounded"
+                                          className="w-full h-10 px-3 border rounded text-sm focus:ring-1 focus:ring-primary outline-none"
                                         />
                                       );
                                     })()
                                   ) : (
-                                    <div className="w-full px-3 py-2 border rounded text-sm text-gray-500">
-                                      Select
+                                    <div className="w-full h-10 px-3 flex items-center border rounded text-sm text-gray-400 bg-gray-50 cursor-not-allowed">
+                                      Select service first
                                     </div>
                                   )}
                                 </div>
@@ -3282,67 +3628,155 @@ const BookingManagement = () => {
                                                             Renting From
                                                             (Professional)
                                                           </label>
-                                                          <select
-                                                            value={
-                                                              equip.rentingFromPersonId ||
-                                                              ""
-                                                            }
-                                                            onChange={(e) => {
-                                                              const selectedId =
-                                                                e.target.value;
-                                                              const selectedClient =
-                                                                professionalClients.find(
-                                                                  (c) =>
-                                                                    c._id ===
-                                                                    selectedId,
+                                                          <div className="relative">
+                                                            <button
+                                                              type="button"
+                                                              onClick={() => {
+                                                                const key = `${idx}-${equipIdx}`;
+                                                                setRentingFromDropdownStates(
+                                                                  (prev) => ({
+                                                                    ...prev,
+                                                                    [key]:
+                                                                      !prev[
+                                                                        key
+                                                                      ],
+                                                                  }),
                                                                 );
-                                                              const updated = [
-                                                                ...selectedOutsourceEquipment,
-                                                              ];
-                                                              updated[
-                                                                equipIdx
-                                                              ] = {
-                                                                ...updated[
-                                                                  equipIdx
-                                                                ],
-                                                                rentingFromPersonId:
-                                                                  selectedId,
-                                                                rentingFromPersonName:
-                                                                  selectedClient?.name ||
-                                                                  "",
-                                                                rentingFromPersonPhone:
-                                                                  selectedClient?.phone ||
-                                                                  "",
-                                                                rentingFromPersonEmail:
-                                                                  selectedClient?.email ||
-                                                                  "",
-                                                              };
-                                                              setOutsourceEquipmentAndForm(
-                                                                idx,
-                                                                updated,
-                                                              );
-                                                            }}
-                                                            className="w-full px-2 py-1 border rounded text-sm"
-                                                          >
-                                                            <option value="">
-                                                              Select
-                                                              professional...
-                                                            </option>
-                                                            {(
-                                                              professionalClients ||
-                                                              []
-                                                            ).map((pc) => (
-                                                              <option
-                                                                key={pc._id}
-                                                                value={pc._id}
-                                                              >
-                                                                {pc.name}{" "}
-                                                                {pc.phone
-                                                                  ? `- ${pc.phone}`
-                                                                  : ""}
-                                                              </option>
-                                                            ))}
-                                                          </select>
+                                                              }}
+                                                              className={`w-full flex items-center justify-between px-2 py-1.5 bg-white border ${rentingFromDropdownStates[`${idx}-${equipIdx}`] ? "border-primary ring-1 ring-primary/20" : "border-gray-300"} rounded text-xs transition-all outline-none text-gray-700 shadow-sm hover:border-gray-400`}
+                                                            >
+                                                              <span className="truncate">
+                                                                {equip.rentingFromPersonId
+                                                                  ? professionalClients.find(
+                                                                      (c) =>
+                                                                        c._id ===
+                                                                        equip.rentingFromPersonId,
+                                                                    )?.name ||
+                                                                    "Select professional..."
+                                                                  : "Select professional..."}
+                                                              </span>
+                                                              <ChevronDown
+                                                                className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${rentingFromDropdownStates[`${idx}-${equipIdx}`] ? "rotate-180" : ""}`}
+                                                              />
+                                                            </button>
+
+                                                            {rentingFromDropdownStates[
+                                                              `${idx}-${equipIdx}`
+                                                            ] && (
+                                                              <>
+                                                                <div
+                                                                  className="fixed inset-0 z-[60]"
+                                                                  onClick={() =>
+                                                                    setRentingFromDropdownStates(
+                                                                      (
+                                                                        prev,
+                                                                      ) => ({
+                                                                        ...prev,
+                                                                        [`${idx}-${equipIdx}`]: false,
+                                                                      }),
+                                                                    )
+                                                                  }
+                                                                />
+                                                                <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-150 max-h-[160px] overflow-y-auto scrollbar-hide">
+                                                                  <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                      const updated =
+                                                                        [
+                                                                          ...selectedOutsourceEquipment,
+                                                                        ];
+                                                                      updated[
+                                                                        equipIdx
+                                                                      ] = {
+                                                                        ...updated[
+                                                                          equipIdx
+                                                                        ],
+                                                                        rentingFromPersonId:
+                                                                          "",
+                                                                        rentingFromPersonName:
+                                                                          "",
+                                                                        rentingFromPersonPhone:
+                                                                          "",
+                                                                        rentingFromPersonEmail:
+                                                                          "",
+                                                                      };
+                                                                      setOutsourceEquipmentAndForm(
+                                                                        idx,
+                                                                        updated,
+                                                                      );
+                                                                      setRentingFromDropdownStates(
+                                                                        (
+                                                                          prev,
+                                                                        ) => ({
+                                                                          ...prev,
+                                                                          [`${idx}-${equipIdx}`]: false,
+                                                                        }),
+                                                                      );
+                                                                    }}
+                                                                    className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${!equip.rentingFromPersonId ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                                                  >
+                                                                    None
+                                                                  </button>
+                                                                  {professionalClients.map(
+                                                                    (pc) => (
+                                                                      <button
+                                                                        key={
+                                                                          pc._id
+                                                                        }
+                                                                        type="button"
+                                                                        onClick={() => {
+                                                                          const updated =
+                                                                            [
+                                                                              ...selectedOutsourceEquipment,
+                                                                            ];
+                                                                          updated[
+                                                                            equipIdx
+                                                                          ] = {
+                                                                            ...updated[
+                                                                              equipIdx
+                                                                            ],
+                                                                            rentingFromPersonId:
+                                                                              pc._id,
+                                                                            rentingFromPersonName:
+                                                                              pc.name,
+                                                                            rentingFromPersonPhone:
+                                                                              pc.phone,
+                                                                            rentingFromPersonEmail:
+                                                                              pc.email ||
+                                                                              "",
+                                                                          };
+                                                                          setOutsourceEquipmentAndForm(
+                                                                            idx,
+                                                                            updated,
+                                                                          );
+                                                                          setRentingFromDropdownStates(
+                                                                            (
+                                                                              prev,
+                                                                            ) => ({
+                                                                              ...prev,
+                                                                              [`${idx}-${equipIdx}`]: false,
+                                                                            }),
+                                                                          );
+                                                                        }}
+                                                                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${equip.rentingFromPersonId === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                                                      >
+                                                                        <div className="font-medium">
+                                                                          {
+                                                                            pc.name
+                                                                          }
+                                                                        </div>
+                                                                        <div className="text-[9px] opacity-70">
+                                                                          {
+                                                                            pc.phone
+                                                                          }
+                                                                        </div>
+                                                                      </button>
+                                                                    ),
+                                                                  )}
+                                                                </div>
+                                                              </>
+                                                            )}
+                                                          </div>
                                                         </div>
                                                         <div>
                                                           <label className="text-xs text-gray-600">
@@ -4117,20 +4551,59 @@ const BookingManagement = () => {
                     />
                   </div>
                   <div className="flex flex-col sm:flex-row justify-end items-stretch sm:items-center space-y-2 sm:space-y-0 sm:space-x-3 pt-0 sm:pt-6 border-t border-gray-200 sm:border-t-0">
-                    <select
-                      value={formData.status}
-                      onChange={(e) =>
-                        setFormData({ ...formData, status: e.target.value })
-                      }
-                      className="w-full sm:w-auto h-10 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                    >
-                      <option value="enquiry">Enquiry</option>
-                      <option value="pending">Pending</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="completed">Completed</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsFormStatusDropdownOpen(
+                            !isFormStatusDropdownOpen,
+                          );
+                          setIsFormClientDropdownOpen(false);
+                          setIsFormBranchDropdownOpen(false);
+                        }}
+                        className={`w-full sm:w-48 h-10 flex items-center justify-between px-3 bg-white border ${isFormStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {formData.status.charAt(0).toUpperCase() +
+                            formData.status.slice(1).replace("_", " ")}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormStatusDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isFormStatusDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsFormStatusDropdownOpen(false)}
+                          />
+                          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                            {[
+                              "enquiry",
+                              "pending",
+                              "confirmed",
+                              "in_progress",
+                              "completed",
+                              "cancelled",
+                            ].map((status) => (
+                              <button
+                                key={status}
+                                type="button"
+                                onClick={() => {
+                                  setFormData({ ...formData, status });
+                                  setIsFormStatusDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.status === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {status.charAt(0).toUpperCase() +
+                                  status.slice(1).replace("_", " ")}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                     {selectedBooking &&
                       getRemainingAmount(selectedBooking) > 0 && (
                         <button
@@ -4430,7 +4903,7 @@ const BookingManagement = () => {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm text-gray-600">SKU</label>
                 <input
@@ -4517,27 +4990,73 @@ const BookingManagement = () => {
                 <label className="text-sm text-gray-600">
                   Renting From (Professional)
                 </label>
-                <select
-                  value={equipModalData.rentingFromPersonId || ""}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    const pc = professionalClients.find((p) => p._id === id);
-                    setEquipModalData({
-                      ...equipModalData,
-                      rentingFromPersonId: id,
-                      rentingFromPersonName: pc?.name || "",
-                      rentingFromPersonPhone: pc?.phone || "",
-                    });
-                  }}
-                  className="w-full px-3 py-2 border rounded"
-                >
-                  <option value="">Select professional...</option>
-                  {(professionalClients || []).map((pc) => (
-                    <option key={pc._id} value={pc._id}>
-                      {pc.name} {pc.phone ? `- ${pc.phone}` : ""}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsEquipModalRentingFromOpen(
+                        !isEquipModalRentingFromOpen,
+                      )
+                    }
+                    className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isEquipModalRentingFromOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                  >
+                    <span className="truncate">
+                      {equipModalData.rentingFromPersonId
+                        ? professionalClients.find(
+                            (p) => p._id === equipModalData.rentingFromPersonId,
+                          )?.name || "Select professional..."
+                        : "Select professional..."}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEquipModalRentingFromOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isEquipModalRentingFromOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsEquipModalRentingFromOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-150 max-h-[200px] overflow-y-auto scrollbar-hide">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEquipModalData({
+                              ...equipModalData,
+                              rentingFromPersonId: "",
+                              rentingFromPersonName: "",
+                              rentingFromPersonPhone: "",
+                            });
+                            setIsEquipModalRentingFromOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${!equipModalData.rentingFromPersonId ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          None
+                        </button>
+                        {(professionalClients || []).map((pc) => (
+                          <button
+                            key={pc._id}
+                            type="button"
+                            onClick={() => {
+                              setEquipModalData({
+                                ...equipModalData,
+                                rentingFromPersonId: pc._id,
+                                rentingFromPersonName: pc.name,
+                                rentingFromPersonPhone: pc.phone,
+                              });
+                              setIsEquipModalRentingFromOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${equipModalData.rentingFromPersonId === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            <div className="font-medium">{pc.name}</div>
+                            <div className="text-xs opacity-70">{pc.phone}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
               <div className="md:col-span-2">
                 <label className="text-sm text-gray-600">Notes / Address</label>

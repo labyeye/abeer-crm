@@ -9,6 +9,8 @@ import {
   Trash2,
   X,
   Loader2,
+  Plus,
+  ChevronDown,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -177,6 +179,8 @@ const StaffManagement = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [formData, setFormData] = useState<StaffFormData>({
     userId: "",
     employeeId: "",
@@ -1048,63 +1052,152 @@ const StaffManagement = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+    <div className="space-y-6 px-4 py-10 md:px-0">
+      {/* Header section */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Staff Management</h1>
-          <p className="text-gray-600 mt-1">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            Staff Management
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
             Manage your team members and their information
           </p>
         </div>
         <button
           onClick={handleAddStaff}
-          className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-colors"
+          className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
         >
-          Add Staff Member
+          <Plus className="w-5 h-5" />
+          <span>Add Staff Member</span>
         </button>
       </div>
 
-      {}
-      <div className="flex flex-col sm:flex-row gap-4">
+      <div className="flex flex-col lg:flex-row gap-4">
         <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 focus-within:text-primary transition-colors" />
           <input
             type="text"
             placeholder="Search staff members..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm md:text-base shadow-sm"
           />
         </div>
-        <div className="flex items-center space-x-2">
-          <Filter className="w-5 h-5 text-gray-400" />
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="terminated">Terminated</option>
-          </select>
 
-          {}
-          {user?.role === "chairman" && (
-            <select
-              value={filterBranch}
-              onChange={(e) => setFilterBranch(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Branches</option>
-              {branches.map((branch) => (
-                <option key={branch._id} value={branch._id}>
-                  {branch.name} ({branch.code})
-                </option>
-              ))}
-            </select>
-          )}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 md:gap-3">
+          <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
+            <Filter className="w-5 h-5 text-gray-500" />
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
+            {/* Status Dropdown */}
+            <div className="relative flex-1 sm:min-w-[160px]">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStatusDropdownOpen(!isStatusDropdownOpen);
+                  setIsBranchDropdownOpen(false);
+                }}
+                className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+              >
+                <span className="truncate">
+                  {filterStatus === "all"
+                    ? "All Status"
+                    : filterStatus.charAt(0).toUpperCase() +
+                      filterStatus.slice(1)}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isStatusDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[60]"
+                    onClick={() => setIsStatusDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
+                    {["all", "active", "inactive", "terminated"].map(
+                      (status) => (
+                        <button
+                          key={status}
+                          onClick={() => {
+                            setFilterStatus(status);
+                            setIsStatusDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          {status === "all"
+                            ? "All Status"
+                            : status.charAt(0).toUpperCase() + status.slice(1)}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Branch Dropdown (Chairman Only) */}
+            {user?.role === "chairman" && (
+              <div className="relative flex-1 sm:min-w-[200px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsBranchDropdownOpen(!isBranchDropdownOpen);
+                    setIsStatusDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                >
+                  <span className="truncate">
+                    {filterBranch === "all"
+                      ? "All Branches"
+                      : branches.find((b) => b._id === filterBranch)?.name ||
+                        "All Branches"}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isBranchDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[60]"
+                      onClick={() => setIsBranchDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto">
+                      <button
+                        onClick={() => {
+                          setFilterBranch("all");
+                          setIsBranchDropdownOpen(false);
+                        }}
+                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                      >
+                        All Branches
+                      </button>
+                      {branches.map((branch) => (
+                        <button
+                          key={branch._id}
+                          onClick={() => {
+                            setFilterBranch(branch._id);
+                            setIsBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          <div className="font-medium">{branch.name}</div>
+                          <div className="text-[10px] opacity-70 font-normal">
+                            {branch.code}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -14,6 +14,7 @@ import {
   Building2,
   CreditCard,
   Printer,
+  ChevronDown,
 } from "lucide-react";
 import {
   reimbursementAPI,
@@ -103,6 +104,16 @@ const ReimbursementManagement: React.FC = () => {
   const [showPDFModal, setShowPDFModal] = useState(false);
   const [pdfReimbursementData, setPdfReimbursementData] =
     useState<Reimbursement | null>(null);
+
+  // Dropdown states
+  const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
+  const [isFilterTypeOpen, setIsFilterTypeOpen] = useState(false);
+  const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
+  const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
+  const [isBookingDropdownOpen, setIsBookingDropdownOpen] = useState(false);
+  const [openReimbursementTypeIndex, setOpenReimbursementTypeIndex] = useState<
+    number | null
+  >(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
   const handlePrint = useReactToPrint({
@@ -637,10 +648,10 @@ const ReimbursementManagement: React.FC = () => {
 
   return (
     <>
-      <div className="p-4 page-animate">
+      <div className="p-4 page-animate py-10">
         <div className="mx-auto space-y-6">
           {/* Header */}
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col md:flex-row justify-between">
             <h2 className="text-2xl font-bold text-gray-900">
               {user?.role === "staff"
                 ? "My Reimbursements"
@@ -651,7 +662,7 @@ const ReimbursementManagement: React.FC = () => {
                 resetForm();
                 setShowModal(true);
               }}
-              className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
+              className="flex items-center gap-2 px-6 py-3 mt-5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
             >
               <Plus className="w-5 h-5" />
               <span className="font-semibold">
@@ -663,7 +674,7 @@ const ReimbursementManagement: React.FC = () => {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
               <div className="flex items-center justify-between">
                 <div>
@@ -731,26 +742,111 @@ const ReimbursementManagement: React.FC = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-              <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              >
-                <option value="all">All Types</option>
-                <option value="cash">Cash</option>
-                <option value="upi">UPI</option>
-                <option value="bank transfer">Bank Transfer</option>
-              </select>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsFilterStatusOpen(!isFilterStatusOpen)}
+                  className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                    isFilterStatusOpen
+                      ? "border-primary-500 ring-2 ring-primary-500/20"
+                      : "border-gray-300"
+                  } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                >
+                  <span className="truncate capitalize">
+                    {filterStatus === "all" ? "All Status" : filterStatus}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                      isFilterStatusOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isFilterStatusOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setIsFilterStatusOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                      {[
+                        { id: "all", label: "All Status" },
+                        { id: "pending", label: "Pending" },
+                        { id: "approved", label: "Approved" },
+                        { id: "rejected", label: "Rejected" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setFilterStatus(opt.id);
+                            setIsFilterStatusOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                            filterStatus === opt.id
+                              ? "bg-primary-50 text-primary-600 font-bold"
+                              : "text-gray-600 hover:bg-gray-50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsFilterTypeOpen(!isFilterTypeOpen)}
+                  className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                    isFilterTypeOpen
+                      ? "border-primary-500 ring-2 ring-primary-500/20"
+                      : "border-gray-300"
+                  } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                >
+                  <span className="truncate capitalize">
+                    {filterType === "all" ? "All Types" : filterType}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                      isFilterTypeOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isFilterTypeOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setIsFilterTypeOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                      {[
+                        { id: "all", label: "All Types" },
+                        { id: "cash", label: "Cash" },
+                        { id: "upi", label: "UPI" },
+                        { id: "bank transfer", label: "Bank Transfer" },
+                      ].map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setFilterType(opt.id);
+                            setIsFilterTypeOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                            filterType === opt.id
+                              ? "bg-primary-50 text-primary-600 font-bold"
+                              : "text-gray-600 hover:bg-gray-50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
@@ -1231,62 +1327,176 @@ const ReimbursementManagement: React.FC = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Staff Member
                         </label>
-                        <select
-                          value={formData.staff}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              staff: e.target.value,
-                              client: "",
-                            })
-                          }
-                          disabled={!!formData.client}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                        >
-                          <option value="">Select Staff</option>
-                          {staff
-                            .filter(
-                              (s: any) =>
-                                !formData.branch ||
-                                s.branch?._id === formData.branch,
-                            )
-                            .map((s: any) => (
-                              <option key={s._id} value={s._id}>
-                                {s.name} - {s.employeeId}
-                              </option>
-                            ))}
-                        </select>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              !formData.client &&
+                              setIsStaffDropdownOpen(!isStaffDropdownOpen)
+                            }
+                            disabled={!!formData.client}
+                            className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                              isStaffDropdownOpen
+                                ? "border-primary-500 ring-2 ring-primary-500/20"
+                                : "border-gray-300"
+                            } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm ${
+                              !!formData.client
+                                ? "bg-gray-100 cursor-not-allowed text-gray-500"
+                                : "hover:border-gray-400"
+                            }`}
+                          >
+                            <span className="truncate">
+                              {formData.staff
+                                ? staff.find((s) => s._id === formData.staff)
+                                    ?.name || "Select Staff"
+                                : "Select Staff"}
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                                isStaffDropdownOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                          {isStaffDropdownOpen && !formData.client && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() => setIsStaffDropdownOpen(false)}
+                              />
+                              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      staff: "",
+                                      client: "",
+                                    });
+                                    setIsStaffDropdownOpen(false);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
+                                >
+                                  -- Select Staff --
+                                </button>
+                                {staff
+                                  .filter(
+                                    (s: any) =>
+                                      !formData.branch ||
+                                      s.branch?._id === formData.branch,
+                                  )
+                                  .map((s: any) => (
+                                    <button
+                                      key={s._id}
+                                      type="button"
+                                      onClick={() => {
+                                        setFormData({
+                                          ...formData,
+                                          staff: s._id,
+                                          client: "",
+                                        });
+                                        setIsStaffDropdownOpen(false);
+                                      }}
+                                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                        formData.staff === s._id
+                                          ? "bg-primary-50 text-primary-600 font-bold"
+                                          : "text-gray-600 hover:bg-gray-50"
+                                      }`}
+                                    >
+                                      {s.name} - {s.employeeId}
+                                    </button>
+                                  ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
 
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           OR Client
                         </label>
-                        <select
-                          value={formData.client}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              client: e.target.value,
-                              staff: "",
-                            })
-                          }
-                          disabled={!!formData.staff}
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                        >
-                          <option value="">Select Client</option>
-                          {clients
-                            .filter(
-                              (c: any) =>
-                                !formData.branch ||
-                                c.branch?._id === formData.branch,
-                            )
-                            .map((c: any) => (
-                              <option key={c._id} value={c._id}>
-                                {c.name}
-                              </option>
-                            ))}
-                        </select>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              !formData.staff &&
+                              setIsClientDropdownOpen(!isClientDropdownOpen)
+                            }
+                            disabled={!!formData.staff}
+                            className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                              isClientDropdownOpen
+                                ? "border-primary-500 ring-2 ring-primary-500/20"
+                                : "border-gray-300"
+                            } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm ${
+                              !!formData.staff
+                                ? "bg-gray-100 cursor-not-allowed text-gray-500"
+                                : "hover:border-gray-400"
+                            }`}
+                          >
+                            <span className="truncate">
+                              {formData.client
+                                ? clients.find((c) => c._id === formData.client)
+                                    ?.name || "Select Client"
+                                : "Select Client"}
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                                isClientDropdownOpen ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                          {isClientDropdownOpen && !formData.staff && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() => setIsClientDropdownOpen(false)}
+                              />
+                              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      staff: "",
+                                      client: "",
+                                    });
+                                    setIsClientDropdownOpen(false);
+                                  }}
+                                  className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
+                                >
+                                  -- Select Client --
+                                </button>
+                                {clients
+                                  .filter(
+                                    (c: any) =>
+                                      !formData.branch ||
+                                      c.branch?._id === formData.branch,
+                                  )
+                                  .map((c: any) => (
+                                    <button
+                                      key={c._id}
+                                      type="button"
+                                      onClick={() => {
+                                        setFormData({
+                                          ...formData,
+                                          client: c._id,
+                                          staff: "",
+                                        });
+                                        setIsClientDropdownOpen(false);
+                                      }}
+                                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                        formData.client === c._id
+                                          ? "bg-primary-50 text-primary-600 font-bold"
+                                          : "text-gray-600 hover:bg-gray-50"
+                                      }`}
+                                    >
+                                      {c.name}
+                                    </button>
+                                  ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     </>
                   )}
@@ -1295,83 +1505,137 @@ const ReimbursementManagement: React.FC = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Booking (Optional)
                     </label>
-                    <select
-                      value={formData.booking}
-                      onChange={(e) =>
-                        setFormData({ ...formData, booking: e.target.value })
-                      }
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                    >
-                      <option value="">Select Booking (Optional)</option>
-                      {bookings
-                        .filter((b) => {
-                          // Branch filter
-                          if (
-                            formData.branch &&
-                            b.branch?._id !== formData.branch
-                          )
-                            return false;
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsBookingDropdownOpen(!isBookingDropdownOpen)
+                        }
+                        className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                          isBookingDropdownOpen
+                            ? "border-primary-500 ring-2 ring-primary-500/20"
+                            : "border-gray-300"
+                        } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {formData.booking
+                            ? bookings.find((b) => b._id === formData.booking)
+                                ?.bookingNumber || "Select Booking (Optional)"
+                            : "Select Booking (Optional)"}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                            isBookingDropdownOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      </button>
+                      {isBookingDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsBookingDropdownOpen(false)}
+                          />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormData({ ...formData, booking: "" });
+                                setIsBookingDropdownOpen(false);
+                              }}
+                              className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
+                            >
+                              -- Select Booking (Optional) --
+                            </button>
+                            {bookings
+                              .filter((b) => {
+                                // Branch filter
+                                if (
+                                  formData.branch &&
+                                  b.branch?._id !== formData.branch
+                                )
+                                  return false;
 
-                          // Requester filter (Staff or Client)
-                          if (formData.staff) {
-                            const isAssigned =
-                              (b.assignedStaff &&
-                                Array.isArray(b.assignedStaff) &&
-                                b.assignedStaff.some(
-                                  (s: any) => (s._id || s) === formData.staff,
-                                )) ||
-                              (b.staffAssignment &&
-                                Array.isArray(b.staffAssignment) &&
-                                b.staffAssignment.some(
-                                  (sa: any) =>
-                                    (sa.staff?._id || sa.staff) ===
-                                    formData.staff,
-                                ));
-                            if (!isAssigned) return false;
-                          } else if (formData.client) {
-                            // Professional clients: check if assigned to any service in this booking
-                            const clientData = clients.find(
-                              (c) => c._id === formData.client,
-                            );
-                            const isProfessional =
-                              clientData?.category === "professional";
-
-                            if (isProfessional) {
-                              const isAssignedToService =
-                                b.functionDetailsList?.some(
-                                  (fd: any) =>
-                                    (fd.outsourceStaff &&
-                                      fd.outsourceStaff.some(
-                                        (os: any) =>
-                                          (os.personId?._id || os.personId) ===
-                                          formData.client,
+                                // Requester filter (Staff or Client)
+                                if (formData.staff) {
+                                  const isAssigned =
+                                    (b.assignedStaff &&
+                                      Array.isArray(b.assignedStaff) &&
+                                      b.assignedStaff.some(
+                                        (s: any) =>
+                                          (s._id || s) === formData.staff,
                                       )) ||
-                                    (fd.outsourceEquipment &&
-                                      fd.outsourceEquipment.some(
-                                        (oe: any) =>
-                                          (oe.rentingFromPersonId?._id ||
-                                            oe.rentingFromPersonId) ===
-                                          formData.client,
-                                      )),
-                                );
-                              if (!isAssignedToService) return false;
-                            } else {
-                              // Individual clients: check if it's their own booking
-                              if (
-                                (b.client?._id || b.client) !== formData.client
-                              )
-                                return false;
-                            }
-                          }
+                                    (b.staffAssignment &&
+                                      Array.isArray(b.staffAssignment) &&
+                                      b.staffAssignment.some(
+                                        (sa: any) =>
+                                          (sa.staff?._id || sa.staff) ===
+                                          formData.staff,
+                                      ));
+                                  if (!isAssigned) return false;
+                                } else if (formData.client) {
+                                  // Professional clients: check if assigned to any service in this booking
+                                  const clientData = clients.find(
+                                    (c) => c._id === formData.client,
+                                  );
+                                  const isProfessional =
+                                    clientData?.category === "professional";
 
-                          return true;
-                        })
-                        .map((b) => (
-                          <option key={b._id} value={b._id}>
-                            {b.bookingNumber}
-                          </option>
-                        ))}
-                    </select>
+                                  if (isProfessional) {
+                                    const isAssignedToService =
+                                      b.functionDetailsList?.some(
+                                        (fd: any) =>
+                                          (fd.outsourceStaff &&
+                                            fd.outsourceStaff.some(
+                                              (os: any) =>
+                                                (os.personId?._id ||
+                                                  os.personId) ===
+                                                formData.client,
+                                            )) ||
+                                          (fd.outsourceEquipment &&
+                                            fd.outsourceEquipment.some(
+                                              (oe: any) =>
+                                                (oe.rentingFromPersonId?._id ||
+                                                  oe.rentingFromPersonId) ===
+                                                formData.client,
+                                            )),
+                                      );
+                                    if (!isAssignedToService) return false;
+                                  } else {
+                                    // Individual clients: check if it's their own booking
+                                    if (
+                                      (b.client?._id || b.client) !==
+                                      formData.client
+                                    )
+                                      return false;
+                                  }
+                                }
+
+                                return true;
+                              })
+                              .map((b) => (
+                                <button
+                                  key={b._id}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      booking: b._id,
+                                    });
+                                    setIsBookingDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                    formData.booking === b._id
+                                      ? "bg-primary-50 text-primary-600 font-bold"
+                                      : "text-gray-600 hover:bg-gray-50"
+                                  }`}
+                                >
+                                  {b.bookingNumber}
+                                </button>
+                              ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -1493,24 +1757,69 @@ const ReimbursementManagement: React.FC = () => {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                               Reimbursement Type *
                             </label>
-                            <select
-                              required
-                              value={item.reimbursementType}
-                              onChange={(e) =>
-                                handleItemChange(
-                                  index,
-                                  "reimbursementType",
-                                  e.target.value,
-                                )
-                              }
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-                            >
-                              <option value="cash">Cash</option>
-                              <option value="upi">UPI</option>
-                              <option value="bank transfer">
-                                Bank Transfer
-                              </option>
-                            </select>
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenReimbursementTypeIndex(
+                                    openReimbursementTypeIndex === index
+                                      ? null
+                                      : index,
+                                  )
+                                }
+                                className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
+                                  openReimbursementTypeIndex === index
+                                    ? "border-primary-500 ring-2 ring-primary-500/20"
+                                    : "border-gray-300"
+                                } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                              >
+                                <span className="truncate capitalize">
+                                  {item.reimbursementType}
+                                </span>
+                                <ChevronDown
+                                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                                    openReimbursementTypeIndex === index
+                                      ? "rotate-180"
+                                      : ""
+                                  }`}
+                                />
+                              </button>
+                              {openReimbursementTypeIndex === index && (
+                                <>
+                                  <div
+                                    className="fixed inset-0 z-[60]"
+                                    onClick={() =>
+                                      setOpenReimbursementTypeIndex(null)
+                                    }
+                                  />
+                                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                                    {["cash", "upi", "bank transfer"].map(
+                                      (type) => (
+                                        <button
+                                          key={type}
+                                          type="button"
+                                          onClick={() => {
+                                            handleItemChange(
+                                              index,
+                                              "reimbursementType",
+                                              type,
+                                            );
+                                            setOpenReimbursementTypeIndex(null);
+                                          }}
+                                          className={`w-full text-left px-4 py-2 text-sm transition-colors capitalize ${
+                                            item.reimbursementType === type
+                                              ? "bg-primary-50 text-primary-600 font-bold"
+                                              : "text-gray-600 hover:bg-gray-50"
+                                          }`}
+                                        >
+                                          {type}
+                                        </button>
+                                      ),
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
                           </div>
 
                           <div>

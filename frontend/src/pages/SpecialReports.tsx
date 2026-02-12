@@ -8,6 +8,7 @@ import {
   Users,
   ClipboardList,
   IndianRupee,
+  ChevronDown,
 } from "lucide-react";
 import {
   LoanStatementPDF,
@@ -50,6 +51,11 @@ const SpecialReports = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
 
+  const hasRole = (role: string) =>
+    user?.role === role ||
+    (Array.isArray(user?.additionalRoles) &&
+      user?.additionalRoles.includes(role));
+
   const [activeReport, setActiveReport] = useState<ReportType>("task");
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
@@ -61,7 +67,7 @@ const SpecialReports = () => {
   );
 
   useEffect(() => {
-    if (user?.role === "staff") setActiveReport("task");
+    if (user?.role === "staff" && !hasRole("chairman")) setActiveReport("task");
     if (user?.role === "client") setActiveReport("client");
   }, [user]);
 
@@ -105,6 +111,13 @@ const SpecialReports = () => {
 
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+
+  // Dropdown states
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
+    useState(false);
+  const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
+  const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
 
   const loanPdfRef = useRef<HTMLDivElement>(null);
   const taskPdfRef = useRef<HTMLDivElement>(null);
@@ -2371,14 +2384,14 @@ const SpecialReports = () => {
   ];
 
   const reportTypes = allReportTypes.filter((type) => {
-    if (user?.role === "staff")
+    if (user?.role === "staff" && !hasRole("chairman"))
       return type.id === "task" || type.id === "staff";
     if (user?.role === "client") return type.id === "client";
     return true;
   });
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto">
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
           <div className="flex items-center justify-between">
@@ -2405,21 +2418,67 @@ const SpecialReports = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Branch
               </label>
-              <select
-                value={selectedBranchId}
-                onChange={(e) => {
-                  setSelectedBranchId(e.target.value);
-                  setShowPreview(false);
-                }}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="">Select Branch</option>
-                {branches.map((branch) => (
-                  <option key={branch._id} value={branch._id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                  className={`w-full flex items-center justify-between px-4 py-2 border ${
+                    isBranchDropdownOpen
+                      ? "border-blue-500 ring-2 ring-blue-500/20"
+                      : "border-gray-300"
+                  } rounded-lg bg-white transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
+                >
+                  <span className="truncate">
+                    {selectedBranchId
+                      ? branches.find((b) => b._id === selectedBranchId)?.name
+                      : "Select Branch"}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                      isBranchDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+                {isBranchDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[60]"
+                      onClick={() => setIsBranchDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBranchId("");
+                          setShowPreview(false);
+                          setIsBranchDropdownOpen(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                      >
+                        Select Branch
+                      </button>
+                      {branches.map((branch) => (
+                        <button
+                          key={branch._id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedBranchId(branch._id);
+                            setShowPreview(false);
+                            setIsBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                            selectedBranchId === branch._id
+                              ? "bg-blue-50 text-blue-700 font-bold"
+                              : "text-gray-700 hover:bg-blue-50/50"
+                          }`}
+                        >
+                          {branch.name}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -2442,7 +2501,7 @@ const SpecialReports = () => {
             </div>
           )}
           <div
-            className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 ${
+            className={`grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 ${
               user?.role === "chairman" && !selectedBranchId
                 ? "opacity-50 pointer-events-none"
                 : ""
@@ -2518,22 +2577,78 @@ const SpecialReports = () => {
                     <Building2 className="inline h-4 w-4 mr-1" />
                     Branch
                   </label>
-                  <select
-                    value={selectedBranchId}
-                    onChange={(e) => {
-                      setSelectedBranchId(e.target.value);
-                      setShowPreview(false);
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    disabled={user?.branchId ? true : false}
-                  >
-                    <option value="">Select Branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch._id} value={branch._id}>
-                        {branch.name || branch.code}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        !user?.branchId &&
+                        setIsFilterBranchDropdownOpen(
+                          !isFilterBranchDropdownOpen,
+                        )
+                      }
+                      disabled={user?.branchId ? true : false}
+                      className={`w-full flex items-center justify-between px-3 py-2 border ${
+                        isFilterBranchDropdownOpen
+                          ? "border-blue-500 ring-2 ring-blue-500/20"
+                          : "border-gray-300"
+                      } rounded-lg bg-white transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400 disabled:bg-gray-100 disabled:cursor-not-allowed`}
+                    >
+                      <span className="truncate">
+                        {selectedBranchId
+                          ? branches.find((b) => b._id === selectedBranchId)
+                              ?.name ||
+                            branches.find((b) => b._id === selectedBranchId)
+                              ?.code
+                          : "Select Branch"}
+                      </span>
+                      {!user?.branchId && (
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                            isFilterBranchDropdownOpen ? "rotate-180" : ""
+                          }`}
+                        />
+                      )}
+                    </button>
+                    {isFilterBranchDropdownOpen && !user?.branchId && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[60]"
+                          onClick={() => setIsFilterBranchDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedBranchId("");
+                              setShowPreview(false);
+                              setIsFilterBranchDropdownOpen(false);
+                            }}
+                            className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                          >
+                            Select Branch
+                          </button>
+                          {branches.map((branch) => (
+                            <button
+                              key={branch._id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBranchId(branch._id);
+                                setShowPreview(false);
+                                setIsFilterBranchDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${
+                                selectedBranchId === branch._id
+                                  ? "bg-blue-50 text-blue-700 font-bold"
+                                  : "text-gray-700 hover:bg-blue-50/50"
+                              }`}
+                            >
+                              {branch.name || branch.code}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -2543,18 +2658,76 @@ const SpecialReports = () => {
                   <Users className="inline h-4 w-4 mr-1" />
                   Staff Member *
                 </label>
-                <select
-                  value={selectedStaffId}
-                  onChange={(e) => setSelectedStaffId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select Staff</option>
-                  {staffList.map((staff) => (
-                    <option key={staff._id} value={staff._id}>
-                      {staff.name} - {staff.designation}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsStaffDropdownOpen(!isStaffDropdownOpen)}
+                    className={`w-full flex items-center justify-between px-3 py-2 border ${
+                      isStaffDropdownOpen
+                        ? "border-blue-500 ring-2 ring-blue-500/20"
+                        : "border-gray-300"
+                    } rounded-lg bg-white transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
+                  >
+                    <span className="truncate">
+                      {selectedStaffId
+                        ? staffList.find((s) => s._id === selectedStaffId)
+                            ?.name ||
+                          staffList.find((s) => s._id === selectedStaffId)
+                            ?.designation
+                          ? `${
+                              staffList.find((s) => s._id === selectedStaffId)
+                                ?.name
+                            } - ${
+                              staffList.find((s) => s._id === selectedStaffId)
+                                ?.designation
+                            }`
+                          : selectedStaffId
+                        : "Select Staff"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                        isStaffDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isStaffDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsStaffDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStaffId("");
+                            setIsStaffDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                        >
+                          Select Staff
+                        </button>
+                        {staffList.map((staff) => (
+                          <button
+                            key={staff._id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedStaffId(staff._id);
+                              setIsStaffDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors border-b border-gray-50 last:border-0 ${
+                              selectedStaffId === staff._id
+                                ? "bg-blue-50 text-blue-700 font-bold"
+                                : "text-gray-700 hover:bg-blue-50/50"
+                            }`}
+                          >
+                            {staff.name} - {staff.designation}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
 
@@ -2564,18 +2737,78 @@ const SpecialReports = () => {
                   <Users className="inline h-4 w-4 mr-1" />
                   Client *
                 </label>
-                <select
-                  value={selectedClientId}
-                  onChange={(e) => setSelectedClientId(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Select Client</option>
-                  {clientList.map((client) => (
-                    <option key={client._id} value={client._id}>
-                      {client.name} - {client.category}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsClientDropdownOpen(!isClientDropdownOpen)
+                    }
+                    className={`w-full flex items-center justify-between px-3 py-2 border ${
+                      isClientDropdownOpen
+                        ? "border-blue-500 ring-2 ring-blue-500/20"
+                        : "border-gray-300"
+                    } rounded-lg bg-white transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
+                  >
+                    <span className="truncate">
+                      {selectedClientId
+                        ? clientList.find((c) => c._id === selectedClientId)
+                            ?.name ||
+                          clientList.find((c) => c._id === selectedClientId)
+                            ?.category
+                          ? `${
+                              clientList.find((c) => c._id === selectedClientId)
+                                ?.name
+                            } - ${
+                              clientList.find((c) => c._id === selectedClientId)
+                                ?.category
+                            }`
+                          : selectedClientId
+                        : "Select Client"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
+                        isClientDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {isClientDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsClientDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedClientId("");
+                            setIsClientDropdownOpen(false);
+                          }}
+                          className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                        >
+                          Select Client
+                        </button>
+                        {clientList.map((client) => (
+                          <button
+                            key={client._id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedClientId(client._id);
+                              setIsClientDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors border-b border-gray-50 last:border-0 ${
+                              selectedClientId === client._id
+                                ? "bg-blue-50 text-blue-700 font-bold"
+                                : "text-gray-700 hover:bg-blue-50/50"
+                            }`}
+                          >
+                            {client.name} - {client.category}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>

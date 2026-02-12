@@ -1,18 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from "react";
 import {
-  Search, 
+  Search,
   Edit,
   Trash2,
   X,
   Users,
   DollarSign,
   FileText,
-} from 'lucide-react';
-import StatCard from '../ui/StatCard';
-import { useNotification } from '../../contexts/NotificationContext';
-import { useAuth } from '../../contexts/AuthContext';
-import { branchAPI } from '../../services/api';
-import LoadingSpinner from '../ui/LoadingSpinner';
+  Plus,
+  Filter,
+  ChevronDown,
+} from "lucide-react";
+import StatCard from "../ui/StatCard";
+import { useNotification } from "../../contexts/NotificationContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { branchAPI } from "../../services/api";
+import LoadingSpinner from "../ui/LoadingSpinner";
 
 interface BranchAddress {
   street?: string;
@@ -33,9 +36,16 @@ interface Branch {
   industry: string;
   foundedYear?: number;
   employeeCount?: number;
-  revenue?: number | { total: number; invoices?: number; bookings?: number; quotations?: number };
+  revenue?:
+    | number
+    | {
+        total: number;
+        invoices?: number;
+        bookings?: number;
+        quotations?: number;
+      };
   gstNumber?: string;
-  status: 'active' | 'inactive' | 'suspended';
+  status: "active" | "inactive" | "suspended";
   description?: string;
   createdAt: string;
   createdBy: {
@@ -59,53 +69,60 @@ interface Stats {
 }
 
 const BranchManagement = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
   const [branches, setBranches] = useState<Branch[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+  const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    email: '',
-    phone: '',
+    name: "",
+    code: "",
+    email: "",
+    phone: "",
     address: {
-      street: '',
-      city: '',
-      state: '',
-      zipCode: '',
-      country: 'India'
+      street: "",
+      city: "",
+      state: "",
+      zipCode: "",
+      country: "India",
     } as BranchAddress,
-    website: '',
-    industry: 'Photography',
-    foundedYear: '',
-    employeeCount: '',
-    revenue: '',
-    description: '',
-    gstNumber: '',
-    password: ''
+    website: "",
+    industry: "Photography",
+    foundedYear: "",
+    employeeCount: "",
+    revenue: "",
+    description: "",
+    gstNumber: "",
+    password: "",
   });
-  
+
   const { addNotification } = useNotification();
   const { user } = useAuth();
 
-  const hasAccess = user && ['chairman', 'admin'].includes(user.role);
+  const hasAccess = user && ["chairman", "admin"].includes(user.role);
 
   const fetchBranches = useCallback(async () => {
     try {
       setLoading(true);
       const response = await branchAPI.getBranches();
-      const list = (response && (response.data?.data || response.data || response)) || [];
-      const branchesFetched = Array.isArray(list) ? list : (Array.isArray((list as any).data) ? (list as any).data : []);
+      const list =
+        (response && (response.data?.data || response.data || response)) || [];
+      const branchesFetched = Array.isArray(list)
+        ? list
+        : Array.isArray((list as any).data)
+          ? (list as any).data
+          : [];
       setBranches(branchesFetched as Branch[]);
     } catch (error: unknown) {
       addNotification({
-        type: 'error',
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to fetch branches'
+        type: "error",
+        title: "Error",
+        message:
+          error instanceof Error ? error.message : "Failed to fetch branches",
       });
     } finally {
       setLoading(false);
@@ -133,7 +150,7 @@ const BranchManagement = () => {
         setStats(data || null);
       }
     } catch (error: unknown) {
-      console.error('Failed to fetch stats:', error);
+      console.error("Failed to fetch stats:", error);
     }
   }, []);
 
@@ -151,8 +168,8 @@ const BranchManagement = () => {
         fetchStats();
       }
     };
-    window.addEventListener('branchesUpdated', handler);
-    return () => window.removeEventListener('branchesUpdated', handler);
+    window.addEventListener("branchesUpdated", handler);
+    return () => window.removeEventListener("branchesUpdated", handler);
   }, [hasAccess, fetchBranches, fetchStats]);
 
   const handleCreateBranch = async (e: React.FormEvent) => {
@@ -160,16 +177,20 @@ const BranchManagement = () => {
     try {
       const branchData = {
         ...formData,
-        foundedYear: formData.foundedYear ? parseInt(formData.foundedYear) : undefined,
-        employeeCount: formData.employeeCount ? parseInt(formData.employeeCount) : undefined,
-        revenue: formData.revenue ? parseFloat(formData.revenue) : undefined
+        foundedYear: formData.foundedYear
+          ? parseInt(formData.foundedYear)
+          : undefined,
+        employeeCount: formData.employeeCount
+          ? parseInt(formData.employeeCount)
+          : undefined,
+        revenue: formData.revenue ? parseFloat(formData.revenue) : undefined,
       };
 
       await branchAPI.createBranch(branchData);
       addNotification({
-        type: 'success',
-        title: 'Success',
-        message: 'Branch created successfully'
+        type: "success",
+        title: "Success",
+        message: "Branch created successfully",
       });
       setShowCreateModal(false);
       resetForm();
@@ -177,9 +198,10 @@ const BranchManagement = () => {
       fetchStats();
     } catch (error: unknown) {
       addNotification({
-        type: 'error',
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to create branch'
+        type: "error",
+        title: "Error",
+        message:
+          error instanceof Error ? error.message : "Failed to create branch",
       });
     }
   };
@@ -191,16 +213,20 @@ const BranchManagement = () => {
     try {
       const branchData = {
         ...formData,
-        foundedYear: formData.foundedYear ? parseInt(formData.foundedYear) : undefined,
-        employeeCount: formData.employeeCount ? parseInt(formData.employeeCount) : undefined,
-        revenue: formData.revenue ? parseFloat(formData.revenue) : undefined
+        foundedYear: formData.foundedYear
+          ? parseInt(formData.foundedYear)
+          : undefined,
+        employeeCount: formData.employeeCount
+          ? parseInt(formData.employeeCount)
+          : undefined,
+        revenue: formData.revenue ? parseFloat(formData.revenue) : undefined,
       };
 
       await branchAPI.updateBranch(selectedBranch._id, branchData);
       addNotification({
-        type: 'success',
-        title: 'Success',
-        message: 'Branch updated successfully'
+        type: "success",
+        title: "Success",
+        message: "Branch updated successfully",
       });
       setShowEditModal(false);
       resetForm();
@@ -208,9 +234,10 @@ const BranchManagement = () => {
       fetchStats();
     } catch (error: unknown) {
       addNotification({
-        type: 'error',
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to update branch'
+        type: "error",
+        title: "Error",
+        message:
+          error instanceof Error ? error.message : "Failed to update branch",
       });
     }
   };
@@ -219,42 +246,43 @@ const BranchManagement = () => {
     try {
       await branchAPI.deleteBranch(branchId);
       addNotification({
-        type: 'success',
-        title: 'Success',
-        message: 'Branch deleted successfully'
+        type: "success",
+        title: "Success",
+        message: "Branch deleted successfully",
       });
       fetchBranches();
       fetchStats();
     } catch (error: unknown) {
       addNotification({
-        type: 'error',
-        title: 'Error',
-        message: error instanceof Error ? error.message : 'Failed to delete branch'
+        type: "error",
+        title: "Error",
+        message:
+          error instanceof Error ? error.message : "Failed to delete branch",
       });
     }
   };
 
   const resetForm = () => {
     setFormData({
-      name: '',
-      code: '',
-      email: '',
-      phone: '',
+      name: "",
+      code: "",
+      email: "",
+      phone: "",
       address: {
-        street: '',
-        city: '',
-        state: '',
-        zipCode: '',
-        country: 'India'
+        street: "",
+        city: "",
+        state: "",
+        zipCode: "",
+        country: "India",
       },
-      website: '',
-      industry: 'Photography',
-      foundedYear: '',
-      employeeCount: '',
-      revenue: '',
-      description: '',
-      gstNumber: '',
-      password: ''
+      website: "",
+      industry: "Photography",
+      foundedYear: "",
+      employeeCount: "",
+      revenue: "",
+      description: "",
+      gstNumber: "",
+      password: "",
     });
   };
 
@@ -272,13 +300,20 @@ const BranchManagement = () => {
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleInputChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >,
+  ) => {
     const { name, value } = e.target as HTMLInputElement;
-    if (name.startsWith('address.')) {
-      const key = name.split('.')[1];
-      setFormData(prev => ({ ...prev, address: { ...prev.address, [key]: value } }));
+    if (name.startsWith("address.")) {
+      const key = name.split(".")[1];
+      setFormData((prev) => ({
+        ...prev,
+        address: { ...prev.address, [key]: value },
+      }));
     } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
+      setFormData((prev) => ({ ...prev, [name]: value }));
     }
   };
 
@@ -290,25 +325,30 @@ const BranchManagement = () => {
       email: branch.email,
       phone: branch.phone,
       address: branch.address,
-      website: branch.website || '',
+      website: branch.website || "",
       industry: branch.industry,
-      foundedYear: branch.foundedYear?.toString() || '',
-      employeeCount: branch.employeeCount?.toString() || '',
-      revenue: branch.revenue ? (typeof branch.revenue === 'number' ? branch.revenue.toString() : branch.revenue.total.toString()) : '',
-      description: branch.description || '',
-      gstNumber: '',
-      password: ''
+      foundedYear: branch.foundedYear?.toString() || "",
+      employeeCount: branch.employeeCount?.toString() || "",
+      revenue: branch.revenue
+        ? typeof branch.revenue === "number"
+          ? branch.revenue.toString()
+          : branch.revenue.total.toString()
+        : "",
+      description: branch.description || "",
+      gstNumber: "",
+      password: "",
     });
     setShowEditModal(true);
   };
 
-  const filteredBranches = branches.filter(branch => {
-    const matchesSearch = branch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+  const filteredBranches = branches.filter((branch) => {
+    const matchesSearch =
+      branch.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       branch.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       branch.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       branch.phone.includes(searchTerm);
-    
-    if (filterStatus === 'all') return matchesSearch;
+
+    if (filterStatus === "all") return matchesSearch;
     return matchesSearch && branch.status === filterStatus;
   });
 
@@ -326,21 +366,29 @@ const BranchManagement = () => {
   }
 
   return (
-    <div className="w-full mx-auto px-4 py-8">
+    <div className="w-full mx-auto px-4 py-10">
       <div className="flex flex-col gap-6">
-        {/* Header section */}
-        <div className="flex justify-between items-center"> 
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+              Branch Management
+            </h1>
+            <p className="text-sm md:text-base text-gray-500 mt-1">
+              Manage your organization's branches and revenue
+            </p>
+          </div>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="bg-primary text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-primary-dark"
+            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
           >
-            Add Branch
+            <Plus className="w-5 h-5" />
+            <span>Add Branch</span>
           </button>
         </div>
 
         {/* Stats Cards */}
         {stats && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               title="Total Branches"
               value={stats.overview.totalBranches}
@@ -366,29 +414,68 @@ const BranchManagement = () => {
         )}
 
         {/* Search and Filter */}
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <div className="relative">
-              <input
-                type="text"
-                placeholder="Search branches..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border rounded-md"
-              />
-              <Search className="absolute left-3 top-2.5 w-5 h-5 text-gray-400" />
+        <div className="flex flex-row md:grid grid-cols-2 md:flex-col lg:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 focus-within:text-primary transition-colors" />
+            <input
+              type="text"
+              placeholder="Search branches..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm md:text-base shadow-sm"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 md:gap-3">
+            <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
+              <Filter className="w-5 h-5 text-gray-500" />
+            </div>
+
+            <div className="relative flex-1 sm:min-w-[160px]">
+              <button
+                type="button"
+                onClick={() => setIsStatusDropdownOpen(!isStatusDropdownOpen)}
+                className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+              >
+                <span className="truncate">
+                  {filterStatus === "all"
+                    ? "All Status"
+                    : filterStatus.charAt(0).toUpperCase() +
+                      filterStatus.slice(1)}
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isStatusDropdownOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-[60]"
+                    onClick={() => setIsStatusDropdownOpen(false)}
+                  />
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
+                    {["all", "active", "inactive", "suspended"].map(
+                      (status) => (
+                        <button
+                          key={status}
+                          onClick={() => {
+                            setFilterStatus(status);
+                            setIsStatusDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          {status === "all"
+                            ? "All Status"
+                            : status.charAt(0).toUpperCase() + status.slice(1)}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-4 py-2 border rounded-md"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="suspended">Suspended</option>
-          </select>
         </div>
 
         {/* Branch Table (replaces card grid) */}
@@ -397,59 +484,116 @@ const BranchManagement = () => {
             <table className="w-full text-sm divide-y divide-gray-100">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contact</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Address</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Industry</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Founded</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">GST</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Employees</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Revenue</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created By</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created At</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Branch
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Contact
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Address
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Industry
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Founded
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    GST
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Employees
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Revenue
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Created By
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Created At
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredBranches.map((branch) => (
                   <tr key={branch._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-semibold text-gray-900">{branch.name}</div>
+                      <div className="font-semibold text-gray-900">
+                        {branch.name}
+                      </div>
                       <div className="text-xs text-gray-500">{branch.code}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">{branch.phone}</div>
-                      <div className="text-xs text-gray-500">{branch.email}</div>
-                      {branch.website && <div className="text-xs text-gray-500">{branch.website}</div>}
+                      <div className="text-xs text-gray-500">
+                        {branch.email}
+                      </div>
+                      {branch.website && (
+                        <div className="text-xs text-gray-500">
+                          {branch.website}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{typeof branch.address === 'string' ? branch.address : `${branch.address.city || '-'}, ${branch.address.state || '-'}`}</div>
+                      <div className="text-gray-700">
+                        {typeof branch.address === "string"
+                          ? branch.address
+                          : `${branch.address.city || "-"}, ${branch.address.state || "-"}`}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">{branch.industry}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{branch.foundedYear || 'N/A'}</div>
+                      <div className="text-gray-700">
+                        {branch.foundedYear || "N/A"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{branch.gstNumber || '-'}</div>
+                      <div className="text-gray-700">
+                        {branch.gstNumber || "-"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{branch.employeeCount ?? '-'}</div>
+                      <div className="text-gray-700">
+                        {branch.employeeCount ?? "-"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{typeof branch.revenue === 'number' ? `₹${branch.revenue.toLocaleString()}` : (branch.revenue && typeof branch.revenue === 'object' ? `₹${branch.revenue.total?.toLocaleString() || 0}` : '-')}</div>
+                      <div className="text-gray-700">
+                        {typeof branch.revenue === "number"
+                          ? `₹${branch.revenue.toLocaleString()}`
+                          : branch.revenue && typeof branch.revenue === "object"
+                            ? `₹${branch.revenue.total?.toLocaleString() || 0}`
+                            : "-"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{branch.createdBy?.name || '-'}</div>
+                      <div className="text-gray-700">
+                        {branch.createdBy?.name || "-"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">{branch.createdAt ? new Date(branch.createdAt).toLocaleDateString() : '-'}</div>
+                      <div className="text-gray-700">
+                        {branch.createdAt
+                          ? new Date(branch.createdAt).toLocaleDateString()
+                          : "-"}
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(branch.status)}`}>
-                        {branch.status.charAt(0).toUpperCase() + branch.status.slice(1)}
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(branch.status)}`}
+                      >
+                        {branch.status.charAt(0).toUpperCase() +
+                          branch.status.slice(1)}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
@@ -479,8 +623,8 @@ const BranchManagement = () => {
 
         {/* Create Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 mt-[-100px]">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[80vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Add New Branch</h2>
@@ -497,30 +641,61 @@ const BranchManagement = () => {
 
                 <form onSubmit={handleCreateBranch} className="space-y-6">
                   {/* Form fields */}
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                       <label className="text-sm">Name</label>
-                      <input name="name" value={formData.name} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="name"
+                        value={formData.name}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Code</label>
-                      <input name="code" value={formData.code} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="code"
+                        value={formData.code}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Email</label>
-                      <input name="email" type="email" value={formData.email} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Phone</label>
-                      <input name="phone" value={formData.phone} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Website</label>
-                      <input name="website" value={formData.website} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="website"
+                        value={formData.website}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select name="industry" value={formData.industry} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded">
+                      <select
+                        name="industry"
+                        value={formData.industry}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      >
                         <option>Photography</option>
                         <option>Events</option>
                         <option>Catering</option>
@@ -530,54 +705,112 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
-                      <input name="foundedYear" value={formData.foundedYear} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="foundedYear"
+                        value={formData.foundedYear}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Employee Count</label>
-                      <input name="employeeCount" value={formData.employeeCount} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="employeeCount"
+                        value={formData.employeeCount}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div>
                       <label className="text-sm">Street</label>
-                      <input name="address.street" value={formData.address?.street || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.street"
+                        value={formData.address?.street || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">City</label>
-                      <input name="address.city" value={formData.address?.city || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.city"
+                        value={formData.address?.city || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">State</label>
-                      <input name="address.state" value={formData.address?.state || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.state"
+                        value={formData.address?.state || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Zip Code</label>
-                      <input name="address.zipCode" value={formData.address?.zipCode || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.zipCode"
+                        value={formData.address?.zipCode || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Country</label>
-                      <input name="address.country" value={formData.address?.country || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.country"
+                        value={formData.address?.country || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">GST Number</label>
-                      <input name="gstNumber" value={formData.gstNumber} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="gstNumber"
+                        value={formData.gstNumber}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
 
                   <div>
                     <label className="text-sm">Description</label>
-                    <textarea name="description" value={formData.description} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                    <textarea
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      className="w-full mt-1 p-2 border rounded"
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-sm">Password (for branch admin)</label>
-                      <input name="password" type="password" value={formData.password} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <label className="text-sm">
+                        Password (for branch admin)
+                      </label>
+                      <input
+                        name="password"
+                        type="password"
+                        value={formData.password}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Revenue (optional)</label>
-                      <input name="revenue" value={formData.revenue} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="revenue"
+                        value={formData.revenue}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
                   <div className="flex gap-3">
@@ -606,8 +839,8 @@ const BranchManagement = () => {
 
         {/* Edit Modal */}
         {showEditModal && selectedBranch && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 mt-[-100px]">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[70vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Edit Branch</h2>
@@ -627,27 +860,58 @@ const BranchManagement = () => {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm">Name</label>
-                      <input name="name" value={formData.name} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="name"
+                        value={formData.name}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Code</label>
-                      <input name="code" value={formData.code} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="code"
+                        value={formData.code}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Email</label>
-                      <input name="email" type="email" value={formData.email} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Phone</label>
-                      <input name="phone" value={formData.phone} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="phone"
+                        value={formData.phone}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Website</label>
-                      <input name="website" value={formData.website} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="website"
+                        value={formData.website}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select name="industry" value={formData.industry} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded">
+                      <select
+                        name="industry"
+                        value={formData.industry}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      >
                         <option>Photography</option>
                         <option>Events</option>
                         <option>Catering</option>
@@ -657,54 +921,112 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
-                      <input name="foundedYear" value={formData.foundedYear} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="foundedYear"
+                        value={formData.foundedYear}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Employee Count</label>
-                      <input name="employeeCount" value={formData.employeeCount} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="employeeCount"
+                        value={formData.employeeCount}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="text-sm">Street</label>
-                      <input name="address.street" value={formData.address?.street || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.street"
+                        value={formData.address?.street || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">City</label>
-                      <input name="address.city" value={formData.address?.city || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.city"
+                        value={formData.address?.city || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">State</label>
-                      <input name="address.state" value={formData.address?.state || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.state"
+                        value={formData.address?.state || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Zip Code</label>
-                      <input name="address.zipCode" value={formData.address?.zipCode || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.zipCode"
+                        value={formData.address?.zipCode || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Country</label>
-                      <input name="address.country" value={formData.address?.country || ''} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="address.country"
+                        value={formData.address?.country || ""}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">GST Number</label>
-                      <input name="gstNumber" value={formData.gstNumber} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="gstNumber"
+                        value={formData.gstNumber}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
 
                   <div>
                     <label className="text-sm">Description</label>
-                    <textarea name="description" value={formData.description} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                    <textarea
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      className="w-full mt-1 p-2 border rounded"
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-sm">Password (only change to reset)</label>
-                      <input name="password" type="password" value={formData.password} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <label className="text-sm">
+                        Password (only change to reset)
+                      </label>
+                      <input
+                        name="password"
+                        type="password"
+                        value={formData.password}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                     <div>
                       <label className="text-sm">Revenue (optional)</label>
-                      <input name="revenue" value={formData.revenue} onChange={handleInputChange} className="w-full mt-1 p-2 border rounded" />
+                      <input
+                        name="revenue"
+                        value={formData.revenue}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
                     </div>
                   </div>
                   <div className="flex gap-3">

@@ -7,7 +7,16 @@ import {
   bookingAPI,
   fixedExpenseAPI,
 } from "../../services/api";
-import { IndianRupee, Loader2, Pencil, Trash2 } from "lucide-react";
+import {
+  IndianRupee,
+  Loader2,
+  Pencil,
+  Trash2,
+  Search,
+  Filter,
+  Plus,
+  ChevronDown,
+} from "lucide-react";
 import StatCard from "../ui/StatCard";
 
 const SalaryManagement = () => {
@@ -166,6 +175,19 @@ const SalaryManagement = () => {
   const [editSalaryId, setEditSalaryId] = useState<string | null>(null);
   const [salarySearchTerm, setSalarySearchTerm] = useState("");
   const [salaryStatusFilter, setSalaryStatusFilter] = useState("all");
+  const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
+  const [isStaffPaymentDropdownOpen, setIsStaffPaymentDropdownOpen] =
+    useState(false);
+  const [isStaffAdvanceDropdownOpen, setIsStaffAdvanceDropdownOpen] =
+    useState(false);
+  const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
+  const [isPaymentStatusDropdownOpen, setIsPaymentStatusDropdownOpen] =
+    useState(false);
+  const [isPaymentMethodDropdownOpen, setIsPaymentMethodDropdownOpen] =
+    useState(false);
+  const [openStatusDropdownId, setOpenStatusDropdownId] = useState<
+    string | null
+  >(null);
   const [, setIncludeAdvance] = useState<boolean>(false);
 
   // Helper to sort salaries newest first
@@ -1535,7 +1557,7 @@ const SalaryManagement = () => {
 
   return (
     <>
-      <div className="space-y-6 page-animate w-full">
+      <div className="space-y-6 page-animate w-full py-10">
         {/* Payroll prompt visible on days 1-5 - ONLY FOR ADMIN/CHAIRMAN */}
         {user?.role !== "staff" &&
           (() => {
@@ -1600,28 +1622,35 @@ const SalaryManagement = () => {
 
         {/* Header */}
         <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <div className="flex flex-row items-center justify-between">
-            <div className="flex flex-row items-center justify-between">
-              <h1 className="text-2xl font-semibold text-gray-900">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
                 {user?.role === "staff" ? "My Salary" : "Salary Management"}
               </h1>
-              {user?.role !== "staff" && (
-                <div className="flex gap-2 ml-4">
-                  <button
-                    onClick={openPaymentModal}
-                    className="px-2 py-2 bg-primary hover:bg-primary-dark text-white rounded-lg mt-1"
-                  >
-                    Record Salary
-                  </button>
-                  <button
-                    onClick={() => openAdvanceModal()}
-                    className="px-2 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg mt-1"
-                  >
-                    Advance
-                  </button>
-                </div>
-              )}
+              <p className="text-sm text-gray-500 mt-1">
+                {user?.role === "staff"
+                  ? "Track your earnings and advances"
+                  : "Manage payroll and staff advances"}
+              </p>
             </div>
+            {user?.role !== "staff" && (
+              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                <button
+                  onClick={openPaymentModal}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl shadow-md shadow-primary/20 transition-all font-semibold text-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Record Salary</span>
+                </button>
+                <button
+                  onClick={() => openAdvanceModal()}
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20 transition-all font-semibold text-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Advance</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1629,7 +1658,7 @@ const SalaryManagement = () => {
         {user?.role === "staff" ? (
           /* Staff View - Show personal salary stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
                 title="Total Salary Received"
                 value={`₹${(
@@ -1674,7 +1703,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -1762,46 +1791,71 @@ const SalaryManagement = () => {
         {/* Recent Salary and Advances */}
         {(true || user?.role !== "staff") && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-3">
-              <div className="text-sm text-gray-500">
-                Showing recent entries
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-4 mt-3">
+              <div className="relative flex-1 w-full">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                <input
+                  type="text"
+                  placeholder="Search by staff name..."
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all shadow-sm"
+                  value={salarySearchTerm}
+                  onChange={(e) => setSalarySearchTerm(e.target.value)}
+                />
               </div>
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                <div className="relative w-full sm:w-64">
-                  <input
-                    type="text"
-                    placeholder="Search by staff name..."
-                    className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                    value={salarySearchTerm}
-                    onChange={(e) => setSalarySearchTerm(e.target.value)}
-                  />
-                  <svg
-                    className="absolute left-3 top-2.5 h-4 w-4 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    />
-                  </svg>
+
+              <div className="flex items-center gap-3 w-full lg:w-auto">
+                <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
+                  <Filter className="w-4 h-4 text-gray-500" />
                 </div>
-                <select
-                  className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none transition-all bg-white min-w-[120px]"
-                  value={salaryStatusFilter}
-                  onChange={(e) => setSalaryStatusFilter(e.target.value)}
-                >
-                  <option value="all">All Status</option>
-                  <option value="paid">Paid</option>
-                  <option value="pending">Pending</option>
-                  <option value="partial">Partial</option>
-                </select>
+
+                <div className="relative flex-1 sm:min-w-[160px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsStatusDropdownOpen(!isStatusDropdownOpen)
+                    }
+                    className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                  >
+                    <span className="truncate">
+                      {salaryStatusFilter === "all"
+                        ? "All Status"
+                        : salaryStatusFilter.charAt(0).toUpperCase() +
+                          salaryStatusFilter.slice(1)}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isStatusDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsStatusDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
+                        {["all", "paid", "pending", "partial"].map((status) => (
+                          <button
+                            key={status}
+                            onClick={() => {
+                              setSalaryStatusFilter(status);
+                              setIsStatusDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${salaryStatusFilter === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {status === "all"
+                              ? "All Status"
+                              : status.charAt(0).toUpperCase() +
+                                status.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="bg-white p-4 rounded-lg shadow-sm mt-4">
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-medium">Recent Advances</h4>
@@ -1969,84 +2023,145 @@ const SalaryManagement = () => {
                               {user?.role !== "staff" && (
                                 <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
                                   <div className="flex items-center justify-end space-x-2">
-                                    <select
-                                      value={a.status || "pending"}
-                                      onChange={async (e) => {
-                                        const status = e.target.value;
-                                        if (status === "returned") {
-                                          if (
-                                            !window.confirm(
-                                              "Are you sure? This will mark the advance as returned and reverse any salary deduction.",
-                                            )
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setOpenStatusDropdownId(
+                                            openStatusDropdownId === a._id
+                                              ? null
+                                              : a._id,
                                           )
-                                            return;
                                         }
-                                        try {
-                                          setLoading(true);
-                                          await advanceAPI.updateAdvance(
-                                            a._id,
-                                            {
-                                              status: status,
-                                            },
-                                          );
-                                          // refresh all advances
-                                          const advancePromises = staffList.map(
-                                            async (s: any) => {
-                                              try {
-                                                const ar: any =
-                                                  await advanceAPI.listAdvancesForStaff(
-                                                    s._id,
-                                                  );
-                                                const advs = Array.isArray(ar)
-                                                  ? ar
-                                                  : ar.data ||
-                                                    ar.data?.data ||
-                                                    [];
-                                                return advs.map((adv: any) => ({
-                                                  ...adv,
-                                                  staff: adv.staff || s,
-                                                }));
-                                              } catch (e) {
-                                                return [];
-                                              }
-                                            },
-                                          );
-                                          const advanceResults =
-                                            await Promise.all(advancePromises);
-                                          const allAdvances = advanceResults
-                                            .flat()
-                                            .filter(Boolean);
-                                          setAdvances(allAdvances);
-                                        } catch (err: any) {
-                                          addNotification({
-                                            type: "error",
-                                            title: "Error",
-                                            message:
-                                              err?.response?.data?.message ||
-                                              err?.message ||
-                                              "Failed to update advance",
-                                          });
-                                        } finally {
-                                          setLoading(false);
-                                        }
-                                      }}
-                                      className={`px-2 py-1 border rounded text-xs transition-colors ${
-                                        a.status === "returned"
-                                          ? "bg-purple-50 border-purple-300 text-purple-800"
-                                          : a.status === "deducted" ||
-                                              a.repaymentStatus === "paid"
-                                            ? "bg-green-50 border-green-300 text-green-800"
-                                            : "bg-yellow-50 border-yellow-300 text-yellow-800"
-                                      }`}
-                                    >
-                                      <option value="pending">Pending</option>
-                                      <option value="deducted">
-                                        Deduct from Salary
-                                      </option>
-                                      <option value="returned">
-                                        Returned Back
-                                      </option>
-                                    </select>
+                                        className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
+                                          a.status === "returned"
+                                            ? "bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
+                                            : a.status === "deducted" ||
+                                                a.repaymentStatus === "paid"
+                                              ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                                              : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                                        }`}
+                                      >
+                                        <span>
+                                          {a.status === "returned"
+                                            ? "Returned"
+                                            : a.status === "deducted" ||
+                                                a.repaymentStatus === "paid"
+                                              ? "Deducted"
+                                              : "Pending"}
+                                        </span>
+                                        <ChevronDown
+                                          className={`w-3 h-3 transition-transform ${openStatusDropdownId === a._id ? "rotate-180" : ""}`}
+                                        />
+                                      </button>
+
+                                      {openStatusDropdownId === a._id && (
+                                        <>
+                                          <div
+                                            className="fixed inset-0 z-[60]"
+                                            onClick={() =>
+                                              setOpenStatusDropdownId(null)
+                                            }
+                                          />
+                                          <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                                            {[
+                                              {
+                                                id: "pending",
+                                                label: "Pending",
+                                              },
+                                              {
+                                                id: "deducted",
+                                                label: "Deduct Salary",
+                                              },
+                                              {
+                                                id: "returned",
+                                                label: "Returned",
+                                              },
+                                            ].map((opt) => (
+                                              <button
+                                                key={opt.id}
+                                                type="button"
+                                                onClick={async () => {
+                                                  const status = opt.id;
+                                                  if (status === "returned") {
+                                                    if (
+                                                      !window.confirm(
+                                                        "Are you sure? This will mark the advance as returned and reverse any salary deduction.",
+                                                      )
+                                                    )
+                                                      return;
+                                                  }
+                                                  try {
+                                                    setLoading(true);
+                                                    setOpenStatusDropdownId(
+                                                      null,
+                                                    );
+                                                    await advanceAPI.updateAdvance(
+                                                      a._id,
+                                                      { status },
+                                                    );
+
+                                                    // refresh all advances
+                                                    const advancePromises =
+                                                      staffList.map(
+                                                        async (s: any) => {
+                                                          try {
+                                                            const ar: any =
+                                                              await advanceAPI.listAdvancesForStaff(
+                                                                s._id,
+                                                              );
+                                                            const advs =
+                                                              Array.isArray(ar)
+                                                                ? ar
+                                                                : ar.data ||
+                                                                  ar.data
+                                                                    ?.data ||
+                                                                  [];
+                                                            return advs.map(
+                                                              (adv: any) => ({
+                                                                ...adv,
+                                                                staff:
+                                                                  adv.staff ||
+                                                                  s,
+                                                              }),
+                                                            );
+                                                          } catch (e) {
+                                                            return [];
+                                                          }
+                                                        },
+                                                      );
+                                                    const advanceResults =
+                                                      await Promise.all(
+                                                        advancePromises,
+                                                      );
+                                                    setAdvances(
+                                                      advanceResults
+                                                        .flat()
+                                                        .filter(Boolean),
+                                                    );
+                                                  } catch (err: any) {
+                                                    addNotification({
+                                                      type: "error",
+                                                      title: "Error",
+                                                      message:
+                                                        err?.response?.data
+                                                          ?.message ||
+                                                        err?.message ||
+                                                        "Failed to update advance",
+                                                    });
+                                                  } finally {
+                                                    setLoading(false);
+                                                  }
+                                                }}
+                                                className={`w-full text-left px-4 py-2 text-xs transition-colors ${(a.status || "pending") === opt.id ? "bg-gray-50 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                              >
+                                                {opt.label}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        </>
+                                      )}
+                                    </div>
 
                                     {/* Edit button */}
                                     <button
@@ -2732,31 +2847,63 @@ const SalaryManagement = () => {
             <div className="p-6">
               <form onSubmit={submitPayment} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-2">
-                    Select Staff
-                  </label>
-                  <select
-                    value={modalPaymentStaffId}
-                    onChange={(e) =>
-                      handleStaffSelectForPayment(e.target.value)
-                    }
-                    className="w-full px-4 py-2 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-green-500 bg-white font-medium"
-                  >
-                    <option value="">-- Select staff --</option>
-                    {staffList.map((s) => (
-                      <option
-                        key={s._id}
-                        value={s._id}
-                        disabled={s.isActive === false}
-                        style={
-                          s.isActive === false ? { color: "red" } : undefined
-                        }
-                      >
-                        {s.name} ({s.designation})
-                        {s.isActive === false && " (Inactive)"}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIsStaffPaymentDropdownOpen(
+                          !isStaffPaymentDropdownOpen,
+                        )
+                      }
+                      className={`w-full flex items-center justify-between px-4 py-2.5 bg-white border-2 ${isStaffPaymentDropdownOpen ? "border-green-500 ring-2 ring-green-500/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                    >
+                      <span className="truncate">
+                        {modalPaymentStaffId
+                          ? staffList.find((s) => s._id === modalPaymentStaffId)
+                              ?.name +
+                            ` (${staffList.find((s) => s._id === modalPaymentStaffId)?.designation})`
+                          : "-- Select staff --"}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffPaymentDropdownOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+
+                    {isStaffPaymentDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[60]"
+                          onClick={() => setIsStaffPaymentDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[300px] overflow-y-auto">
+                          {staffList.map((s) => (
+                            <button
+                              key={s._id}
+                              type="button"
+                              onClick={() => {
+                                handleStaffSelectForPayment(s._id);
+                                setIsStaffPaymentDropdownOpen(false);
+                              }}
+                              disabled={s.isActive === false}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${modalPaymentStaffId === s._id ? "bg-green-100 text-green-700 font-bold" : "text-gray-600 hover:bg-gray-50"} ${s.isActive === false ? "opacity-50 cursor-not-allowed" : ""}`}
+                            >
+                              <div className="font-medium">
+                                {s.name}{" "}
+                                {s.isActive === false && (
+                                  <span className="text-red-500 text-[10px] ml-1">
+                                    (Inactive)
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] opacity-70 font-normal">
+                                {s.designation}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
                 {(() => {
                   const ms = modalSelectedStaff;
@@ -2785,24 +2932,57 @@ const SalaryManagement = () => {
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <label className="text-sm text-gray-600">Month</label>
-                        <select
-                          value={paymentForm.month}
-                          onChange={(e) =>
-                            setPaymentForm({
-                              ...paymentForm,
-                              month: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-2 py-1 border rounded"
-                        >
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                            <option key={m} value={m}>
-                              {new Date(2020, m - 1).toLocaleString("default", {
-                                month: "long",
-                              })}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setIsMonthDropdownOpen(!isMonthDropdownOpen)
+                            }
+                            className={`w-full flex items-center justify-between px-2 py-1 bg-white border ${isMonthDropdownOpen ? "border-green-500 ring-2 ring-green-500/20" : "border-gray-200"} rounded transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                          >
+                            <span className="truncate">
+                              {new Date(
+                                2020,
+                                paymentForm.month - 1,
+                              ).toLocaleString("default", { month: "long" })}
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isMonthDropdownOpen ? "rotate-180" : ""}`}
+                            />
+                          </button>
+
+                          {isMonthDropdownOpen && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() => setIsMonthDropdownOpen(false)}
+                              />
+                              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-100 rounded-lg shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-200 max-h-[200px] overflow-y-auto">
+                                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(
+                                  (m) => (
+                                    <button
+                                      key={m}
+                                      type="button"
+                                      onClick={() => {
+                                        setPaymentForm({
+                                          ...paymentForm,
+                                          month: m,
+                                        });
+                                        setIsMonthDropdownOpen(false);
+                                      }}
+                                      className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${paymentForm.month === m ? "bg-green-100 text-green-700 font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                    >
+                                      {new Date(2020, m - 1).toLocaleString(
+                                        "default",
+                                        { month: "long" },
+                                      )}
+                                    </button>
+                                  ),
+                                )}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                       <div>
                         <label className="text-sm text-gray-600">Year</label>
@@ -3269,20 +3449,55 @@ const SalaryManagement = () => {
                     <label className="text-sm text-gray-600">
                       Payment Status
                     </label>
-                    <select
-                      value={paymentForm.paymentStatus}
-                      onChange={(e) =>
-                        setPaymentForm({
-                          ...paymentForm,
-                          paymentStatus: e.target.value,
-                        })
-                      }
-                      className="w-full px-2 py-1 border rounded"
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="partial">Partial</option>
-                      <option value="paid">Paid</option>
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsPaymentStatusDropdownOpen(
+                            !isPaymentStatusDropdownOpen,
+                          )
+                        }
+                        className={`w-full flex items-center justify-between px-2 py-1.5 bg-white border ${isPaymentStatusDropdownOpen ? "border-green-500 ring-2 ring-green-500/20" : "border-gray-300"} rounded transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {paymentForm.paymentStatus.charAt(0).toUpperCase() +
+                            paymentForm.paymentStatus.slice(1)}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isPaymentStatusDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isPaymentStatusDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() =>
+                              setIsPaymentStatusDropdownOpen(false)
+                            }
+                          />
+                          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-100 rounded-lg shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-bottom-2 duration-200 overflow-hidden">
+                            {["pending", "partial", "paid"].map((status) => (
+                              <button
+                                key={status}
+                                type="button"
+                                onClick={() => {
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    paymentStatus: status,
+                                  });
+                                  setIsPaymentStatusDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-2 text-xs transition-colors ${paymentForm.paymentStatus === status ? "bg-green-100 text-green-700 font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {status.charAt(0).toUpperCase() +
+                                  status.slice(1)}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                   <div>
                     <label className="text-sm text-gray-600">
@@ -3304,22 +3519,70 @@ const SalaryManagement = () => {
                     <label className="text-sm text-gray-600">
                       Payment Method
                     </label>
-                    <select
-                      value={paymentForm.paymentMethod}
-                      onChange={(e) =>
-                        setPaymentForm({
-                          ...paymentForm,
-                          paymentMethod: e.target.value,
-                        })
-                      }
-                      className="w-full px-2 py-1 border rounded"
-                    >
-                      <option value="upi">UPI</option>
-                      <option value="bank_transfer">Bank Transfer</option>
-                      <option value="cash">Cash</option>
-                      <option value="cheque">Cheque</option>
-                      <option value="other">Other</option>
-                    </select>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIsPaymentMethodDropdownOpen(
+                            !isPaymentMethodDropdownOpen,
+                          )
+                        }
+                        className={`w-full flex items-center justify-between px-2 py-1.5 bg-white border ${isPaymentMethodDropdownOpen ? "border-green-500 ring-2 ring-green-500/20" : "border-gray-300"} rounded transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                      >
+                        <span className="truncate">
+                          {paymentForm.paymentMethod
+                            .replace("_", " ")
+                            .split(" ")
+                            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                            .join(" ")}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isPaymentMethodDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
+
+                      {isPaymentMethodDropdownOpen && (
+                        <>
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() =>
+                              setIsPaymentMethodDropdownOpen(false)
+                            }
+                          />
+                          <div className="absolute bottom-full left-0 right-0 mb-2 bg-white border border-gray-100 rounded-lg shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-bottom-2 duration-200 overflow-hidden">
+                            {[
+                              "upi",
+                              "bank_transfer",
+                              "cash",
+                              "cheque",
+                              "other",
+                            ].map((method) => (
+                              <button
+                                key={method}
+                                type="button"
+                                onClick={() => {
+                                  setPaymentForm({
+                                    ...paymentForm,
+                                    paymentMethod: method,
+                                  });
+                                  setIsPaymentMethodDropdownOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-2 text-xs transition-colors ${paymentForm.paymentMethod === method ? "bg-green-100 text-green-700 font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {method
+                                  .replace("_", " ")
+                                  .split(" ")
+                                  .map(
+                                    (w) =>
+                                      w.charAt(0).toUpperCase() + w.slice(1),
+                                  )
+                                  .join(" ")}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -3417,31 +3680,66 @@ const SalaryManagement = () => {
               <div className="space-y-3">
                 <div>
                   <label className="text-sm text-gray-600">Select Staff</label>
-                  <select
-                    value={advanceForm.staffId}
-                    onChange={(e) =>
-                      setAdvanceForm({
-                        ...advanceForm,
-                        staffId: e.target.value,
-                      })
-                    }
-                    className="w-full px-3 py-2 border rounded"
-                  >
-                    <option value="">-- Select staff --</option>
-                    {staffList.map((s) => (
-                      <option
-                        key={s._id}
-                        value={s._id}
-                        disabled={s.isActive === false}
-                        style={
-                          s.isActive === false ? { color: "red" } : undefined
-                        }
-                      >
-                        {s.name} ({s.designation})
-                        {s.isActive === false && " (Inactive)"}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setIsStaffAdvanceDropdownOpen(
+                          !isStaffAdvanceDropdownOpen,
+                        )
+                      }
+                      className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isStaffAdvanceDropdownOpen ? "border-amber-500 ring-2 ring-amber-500/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                    >
+                      <span className="truncate">
+                        {advanceForm.staffId
+                          ? staffList.find((s) => s._id === advanceForm.staffId)
+                              ?.name +
+                            ` (${staffList.find((s) => s._id === advanceForm.staffId)?.designation})`
+                          : "-- Select staff --"}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffAdvanceDropdownOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+
+                    {isStaffAdvanceDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-[60]"
+                          onClick={() => setIsStaffAdvanceDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[250px] overflow-y-auto">
+                          {staffList.map((s) => (
+                            <button
+                              key={s._id}
+                              type="button"
+                              onClick={() => {
+                                setAdvanceForm({
+                                  ...advanceForm,
+                                  staffId: s._id,
+                                });
+                                setIsStaffAdvanceDropdownOpen(false);
+                              }}
+                              disabled={s.isActive === false}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${advanceForm.staffId === s._id ? "bg-amber-100 text-amber-700 font-bold" : "text-gray-600 hover:bg-gray-50"} ${s.isActive === false ? "opacity-50 cursor-not-allowed" : ""}`}
+                            >
+                              <div className="font-medium">
+                                {s.name}{" "}
+                                {s.isActive === false && (
+                                  <span className="text-red-500 text-[10px] ml-1">
+                                    (Inactive)
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] opacity-70 font-normal">
+                                {s.designation}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
                 <div>
                   <label className="text-sm text-gray-600">

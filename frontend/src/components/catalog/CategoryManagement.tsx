@@ -1,15 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { useNotification } from '../../contexts/NotificationContext';
-import { serviceCategoryAPI } from '../../services/api';
+import React, { useEffect, useState } from "react";
+import { useNotification } from "../../contexts/NotificationContext";
+import { serviceCategoryAPI } from "../../services/api";
 
 const CategoryManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const [categories, setCategories] = useState<any[]>([]);
-  const [name, setName] = useState('');
-  const [typeInput, setTypeInput] = useState('');
+  const [name, setName] = useState("");
+  const [typeInput, setTypeInput] = useState("");
   const [types, setTypes] = useState<string[]>([]);
   const [showBulk, setShowBulk] = useState(false);
-  const [bulkInput, setBulkInput] = useState('');
+  const [bulkInput, setBulkInput] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -19,45 +19,87 @@ const CategoryManagement: React.FC = () => {
       const res = await serviceCategoryAPI.getCategories();
       setCategories(res?.data || res || []);
     } catch (err: any) {
-      addNotification({ type: 'error', title: 'Error', message: err.message || 'Failed to load categories' });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: err.message || "Failed to load categories",
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { fetchCategories(); }, []);
+  useEffect(() => {
+    fetchCategories();
+  }, []);
 
   const handleAddOrUpdate = async () => {
-    if (!name.trim()) return addNotification({ type: 'error', title: 'Validation', message: 'Name required' });
+    if (!name.trim())
+      return addNotification({
+        type: "error",
+        title: "Validation",
+        message: "Name required",
+      });
     try {
-    // Normalize types: trim and dedupe
-    const normalized = types.map(t => t.trim()).filter(Boolean);
-    const deduped = Array.from(new Set(normalized));
-    const payload = { name: name.trim(), types: deduped };
-    if (editingId) {
-      await serviceCategoryAPI.updateCategory(editingId, payload);
-      addNotification({ type: 'success', title: 'Updated', message: 'Category updated' });
-    } else {
-      await serviceCategoryAPI.createCategory(payload);
-      addNotification({ type: 'success', title: 'Added', message: 'Category added' });
-    }
-    setName(''); setTypeInput(''); setTypes([]); setEditingId(null);
-    fetchCategories();
-    try { window.dispatchEvent(new CustomEvent('serviceCategoriesUpdated')); } catch(e) { /* ignore */ }
+      // Normalize types: trim and dedupe
+      const normalized = types.map((t) => t.trim()).filter(Boolean);
+      const deduped = Array.from(new Set(normalized));
+      const payload = { name: name.trim(), types: deduped };
+      if (editingId) {
+        await serviceCategoryAPI.updateCategory(editingId, payload);
+        addNotification({
+          type: "success",
+          title: "Updated",
+          message: "Category updated",
+        });
+      } else {
+        await serviceCategoryAPI.createCategory(payload);
+        addNotification({
+          type: "success",
+          title: "Added",
+          message: "Category added",
+        });
+      }
+      setName("");
+      setTypeInput("");
+      setTypes([]);
+      setEditingId(null);
+      fetchCategories();
+      try {
+        window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
+      } catch (e) {
+        /* ignore */
+      }
     } catch (err: any) {
-      addNotification({ type: 'error', title: 'Error', message: err.message || 'Failed to add' });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: err.message || "Failed to add",
+      });
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Delete this category?')) return;
+    if (!window.confirm("Delete this category?")) return;
     try {
       await serviceCategoryAPI.deleteCategory(id);
-      addNotification({ type: 'success', title: 'Deleted', message: 'Category deleted' });
-  fetchCategories();
-  try { window.dispatchEvent(new CustomEvent('serviceCategoriesUpdated')); } catch(e) { /* ignore */ }
+      addNotification({
+        type: "success",
+        title: "Deleted",
+        message: "Category deleted",
+      });
+      fetchCategories();
+      try {
+        window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
+      } catch (e) {
+        /* ignore */
+      }
     } catch (err: any) {
-      addNotification({ type: 'error', title: 'Error', message: err.message || 'Failed to delete' });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: err.message || "Failed to delete",
+      });
     }
   };
 
@@ -66,48 +108,88 @@ const CategoryManagement: React.FC = () => {
       {/* Header */}
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-6 shadow-lg text-white">
         <h1 className="text-2xl font-bold">Category Management</h1>
-        <p className="text-primary-100 mt-1 text-sm">Manage service categories and types</p>
+        <p className="text-primary-900 mt-1 text-sm">
+          Manage service categories and types
+        </p>
       </div>
 
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 card-hover card-animate">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Add/Edit Category</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">
+          Add/Edit Category
+        </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Service Name</label>
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="Enter service name" className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent" />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Service Name
+            </label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Enter service name"
+              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Add Types</label>
-            <input value={typeInput} onChange={e=>setTypeInput(e.target.value)} placeholder="Add type and press Enter (comma for multiple)" className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            onKeyDown={(e)=>{
-              if(e.key === 'Enter'){
-                e.preventDefault();
-                const raw = typeInput;
-                if(!raw) return;
-                const parts = raw.split(',').map(s=>s.trim()).filter(Boolean);
-                if(parts.length){ setTypes(prev=>[...prev, ...parts]); setTypeInput(''); }
-              }
-            }}
-            onPaste={(e)=>{
-              const paste = (e.clipboardData || (window as any).clipboardData).getData('text');
-              if(paste && paste.includes(',')){
-                e.preventDefault();
-                const parts = paste.split(',').map(s=>s.trim()).filter(Boolean);
-                if(parts.length) setTypes(prev=>[...prev, ...parts]);
-              }
-            }}
-          />
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Add Types
+            </label>
+            <input
+              value={typeInput}
+              onChange={(e) => setTypeInput(e.target.value)}
+              placeholder="Add type and press Enter (comma for multiple)"
+              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const raw = typeInput;
+                  if (!raw) return;
+                  const parts = raw
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parts.length) {
+                    setTypes((prev) => [...prev, ...parts]);
+                    setTypeInput("");
+                  }
+                }
+              }}
+              onPaste={(e) => {
+                const paste = (
+                  e.clipboardData || (window as any).clipboardData
+                ).getData("text");
+                if (paste && paste.includes(",")) {
+                  e.preventDefault();
+                  const parts = paste
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parts.length) setTypes((prev) => [...prev, ...parts]);
+                }
+              }}
+            />
           </div>
         </div>
-        
+
         {types.length > 0 && (
           <div className="mt-4">
-            <label className="block text-sm font-medium text-gray-700 mb-2">Selected Types</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Selected Types
+            </label>
             <div className="flex flex-wrap gap-2">
-              {types.map((t,i)=>(
-                <span key={i} className="inline-flex items-center px-3 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium">
+              {types.map((t, i) => (
+                <span
+                  key={i}
+                  className="inline-flex items-center px-3 py-1.5 bg-primary-100 text-primary-700 rounded-full text-sm font-medium"
+                >
                   {t}
-                  <button onClick={()=>setTypes(prev=>prev.filter(x=>x!==t))} className="ml-2 text-primary-600 hover:text-primary-800">&times;</button>
+                  <button
+                    onClick={() =>
+                      setTypes((prev) => prev.filter((x) => x !== t))
+                    }
+                    className="ml-2 text-primary-600 hover:text-primary-800"
+                  >
+                    &times;
+                  </button>
                 </span>
               ))}
             </div>
@@ -115,22 +197,68 @@ const CategoryManagement: React.FC = () => {
         )}
 
         <div className="flex items-center gap-3 mt-6">
-          <button onClick={handleAddOrUpdate} className="px-5 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-medium">{editingId ? 'Update Category' : 'Add Category'}</button>
-          {editingId && <button onClick={()=>{ setEditingId(null); setName(''); setTypes([]); setTypeInput(''); }} className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">Cancel</button>}
-          <button onClick={()=> setShowBulk(prev=>!prev)} className="px-5 py-2.5 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition font-medium">{showBulk ? 'Close Bulk' : 'Add Many Types'}</button>
+          <button
+            onClick={handleAddOrUpdate}
+            className="px-5 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-medium"
+          >
+            {editingId ? "Update Category" : "Add Category"}
+          </button>
+          {editingId && (
+            <button
+              onClick={() => {
+                setEditingId(null);
+                setName("");
+                setTypes([]);
+                setTypeInput("");
+              }}
+              className="px-5 py-2.5 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            onClick={() => setShowBulk((prev) => !prev)}
+            className="px-5 py-2.5 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition font-medium"
+          >
+            {showBulk ? "Close Bulk" : "Add Many Types"}
+          </button>
         </div>
         {showBulk && (
           <div className="mt-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Bulk Add Types</label>
-            <textarea value={bulkInput} onChange={e=>setBulkInput(e.target.value)} placeholder="Paste types here (one per line or comma separated)" className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-500 h-32" />
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Bulk Add Types
+            </label>
+            <textarea
+              value={bulkInput}
+              onChange={(e) => setBulkInput(e.target.value)}
+              placeholder="Paste types here (one per line or comma separated)"
+              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-secondary-500 h-32"
+            />
             <div className="mt-3 flex space-x-2">
-              <button onClick={()=>{
-                if(!bulkInput) return;
-                const parts = bulkInput.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean);
-                if(parts.length) setTypes(prev=>[...prev, ...parts]);
-                setBulkInput(''); setShowBulk(false);
-              }} className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition">Add All</button>
-              <button onClick={()=>{ setBulkInput(''); setShowBulk(false); }} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">Cancel</button>
+              <button
+                onClick={() => {
+                  if (!bulkInput) return;
+                  const parts = bulkInput
+                    .split(/[,\n]+/)
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  if (parts.length) setTypes((prev) => [...prev, ...parts]);
+                  setBulkInput("");
+                  setShowBulk(false);
+                }}
+                className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition"
+              >
+                Add All
+              </button>
+              <button
+                onClick={() => {
+                  setBulkInput("");
+                  setShowBulk(false);
+                }}
+                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+              >
+                Cancel
+              </button>
             </div>
           </div>
         )}
@@ -139,7 +267,9 @@ const CategoryManagement: React.FC = () => {
       {/* Categories List */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-4 bg-gray-50 border-b border-gray-200">
-          <h3 className="text-lg font-semibold text-gray-900">All Categories</h3>
+          <h3 className="text-lg font-semibold text-gray-900">
+            All Categories
+          </h3>
         </div>
         {loading ? (
           <div className="flex justify-center items-center py-12">
@@ -154,21 +284,37 @@ const CategoryManagement: React.FC = () => {
             <table className="w-full text-sm divide-y divide-gray-100">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Service Name</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Types</th>
-                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Service Name
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Types
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {categories.map(c => (
+                {categories.map((c) => (
                   <tr key={c._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-semibold text-gray-900">{c.name}</div>
+                      <div className="font-semibold text-gray-900">
+                        {c.name}
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1.5">
-                        {(Array.isArray(c.types) ? c.types : (c.type ? [c.type] : [])).map((type, idx) => (
-                          <span key={idx} className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700">
+                        {(Array.isArray(c.types)
+                          ? c.types
+                          : c.type
+                            ? [c.type]
+                            : []
+                        ).map((type, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700"
+                          >
                             {type}
                           </span>
                         ))}
@@ -176,14 +322,30 @@ const CategoryManagement: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => {
-                          setEditingId(c._id);
-                          setName(c.name || '');
-                          setTypes(Array.isArray(c.types) ? c.types : (c.type ? [c.type] : []));
-                          setTypeInput('');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }} className="px-3 py-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition font-medium">Edit</button>
-                        <button onClick={() => handleDelete(c._id)} className="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-lg transition font-medium">Delete</button>
+                        <button
+                          onClick={() => {
+                            setEditingId(c._id);
+                            setName(c.name || "");
+                            setTypes(
+                              Array.isArray(c.types)
+                                ? c.types
+                                : c.type
+                                  ? [c.type]
+                                  : [],
+                            );
+                            setTypeInput("");
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="px-3 py-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition font-medium"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(c._id)}
+                          className="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-lg transition font-medium"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>

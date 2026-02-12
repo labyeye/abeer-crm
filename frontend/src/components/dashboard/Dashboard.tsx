@@ -1163,7 +1163,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
@@ -1222,7 +1222,7 @@ const Dashboard = () => {
                 Inventory Overview
               </h2>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
               {inventoryStatsCards.map((stat, index) => (
                 <StatCard key={index} {...stat} />
               ))}
@@ -1438,7 +1438,7 @@ const Dashboard = () => {
                 Schedule
               </h2>
               <p className="text-sm text-gray-600 mt-2">
-                {user?.role === "staff"
+                {user?.role === "staff" && !hasRole("chairman")
                   ? "Bookings assigned to you"
                   : user?.role === "client"
                     ? "Your upcoming schedule and tasks"
@@ -1467,7 +1467,7 @@ const Dashboard = () => {
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                   👤 Client
                 </th>
-                {user?.role === "staff" && (
+                {(user?.role === "staff" || hasRole("chairman")) && (
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
                     📞 Phone
                   </th>
@@ -1504,7 +1504,9 @@ const Dashboard = () => {
             <tbody className="divide-y divide-gray-50">
               {(() => {
                 let scheduleData =
-                  user?.role === "staff" ? myAssignedBookings : bookingStats;
+                  user?.role === "staff" && !hasRole("chairman")
+                    ? myAssignedBookings
+                    : bookingStats;
 
                 if (user?.role === "admin" && user?.branchId && scheduleData) {
                   scheduleData = scheduleData.filter((booking: any) => {
@@ -1561,7 +1563,7 @@ const Dashboard = () => {
                                 ];
 
                       let entriesToRender = perServiceEntries;
-                      if (user?.role === "staff") {
+                      if (user?.role === "staff" && !hasRole("chairman")) {
                         entriesToRender = perServiceEntries.filter(
                           (svc: any) => {
                             const assigned =
@@ -1867,7 +1869,7 @@ const Dashboard = () => {
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium max-w-[220px] break-words border-r border-gray-200">
                             {row.booking.client?.name || "Unknown"}
                           </td>
-                          {user?.role === "staff" && (
+                          {(user?.role === "staff" || hasRole("chairman")) && (
                             <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
                               {row.booking.client?.phone || "—"}
                             </td>
@@ -2000,7 +2002,9 @@ const Dashboard = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan={user?.role === "staff" ? 13 : 12}
+                      colSpan={
+                        user?.role === "staff" && !hasRole("chairman") ? 13 : 12
+                      }
                       className="px-6 py-4 text-center text-sm text-gray-500"
                     >
                       No bookings available

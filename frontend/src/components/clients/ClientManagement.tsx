@@ -8,6 +8,9 @@ import {
   Trash2,
   UserCheck,
   User,
+  Plus,
+  Filter,
+  ChevronDown,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI } from "../../services/api";
@@ -69,6 +72,14 @@ const ClientManagement = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
+  const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
+  const [isFormCategoryDropdownOpen, setIsFormCategoryDropdownOpen] =
+    useState(false);
+  const [isFormBranchDropdownOpen, setIsFormBranchDropdownOpen] =
+    useState(false);
+  const [isFormStatusDropdownOpen, setIsFormStatusDropdownOpen] =
+    useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -94,20 +105,14 @@ const ClientManagement = () => {
     branch: "",
   });
   const [submitting, setSubmitting] = useState(false);
-
-  // Generate randomized colors for stat cards
-
   const { addNotification } = useNotification();
-
   const fetchClients = useCallback(async () => {
     try {
       setLoading(true);
       const params: any = {};
       if (isChairman) {
-        // chairman can filter by branch; empty means all
         if (selectedBranchFilter) params.branch = selectedBranchFilter;
       } else {
-        // be explicit for branch users: include their branch id
         if (user?.branchId) params.branch = user.branchId;
       }
       const response = await clientAPI.getClients(
@@ -332,27 +337,27 @@ const ClientManagement = () => {
     <>
       <div className="space-y-6 page-animate w-full">
         {/* Header */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
-            <div>
-              <h1 className="text-2xl font-semibold text-gray-900">
-                Client Management
-              </h1>
-              <p className="text-gray-500 mt-1 text-sm">
-                Manage your client relationships and information
-              </p>
-            </div>
-            <button
-              onClick={handleAddClient}
-              className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-all shadow-sm hover:shadow-md font-medium"
-            >
-              Add Client
-            </button>
+        {/* Header section */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+              Client Management
+            </h1>
+            <p className="text-sm md:text-base text-gray-500 mt-1">
+              Manage your client relationships and information
+            </p>
           </div>
+          <button
+            onClick={handleAddClient}
+            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
+          >
+            <Plus className="w-5 h-5" />
+            <span>Add Client</span>
+          </button>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard
             title="Total Clients"
             value={stats.total}
@@ -390,42 +395,134 @@ const ClientManagement = () => {
         </div>
 
         {}
-        <div className="flex flex-col sm:flex-row gap-4">
+        {/* Search and Filters Section */}
+        <div className="flex flex-col lg:flex-row gap-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 focus-within:text-primary transition-colors" />
             <input
               type="text"
               placeholder="Search clients..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm md:text-base shadow-sm"
             />
           </div>
-          {isChairman && (
-            <select
-              value={selectedBranchFilter}
-              onChange={(e) => setSelectedBranchFilter(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="">All Branches</option>
-              {branches.map((b) => (
-                <option key={b._id} value={b._id}>
-                  {b.companyName}
-                </option>
-              ))}
-            </select>
-          )}
 
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            <option value="all">All Status</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="lead">Lead</option>
-          </select>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 md:gap-3">
+            <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
+              <Filter className="w-5 h-5 text-gray-500" />
+            </div>
+
+            <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
+              {/* Branch Dropdown (Chairman Only) */}
+              {isChairman && (
+                <div className="relative flex-1 sm:min-w-[200px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBranchDropdownOpen(!isBranchDropdownOpen);
+                      setIsStatusDropdownOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                  >
+                    <span className="truncate">
+                      {selectedBranchFilter === ""
+                        ? "All Branches"
+                        : branches.find((b) => b._id === selectedBranchFilter)
+                            ?.companyName || "All Branches"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isBranchDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-[60]"
+                        onClick={() => setIsBranchDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto">
+                        <button
+                          onClick={() => {
+                            setSelectedBranchFilter("");
+                            setIsBranchDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${selectedBranchFilter === "" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          All Branches
+                        </button>
+                        {branches.map((branch) => (
+                          <button
+                            key={branch._id}
+                            onClick={() => {
+                              setSelectedBranchFilter(branch._id);
+                              setIsBranchDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${selectedBranchFilter === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            <div className="font-medium">
+                              {branch.companyName}
+                            </div>
+                            <div className="text-[10px] opacity-70 font-normal">
+                              {branch.name}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Status Dropdown */}
+              <div className="relative flex-1 sm:min-w-[160px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsStatusDropdownOpen(!isStatusDropdownOpen);
+                    setIsBranchDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                >
+                  <span className="truncate">
+                    {filterStatus === "all"
+                      ? "All Status"
+                      : filterStatus.charAt(0).toUpperCase() +
+                        filterStatus.slice(1)}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+
+                {isStatusDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[60]"
+                      onClick={() => setIsStatusDropdownOpen(false)}
+                    />
+                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
+                      {["all", "active", "inactive", "lead"].map((status) => (
+                        <button
+                          key={status}
+                          onClick={() => {
+                            setFilterStatus(status);
+                            setIsStatusDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                        >
+                          {status === "all"
+                            ? "All Status"
+                            : status.charAt(0).toUpperCase() + status.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         {}
@@ -548,7 +645,7 @@ const ClientManagement = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
                     Basic Information
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Full Name *
@@ -617,22 +714,62 @@ const ClientManagement = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Category *
                       </label>
-                      <select
-                        required
-                        value={formData.category}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            category: e.target.value as
-                              | "individual"
-                              | "professional",
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      >
-                        <option value="individual">Individual</option>
-                        <option value="professional">Professional</option>
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsFormCategoryDropdownOpen(
+                              !isFormCategoryDropdownOpen,
+                            );
+                            setIsFormBranchDropdownOpen(false);
+                            setIsFormStatusDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFormCategoryDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                        >
+                          <span className="truncate">
+                            {formData.category === "individual"
+                              ? "Individual"
+                              : "Professional"}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormCategoryDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+
+                        {isFormCategoryDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() =>
+                                setIsFormCategoryDropdownOpen(false)
+                              }
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                              {[
+                                { id: "individual", label: "Individual" },
+                                { id: "professional", label: "Professional" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      category: opt.id as
+                                        | "individual"
+                                        | "professional",
+                                    });
+                                    setIsFormCategoryDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.category === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     {isChairman && (
@@ -640,21 +777,64 @@ const ClientManagement = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Branch *
                         </label>
-                        <select
-                          required
-                          value={formData.branch}
-                          onChange={(e) =>
-                            setFormData({ ...formData, branch: e.target.value })
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        >
-                          <option value="">Select Branch</option>
-                          {branches.map((branch) => (
-                            <option key={branch._id} value={branch._id}>
-                              {branch.companyName}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsFormBranchDropdownOpen(
+                                !isFormBranchDropdownOpen,
+                              );
+                              setIsFormCategoryDropdownOpen(false);
+                              setIsFormStatusDropdownOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFormBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                          >
+                            <span className="truncate">
+                              {formData.branch
+                                ? branches.find(
+                                    (b) => b._id === formData.branch,
+                                  )?.companyName || "Select Branch"
+                                : "Select Branch"}
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormBranchDropdownOpen ? "rotate-180" : ""}`}
+                            />
+                          </button>
+
+                          {isFormBranchDropdownOpen && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() =>
+                                  setIsFormBranchDropdownOpen(false)
+                                }
+                              />
+                              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[250px] overflow-y-auto scrollbar-hide">
+                                {branches.map((branch) => (
+                                  <button
+                                    key={branch._id}
+                                    type="button"
+                                    onClick={() => {
+                                      setFormData({
+                                        ...formData,
+                                        branch: branch._id,
+                                      });
+                                      setIsFormBranchDropdownOpen(false);
+                                    }}
+                                    className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.branch === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                  >
+                                    <div className="font-medium">
+                                      {branch.companyName}
+                                    </div>
+                                    <div className="text-[10px] opacity-70">
+                                      Branch ID: {branch._id.slice(-6)}
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </>
+                          )}
+                        </div>
                       </div>
                     )}
                     <div>
@@ -772,7 +952,7 @@ const ClientManagement = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
                     Address
                   </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-2 md:grid-cols-2 gap-6">
                     <div className="md:col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Street Address
@@ -792,8 +972,6 @@ const ClientManagement = () => {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                     </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         City
@@ -874,24 +1052,61 @@ const ClientManagement = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Status *
                       </label>
-                      <select
-                        required
-                        value={formData.status}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            status: e.target.value as
-                              | "active"
-                              | "inactive"
-                              | "lead",
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="lead">Lead</option>
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsFormStatusDropdownOpen(
+                              !isFormStatusDropdownOpen,
+                            );
+                            setIsFormCategoryDropdownOpen(false);
+                            setIsFormBranchDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFormStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
+                        >
+                          <span className="truncate">
+                            {formData.status.charAt(0).toUpperCase() +
+                              formData.status.slice(1)}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFormStatusDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+
+                        {isFormStatusDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() => setIsFormStatusDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                              {[
+                                { id: "active", label: "Active" },
+                                { id: "inactive", label: "Inactive" },
+                                { id: "lead", label: "Lead" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData({
+                                      ...formData,
+                                      status: opt.id as
+                                        | "active"
+                                        | "inactive"
+                                        | "lead",
+                                    });
+                                    setIsFormStatusDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.status === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     <div className="md:col-span-2">

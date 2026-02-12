@@ -14,6 +14,7 @@ import {
   Plus,
   X,
   Loader2,
+  ChevronDown,
 } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import ReceivePDFTemplate from "./ReceivePDFTemplate";
@@ -48,6 +49,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   );
   const [amount, setAmount] = useState<number | "">("");
   const [method, setMethod] = useState<string>("cash");
+
+  // Dropdown states
+  const [isMethodDropdownOpen, setIsMethodDropdownOpen] = useState(false);
+  const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
+  const [isBookingDropdownOpen, setIsBookingDropdownOpen] = useState(false);
   const [transactionId, setTransactionId] = useState<string>("");
   const [chequeNumber, setChequeNumber] = useState<string>("");
   const [notes, setNotes] = useState<string>("");
@@ -597,14 +603,14 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
   return (
     <>
-      <div className="p-4 page-animate w-full">
+      <div className="page-animate w-full">
         <div className="mx-auto space-y-6">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-col md:flex-row justify-between">
             <h2 className="text-2xl font-bold text-gray-900">Payments</h2>
             {user?.role !== "client" && (
               <button
                 onClick={() => setShowModal(true)}
-                className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
+                className="flex items-center gap-2 px-6 py-3 mt-4 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
               >
                 <Plus className="w-5 h-5" />
                 <span className="font-semibold">Record Payment</span>
@@ -612,7 +618,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatCard
               title="Total Received"
               value={`₹${totalReceived.toLocaleString("en-IN")}`}
@@ -971,7 +977,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     Payment Details
                   </h3>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         Date
@@ -1001,21 +1007,83 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         </svg>
                         Payment Method
                       </label>
-                      <select
-                        value={method}
-                        onChange={(e) => {
-                          setMethod(e.target.value);
-                          setError(null);
-                        }}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white"
-                      >
-                        <option value="cash">💵 Cash</option>
-                        <option value="card">💳 Card</option>
-                        <option value="upi">📱 UPI</option>
-                        <option value="bank_transfer">🏦 Bank Transfer</option>
-                        <option value="cheque">📝 Cheque</option>
-                        <option value="other">🔄 Other</option>
-                      </select>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIsMethodDropdownOpen(!isMethodDropdownOpen)
+                          }
+                          className={`w-full flex items-center justify-between px-4 py-3 bg-white border ${
+                            isMethodDropdownOpen
+                              ? "border-emerald-500 ring-2 ring-emerald-500/20"
+                              : "border-gray-300"
+                          } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm hover:border-emerald-400`}
+                        >
+                          <span className="truncate capitalize">
+                            {(() => {
+                              switch (method) {
+                                case "cash":
+                                  return "💵 Cash";
+                                case "card":
+                                  return "💳 Card";
+                                case "upi":
+                                  return "📱 UPI";
+                                case "bank_transfer":
+                                  return "🏦 Bank Transfer";
+                                case "cheque":
+                                  return "📝 Cheque";
+                                case "other":
+                                  return "🔄 Other";
+                                default:
+                                  return method;
+                              }
+                            })()}
+                          </span>
+                          <ChevronDown
+                            className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                              isMethodDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {isMethodDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() => setIsMethodDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                              {[
+                                { id: "cash", label: "💵 Cash" },
+                                { id: "card", label: "💳 Card" },
+                                { id: "upi", label: "📱 UPI" },
+                                {
+                                  id: "bank_transfer",
+                                  label: "🏦 Bank Transfer",
+                                },
+                                { id: "cheque", label: "📝 Cheque" },
+                                { id: "other", label: "🔄 Other" },
+                              ].map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setMethod(opt.id);
+                                    setError(null);
+                                    setIsMethodDropdownOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-3 text-base transition-colors ${
+                                    method === opt.id
+                                      ? "bg-emerald-50 text-emerald-700 font-bold"
+                                      : "text-gray-700 hover:bg-emerald-50/50"
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
 
                     {/* Method Specific Fields */}
@@ -1083,36 +1151,90 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         Client
                       </label>
                       <div className="relative">
-                        <select
-                          value={selectedClient || ""}
-                          onChange={(e) =>
-                            setSelectedClient(e.target.value || null)
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setIsClientDropdownOpen(!isClientDropdownOpen)
                           }
-                          className="w-full px-4 py-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white"
+                          className={`w-full flex items-center justify-between px-4 py-3 bg-white border ${
+                            isClientDropdownOpen
+                              ? "border-emerald-500 ring-2 ring-emerald-500/20"
+                              : "border-gray-300"
+                          } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm hover:border-emerald-400 pl-10`}
                         >
-                          <option value="">Select a client...</option>
-                          {[...clients]
-                            .sort((a, b) => {
-                              const nameA = (
-                                a.name ||
-                                a.displayName ||
-                                a.email ||
-                                ""
-                              ).toLowerCase();
-                              const nameB = (
-                                b.name ||
-                                b.displayName ||
-                                b.email ||
-                                ""
-                              ).toLowerCase();
-                              return nameA.localeCompare(nameB);
-                            })
-                            .map((c) => (
-                              <option key={c._id} value={c._id}>
-                                {c.name || c.displayName || c.email || c._id}
-                              </option>
-                            ))}
-                        </select>
+                          <span className="truncate">
+                            {selectedClient
+                              ? clients.find((c) => c._id === selectedClient)
+                                  ?.name ||
+                                clients.find((c) => c._id === selectedClient)
+                                  ?.displayName ||
+                                clients.find((c) => c._id === selectedClient)
+                                  ?.email ||
+                                selectedClient
+                              : "Select a client..."}
+                          </span>
+                          <ChevronDown
+                            className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                              isClientDropdownOpen ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
+                        {isClientDropdownOpen && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() => setIsClientDropdownOpen(false)}
+                            />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedClient(null);
+                                  setIsClientDropdownOpen(false);
+                                }}
+                                className="w-full text-left px-4 py-3 text-base text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
+                              >
+                                Select a client...
+                              </button>
+                              {[...clients]
+                                .sort((a, b) => {
+                                  const nameA = (
+                                    a.name ||
+                                    a.displayName ||
+                                    a.email ||
+                                    ""
+                                  ).toLowerCase();
+                                  const nameB = (
+                                    b.name ||
+                                    b.displayName ||
+                                    b.email ||
+                                    ""
+                                  ).toLowerCase();
+                                  return nameA.localeCompare(nameB);
+                                })
+                                .map((c) => (
+                                  <button
+                                    key={c._id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedClient(c._id);
+                                      setIsClientDropdownOpen(false);
+                                    }}
+                                    className={`w-full text-left px-4 py-3 text-base transition-colors border-b border-gray-50 last:border-0 ${
+                                      selectedClient === c._id
+                                        ? "bg-emerald-50 text-emerald-700 font-bold"
+                                        : "text-gray-700 hover:bg-emerald-50/50"
+                                    }`}
+                                  >
+                                    {c.name ||
+                                      c.displayName ||
+                                      c.email ||
+                                      c._id}
+                                  </button>
+                                ))}
+                            </div>
+                          </>
+                        )}
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
                           className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2"
@@ -1162,109 +1284,114 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         </div>
                       )}
                     </div>
+                  </div>
+                  <div className="relative mt-5">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="text-sm text-gray-700">
+                        Select Booking
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs text-gray-500">
+                          Multi-select
+                        </label>
+                        <input
+                          type="checkbox"
+                          checked={multiSelectMode}
+                          onChange={(e) => {
+                            const on = e.target.checked;
+                            // clear single selection when enabling multi
+                            if (on) setSelectedBooking(null);
+                            setMultiSelectMode(on);
+                            if (!on) setSelectedBookings([]);
+                          }}
+                        />
+                      </div>
+                    </div>
 
-                    <div>
-                      <div className="relative">
-                        <div className="flex items-center justify-between mb-2">
-                          <div className="text-sm text-gray-700">
-                            Select Booking
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <label className="text-xs text-gray-500">
-                              Multi-select
-                            </label>
-                            <input
-                              type="checkbox"
-                              checked={multiSelectMode}
-                              onChange={(e) => {
-                                const on = e.target.checked;
-                                // clear single selection when enabling multi
-                                if (on) setSelectedBooking(null);
-                                setMultiSelectMode(on);
-                                if (!on) setSelectedBookings([]);
-                              }}
+                    {!multiSelectMode ? (
+                      <>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              !!selectedClient &&
+                              setIsBookingDropdownOpen(!isBookingDropdownOpen)
+                            }
+                            disabled={!selectedClient}
+                            className={`w-full flex items-center justify-between px-4 py-3 bg-white border ${
+                              isBookingDropdownOpen
+                                ? "border-emerald-500 ring-2 ring-emerald-500/20"
+                                : "border-gray-300"
+                            } rounded-lg transition-all outline-none text-base text-gray-700 shadow-sm pl-10 ${
+                              !selectedClient
+                                ? "bg-gray-100 cursor-not-allowed text-gray-500"
+                                : "hover:border-emerald-400"
+                            }`}
+                          >
+                            <span className="truncate block w-full text-left">
+                              {selectedBooking
+                                ? (() => {
+                                    const b = bookings.find(
+                                      (b) => b._id === selectedBooking,
+                                    );
+                                    if (!b) return selectedBooking;
+                                    const title =
+                                      b.serviceName ||
+                                      b.title ||
+                                      b.bookingNumber ||
+                                      b._id;
+                                    const amt =
+                                      b.amount ||
+                                      b.pricing?.finalAmount ||
+                                      b.pricing?.totalAmount;
+                                    const remainingAmt =
+                                      b.pricing?.remainingAmount ?? 0;
+                                    const dateLabel = b.functionDetails?.date
+                                      ? new Date(
+                                          b.functionDetails.date,
+                                        ).toLocaleDateString()
+                                      : "";
+                                    return `${title}${
+                                      dateLabel ? ` • ${dateLabel}` : ""
+                                    }${
+                                      amt
+                                        ? ` • ₹${Number(amt).toLocaleString(
+                                            "en-IN",
+                                          )}`
+                                        : ""
+                                    }${
+                                      remainingAmt > 0
+                                        ? ` (Balance: ₹${Number(
+                                            remainingAmt,
+                                          ).toLocaleString("en-IN")})`
+                                        : ""
+                                    }`;
+                                  })()
+                                : "-- No specific booking (Advance Payment) --"}
+                            </span>
+                            <ChevronDown
+                              className={`w-5 h-5 text-gray-400 transition-transform duration-200 absolute right-4 top-1/2 transform -translate-y-1/2 ${
+                                isBookingDropdownOpen ? "rotate-180" : ""
+                              }`}
                             />
-                          </div>
-                        </div>
-
-                        {!multiSelectMode ? (
-                          <>
-                            <select
-                              value={selectedBooking || ""}
-                              onChange={(e) =>
-                                setSelectedBooking(e.target.value || null)
-                              }
-                              className="w-full px-4 py-3 pl-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 bg-white"
-                              disabled={!selectedClient}
-                            >
-                              <option value="">
-                                -- No specific booking (Advance Payment) --
-                              </option>
-                              {bookings
-                                .filter(
-                                  (b) => (b.pricing?.remainingAmount ?? 0) > 0,
-                                )
-                                .map((b) => {
-                                  const title =
-                                    b.serviceName ||
-                                    b.title ||
-                                    b.bookingNumber ||
-                                    b._id;
-                                  const amt =
-                                    b.amount ||
-                                    b.pricing?.finalAmount ||
-                                    b.pricing?.totalAmount;
-                                  const remainingAmt =
-                                    b.pricing?.remainingAmount ?? 0;
-                                  const dateLabel = b.functionDetails?.date
-                                    ? new Date(
-                                        b.functionDetails.date,
-                                      ).toLocaleDateString()
-                                    : "";
-                                  return (
-                                    <option key={b._id} value={b._id}>
-                                      {title}
-                                      {dateLabel ? ` • ${dateLabel}` : ""}
-                                      {amt
-                                        ? ` • ₹${Number(amt).toLocaleString("en-IN")}`
-                                        : ""}
-                                      {remainingAmt > 0
-                                        ? ` (Balance: ₹${Number(remainingAmt).toLocaleString("en-IN")})`
-                                        : ""}
-                                    </option>
-                                  );
-                                })}
-                            </select>
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                          </button>
+                          {isBookingDropdownOpen && selectedClient && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-[60]"
+                                onClick={() => setIsBookingDropdownOpen(false)}
                               />
-                            </svg>
-                          </>
-                        ) : (
-                          <div className="bg-white border border-gray-200 rounded p-3 max-h-56 overflow-y-auto">
-                            <table className="w-full text-sm table-auto">
-                              <thead>
-                                <tr className="text-left text-gray-600">
-                                  <th className="px-3 py-2">Select</th>
-                                  <th className="px-3 py-2">Booking</th>
-                                  <th className="px-3 py-2">Total (₹)</th>
-                                  <th className="px-3 py-2">Remaining (₹)</th>
-                                  <th className="px-3 py-2">
-                                    Enter Amount (₹)
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody>
+                              <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedBooking(null);
+                                    setIsBookingDropdownOpen(false);
+                                  }}
+                                  className="w-full text-left px-4 py-3 text-sm text-gray-600 hover:bg-emerald-50 border-b border-gray-50"
+                                >
+                                  -- No specific booking (Advance Payment) --
+                                </button>
                                 {bookings
                                   .filter(
                                     (b) =>
@@ -1276,186 +1403,383 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       b.title ||
                                       b.bookingNumber ||
                                       b._id;
-                                    const totalAmt =
+                                    const amt =
                                       b.amount ||
                                       b.pricing?.finalAmount ||
-                                      b.pricing?.totalAmount ||
-                                      0;
+                                      b.pricing?.totalAmount;
                                     const remainingAmt =
                                       b.pricing?.remainingAmount ?? 0;
-                                    const checked = selectedBookings.includes(
-                                      b._id,
-                                    );
-                                    const rowValue =
-                                      bookingRowAmounts[b._id] || 0;
+                                    const dateLabel = b.functionDetails?.date
+                                      ? new Date(
+                                          b.functionDetails.date,
+                                        ).toLocaleDateString()
+                                      : "";
                                     return (
-                                      <tr
+                                      <button
                                         key={b._id}
-                                        className=" border-gray-100"
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedBooking(b._id);
+                                          setIsBookingDropdownOpen(false);
+                                        }}
+                                        className={`w-full text-left px-4 py-3 text-sm transition-colors border-b border-gray-50 last:border-0 ${
+                                          selectedBooking === b._id
+                                            ? "bg-emerald-50 text-emerald-700 font-bold"
+                                            : "text-gray-700 hover:bg-emerald-50/50"
+                                        }`}
                                       >
-                                        <td className="px-3 py-2 align-middle">
-                                          <input
-                                            type="checkbox"
-                                            checked={checked}
-                                            onChange={(e) => {
-                                              if (e.target.checked)
-                                                setSelectedBookings((s) => [
-                                                  ...s,
-                                                  b._id,
-                                                ]);
-                                              else {
-                                                setSelectedBookings((s) =>
-                                                  s.filter(
-                                                    (id) => id !== b._id,
-                                                  ),
-                                                );
-                                                setBookingRowAmounts((prev) => {
-                                                  const n = { ...prev };
-                                                  delete n[b._id];
-                                                  return n;
-                                                });
-                                              }
-                                            }}
-                                          />
-                                        </td>
-                                        <td className="px-3 py-2 align-middle">
-                                          <div className="text-sm font-medium">
-                                            {title}
-                                          </div>
-                                          <div className="text-xs text-gray-500">
-                                            {b.functionDetails?.date
-                                              ? new Date(
-                                                  b.functionDetails.date,
-                                                ).toLocaleDateString()
-                                              : ""}
-                                          </div>
-                                        </td>
-                                        <td className="px-3 py-2 align-middle">
-                                          ₹
-                                          {Number(totalAmt).toLocaleString(
-                                            "en-IN",
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 align-middle">
-                                          ₹
-                                          {Number(remainingAmt).toLocaleString(
-                                            "en-IN",
-                                          )}
-                                        </td>
-                                        <td className="px-3 py-2 align-middle">
-                                          <input
-                                            type="text"
-                                            min={0}
-                                            value={
-                                              selectedBookings.includes(b._id)
-                                                ? rowValue
-                                                : ""
-                                            }
-                                            onChange={(e) => {
-                                              const val =
-                                                e.target.value === ""
-                                                  ? 0
-                                                  : Number(e.target.value);
-                                              setBookingRowAmounts((prev) => ({
-                                                ...prev,
-                                                [b._id]: val,
-                                              }));
-                                              // ensure it's selected when user types
-                                              if (
-                                                !selectedBookings.includes(
-                                                  b._id,
-                                                )
-                                              )
-                                                setSelectedBookings((s) => [
-                                                  ...s,
-                                                  b._id,
-                                                ]);
-                                            }}
-                                            className="w-32 px-2 py-1 border border-gray-300 rounded"
-                                            placeholder="0"
-                                          />
-                                          <div className="text-xs text-gray-400 mt-1">
-                                            Left: ₹
-                                            {Number(
-                                              remainingAmt - (rowValue || 0) ||
-                                                0,
-                                            ).toLocaleString("en-IN")}
-                                          </div>
-                                        </td>
-                                      </tr>
+                                        <div className="font-medium">
+                                          {title}
+                                          {dateLabel ? ` • ${dateLabel}` : ""}
+                                        </div>
+                                        <div className="text-xs mt-0.5 opacity-80">
+                                          {amt
+                                            ? `Total: ₹${Number(
+                                                amt,
+                                              ).toLocaleString("en-IN")}`
+                                            : ""}
+                                          {remainingAmt > 0
+                                            ? ` • Balance: ₹${Number(
+                                                remainingAmt,
+                                              ).toLocaleString("en-IN")}`
+                                            : ""}
+                                        </div>
+                                      </button>
                                     );
                                   })}
-                              </tbody>
-                            </table>
-                            <div className="mt-3 flex items-center justify-between">
-                              <div className="text-sm text-gray-600">
-                                Selected bookings: {selectedBookings.length}
                               </div>
-                              <div className="text-sm font-semibold">
-                                Total Entered: ₹
-                                {Number(totalSelectedAmount).toLocaleString(
-                                  "en-IN",
-                                )}
+                            </>
+                          )}
+                        </div>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                          />
+                        </svg>
+                      </>
+                    ) : (
+                      <div className="bg-white border border-gray-200 rounded p-3 max-h-56 overflow-y-auto">
+                        <table className="w-full text-sm table-auto">
+                          <thead>
+                            <tr className="text-left text-gray-600">
+                              <th className="px-3 py-2">Select</th>
+                              <th className="px-3 py-2">Booking</th>
+                              <th className="px-3 py-2">Total (₹)</th>
+                              <th className="px-3 py-2">Remaining (₹)</th>
+                              <th className="px-3 py-2">Enter Amount (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {bookings
+                              .filter(
+                                (b) => (b.pricing?.remainingAmount ?? 0) > 0,
+                              )
+                              .map((b) => {
+                                const title =
+                                  b.serviceName ||
+                                  b.title ||
+                                  b.bookingNumber ||
+                                  b._id;
+                                const totalAmt =
+                                  b.amount ||
+                                  b.pricing?.finalAmount ||
+                                  b.pricing?.totalAmount ||
+                                  0;
+                                const remainingAmt =
+                                  b.pricing?.remainingAmount ?? 0;
+                                const checked = selectedBookings.includes(
+                                  b._id,
+                                );
+                                const rowValue = bookingRowAmounts[b._id] || 0;
+                                return (
+                                  <tr key={b._id} className=" border-gray-100">
+                                    <td className="px-3 py-2 align-middle">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={(e) => {
+                                          if (e.target.checked)
+                                            setSelectedBookings((s) => [
+                                              ...s,
+                                              b._id,
+                                            ]);
+                                          else {
+                                            setSelectedBookings((s) =>
+                                              s.filter((id) => id !== b._id),
+                                            );
+                                            setBookingRowAmounts((prev) => {
+                                              const n = { ...prev };
+                                              delete n[b._id];
+                                              return n;
+                                            });
+                                          }
+                                        }}
+                                      />
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <div className="text-sm font-medium">
+                                        {title}
+                                      </div>
+                                      <div className="text-xs text-gray-500">
+                                        {b.functionDetails?.date
+                                          ? new Date(
+                                              b.functionDetails.date,
+                                            ).toLocaleDateString()
+                                          : ""}
+                                      </div>
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      ₹
+                                      {Number(totalAmt).toLocaleString("en-IN")}
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      ₹
+                                      {Number(remainingAmt).toLocaleString(
+                                        "en-IN",
+                                      )}
+                                    </td>
+                                    <td className="px-3 py-2 align-middle">
+                                      <input
+                                        type="text"
+                                        min={0}
+                                        value={
+                                          selectedBookings.includes(b._id)
+                                            ? rowValue
+                                            : ""
+                                        }
+                                        onChange={(e) => {
+                                          const val =
+                                            e.target.value === ""
+                                              ? 0
+                                              : Number(e.target.value);
+                                          setBookingRowAmounts((prev) => ({
+                                            ...prev,
+                                            [b._id]: val,
+                                          }));
+                                          // ensure it's selected when user types
+                                          if (!selectedBookings.includes(b._id))
+                                            setSelectedBookings((s) => [
+                                              ...s,
+                                              b._id,
+                                            ]);
+                                        }}
+                                        className="w-32 px-2 py-1 border border-gray-300 rounded"
+                                        placeholder="0"
+                                      />
+                                      <div className="text-xs text-gray-400 mt-1">
+                                        Left: ₹
+                                        {Number(
+                                          remainingAmt - (rowValue || 0) || 0,
+                                        ).toLocaleString("en-IN")}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                          </tbody>
+                        </table>
+                        <div className="mt-3 flex items-center justify-between">
+                          <div className="text-sm text-gray-600">
+                            Selected bookings: {selectedBookings.length}
+                          </div>
+                          <div className="text-sm font-semibold">
+                            Total Entered: ₹
+                            {Number(totalSelectedAmount).toLocaleString(
+                              "en-IN",
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {bookingsLoading && (
+                      <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                        <div className="animate-spin rounded-full h-5 w-5 border-2 border-emerald-500 border-t-transparent" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">
+                      Amount
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 font-semibold text-lg">
+                        ₹
+                      </span>
+                      <input
+                        type="text"
+                        value={amount as any}
+                        onChange={(e) =>
+                          setAmount(
+                            e.target.value === "" ? "" : Number(e.target.value),
+                          )
+                        }
+                        className="w-full pl-10 pr-4 py-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-lg font-semibold"
+                        placeholder="0.00"
+                        disabled={multiSelectMode}
+                      />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-2">
+                      {multiSelectMode
+                        ? "Amount is auto-calculated from selected bookings above."
+                        : "Enter the amount received in Indian Rupees"}
+                    </p>
+                  </div>
+                  {!multiSelectMode &&
+                    selectedBooking &&
+                    clientAdvanceBalance > 0 &&
+                    (() => {
+                      const b = bookings.find(
+                        (x: any) => x._id === selectedBooking,
+                      );
+                      const remainingAmt =
+                        b?.pricing?.remainingAmount ??
+                        b?.pricing?.finalAmount ??
+                        b?.pricing?.totalAmount ??
+                        b?.amount ??
+                        0;
+
+                      return (
+                        <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                          <div className="flex items-start gap-3">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="h-6 w-6 text-purple-600 flex-shrink-0"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={2}
+                                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                              />
+                            </svg>
+                            <div className="flex-1">
+                              <div className="flex items-center justify-between mb-3">
+                                <div>
+                                  <div className="font-semibold text-purple-900">
+                                    Use Advance Balance
+                                  </div>
+                                  <div className="text-sm text-purple-700 mt-1">
+                                    Available advance:{" "}
+                                    <span className="font-bold">
+                                      ₹
+                                      {clientAdvanceBalance.toLocaleString(
+                                        "en-IN",
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                                <label className="relative inline-flex items-center cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={useAdvanceForPayment}
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      setUseAdvanceForPayment(checked);
+                                      if (checked) {
+                                        // Auto-fill with min of advance balance or remaining amount
+                                        const maxUse = Math.min(
+                                          clientAdvanceBalance,
+                                          remainingAmt,
+                                        );
+                                        setAdvanceAmountToUse(maxUse);
+                                      } else {
+                                        setAdvanceAmountToUse(0);
+                                      }
+                                    }}
+                                    className="sr-only peer"
+                                  />
+                                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                                </label>
                               </div>
+
+                              {useAdvanceForPayment && (
+                                <div className="mt-3">
+                                  <label className="block text-sm font-medium text-purple-800 mb-2">
+                                    Amount to use from advance:
+                                  </label>
+                                  <div className="relative">
+                                    <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-purple-600 font-semibold">
+                                      ₹
+                                    </span>
+                                    <input
+                                      type="text"
+                                      min={0}
+                                      max={Math.min(
+                                        clientAdvanceBalance,
+                                        remainingAmt,
+                                      )}
+                                      value={advanceAmountToUse}
+                                      onChange={(e) => {
+                                        const val = Number(e.target.value);
+                                        const maxUse = Math.min(
+                                          clientAdvanceBalance,
+                                          remainingAmt,
+                                        );
+                                        setAdvanceAmountToUse(
+                                          Math.min(val, maxUse),
+                                        );
+                                      }}
+                                      className="w-full pl-8 pr-4 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
+                                      placeholder="0"
+                                    />
+                                  </div>
+                                  <div className="text-xs text-purple-700 mt-2">
+                                    Max: ₹
+                                    {Math.min(
+                                      clientAdvanceBalance,
+                                      remainingAmt,
+                                    ).toLocaleString("en-IN")}
+                                    {advanceAmountToUse > 0 && (
+                                      <span className="ml-2">
+                                        | New remaining: ₹
+                                        {(
+                                          remainingAmt - advanceAmountToUse
+                                        ).toLocaleString("en-IN")}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           </div>
-                        )}
-                        {bookingsLoading && (
-                          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                            <div className="animate-spin rounded-full h-5 w-5 border-2 border-emerald-500 border-t-transparent" />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex-1">
-                      <label className="block text-sm font-semibold text-gray-700 mb-2">
-                        Amount
-                      </label>
-                      <div className="relative">
-                        <span className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 font-semibold text-lg">
-                          ₹
-                        </span>
-                        <input
-                          type="text"
-                          value={amount as any}
-                          onChange={(e) =>
-                            setAmount(
-                              e.target.value === ""
-                                ? ""
-                                : Number(e.target.value),
-                            )
-                          }
-                          className="w-full pl-10 pr-4 py-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200 text-lg font-semibold"
-                          placeholder="0.00"
-                          disabled={multiSelectMode}
-                        />
-                      </div>
-                      <p className="text-xs text-gray-500 mt-2">
-                        {multiSelectMode
-                          ? "Amount is auto-calculated from selected bookings above."
-                          : "Enter the amount received in Indian Rupees"}
-                      </p>
-                    </div>
-                    {!multiSelectMode &&
-                      selectedBooking &&
-                      clientAdvanceBalance > 0 &&
-                      (() => {
-                        const b = bookings.find(
-                          (x: any) => x._id === selectedBooking,
-                        );
-                        const remainingAmt =
-                          b?.pricing?.remainingAmount ??
-                          b?.pricing?.finalAmount ??
-                          b?.pricing?.totalAmount ??
-                          b?.amount ??
-                          0;
+                        </div>
+                      );
+                    })()}
 
+                  {/* Overpayment notification */}
+                  {!multiSelectMode &&
+                    selectedBooking &&
+                    amount &&
+                    (() => {
+                      const b = bookings.find((x) => x._id === selectedBooking);
+                      const remainingAmt =
+                        b?.pricing?.remainingAmount ??
+                        b?.pricing?.finalAmount ??
+                        b?.pricing?.totalAmount ??
+                        b?.amount ??
+                        0;
+                      const excessAmount =
+                        Number(amount) - Number(remainingAmt);
+
+                      if (excessAmount > 0) {
                         return (
-                          <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded-lg">
+                          <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                             <div className="flex items-start gap-3">
                               <svg
                                 xmlns="http://www.w3.org/2000/svg"
-                                className="h-6 w-6 text-purple-600 flex-shrink-0"
+                                className="h-6 w-6 text-blue-600 flex-shrink-0"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
@@ -1464,199 +1788,69 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
                                   strokeWidth={2}
-                                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                                  d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                                 />
                               </svg>
                               <div className="flex-1">
-                                <div className="flex items-center justify-between mb-3">
-                                  <div>
-                                    <div className="font-semibold text-purple-900">
-                                      Use Advance Balance
-                                    </div>
-                                    <div className="text-sm text-purple-700 mt-1">
-                                      Available advance:{" "}
-                                      <span className="font-bold">
-                                        ₹
-                                        {clientAdvanceBalance.toLocaleString(
-                                          "en-IN",
-                                        )}
-                                      </span>
-                                    </div>
-                                  </div>
-                                  <label className="relative inline-flex items-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      checked={useAdvanceForPayment}
-                                      onChange={(e) => {
-                                        const checked = e.target.checked;
-                                        setUseAdvanceForPayment(checked);
-                                        if (checked) {
-                                          // Auto-fill with min of advance balance or remaining amount
-                                          const maxUse = Math.min(
-                                            clientAdvanceBalance,
-                                            remainingAmt,
-                                          );
-                                          setAdvanceAmountToUse(maxUse);
-                                        } else {
-                                          setAdvanceAmountToUse(0);
-                                        }
-                                      }}
-                                      className="sr-only peer"
-                                    />
-                                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-                                  </label>
+                                <div className="font-semibold text-blue-900 mb-1">
+                                  Advance Payment Detected
                                 </div>
+                                <div className="text-sm text-blue-800">
+                                  Payment amount exceeds booking's remaining
+                                  amount by{" "}
+                                  <span className="font-bold">
+                                    ₹{excessAmount.toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-blue-700 mt-2">
+                                  ✓ The excess amount will be credited to the
+                                  client's advance balance and can be used for
+                                  future bookings.
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
 
-                                {useAdvanceForPayment && (
-                                  <div className="mt-3">
-                                    <label className="block text-sm font-medium text-purple-800 mb-2">
-                                      Amount to use from advance:
-                                    </label>
-                                    <div className="relative">
-                                      <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-purple-600 font-semibold">
-                                        ₹
-                                      </span>
-                                      <input
-                                        type="text"
-                                        min={0}
-                                        max={Math.min(
-                                          clientAdvanceBalance,
-                                          remainingAmt,
-                                        )}
-                                        value={advanceAmountToUse}
-                                        onChange={(e) => {
-                                          const val = Number(e.target.value);
-                                          const maxUse = Math.min(
-                                            clientAdvanceBalance,
-                                            remainingAmt,
-                                          );
-                                          setAdvanceAmountToUse(
-                                            Math.min(val, maxUse),
-                                          );
-                                        }}
-                                        className="w-full pl-8 pr-4 py-2 border border-purple-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500"
-                                        placeholder="0"
-                                      />
-                                    </div>
-                                    <div className="text-xs text-purple-700 mt-2">
-                                      Max: ₹
-                                      {Math.min(
-                                        clientAdvanceBalance,
-                                        remainingAmt,
-                                      ).toLocaleString("en-IN")}
-                                      {advanceAmountToUse > 0 && (
-                                        <span className="ml-2">
-                                          | New remaining: ₹
-                                          {(
-                                            remainingAmt - advanceAmountToUse
-                                          ).toLocaleString("en-IN")}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
+                  {/* Remaining and History */}
+                  <div className="mt-4">
+                    {selectedBooking &&
+                      (() => {
+                        const b = bookings.find(
+                          (x: any) => x._id === selectedBooking,
+                        );
+                        const remaining =
+                          b?.pricing?.remainingAmount ??
+                          b?.pricing?.totalAmount ??
+                          null;
+                        return (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                            <div className="flex items-center gap-3">
+                              <div className="text-sm text-gray-600">
+                                Remaining Amount:
+                              </div>
+                              <div className="px-3 py-1 bg-yellow-50 text-yellow-800 rounded font-semibold">
+                                {remaining != null
+                                  ? `₹${Number(remaining).toLocaleString("en-IN")}`
+                                  : "—"}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                (updates when payments are recorded)
                               </div>
                             </div>
                           </div>
                         );
                       })()}
-
-                    {/* Overpayment notification */}
-                    {!multiSelectMode &&
-                      selectedBooking &&
-                      amount &&
-                      (() => {
-                        const b = bookings.find(
-                          (x) => x._id === selectedBooking,
-                        );
-                        const remainingAmt =
-                          b?.pricing?.remainingAmount ??
-                          b?.pricing?.finalAmount ??
-                          b?.pricing?.totalAmount ??
-                          b?.amount ??
-                          0;
-                        const excessAmount =
-                          Number(amount) - Number(remainingAmt);
-
-                        if (excessAmount > 0) {
-                          return (
-                            <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                              <div className="flex items-start gap-3">
-                                <svg
-                                  xmlns="http://www.w3.org/2000/svg"
-                                  className="h-6 w-6 text-blue-600 flex-shrink-0"
-                                  fill="none"
-                                  viewBox="0 0 24 24"
-                                  stroke="currentColor"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                  />
-                                </svg>
-                                <div className="flex-1">
-                                  <div className="font-semibold text-blue-900 mb-1">
-                                    Advance Payment Detected
-                                  </div>
-                                  <div className="text-sm text-blue-800">
-                                    Payment amount exceeds booking's remaining
-                                    amount by{" "}
-                                    <span className="font-bold">
-                                      ₹{excessAmount.toLocaleString("en-IN")}
-                                    </span>
-                                  </div>
-                                  <div className="text-xs text-blue-700 mt-2">
-                                    ✓ The excess amount will be credited to the
-                                    client's advance balance and can be used for
-                                    future bookings.
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      })()}
-
-                    {/* Remaining and History */}
-                    <div className="mt-4">
-                      {selectedBooking &&
-                        (() => {
-                          const b = bookings.find(
-                            (x: any) => x._id === selectedBooking,
-                          );
-                          const remaining =
-                            b?.pricing?.remainingAmount ??
-                            b?.pricing?.totalAmount ??
-                            null;
-                          return (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                              <div className="flex items-center gap-3">
-                                <div className="text-sm text-gray-600">
-                                  Remaining Amount:
-                                </div>
-                                <div className="px-3 py-1 bg-yellow-50 text-yellow-800 rounded font-semibold">
-                                  {remaining != null
-                                    ? `₹${Number(remaining).toLocaleString("en-IN")}`
-                                    : "—"}
-                                </div>
-                                <div className="text-xs text-gray-500">
-                                  (updates when payments are recorded)
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })()}
-                      <textarea
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200"
-                        rows={4}
-                        placeholder="Add any additional information about this payment..."
-                      />
-                    </div>
+                    <textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors duration-200"
+                      rows={4}
+                      placeholder="Add any additional information about this payment..."
+                    />
                   </div>
                 </div>
 
