@@ -2511,7 +2511,8 @@ const SpecialReports = () => {
             </div>
 
             {user?.role !== "chairman" &&
-              !user?.additionalRoles?.includes("chairman") && (
+              !user?.additionalRoles?.includes("chairman") &&
+              user?.role !== "client" && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     <Building2 className="inline h-4 w-4 mr-1" />

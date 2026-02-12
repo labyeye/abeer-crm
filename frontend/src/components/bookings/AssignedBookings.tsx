@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { bookingAPI } from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
+import { Download, Eye, FileText, X, Printer } from "lucide-react";
+import { useReactToPrint } from "react-to-print";
+import BookingPDFTemplate from "./BookingPDFTemplate";
 
 const statusLabel = (s: string) => {
   switch (s) {
@@ -27,6 +30,121 @@ const AssignedBookings: React.FC = () => {
   const { addNotification } = useNotification();
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
+  const [showPDFModal, setShowPDFModal] = useState(false);
+  const [pdfBookingData, setPdfBookingData] = useState<any>(null);
+  const pdfRef = useRef<HTMLDivElement>(null);
+
+  const handlePrint = useReactToPrint({
+    contentRef: pdfRef,
+    documentTitle: `${
+      pdfBookingData?.status === "enquiry" ? "Quotation" : "Invoice"
+    }_${pdfBookingData?.bookingNumber}`,
+  });
+
+  const generatePDF = (booking: any) => {
+    const b: any = booking as any;
+    const functionEntries =
+      b.functionDetailsList && b.functionDetailsList.length > 0
+        ? b.functionDetailsList
+        : b.functionDetails
+          ? [b.functionDetails]
+          : [];
+
+    const services = b.services || [];
+    const items = services.map((s: any) => ({
+      description: s.description || s.service || b.serviceNeeded || "Service",
+      rate: s.rate ?? 0,
+      amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
+      quantity: s.quantity ?? 1,
+    }));
+
+    const schedule = services.map((s: any, idx: number) => {
+      const func: any = functionEntries[idx] || functionEntries[0] || {};
+      return {
+        serviceGiven: s.service || b.serviceNeeded || "-",
+        serviceType: Array.isArray(s.serviceType)
+          ? s.serviceType.join(", ")
+          : s.serviceType || func.type || "-",
+        event: s.event || func.event || "-",
+        date: func.date || func.startDate || b.functionDetails?.date || "-",
+        startTime: func.time?.start || b.functionDetails?.time?.start || "-",
+        endTime: func.time?.end || b.functionDetails?.time?.end || "-",
+        quantity: s.quantity ?? 1,
+        price: s.rate ?? 0,
+        amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
+        venue: {
+          name: func.venue?.name || b.functionDetails?.venue?.name,
+          address: func.venue?.address || b.functionDetails?.venue?.address,
+        },
+      };
+    });
+
+    const totalAmount =
+      b.pricing?.totalAmount ??
+      items.reduce((sum: number, it: any) => sum + (it.amount || 0), 0);
+
+    const formatClientAddress = (addr: any) => {
+      if (!addr) return "N/A";
+      if (typeof addr === "string") return addr;
+      const parts = [addr.street, addr.city, addr.state, addr.pincode].filter(
+        Boolean,
+      );
+      return parts.length > 0 ? parts.join(", ") : "N/A";
+    };
+
+    const pdfData = {
+      bookingNumber: booking.bookingNumber,
+      date: booking.createdAt || new Date().toISOString(),
+      status: booking.status,
+      client: {
+        name: b.client?.name || "N/A",
+        address: formatClientAddress(b.client?.address),
+        phone: b.client?.phone || undefined,
+        email: b.client?.email || undefined,
+        contact: b.client?.phone || b.client?.email || "N/A",
+        gstin: b.client?.gstin || "",
+      },
+      branch: {
+        name: (b.bookingBranch as any)?.name || (b.branch as any)?.name,
+        code: (b.bookingBranch as any)?.code || (b.branch as any)?.code,
+      },
+      company: {
+        name: "Abeer Motion Picture Pvt. Ltd.",
+        address: "Muzaffarpur, Bihar",
+      },
+      items,
+      total: totalAmount,
+      totalFormatted: `₹${Number(totalAmount || 0).toLocaleString("en-IN")}`,
+      advanceAmount: Number(b.pricing?.advanceAmount || 0),
+      advanceAmountFormatted: `₹${Number(b.pricing?.advanceAmount || 0).toLocaleString("en-IN")}`,
+      balanceAmount: totalAmount - (b.pricing?.advanceAmount || 0),
+      balanceAmountFormatted: `₹${Number(totalAmount - (b.pricing?.advanceAmount || 0)).toLocaleString("en-IN")}`,
+
+      applyGST: b.pricing?.applyGST || false,
+      gstRate: b.pricing?.gstRate || 0,
+      gstAmount: b.pricing?.gstAmount || 0,
+      discountAmount: b.pricing?.discountAmount || 0,
+      event: b.event,
+      videoOutput: b.videoOutput,
+      photoOutput: b.photoOutput,
+      rawOutput: b.rawOutput,
+      audioOutput: b.audioOutput || b.audio || undefined,
+      videoOutputEnabled: b.videoOutputEnabled,
+      photoOutputEnabled: b.photoOutputEnabled,
+      rawOutputEnabled: b.rawOutputEnabled,
+      audioOutputEnabled: b.audioOutputEnabled,
+      schedule,
+      termsAndConditions: [
+        "Payment terms as agreed upon booking confirmation.",
+        "Cancellation charges apply as per company policy.",
+        "All services subject to availability and weather conditions.",
+        "Client is responsible for proper permissions and clearances.",
+      ],
+    };
+
+    setPdfBookingData(pdfData);
+    setShowPDFModal(true);
+  };
 
   useEffect(() => {
     fetchAssigned();
@@ -95,23 +213,29 @@ const AssignedBookings: React.FC = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Booking #
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Event / Category
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date & Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Venue
-                  </th>
+                  {user?.role === "client" ? (
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Booking Date
+                    </th>
+                  ) : (
+                    <>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Event / Category
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Date & Time
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Venue
+                      </th>
+                    </>
+                  )}
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
-                  {user?.role === "client" && (
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Payment
-                    </th>
-                  )}
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -125,42 +249,62 @@ const AssignedBookings: React.FC = () => {
                         {b.bookingNumber}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-gray-900">
-                        {b.event || b.serviceNeeded || "Booking"}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {b.functionDetails?.event || ""}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">
-                        {new Date(
-                          b.functionDetails?.date ||
-                            b.functionDetailsList?.[0]?.date ||
-                            b.createdAt,
-                        ).toLocaleDateString("en-IN", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </div>
-                      <div className="text-xs text-gray-500">
-                        {b.functionDetails?.time?.start ||
-                          b.functionDetailsList?.[0]?.time?.start ||
-                          ""}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="text-sm text-gray-900 max-w-xs truncate">
-                        {b.functionDetails?.venue?.name ||
-                          b.functionDetailsList?.[0]?.venue?.name ||
-                          "No venue specified"}
-                      </div>
-                      <div className="text-xs text-gray-500 truncate">
-                        {b.functionDetails?.venue?.address || ""}
-                      </div>
-                    </td>
+                    {user?.role === "client" ? (
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">
+                          {new Date(b.createdAt).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {new Date(b.createdAt).toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </td>
+                    ) : (
+                      <>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-900">
+                            {b.event || b.serviceNeeded || "Booking"}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {b.functionDetails?.event || ""}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {new Date(
+                              b.functionDetails?.date ||
+                                b.functionDetailsList?.[0]?.date ||
+                                b.createdAt,
+                            ).toLocaleDateString("en-IN", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {b.functionDetails?.time?.start ||
+                              b.functionDetailsList?.[0]?.time?.start ||
+                              ""}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-gray-900 max-w-xs truncate">
+                            {b.functionDetails?.venue?.name ||
+                              b.functionDetailsList?.[0]?.venue?.name ||
+                              "No venue specified"}
+                          </div>
+                          <div className="text-xs text-gray-500 truncate">
+                            {b.functionDetails?.venue?.address || ""}
+                          </div>
+                        </td>
+                      </>
+                    )}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full
@@ -175,23 +319,26 @@ const AssignedBookings: React.FC = () => {
                         {statusLabel(b.status)}
                       </span>
                     </td>
-                    {user?.role === "client" && (
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`text-xs font-medium ${
-                            b.paymentStatus === "completed"
-                              ? "text-green-600"
-                              : "text-amber-600"
-                          }`}
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                      <div className="flex space-x-3">
+                        <button
+                          onClick={() => generatePDF(b)}
+                          className="text-primary hover:text-blue-900 flex items-center gap-1"
+                          title="Preview & Download"
                         >
-                          {b.paymentStatus === "completed"
-                            ? "Paid"
-                            : `Due: ₹${(
-                                b.pricing?.remainingAmount || 0
-                              ).toLocaleString("en-IN")}`}
-                        </span>
-                      </td>
-                    )}
+                          <Eye className="w-4 h-4" />
+                          <span>Preview</span>
+                        </button>
+                        <button
+                          onClick={() => generatePDF(b)}
+                          className="text-green-600 hover:text-green-900 flex items-center gap-1"
+                          title="Download"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download</span>
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -199,6 +346,48 @@ const AssignedBookings: React.FC = () => {
           </div>
         )}
       </div>
+      {showPDFModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl animate-in fade-in zoom-in duration-300">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-20">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                  <FileText className="w-5 h-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">
+                    Booking Document
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    {pdfBookingData?.bookingNumber}
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={handlePrint}
+                  className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-blue-700 transition-all font-semibold shadow-lg shadow-primary/25"
+                >
+                  <Printer className="w-4 h-4" />
+                  Print / Download
+                </button>
+                <button
+                  onClick={() => setShowPDFModal(false)}
+                  className="p-2.5 hover:bg-gray-100 rounded-xl transition-colors text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
+              <div className="max-w-[210mm] mx-auto shadow-2xl mb-8">
+                <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
