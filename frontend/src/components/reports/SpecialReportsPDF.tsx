@@ -1,6 +1,5 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef } from "react";
 import logo from "../../../src/images/logo.png";
-import { dailyExpensesAPI } from "../../services/api";
 import { format } from "date-fns";
 
 type Branch = { _id?: string; name?: string; code?: string } | null;
@@ -1432,44 +1431,8 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     { bookingRows, rows, client, branch, startDate, endDate, payments = [] },
     ref,
   ) => {
-    const [clientExpenses, setClientExpenses] = useState<any[]>([]);
-
-    useEffect(() => {
-      const loadClientExpenses = async () => {
-        if (!client) return setClientExpenses([]);
-        try {
-          const res = await dailyExpensesAPI.getExpenses({
-            branch: branch?._id || undefined,
-            startDate,
-            endDate,
-          });
-          const list = Array.isArray(res) ? res : res?.data || res || [];
-          const filtered = (list || []).filter(
-            (exp: any) =>
-              String(exp.client?._id || exp.client || "") ===
-              String(client._id || client || ""),
-          );
-          const rows = filtered.map((exp: any) => ({
-            date: exp.date
-              ? new Date(exp.date).toISOString().split("T")[0]
-              : "",
-            purpose: exp.purpose || exp.description || "",
-            paidBy: exp.paidBy?.name || exp.paidBy || exp.paidByName || "-",
-            branch:
-              exp.branch?.name ||
-              exp.branch?.code ||
-              exp.branch ||
-              exp.branchName ||
-              "-",
-            notes: exp.notes || exp.note || exp.description || "",
-          }));
-          setClientExpenses(rows);
-        } catch (e) {
-          setClientExpenses([]);
-        }
-      };
-      loadClientExpenses();
-    }, [client, branch, startDate, endDate]);
+    // Removed internal clientExpenses state and fetch as it is redundant (passed via payments prop)
+    // and was missing amount data.
 
     const isLandscape = true;
     const width = isLandscape ? "297mm" : "210mm";
@@ -1554,34 +1517,21 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             ? payment.booking._id.toString().slice(-6)
             : "");
 
+        const isExpense = payment.isExpense || payment.vchType === "Payment";
+
         ledgerTransactions.push({
           date: payment.date || payment.paymentDate || payment.createdAt,
-          particulars: `Payment Received${bookingRef ? ` - ${bookingRef}` : ""}${payment.note || payment.notes ? ` (${payment.note || payment.notes})` : ""}`,
-          voucherType: "Receipt",
-          voucherNo: payment._id?.slice(-6) || "-",
-          debit: 0,
-          credit: paymentAmount,
-          type: "payment_received",
+          particulars: isExpense
+            ? `Payment to ${client?.name || "Client"}${payment.notes || payment.note ? ` - ${payment.notes || payment.note}` : ""}`
+            : `Payment Received${bookingRef ? ` - ${bookingRef}` : ""}${payment.note || payment.notes ? ` (${payment.note || payment.notes})` : ""}`,
+          voucherType: isExpense ? "Payment" : "Receipt",
+          voucherNo: payment.receiptNumber || payment._id?.slice(-6) || "-",
+          debit: isExpense ? paymentAmount : 0,
+          credit: isExpense ? 0 : paymentAmount,
+          type: isExpense ? "payment_to_client" : "payment_received",
           details: {
             method: payment.method || payment.paymentMethod || "",
-          },
-        });
-      }
-    });
-
-    clientExpenses.forEach((exp: any) => {
-      if (exp.amount && exp.amount > 0) {
-        ledgerTransactions.push({
-          date: exp.date,
-          particulars: `Payment to ${client?.name || "Client"} - ${exp.purpose || exp.category || "Expense"}`,
-          voucherType: "Payment",
-          voucherNo: "-",
-          debit: Number(exp.amount) || 0,
-          credit: 0,
-          type: "payment_to_client",
-          details: {
-            method: exp.paymentMethod || "",
-            notes: exp.notes || "",
+            notes: payment.notes || payment.note || "",
           },
         });
       }
