@@ -1582,38 +1582,92 @@ const Dashboard = () => {
                       } else if (user?.role === "client") {
                         const clientEmail = user.email;
                         const isMainClient =
-                          (b.client && b.client.email === clientEmail) ||
-                          b.email === clientEmail;
+                          (b.client &&
+                            (b.client.email === clientEmail ||
+                              String(b.client._id) === String(user.id))) ||
+                          b.email === clientEmail ||
+                          String(b.client) === String(user.id);
 
                         if (!isMainClient) {
                           entriesToRender = perServiceEntries.filter(
                             (svc: any) => {
-                              const outsourceList = svc.outsourceStaff || [];
-                              if (Array.isArray(outsourceList)) {
-                                return outsourceList.some((os: any) => {
-                                  const userAny = user as any;
-                                  const userPhone =
-                                    userAny.phone || userAny.mobile;
-                                  const osPhone =
-                                    os.phone || os.personId?.phone;
+                              const userAny = user as any;
+                              const userPhone = userAny.phone || userAny.mobile;
+                              const userId = String(user.id || "");
+
+                              // Check Outsource Staff
+                              const outsourceStaffList =
+                                svc.outsourceStaff || [];
+                              const isStaffMatch =
+                                Array.isArray(outsourceStaffList) &&
+                                outsourceStaffList.some((os: any) => {
+                                  const osId = String(
+                                    os.personId?._id || os.personId || "",
+                                  );
                                   const osEmail =
                                     os.personId?.email || os.email;
+                                  const osPhone =
+                                    os.personId?.phone || os.phone;
 
-                                  if (osEmail && osEmail === user.email) {
+                                  if (userId && osId && userId === osId)
                                     return true;
-                                  }
+                                  if (
+                                    osEmail &&
+                                    clientEmail &&
+                                    osEmail === clientEmail
+                                  )
+                                    return true;
                                   if (
                                     userPhone &&
                                     osPhone &&
                                     String(userPhone).replace(/\D/g, "") ===
                                       String(osPhone).replace(/\D/g, "")
-                                  ) {
+                                  )
                                     return true;
-                                  }
                                   return false;
                                 });
-                              }
-                              return false;
+
+                              if (isStaffMatch) return true;
+
+                              // Check Outsource Equipment
+                              const outsourceEquipmentList =
+                                svc.outsourceEquipment || [];
+                              const isEquipmentMatch =
+                                Array.isArray(outsourceEquipmentList) &&
+                                outsourceEquipmentList.some((oe: any) => {
+                                  const providerId = String(
+                                    oe.rentingFromPersonId?._id ||
+                                      oe.rentingFromPersonId ||
+                                      "",
+                                  );
+                                  const providerEmail =
+                                    oe.rentingFromPersonId?.email || oe.email;
+                                  const providerPhone =
+                                    oe.rentingFromPersonId?.phone || oe.phone;
+
+                                  if (
+                                    userId &&
+                                    providerId &&
+                                    userId === providerId
+                                  )
+                                    return true;
+                                  if (
+                                    providerEmail &&
+                                    clientEmail &&
+                                    providerEmail === clientEmail
+                                  )
+                                    return true;
+                                  if (
+                                    userPhone &&
+                                    providerPhone &&
+                                    String(userPhone).replace(/\D/g, "") ===
+                                      String(providerPhone).replace(/\D/g, "")
+                                  )
+                                    return true;
+                                  return false;
+                                });
+
+                              return isEquipmentMatch;
                             },
                           );
                         }
