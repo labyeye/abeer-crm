@@ -128,7 +128,9 @@ type DuesStatement = {
   clientPhone: string;
   bookingCount: number;
   totalBookingAmount: number;
+  totalRentAmount: number;
   totalPaidAmount: number;
+  totalRentPaid: number;
   totalDuesAmount: number;
 };
 
@@ -3836,7 +3838,13 @@ export const DuesStatementPDF = forwardRef<
                 Total Booking Amount
               </th>
               <th className="border border-gray-400 px-3 py-2 text-right">
-                Paid Amount
+                Total Rent Amount
+              </th>
+              <th className="border border-gray-400 px-3 py-2 text-right">
+                Total Booking Paid
+              </th>
+              <th className="border border-gray-400 px-3 py-2 text-right">
+                Total Rent Paid
               </th>
               <th className="border border-gray-400 px-3 py-2 text-right bg-red-50">
                 Outstanding Dues
@@ -3865,8 +3873,14 @@ export const DuesStatementPDF = forwardRef<
                   <td className="border border-gray-300 px-3 py-2 text-right">
                     {renderAmount(row.totalBookingAmount)}
                   </td>
+                  <td className="border border-gray-300 px-3 py-2 text-right text-orange-700">
+                    {renderAmount(row.totalRentAmount)}
+                  </td>
                   <td className="border border-gray-300 px-3 py-2 text-right text-green-700">
                     {renderAmount(row.totalPaidAmount)}
+                  </td>
+                  <td className="border border-gray-300 px-3 py-2 text-right text-blue-700">
+                    {renderAmount(row.totalRentPaid)}
                   </td>
                   <td className="border border-gray-300 px-3 py-2 text-right font-semibold text-red-700 bg-red-50">
                     {renderAmount(row.totalDuesAmount)}
@@ -3876,7 +3890,7 @@ export const DuesStatementPDF = forwardRef<
             ) : (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={9}
                   className="border border-gray-300 px-3 py-8 text-center text-gray-500"
                 >
                   No outstanding dues found for the selected period
@@ -3901,10 +3915,26 @@ export const DuesStatementPDF = forwardRef<
                     ),
                   )}
                 </td>
+                <td className="border border-gray-400 px-3 py-3 text-right text-orange-800">
+                  {renderAmount(
+                    data.reduce(
+                      (sum, row) => sum + (row.totalRentAmount || 0),
+                      0,
+                    ),
+                  )}
+                </td>
                 <td className="border border-gray-400 px-3 py-3 text-right text-green-700">
                   {renderAmount(
                     data.reduce(
                       (sum, row) => sum + (row.totalPaidAmount || 0),
+                      0,
+                    ),
+                  )}
+                </td>
+                <td className="border border-gray-400 px-3 py-3 text-right text-blue-800">
+                  {renderAmount(
+                    data.reduce(
+                      (sum, row) => sum + (row.totalRentPaid || 0),
                       0,
                     ),
                   )}

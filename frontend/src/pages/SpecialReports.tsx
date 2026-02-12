@@ -16,6 +16,8 @@ import {
   ClientReportPDF,
   IncomeStatementPDF,
   ExpenseStatementPDF,
+  BalanceSheetPDF,
+  DuesStatementPDF,
 } from "../components/reports/SpecialReportsPDF";
 import {
   loanAPI,
@@ -89,7 +91,7 @@ const SpecialReports = () => {
     fixed: [],
     total: 0,
   });
-  const [, setBalanceSheetData] = useState<any>({
+  const [balanceSheetData, setBalanceSheetData] = useState<any>({
     income: { total: 0, details: [] },
     expense: { total: 0, details: [] },
     profit: 0,
@@ -110,6 +112,8 @@ const SpecialReports = () => {
   const clientPdfRef = useRef<HTMLDivElement>(null);
   const incomePdfRef = useRef<HTMLDivElement>(null);
   const expensePdfRef = useRef<HTMLDivElement>(null);
+  const balanceSheetPdfRef = useRef<HTMLDivElement>(null);
+  const duesPdfRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const fetchMyIdentity = async () => {
       if (user?.role === "chairman") {
@@ -2180,46 +2184,152 @@ const SpecialReports = () => {
               }
             });
 
+            // Fetch daily expenses (payments made TO clients/vendors)
+            let dailyExpenses: any[] = [];
+            try {
+              const expRes = await dailyExpensesAPI.getExpenses({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              dailyExpenses = Array.isArray(expRes)
+                ? expRes
+                : expRes?.data || expRes?.expenses || [];
+            } catch (e) {
+              console.warn("Failed to fetch daily expenses for dues:", e);
+            }
+
             const clientDuesMap: Record<string, any> = {};
 
-            for (const booking of bookings) {
-              const status = String(booking.status || "").toLowerCase();
-
-              if (status === "enquiry" || status === "cancelled") {
-                continue;
-              }
-
-              const bookingId = String(booking._id || "");
-              const totalAmount = Number(booking.pricing?.totalAmount) || 0;
-              const paidAmount = paymentsByBooking[bookingId] || 0;
-              const remainingAmount = Math.max(0, totalAmount - paidAmount);
-
-              const clientId = String(
-                booking.client?._id || booking.client || "",
-              );
-              const clientName = booking.client?.name || "Unknown Client";
-              const clientPhone = booking.client?.phone || "-";
-
-              if (!clientDuesMap[clientId]) {
-                clientDuesMap[clientId] = {
-                  clientId: clientId,
-                  clientName: clientName,
-                  clientPhone: clientPhone,
+            const getOrCreateClient = (
+              id: string,
+              name: string,
+              phone: string,
+            ) => {
+              const cid = String(id || "");
+              if (!cid) return null;
+              if (!clientDuesMap[cid]) {
+                clientDuesMap[cid] = {
+                  clientId: cid,
+                  clientName: name || "Unknown Client",
+                  clientPhone: phone || "-",
                   totalBookingAmount: 0,
+                  totalRentAmount: 0,
                   totalPaidAmount: 0,
+                  totalRentPaid: 0,
                   totalDuesAmount: 0,
                   bookingCount: 0,
                 };
               }
+              return clientDuesMap[cid];
+            };
 
-              clientDuesMap[clientId].totalBookingAmount += totalAmount;
-              clientDuesMap[clientId].totalPaidAmount += paidAmount;
-              clientDuesMap[clientId].totalDuesAmount += remainingAmount;
-              clientDuesMap[clientId].bookingCount += 1;
+            // Process Bookings & Payments (Primary Clients)
+
+            for (const booking of bookings) {
+              const status = String(booking.status || "").toLowerCase();
+              if (status === "enquiry" || status === "cancelled") continue;
+
+              const bookingId = String(booking._id || "");
+              const totalAmount = Number(booking.pricing?.totalAmount) || 0;
+              const paidAmount = paymentsByBooking[bookingId] || 0;
+
+              // 1. Attribute Booking and Payment to Primary Client
+              const pClientId = String(
+                booking.client?._id || booking.client || "",
+              );
+              if (pClientId) {
+                const pClient = getOrCreateClient(
+                  pClientId,
+                  booking.client?.name,
+                  booking.client?.phone,
+                );
+                if (pClient) {
+                  pClient.totalBookingAmount += totalAmount;
+                  pClient.totalPaidAmount += paidAmount;
+                  pClient.bookingCount += 1;
+                }
+              }
+
+              // 2. Attribute Rent Amount to assigned professionals (Staff/Equipment Providers)
+              if (Array.isArray(booking.functionDetailsList)) {
+                booking.functionDetailsList.forEach((fd: any) => {
+                  // Staff Rent
+                  if (Array.isArray(fd.outsourceStaff)) {
+                    fd.outsourceStaff.forEach((os: any) => {
+                      const sId = String(os.personId?._id || os.personId || "");
+                      if (sId) {
+                        const sClient = getOrCreateClient(
+                          sId,
+                          os.personId?.name || os.name,
+                          os.personId?.phone,
+                        );
+                        if (sClient) {
+                          sClient.totalRentAmount += Number(
+                            os.rentingAmount || 0,
+                          );
+                        }
+                      }
+                    });
+                  }
+                  // Equipment Rent
+                  if (Array.isArray(fd.outsourceEquipment)) {
+                    fd.outsourceEquipment.forEach((oe: any) => {
+                      const eId = String(
+                        oe.rentingFromPersonId?._id ||
+                          oe.rentingFromPersonId ||
+                          "",
+                      );
+                      if (eId) {
+                        const eClient = getOrCreateClient(
+                          eId,
+                          oe.rentingFromPersonId?.name || oe.name,
+                          oe.rentingFromPersonId?.phone,
+                        );
+                        if (eClient) {
+                          eClient.totalRentAmount += Number(
+                            oe.rentingAmount || 0,
+                          );
+                        }
+                      }
+                    });
+                  }
+                });
+              }
             }
 
+            // Process Daily Expenses (Payments made TO professionals)
+            dailyExpenses.forEach((exp: any) => {
+              const clientId = String(exp.client?._id || exp.client || "");
+              if (clientId) {
+                const client = getOrCreateClient(
+                  clientId,
+                  exp.client?.name || exp.clientName,
+                  exp.client?.phone,
+                );
+                if (client) {
+                  client.totalRentPaid += Number(exp.amount || 0);
+                }
+              }
+            });
+
+            // Final Calculation: Dues = (Booking - BookingPaid) - (Rent - RentPaid)
             const duesRows = Object.values(clientDuesMap)
-              .filter((client: any) => client.totalDuesAmount > 0)
+              .map((client: any) => {
+                const netBookingDue =
+                  client.totalBookingAmount - client.totalPaidAmount;
+                const netRentDue =
+                  client.totalRentAmount - client.totalRentPaid;
+                client.totalDuesAmount = netBookingDue - netRentDue;
+                return client;
+              })
+              .filter(
+                (client: any) =>
+                  Math.abs(client.totalDuesAmount) > 0.01 ||
+                  client.totalBookingAmount > 0 ||
+                  client.totalRentAmount > 0 ||
+                  client.totalRentPaid > 0,
+              )
               .sort((a: any, b: any) => b.totalDuesAmount - a.totalDuesAmount);
 
             setDuesData(duesRows);
@@ -2560,11 +2670,34 @@ const SpecialReports = () => {
                 />
               )}
 
+              {activeReport === "balanceSheet" && balanceSheetData && (
+                <BalanceSheetPDF
+                  ref={balanceSheetPdfRef}
+                  data={balanceSheetData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "dues" && duesData.length > 0 && (
+                <DuesStatementPDF
+                  ref={duesPdfRef}
+                  data={duesData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
               {((activeReport === "loan" && loanData.length === 0) ||
                 (activeReport === "task" && taskData.length === 0) ||
                 (activeReport === "staff" && !staffData) ||
                 (activeReport === "client" && clientReportRows.length === 0) ||
                 (activeReport === "income" && incomeData.length === 0) ||
+                (activeReport === "expense" && expenseData.total === 0) ||
+                (activeReport === "balanceSheet" &&
+                  (!balanceSheetData || balanceSheetData.income.total === 0)) ||
                 (activeReport === "dues" && duesData.length === 0)) && (
                 <div className="text-center py-12 text-gray-500">
                   <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
