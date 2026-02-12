@@ -312,8 +312,14 @@ const StaffManagement = () => {
       console.log("Staff data:", staffData);
 
       if (Array.isArray(staffData)) {
+        staffData.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
         setStaffMembers(staffData);
       } else if (staffData && Array.isArray(staffData.data)) {
+        staffData.data.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
         setStaffMembers(staffData.data);
       } else {
         console.error("Unexpected data structure:", staffData);

@@ -114,6 +114,11 @@ const DailyExpenses = () => {
     try {
       const res = await dailyExpensesAPI.getPurposes();
       const list = (res && (res.data || res)) || [];
+      if (Array.isArray(list)) {
+        list.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
+      }
       setPurposes(list);
     } catch (err) {
       // ignore
@@ -141,6 +146,11 @@ const DailyExpenses = () => {
     try {
       const bRes = await branchAPI.getBranches();
       const list = (bRes && (bRes.data || bRes)) || [];
+      if (Array.isArray(list)) {
+        list.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
+      }
       setBranches(list);
 
       if (list.length > 0 && !selectedBranch) setSelectedBranch(list[0]._id);
@@ -151,6 +161,11 @@ const DailyExpenses = () => {
     try {
       const cRes = await clientAPI.getClients();
       const list = (cRes && (cRes.data || cRes)) || [];
+      if (Array.isArray(list)) {
+        list.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
+      }
       setClients(list);
     } catch (error) {
       console.error("Failed to fetch clients", error);

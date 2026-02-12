@@ -74,6 +74,9 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
           return false;
         }
       });
+      filtered.sort((a: any, b: any) =>
+        (a.name || "").localeCompare(b.name || ""),
+      );
       setInventoryList(filtered);
     } catch (err) {
       console.warn("Failed to fetch inventory for FixedExpenses", err);

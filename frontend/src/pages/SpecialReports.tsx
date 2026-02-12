@@ -185,6 +185,11 @@ const SpecialReports = () => {
         try {
           const res = await staffAPI.getStaff({ branch: selectedBranchId });
           const list = Array.isArray(res) ? res : res?.data || res?.staff || [];
+          if (Array.isArray(list)) {
+            list.sort((a: any, b: any) =>
+              (a.name || "").localeCompare(b.name || ""),
+            );
+          }
           setStaffList(list);
         } catch (err: any) {
           console.error("Failed to load staff:", err);
@@ -202,6 +207,11 @@ const SpecialReports = () => {
           const list = Array.isArray(res)
             ? res
             : res?.data || res?.clients || [];
+          if (Array.isArray(list)) {
+            list.sort((a: any, b: any) =>
+              (a.name || "").localeCompare(b.name || ""),
+            );
+          }
           setClientList(list);
         } catch (err: any) {
           console.error("Failed to load clients:", err);

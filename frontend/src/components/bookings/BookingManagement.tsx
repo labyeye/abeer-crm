@@ -324,6 +324,14 @@ const BookingManagement = () => {
         const staffData = Array.isArray(staffRes?.data)
           ? staffRes.data
           : staffRes?.data?.data || staffRes?.data || [];
+
+        // Sort staff A-Z
+        if (Array.isArray(staffData)) {
+          staffData.sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || ""),
+          );
+        }
+
         console.log(
           "📦 BookingManagement: staff loaded for dropdown, count=",
           staffData.length,
@@ -391,6 +399,11 @@ const BookingManagement = () => {
       const allClients = Array.isArray(clientsRes.data)
         ? clientsRes.data
         : clientsRes.data.data || [];
+
+      // Sort clients A-Z
+      allClients.sort((a: any, b: any) =>
+        (a.name || "").localeCompare(b.name || ""),
+      );
       setClients(allClients);
 
       setProfessionalClients(
@@ -399,21 +412,46 @@ const BookingManagement = () => {
             client.category && client.category.toLowerCase() === "professional",
         ),
       );
-      setStaff(
-        Array.isArray(staffRes.data) ? staffRes.data : staffRes.data.data || [],
+      const fetchedStaff = Array.isArray(staffRes.data)
+        ? staffRes.data
+        : staffRes.data.data || [];
+      fetchedStaff.sort((a: any, b: any) =>
+        (a.name || "").localeCompare(b.name || ""),
       );
-      setInventory(
-        Array.isArray(inventoryRes.data.data?.docs)
-          ? inventoryRes.data.data.docs
-          : Array.isArray(inventoryRes.data.data)
-            ? inventoryRes.data.data
-            : inventoryRes.data || [],
-      );
-      setBranches(
-        Array.isArray(branchesRes.data)
-          ? branchesRes.data
-          : branchesRes.data.data || [],
-      );
+      setStaff(fetchedStaff);
+
+      let fetchedInventory = Array.isArray(inventoryRes.data.data?.docs)
+        ? inventoryRes.data.data.docs
+        : Array.isArray(inventoryRes.data.data)
+          ? inventoryRes.data.data
+          : Array.isArray(inventoryRes.data)
+            ? inventoryRes.data
+            : [];
+      // Fallback for paginated object at root data
+      if (
+        !Array.isArray(fetchedInventory) &&
+        inventoryRes.data?.docs &&
+        Array.isArray(inventoryRes.data.docs)
+      ) {
+        fetchedInventory = inventoryRes.data.docs;
+      }
+
+      if (Array.isArray(fetchedInventory)) {
+        fetchedInventory.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
+      }
+      setInventory(fetchedInventory);
+
+      const fetchedBranches = Array.isArray(branchesRes.data)
+        ? branchesRes.data
+        : branchesRes.data.data || [];
+      if (Array.isArray(fetchedBranches)) {
+        fetchedBranches.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
+      }
+      setBranches(fetchedBranches);
 
       try {
         const statsRes: any = await inventoryAPI.getInventoryStats();
@@ -438,9 +476,13 @@ const BookingManagement = () => {
       try {
         const catsRes: any = await serviceCategoryAPI.getCategories();
         const resolvedCats = (catsRes && (catsRes.data || catsRes)) || [];
-        setCategories(
-          Array.isArray(resolvedCats) ? resolvedCats : resolvedCats?.data || [],
+        const catsArray = Array.isArray(resolvedCats)
+          ? resolvedCats
+          : resolvedCats?.data || [];
+        catsArray.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
         );
+        setCategories(catsArray);
       } catch (err) {
         console.warn("Could not load service categories", err);
         setCategories([]);
@@ -464,11 +506,13 @@ const BookingManagement = () => {
         try {
           const catsRes: any = await serviceCategoryAPI.getCategories();
           const resolvedCats = (catsRes && (catsRes.data || catsRes)) || [];
-          setCategories(
-            Array.isArray(resolvedCats)
-              ? resolvedCats
-              : resolvedCats?.data || [],
+          const catsArray = Array.isArray(resolvedCats)
+            ? resolvedCats
+            : resolvedCats?.data || [];
+          catsArray.sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || ""),
           );
+          setCategories(catsArray);
         } catch (e) {
           console.warn("Could not refresh categories", e);
         }
@@ -778,7 +822,11 @@ const BookingManagement = () => {
                   invData.items ||
                   invData ||
                   [];
-                initialCache[foundCat] = Array.isArray(docs) ? docs : [];
+                const sortedDocs = Array.isArray(docs) ? docs : [];
+                sortedDocs.sort((a: any, b: any) =>
+                  (a.name || "").localeCompare(b.name || ""),
+                );
+                initialCache[foundCat] = sortedDocs;
               } catch (err) {
                 console.warn(
                   "Failed to prefetch inventory for category",
@@ -4011,6 +4059,11 @@ const BookingManagement = () => {
                                           const list = Array.isArray(docs)
                                             ? docs
                                             : [];
+                                          list.sort((a: any, b: any) =>
+                                            (a.name || "").localeCompare(
+                                              b.name || "",
+                                            ),
+                                          );
                                           setCachedInventoryByCategory(
                                             (prev) => ({
                                               ...prev,
@@ -4077,6 +4130,11 @@ const BookingManagement = () => {
                                             const list = Array.isArray(docs)
                                               ? docs
                                               : [];
+                                            list.sort((a: any, b: any) =>
+                                              (a.name || "").localeCompare(
+                                                b.name || "",
+                                              ),
+                                            );
                                             setCachedInventoryByCategory(
                                               (prev) => ({
                                                 ...prev,
@@ -4170,79 +4228,84 @@ const BookingManagement = () => {
                         </div>
                         {formData.applyGST && (
                           <div className="mt-2">
-                            <div className="flex items-center space-x-2">
-                              <label className="text-sm">Included</label>
-                              <input
-                                type="radio"
-                                name={`gstIncluded_${Math.random()}`}
-                                checked={formData.gstIncluded}
-                                onChange={() => {
-                                  const subtotal = computeSubtotalFromForm();
-                                  const gstRate = formData.gstRate || 18;
+                            <div className="flex flex-col">
+                              <div className="flex flex-row gap-2">
+                                <input
+                                  type="radio"
+                                  name={`gstIncluded_${Math.random()}`}
+                                  checked={formData.gstIncluded}
+                                  onChange={() => {
+                                    const subtotal = computeSubtotalFromForm();
+                                    const gstRate = formData.gstRate || 18;
 
-                                  const includedTotal =
-                                    Number(formData.totalAmount) > 0
-                                      ? Number(formData.totalAmount)
-                                      : subtotal;
-                                  const gstAmount = Number(
-                                    (
-                                      includedTotal *
-                                      (gstRate / (100 + gstRate))
-                                    ).toFixed(2),
-                                  );
-                                  const finalDefault = Number(
-                                    (
-                                      includedTotal -
-                                      (formData.discountAmount || 0)
-                                    ).toFixed(2),
-                                  );
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    applyGST: true,
-                                    gstIncluded: true,
-                                    gstAmount,
-                                    finalAmount: prev.manualFinal
-                                      ? prev.finalAmount
-                                      : finalDefault,
-                                  }));
-                                }}
-                              />
-                              <label className="text-sm cursor-pointer">
-                                Not Included (+{formData.gstRate || 18}%)
-                              </label>
-                              <input
-                                type="radio"
-                                name={`gstIncluded_${Math.random()}`}
-                                checked={!formData.gstIncluded}
-                                onChange={() => {
-                                  const subtotal = computeSubtotalFromForm();
-                                  const gstRate = formData.gstRate || 18;
-                                  const gstAmount = Number(
-                                    (subtotal * (gstRate / 100)).toFixed(2),
-                                  );
-                                  const total = Number(
-                                    (
-                                      (Number(formData.totalAmount) > 0
+                                    const includedTotal =
+                                      Number(formData.totalAmount) > 0
                                         ? Number(formData.totalAmount)
-                                        : subtotal) + gstAmount
-                                    ).toFixed(2),
-                                  );
-                                  const finalDefault = Number(
-                                    (
-                                      total - (formData.discountAmount || 0)
-                                    ).toFixed(2),
-                                  );
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    applyGST: true,
-                                    gstIncluded: false,
-                                    gstAmount,
-                                    finalAmount: prev.manualFinal
-                                      ? prev.finalAmount
-                                      : finalDefault,
-                                  }));
-                                }}
-                              />
+                                        : subtotal;
+                                    const gstAmount = Number(
+                                      (
+                                        includedTotal *
+                                        (gstRate / (100 + gstRate))
+                                      ).toFixed(2),
+                                    );
+                                    const finalDefault = Number(
+                                      (
+                                        includedTotal -
+                                        (formData.discountAmount || 0)
+                                      ).toFixed(2),
+                                    );
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      applyGST: true,
+                                      gstIncluded: true,
+                                      gstAmount,
+                                      finalAmount: prev.manualFinal
+                                        ? prev.finalAmount
+                                        : finalDefault,
+                                    }));
+                                  }}
+                                />
+                                <label className="text-sm">Included</label>
+                              </div>
+
+                              <div className="flex flex-row gap-2 mt-3">
+                                <input
+                                  type="radio"
+                                  name={`gstIncluded_${Math.random()}`}
+                                  checked={!formData.gstIncluded}
+                                  onChange={() => {
+                                    const subtotal = computeSubtotalFromForm();
+                                    const gstRate = formData.gstRate || 18;
+                                    const gstAmount = Number(
+                                      (subtotal * (gstRate / 100)).toFixed(2),
+                                    );
+                                    const total = Number(
+                                      (
+                                        (Number(formData.totalAmount) > 0
+                                          ? Number(formData.totalAmount)
+                                          : subtotal) + gstAmount
+                                      ).toFixed(2),
+                                    );
+                                    const finalDefault = Number(
+                                      (
+                                        total - (formData.discountAmount || 0)
+                                      ).toFixed(2),
+                                    );
+                                    setFormData((prev) => ({
+                                      ...prev,
+                                      applyGST: true,
+                                      gstIncluded: false,
+                                      gstAmount,
+                                      finalAmount: prev.manualFinal
+                                        ? prev.finalAmount
+                                        : finalDefault,
+                                    }));
+                                  }}
+                                />
+                                <label className="text-sm cursor-pointer">
+                                  Not Included (+{formData.gstRate || 18}%)
+                                </label>
+                              </div>
                             </div>
                           </div>
                         )}

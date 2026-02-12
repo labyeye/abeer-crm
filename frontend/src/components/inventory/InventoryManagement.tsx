@@ -192,7 +192,11 @@ const InventoryManagement = () => {
       const invData = inventoryRes.data || inventoryRes;
       const docs =
         invData.docs || invData.data || invData.items || invData || [];
-      setInventory(Array.isArray(docs) ? docs : []);
+      const inventoryItems = Array.isArray(docs) ? docs : [];
+      inventoryItems.sort((a: any, b: any) =>
+        (a.name || "").localeCompare(b.name || ""),
+      );
+      setInventory(inventoryItems);
       // pagination metadata from backend paginate
       setTotalPages(invData.totalPages || invData.pages || 1);
 

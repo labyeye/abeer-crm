@@ -121,8 +121,14 @@ const ClientManagement = () => {
 
       const clientData = response.data?.data || response.data || response;
       if (Array.isArray(clientData)) {
+        clientData.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
         setClients(clientData);
       } else if (clientData && Array.isArray(clientData.data)) {
+        clientData.data.sort((a: any, b: any) =>
+          (a.name || "").localeCompare(b.name || ""),
+        );
         setClients(clientData.data);
       } else {
         setClients([]);

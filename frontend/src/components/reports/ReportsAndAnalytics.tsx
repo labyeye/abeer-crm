@@ -102,6 +102,9 @@ const ReportsAndAnalytics = () => {
         if (entityType === "client") {
           const res = await clientAPI.getClients();
           const list = getArrayFromResponse(res);
+          list.sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || ""),
+          );
           setOptions(
             list.map((c: any) => ({
               value: c._id,
@@ -111,6 +114,9 @@ const ReportsAndAnalytics = () => {
         } else if (entityType === "branch") {
           const res = await branchAPI.getBranches();
           const list = getArrayFromResponse(res);
+          list.sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || ""),
+          );
           setOptions(
             list.map((b: any) => ({
               value: b._id,
@@ -120,6 +126,9 @@ const ReportsAndAnalytics = () => {
         } else if (entityType === "staff") {
           const res = await staffAPI.getStaff();
           const list = getArrayFromResponse(res);
+          list.sort((a: any, b: any) =>
+            (a.name || "").localeCompare(b.name || ""),
+          );
           setOptions(
             list.map((s: any) => ({ value: s._id, label: `${s.name}` })),
           );
