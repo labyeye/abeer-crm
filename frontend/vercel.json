@@ -2,7 +2,9 @@
   "version": 2,
   "routes": [
     { "src": "/api/(.*)", "dest": "/api/$1" },
-    { "src": "^/_next/static/(.*)", "dest": "/_next/static/$1" },
-    { "src": "/(.*)", "dest": "/index.html" }
+    {
+      "src": "^/(?!assets/|favicon.ico|robots.txt|sw.js)(.*)$",
+      "dest": "/index.html"
+    }
   ]
 }
