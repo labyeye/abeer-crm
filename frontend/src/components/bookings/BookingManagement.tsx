@@ -1557,25 +1557,31 @@ const BookingManagement = () => {
 
   const filteredBookings = bookings.filter((booking) => {
     const bookingBranchId =
-      (booking as any).branch?._id ||
-      booking.bookingBranch?._id ||
-      booking.bookingBranch ||
-      "";
-    const bookingClientId =
-      (booking as any).client?._id || (booking as any).client || "";
+      (booking as any).branch?._id || booking.bookingBranch?._id || booking.bookingBranch || "";
 
+    // client may be an object or an id string depending on API; handle both
+    const bookingClientId = (booking as any).client?._id || (typeof (booking as any).client === "string" ? (booking as any).client : "") || "";
+
+    const bookingNumberSafe = (booking.bookingNumber || "").toString();
+    const clientNameSafe =
+      (booking as any).client && typeof (booking as any).client === "object"
+        ? (booking as any).client.name || ""
+        : (clients.find((c) => c._id === (booking as any).client)?.name || "");
+
+    const functionTypeSafe =
+      (booking.functionDetails && booking.functionDetails.type) || "";
+
+    const q = searchTerm.trim().toLowerCase();
     const matchesSearch =
-      booking.bookingNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      booking.client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      booking.functionDetails.type
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
-    const matchesStatus =
-      filterStatus === "all" || booking.status === filterStatus;
-    const matchesBranch =
-      filterBranch === "all" || bookingBranchId === filterBranch;
-    const matchesClient =
-      filterClient === "all" || bookingClientId === filterClient;
+      q === "" ||
+      bookingNumberSafe.toLowerCase().includes(q) ||
+      clientNameSafe.toLowerCase().includes(q) ||
+      functionTypeSafe.toLowerCase().includes(q);
+
+    const matchesStatus = filterStatus === "all" || booking.status === filterStatus;
+    const matchesBranch = filterBranch === "all" || bookingBranchId === filterBranch;
+    const matchesClient = filterClient === "all" || bookingClientId === filterClient;
+
     return matchesSearch && matchesStatus && matchesBranch && matchesClient;
   });
 
@@ -4598,7 +4604,7 @@ const BookingManagement = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-2 gap-4 sm:gap-6 mt-4 sm:mt-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mt-4 sm:mt-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Notes

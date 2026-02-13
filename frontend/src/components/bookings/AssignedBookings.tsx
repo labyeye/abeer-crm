@@ -206,7 +206,7 @@ const AssignedBookings: React.FC = () => {
             <p className="text-gray-500">No bookings found.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto hidden sm:block">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -343,6 +343,134 @@ const AssignedBookings: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+      <div className="block sm:hidden">
+        {loading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+            <p className="text-gray-500">Loading bookings...</p>
+          </div>
+        ) : filteredBookings.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-gray-500">No bookings found.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {filteredBookings.map((b: any) => {
+              const functionEntries =
+                b.functionDetailsList && b.functionDetailsList.length > 0
+                  ? b.functionDetailsList
+                  : b.functionDetails
+                    ? [b.functionDetails]
+                    : [];
+
+              const primaryFunc = functionEntries[0] || {};
+              const displayDate = primaryFunc.date || b.createdAt || "";
+              const startTime = primaryFunc.time?.start || "";
+              const endTime = primaryFunc.time?.end || "";
+
+              return (
+                <div
+                  key={b._id}
+                  className="bg-white rounded-2xl p-4 shadow-sm border border-gray-200"
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1 pr-4">
+                      <div className="flex items-center gap-3">
+                        <div className="text-sm text-gray-500">
+                          {displayDate
+                            ? new Date(displayDate).toLocaleDateString(
+                                "en-IN",
+                                {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                },
+                              )
+                            : "—"}
+                        </div>
+                        <div className="text-lg font-semibold text-gray-900">
+                          {b.bookingNumber}
+                        </div>
+                      </div>
+
+                      <div className="text-sm text-gray-600 mt-2">
+                        <div className="font-medium text-gray-800">
+                          {b.client?.name || "N/A"}
+                        </div>
+                        {b.client?.phone && (
+                          <div className="text-xs text-gray-500">
+                            {b.client.phone}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="mt-3 text-sm text-gray-700 space-y-1">
+                        {user?.role === "client" ? (
+                          <>
+                            <div>
+                              <strong>Created:</strong>{" "}
+                              {new Date(b.createdAt).toLocaleDateString(
+                                "en-IN",
+                              )}
+                            </div>
+                            <div>
+                              <strong>Time:</strong> {startTime || "–"}
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <strong>Event / Category:</strong>{" "}
+                              {b.event || b.serviceNeeded || "–"}
+                            </div>
+                            <div>
+                              <strong>Venue:</strong>{" "}
+                              {primaryFunc.venue?.name ||
+                                primaryFunc.venue?.address ||
+                                "–"}
+                            </div>
+                            <div className="flex gap-4">
+                              <div>
+                                <strong>Start:</strong> {startTime || "–"}
+                              </div>
+                              <div>
+                                <strong>End:</strong> {endTime || "–"}
+                              </div>
+                            </div>
+                          </>
+                        )}
+                        <div>
+                          <strong>Status:</strong>{" "}
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-semibold ${b.status === "confirmed" || b.status === "completed" ? "bg-green-50 text-green-700" : b.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-yellow-50 text-yellow-700"}`}
+                          >
+                            {statusLabel(b.status)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2">
+                      <button
+                        onClick={() => generatePDF(b)}
+                        className="text-primary hover:text-blue-900 flex items-center gap-2 text-sm"
+                      >
+                        <Eye className="w-4 h-4" /> Preview
+                      </button>
+                      <button
+                        onClick={() => generatePDF(b)}
+                        className="text-green-600 hover:text-green-900 flex items-center gap-2 text-sm"
+                      >
+                        <Download className="w-4 h-4" /> Download
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

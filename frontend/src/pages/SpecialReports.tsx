@@ -777,13 +777,21 @@ const SpecialReports = () => {
                 ? booking.functionDetailsList
                 : [];
 
-              const totalBookingAmount =
-                booking.pricing?.totalAmount ||
-                booking.totalAmount ||
-                booking.grandTotal ||
-                booking.finalAmount ||
-                booking.total ||
-                0;
+              // Normalize and prefer common booking total fields. Ensure numeric value.
+              const totalBookingAmount = Number(
+                booking.pricing?.totalAmount ??
+                  booking.pricing?.total ??
+                  booking.pricing?.grandTotal ??
+                  booking.totalAmount ??
+                  booking.grandTotal ??
+                  booking.finalAmount ??
+                  booking.total ??
+                  booking.amount ??
+                  0,
+              );
+
+              // Create a mutable pool of service definitions to match against each function detail
+              const servicesPool = servicesArray.map((s: any) => ({ ...s }));
 
               fdl.forEach((svc: any) => {
                 const svcDate = svc.date ? new Date(svc.date) : null;
@@ -793,7 +801,9 @@ const SpecialReports = () => {
                   if (svcDate < sDate || svcDate > eDate) return;
                 }
 
-                const matchItem = servicesArray.find((it: any) => {
+                // Try to find a matching service definition from the mutable pool.
+                // We remove matched entries from the pool so duplicates map to distinct definitions.
+                const matchIndex = servicesPool.findIndex((it: any) => {
                   const svcName = String(
                     svc.service || booking.serviceNeeded || "",
                   ).toLowerCase();
@@ -810,13 +820,39 @@ const SpecialReports = () => {
                   }
                   return true;
                 });
-                const serviceRate = matchItem?.rate ?? 0;
 
-                let finalServiceAmount = serviceRate;
-                const pricingSubtotal = booking.pricing?.subtotal || 0;
+                let matchItem: any = null;
+                if (matchIndex >= 0) {
+                  // consume the matched definition so subsequent identical services don't reuse it
+                  matchItem = servicesPool.splice(matchIndex, 1)[0];
+                } else {
+                  // fallback: try non-consumptive find on original array
+                  matchItem = servicesArray.find((it: any) => {
+                    const svcName = String(
+                      svc.service || booking.serviceNeeded || "",
+                    ).toLowerCase();
+                    const itName = String(it.service || "").toLowerCase();
+                    if (itName !== svcName) return false;
+                    return true;
+                  });
+                }
+                const serviceRate = Number(matchItem?.rate ?? 0);
+                const pricingSubtotal = Number(booking.pricing?.subtotal || 0);
+
+                let finalServiceAmount = 0;
+
+                // If we have a valid pricing subtotal, allocate proportionally
                 if (pricingSubtotal > 0 && totalBookingAmount > 0) {
                   finalServiceAmount =
                     (serviceRate / pricingSubtotal) * totalBookingAmount;
+                } else if (serviceRate > 0) {
+                  // fall back to explicit service rate if available
+                  finalServiceAmount = serviceRate;
+                } else if (totalBookingAmount > 0 && servicesArray.length > 0) {
+                  // distribute total evenly across services when rates/subtotal missing
+                  finalServiceAmount = totalBookingAmount / servicesArray.length;
+                } else {
+                  finalServiceAmount = 0;
                 }
 
                 rows.push({
@@ -2346,13 +2382,7 @@ const SpecialReports = () => {
                 client.totalDuesAmount = netBookingDue - netRentDue;
                 return client;
               })
-              .filter(
-                (client: any) =>
-                  Math.abs(client.totalDuesAmount) > 0.01 ||
-                  client.totalBookingAmount > 0 ||
-                  client.totalRentAmount > 0 ||
-                  client.totalRentPaid > 0,
-              )
+              .filter((client: any) => Math.abs(client.totalDuesAmount) > 0.01)
               .sort((a: any, b: any) => b.totalDuesAmount - a.totalDuesAmount);
 
             setDuesData(duesRows);

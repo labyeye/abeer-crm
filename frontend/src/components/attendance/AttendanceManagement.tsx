@@ -783,8 +783,8 @@ const AttendanceManagement = () => {
 
         {}
         {showLeaveRequestModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-none sm:rounded-xl w-full sm:max-w-md h-full sm:h-auto p-4 sm:p-6 overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Request Leave
@@ -1024,8 +1024,8 @@ const AttendanceManagement = () => {
           </table>
         </div>
         {showCheckInModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl h-full overflow-y-auto p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full max-w-full sm:max-w-7xl h-full sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Mark Check In
@@ -1108,8 +1108,8 @@ const AttendanceManagement = () => {
 
         {/* Edit Leave modal */}
         {editingGroup && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-md p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-none sm:rounded-xl w-full sm:max-w-md h-full sm:h-auto p-4 sm:p-6 overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Edit Leave - {editingGroup.staffName}
@@ -1172,8 +1172,8 @@ const AttendanceManagement = () => {
           </div>
         )}
         {showCheckOutModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full max-w-full sm:max-w-7xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Mark Check Out
@@ -1254,8 +1254,8 @@ const AttendanceManagement = () => {
           </div>
         )}
         {attendanceModalStaff && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Attendance History - {attendanceModalStaff.name}
@@ -1393,8 +1393,8 @@ const AttendanceManagement = () => {
           </div>
         )}
         {attendanceDetailsModalStaff && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-none sm:rounded-xl w-full sm:max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Attendance History - {attendanceDetailsModalStaff.name}
@@ -1502,8 +1502,8 @@ const AttendanceManagement = () => {
 
         {/* Emergency Leave modal */}
         {showEmergencyModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-lg p-6">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full sm:max-w-lg h-full sm:h-auto p-4 sm:p-6 overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-xl font-bold text-gray-900">
                   Emergency Leave
@@ -1793,8 +1793,6 @@ const AttendanceManagement = () => {
             className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
             onClick={() => setShowRecordPanel(false)}
           />
-
-          {/* Side Panel */}
           <div className="fixed right-0 top-0 h-screen w-full sm:w-[640px] lg:w-[780px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-out animate-slide-in-right overflow-hidden flex flex-col">
             {/* Panel Header */}
             <div className="bg-primary text-white p-6 shadow-md flex-shrink-0">
@@ -1861,8 +1859,8 @@ const AttendanceManagement = () => {
                           key={staff._id}
                           className="w-full border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
                         >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
+                          <div className="flex flex-col md:flex-row items-center justify-between ">
+                            <div className="flex flex-col md:flex-row items-center gap-3">
                               <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary to-primary-600 flex items-center justify-center text-white font-bold overflow-hidden">
                                 {staff.avatarUrl ? (
                                   <img
@@ -1880,18 +1878,18 @@ const AttendanceManagement = () => {
                                 )}
                               </div>
                               <div>
-                                <p className="font-semibold text-gray-900">
+                                <p className="font-semibold text-gray-900 text-center md:text-left">
                                   {staff.name}
                                 </p>
-                                <p className="text-sm text-gray-600">
+                                <p className="text-sm text-gray-600 text-center md:text-left">
                                   {staff.employeeId} • {staff.designation}
                                 </p>
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs text-gray-500 text-center md:text-left">
                                   {staff.branch?.name || "No branch"}
                                 </p>
                               </div>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex gap-2 mt-2 md:mt-0">
                               {!hasCheckedIn ? (
                                 <button
                                   onClick={() => {

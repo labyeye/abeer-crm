@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
-import logo from "../../images/logo.png";
+import logo from "../../images/abeer-mobile.png";
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
@@ -261,13 +261,8 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div className="px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-16 h-16 rounded-xl flex items-center justify-center">
-                <img src={logo} alt="Logo" className="w-16 h-16" />
-              </div>
-              <div>
-                <h1 className="text-sm font-semibold text-gray-900">
-                  Abeer Motion Picture
-                </h1>
+              <div className="w-auto h-16 rounded-xl flex items-center justify-center">
+                <img src={logo} alt="Logo" className="w-auto h-10" />
               </div>
             </div>
             <button

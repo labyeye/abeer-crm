@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Menu,
-  Search,
   Settings,
   LogOut,
   User,
@@ -10,7 +9,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { staffAPI, clientAPI } from "../../services/api";
-
+import logo from "../../images/abeer-mobile.png";
 interface HeaderProps {
   setSidebarOpen: (open: boolean) => void;
 }
@@ -90,20 +89,14 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen }) => {
           >
             <Menu className="w-5 h-5 text-neutral-600" />
           </button>
-
-          {/* Search */}
-          <div className="ml-4 header-search">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-neutral-400" />
-            <input
-              type="text"
-              placeholder="Search everything..."
-              className="form-input pl-10 pr-4 py-2.5 w-full bg-neutral-50 border-neutral-200 focus:bg-white focus:border-primary-500"
-            />
-          </div>
         </div>
 
         {/* Right side */}
         <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-2 lg:hidden">
+            <img src={logo} alt="Logo" className="w-auto h-10" />
+          </div>
+
           {/* User Menu */}
           <div className="relative">
             <button
