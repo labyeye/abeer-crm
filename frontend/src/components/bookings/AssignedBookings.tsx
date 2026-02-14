@@ -233,9 +233,11 @@ const AssignedBookings: React.FC = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Actions
-                  </th>
+                  {user?.role !== "staff" && (
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -319,26 +321,28 @@ const AssignedBookings: React.FC = () => {
                         {statusLabel(b.status)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex space-x-3">
-                        <button
-                          onClick={() => generatePDF(b)}
-                          className="text-primary hover:text-blue-900 flex items-center gap-1"
-                          title="Preview & Download"
-                        >
-                          <Eye className="w-4 h-4" />
-                          <span>Preview</span>
-                        </button>
-                        <button
-                          onClick={() => generatePDF(b)}
-                          className="text-green-600 hover:text-green-900 flex items-center gap-1"
-                          title="Download"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span>Download</span>
-                        </button>
-                      </div>
-                    </td>
+                    {user?.role !== "staff" && (
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div className="flex space-x-3">
+                          <button
+                            onClick={() => generatePDF(b)}
+                            className="text-primary hover:text-blue-900 flex items-center gap-1"
+                            title="Preview & Download"
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span>Preview</span>
+                          </button>
+                          <button
+                            onClick={() => generatePDF(b)}
+                            className="text-green-600 hover:text-green-900 flex items-center gap-1"
+                            title="Download"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Download</span>
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
