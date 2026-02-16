@@ -42,6 +42,7 @@ type LoanStatementProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  loansPerPage?: number;
 };
 
 type TaskStatementProps = {
@@ -50,6 +51,7 @@ type TaskStatementProps = {
   startDate?: string;
   endDate?: string;
   orientation?: "portrait" | "landscape";
+  rowsPerPage?: number;
 };
 
 type PendingWorkProps = {
@@ -139,6 +141,7 @@ type DuesStatementPDFProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  rowsPerPage?: number;
 };
 
 const formatDate = (dateStr?: string) => {
@@ -205,7 +208,7 @@ const calculateEMI = (loan: Loan) => {
 };
 
 export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
-  ({ loans = [], branch, startDate, endDate }, ref) => {
+  ({ loans = [], branch, startDate, endDate, loansPerPage = 2 }, ref) => {
     const totalLoanAmount = loans.reduce((s, l) => s + (l.amount || 0), 0);
     const totalInterest = loans.reduce(
       (s, l) => s + ((l.interestRate || 0) * (l.amount || 0)) / 100,
@@ -216,40 +219,83 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
       0,
     );
 
+    // portrait layout for loan statement
+    const isLandscape = false;
+    const width = isLandscape ? "297mm" : "210mm";
+    const height = isLandscape ? "210mm" : "297mm"; // ✅ FIX 1: Added fixed height
+    const minHeight = isLandscape ? "210mm" : "297mm";
+    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }`;
+
+    // split loans into pages each containing `loansPerPage` loan tables
+    // If a loan has many repayments, force it to its own page so data isn't truncated.
+    const pages: Loan[][] = [];
+    let currentPage: Loan[] = [];
+    const LARGE_REPAYMENT_THRESHOLD = 8; // if repayments > threshold, put loan on its own page
+    for (const loan of loans) {
+      const repaymentsLen = Array.isArray(loan.repayments)
+        ? loan.repayments.length
+        : 0;
+      if (repaymentsLen > LARGE_REPAYMENT_THRESHOLD) {
+        if (currentPage.length > 0) {
+          pages.push(currentPage);
+          currentPage = [];
+        }
+        pages.push([loan]);
+        continue;
+      }
+
+      currentPage.push(loan);
+      if (currentPage.length >= loansPerPage) {
+        pages.push(currentPage);
+        currentPage = [];
+      }
+    }
+    if (currentPage.length > 0) pages.push(currentPage);
+    if (pages.length === 0) pages.push([]);
+
     return (
-      <div
-        ref={ref}
-        className="bg-white p-6 pdf-page"
-        style={{ width: "297mm", minHeight: "210mm", fontSize: "10px" }}
-      >
-        <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
-        <div className="flex justify-between items-start mb-2">
-          <div className="flex items-start">
-            <img
-              src={logo}
-              alt="Company Logo"
-              crossOrigin="anonymous"
-              className="h-20 w-20 mr-3 object-contain"
-            />
-          </div>
-          <div className="text-right text-[11px]">
-            <div className="font-semibold">
-              Prepared On: {formatDate(new Date().toISOString())}
-            </div>
-            <div>
-              Statement Period: {formatDate(startDate || "")} to{" "}
-              {formatDate(endDate || "")}
-            </div>
-            {branch && <div>Branch: {branch.name}</div>}
-          </div>
-        </div>
+      <div ref={ref}>
+        {pages.map((pageLoans, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="bg-white pdf-page loan-pdf-page"
+            style={{
+              width,
+              height, // ✅ FIX 2: Use fixed height instead of just minHeight
+              minHeight,
+              fontSize: "9px",
+              boxSizing: "border-box",
+              position: "relative",
+              padding: "10mm",
+              paddingBottom: "72px",
+              backgroundColor: "white", // ✅ FIX 3: Explicit background
+              overflow: "hidden", // ✅ FIX 4: Prevent overflow
+              marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto", // ✅ FIX 5: Force page breaks
+            }}
+          >
+            <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
 
-        <h2 className="text-center text-lg font-bold mb-4">Total Loan</h2>
+            <div className="flex justify-between items-start mb-2 mt-5">
+              <div className="flex items-start"></div>
+              <div className="text-right text-[10px]">
+                <div className="font-semibold">
+                  Prepared On: {formatDate(new Date().toISOString())}
+                </div>
+                <div>
+                  Statement Period: {formatDate(startDate || "")} to{" "}
+                  {formatDate(endDate || "")}
+                </div>
+                {branch && <div>Branch: {branch.name}</div>}
+              </div>
+            </div>
 
-        <div className="w-full mb-8">
-          <table className="w-full border-collapse">
-            <tbody>
-              {loans.map((loan) => {
+            <h2 className="text-center text-lg font-bold mb-4">
+              Loan Statement
+            </h2>
+
+            <div className="w-full">
+              {pageLoans.map((loan) => {
                 const emi = calculateEMI(loan);
                 const totalMonths =
                   loan.tenureUnit === "years"
@@ -257,7 +303,6 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                     : loan.tenure || 0;
                 const paidAmount =
                   (loan.amount || 0) - (loan.remainingAmount || 0);
-
                 const loanName =
                   loan.type === "bank" ? loan.bankName : loan.client?.name;
                 const repayments = Array.isArray(loan.repayments)
@@ -265,198 +310,213 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                   : [];
 
                 return (
-                  <tr key={loan._id} className="avoid-break">
-                    <td className="pb-6 border-0">
-                      <div className="border border-gray-400 p-3">
-                        <table className="w-full mb-3">
-                          <tbody>
-                            <tr>
-                              <td className="text-xs font-semibold">Name:</td>
-                              <td className="text-xs">{loanName}</td>
-                              <td className="text-xs font-semibold">Amount:</td>
-                              <td className="text-xs text-right">
-                                {(loan.amount || 0).toLocaleString("en-IN")}/-
-                              </td>
-                              <td className="text-xs font-semibold">
-                                Date Received:
-                              </td>
-                              <td className="text-xs text-right">
-                                {formatDate(loan.dateReceived)}
-                              </td>
-                            </tr>
-                            <tr>
-                              <td className="text-xs font-semibold">
-                                Interest Rate:
-                              </td>
-                              <td className="text-xs">
-                                {loan.interestRate || 0}%
-                              </td>
-                              <td className="text-xs font-semibold">Tenure:</td>
-                              <td className="text-xs">{totalMonths} months</td>
-                              <td className="text-xs font-semibold">EMI:</td>
-                              <td className="text-xs text-right">
-                                {emi.toLocaleString("en-IN", {
-                                  maximumFractionDigits: 2,
-                                })}
-                                /-
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
+                  <div
+                    key={loan._id}
+                    className="avoid-break border border-gray-300 mb-4 p-2"
+                  >
+                    <table className="w-full mb-3">
+                      <tbody>
+                        <tr>
+                          <td className="text-xs font-semibold">Name:</td>
+                          <td className="text-xs">{loanName}</td>
+                          <td className="text-xs font-semibold">Amount:</td>
+                          <td className="text-xs text-right">
+                            {(loan.amount || 0).toLocaleString("en-IN")}/-
+                          </td>
+                          <td className="text-xs font-semibold">
+                            Date Received:
+                          </td>
+                          <td className="text-xs text-right">
+                            {formatDate(loan.dateReceived)}
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="text-xs font-semibold">
+                            Interest Rate:
+                          </td>
+                          <td className="text-xs">{loan.interestRate || 0}%</td>
+                          <td className="text-xs font-semibold">Tenure:</td>
+                          <td className="text-xs">{totalMonths} months</td>
+                          <td className="text-xs font-semibold">EMI:</td>
+                          <td className="text-xs text-right">
+                            {emi.toLocaleString("en-IN", {
+                              maximumFractionDigits: 2,
+                            })}
+                            /-
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
 
-                        <table className="w-full border-collapse border border-gray-300 text-xs mb-2">
-                          <thead>
-                            <tr className="bg-gray-100">
-                              <th className="border border-gray-300 p-1 align-middle">
-                                Date
-                              </th>
-                              <th className="border border-gray-300 p-1 text-right align-middle">
-                                Amount Paid
-                              </th>
-                              <th className="border border-gray-300 p-1 text-right align-middle">
-                                Paid So Far
-                              </th>
-                              <th className="border border-gray-300 p-1 text-right align-middle">
-                                Remaining
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {repayments.length > 0 ? (
-                              repayments.map((payment: any, idx: number) => {
-                                const amountPaid = payment.amount || 0;
-                                const totalPaidSoFar = repayments
-                                  .slice(0, idx + 1)
-                                  .reduce(
-                                    (sum: number, p: any) =>
-                                      sum + (p.amount || 0),
-                                    0,
-                                  );
-                                const remainingAfterPayment =
-                                  (loan.amount || 0) - totalPaidSoFar;
+                    <table className="w-full border-collapse border border-gray-300 text-xs mb-2">
+                      <thead>
+                        <tr className="bg-gray-100">
+                          <th className="border border-gray-300 p-1 align-middle">
+                            Date
+                          </th>
+                          <th className="border border-gray-300 p-1 text-right align-middle">
+                            Amount Paid
+                          </th>
+                          <th className="border border-gray-300 p-1 text-right align-middle">
+                            Paid So Far
+                          </th>
+                          <th className="border border-gray-300 p-1 text-right align-middle">
+                            Remaining
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {repayments.length > 0 ? (
+                          repayments.map((payment: any, idx: number) => {
+                            const amountPaid = payment.amount || 0;
+                            const totalPaidSoFar = repayments
+                              .slice(0, idx + 1)
+                              .reduce(
+                                (sum: number, p: any) => sum + (p.amount || 0),
+                                0,
+                              );
+                            const remainingAfterPayment =
+                              (loan.amount || 0) - totalPaidSoFar;
 
-                                if (startDate && payment.date) {
-                                  const s = new Date(startDate);
-                                  s.setHours(0, 0, 0, 0);
-                                  if (new Date(payment.date) < s) return null;
-                                }
-                                if (endDate && payment.date) {
-                                  const e = new Date(endDate);
-                                  e.setHours(23, 59, 59, 999);
-                                  if (new Date(payment.date) > e) return null;
-                                }
+                            if (startDate && payment.date) {
+                              const s = new Date(startDate);
+                              s.setHours(0, 0, 0, 0);
+                              if (new Date(payment.date) < s) return null;
+                            }
+                            if (endDate && payment.date) {
+                              const e = new Date(endDate);
+                              e.setHours(23, 59, 59, 999);
+                              if (new Date(payment.date) > e) return null;
+                            }
 
-                                return (
-                                  <tr key={idx}>
-                                    <td
-                                      className="border border-gray-400 p-2 align-middle"
-                                      style={{ verticalAlign: "middle" }}
-                                    >
-                                      {payment.date
-                                        ? formatDate(payment.date)
-                                        : "-"}
-                                    </td>
-                                    <td
-                                      className="border border-gray-400 p-2 text-right align-middle"
-                                      style={{ verticalAlign: "middle" }}
-                                    >
-                                      {amountPaid
-                                        ? `${amountPaid.toLocaleString("en-IN")}/-`
-                                        : "-"}
-                                    </td>
-                                    <td
-                                      className="border border-gray-300 p-1 text-right align-middle"
-                                      style={{ verticalAlign: "middle" }}
-                                    >
-                                      {totalPaidSoFar.toLocaleString("en-IN")}/-
-                                    </td>
-                                    <td
-                                      className="border border-gray-300 p-1 text-right align-middle"
-                                      style={{ verticalAlign: "middle" }}
-                                    >
-                                      {remainingAfterPayment.toLocaleString(
-                                        "en-IN",
-                                      )}
-                                      /-
-                                    </td>
-                                  </tr>
-                                );
-                              })
-                            ) : (
-                              <tr>
+                            return (
+                              <tr key={idx}>
                                 <td
-                                  colSpan={4}
-                                  className="border border-gray-300 p-2 text-center text-gray-500 align-middle"
+                                  className="border border-gray-400 p-2 align-middle"
+                                  style={{ verticalAlign: "middle" }}
                                 >
-                                  No payment history
+                                  {payment.date
+                                    ? formatDate(payment.date)
+                                    : "-"}
+                                </td>
+                                <td
+                                  className="border border-gray-400 p-2 text-right align-middle"
+                                  style={{ verticalAlign: "middle" }}
+                                >
+                                  {amountPaid
+                                    ? `${amountPaid.toLocaleString("en-IN")}/-`
+                                    : "-"}
+                                </td>
+                                <td
+                                  className="border border-gray-300 p-1 text-right align-middle"
+                                  style={{ verticalAlign: "middle" }}
+                                >
+                                  {totalPaidSoFar.toLocaleString("en-IN")}/-
+                                </td>
+                                <td
+                                  className="border border-gray-300 p-1 text-right align-middle"
+                                  style={{ verticalAlign: "middle" }}
+                                >
+                                  {remainingAfterPayment.toLocaleString(
+                                    "en-IN",
+                                  )}
+                                  /-
                                 </td>
                               </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td
+                              colSpan={4}
+                              className="border border-gray-300 p-2 text-center text-gray-500 align-middle"
+                            >
+                              No payment history
+                            </td>
+                          </tr>
+                        )}
+                        <tr className="font-bold bg-gray-50">
+                          <td
+                            colSpan={2}
+                            className="border border-gray-300 p-1 align-middle"
+                          >
+                            Total Paid:
+                          </td>
+                          <td className="border border-gray-300 p-1 text-right align-middle">
+                            {paidAmount.toLocaleString("en-IN")}/-
+                          </td>
+                          <td className="border border-gray-300 p-1 text-right font-semibold text-red-600 align-middle">
+                            {(loan.remainingAmount || 0).toLocaleString(
+                              "en-IN",
                             )}
-                            <tr className="font-bold bg-gray-50">
-                              <td
-                                colSpan={2}
-                                className="border border-gray-300 p-1 align-middle"
-                              >
-                                Total Paid:
-                              </td>
-                              <td className="border border-gray-300 p-1 text-right align-middle">
-                                {paidAmount.toLocaleString("en-IN")}/-
-                              </td>
-                              <td className="border border-gray-300 p-1 text-right font-semibold text-red-600 align-middle">
-                                {(loan.remainingAmount || 0).toLocaleString(
-                                  "en-IN",
-                                )}
-                                /-
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </td>
-                  </tr>
+                            /-
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </div>
 
-        <table className="w-full border-collapse border border-gray-400">
-          <tfoot>
-            <tr className="font-bold bg-gray-50">
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
-                Total Loan Amount {totalLoanAmount.toLocaleString("en-IN")}/-
-              </td>
-              <td colSpan={3} className="border border-gray-400 p-2 text-sm">
-                Total Interest Amount:{" "}
-                {totalInterest.toLocaleString("en-IN", {
-                  maximumFractionDigits: 0,
-                })}
-                /-
-              </td>
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
-                Total Paid Amount:{" "}
-                {loans
-                  .reduce(
-                    (sum, l) =>
-                      sum + ((l.amount || 0) - (l.remainingAmount || 0)),
-                    0,
-                  )
-                  .toLocaleString("en-IN", {
-                    maximumFractionDigits: 0,
-                  })}
-                /-
-              </td>
-              <td colSpan={2} className="border border-gray-400 p-2 text-sm">
-                Total Outstanding Amount:{" "}
-                {totalOutstanding.toLocaleString("en-IN")}/-
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+            {pageIndex === pages.length - 1 && (
+              <>
+                <table className="w-full border-collapse border border-gray-400 mt-2">
+                  <tfoot>
+                    <tr className="font-bold bg-gray-50">
+                      <td
+                        colSpan={2}
+                        className="border border-gray-400 p-2 text-sm"
+                      >
+                        Total Loan Amount{" "}
+                        {totalLoanAmount.toLocaleString("en-IN")}/-
+                      </td>
+                      <td
+                        colSpan={3}
+                        className="border border-gray-400 p-2 text-sm"
+                      >
+                        Total Interest Amount:{" "}
+                        {totalInterest.toLocaleString("en-IN", {
+                          maximumFractionDigits: 0,
+                        })}
+                        /-
+                      </td>
+                      <td
+                        colSpan={2}
+                        className="border border-gray-400 p-2 text-sm"
+                      >
+                        Total Paid Amount:{" "}
+                        {loans
+                          .reduce(
+                            (sum, l) =>
+                              sum +
+                              ((l.amount || 0) - (l.remainingAmount || 0)),
+                            0,
+                          )
+                          .toLocaleString("en-IN", {
+                            maximumFractionDigits: 0,
+                          })}
+                        /-
+                      </td>
+                      <td
+                        colSpan={2}
+                        className="border border-gray-400 p-2 text-sm"
+                      >
+                        Total Outstanding Amount:{" "}
+                        {totalOutstanding.toLocaleString("en-IN")}/-
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </>
+            )}
 
-        <div className="absolute bottom-8 right-8 text-right">
-          <p className="text-sm italic">Authorized Signature</p>
-        </div>
+            {/* Authorized signature on every page (fixed at bottom) */}
+            <div className="absolute bottom-28 right-8 text-right border-t border-gray-300 pt-2">
+              <p className="text-sm italic">Authorized Signature</p>
+            </div>
+          </div>
+        ))}
       </div>
     );
   },
@@ -465,7 +525,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
 LoanStatementPDF.displayName = "LoanStatementPDF";
 
 export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
-  ({ tasks = [], branch, startDate, endDate }, ref) => {
+  ({ tasks = [], branch, startDate, endDate, rowsPerPage = 7 }, ref) => {
     const pageStyle: React.CSSProperties = {
       width: "297mm",
       minHeight: "210mm",
@@ -524,7 +584,6 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       }
     };
 
-    const rowsPerPage = 12;
     const pages: Task[][] = [];
     for (let i = 0; i < tasks.length; i += rowsPerPage) {
       pages.push(tasks.slice(i, i + rowsPerPage));
@@ -872,9 +931,10 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                 style={{
                   position: "absolute",
                   right: "20px",
-                  bottom: "20px",
+                  bottom: "50px",
                   fontSize: "10px",
                   fontStyle: "italic",
+                  borderTop: "1px solid #9ca3af",
                 }}
               >
                 Authorized Signatory
@@ -1023,7 +1083,7 @@ PendingWorkPDF.displayName = "PendingWorkPDF";
 export const StaffStatementPDF = forwardRef<
   HTMLDivElement,
   StaffStatementProps & { orientation?: "portrait" | "landscape" }
->(({ data, orientation = "portrait" }, ref) => {
+>(({ data,startDate,endDate, orientation = "portrait" }, ref) => {
   const isLandscape = orientation === "landscape";
   const width = isLandscape ? "297mm" : "210mm";
   const minHeight = isLandscape ? "210mm" : "297mm";
@@ -1215,7 +1275,7 @@ export const StaffStatementPDF = forwardRef<
     0,
   );
   // Pagination: fixed rows per page (excluding header rows like Opening row)
-  const rowsPerPage = 9;
+  const rowsPerPage = 8;
   const ledgerRows = ledgerWithBalance;
   const pages: any[] = [];
 
@@ -1267,7 +1327,19 @@ export const StaffStatementPDF = forwardRef<
           `,
             }}
           />
-
+          <div className="flex items-center justify-between w-full">
+              <div></div>
+              <div className="text-right text-xs leading-tight">
+                <div className="font-semibold">
+                  Prepared: {formatDate(new Date().toISOString())}
+                </div>
+                <div>
+                  Statement Period: {formatDate(startDate || "")} to{" "}
+                  {formatDate(endDate || "")}
+                </div>
+                {data?.branch && <div>Branch: {data.branch.name}</div>}
+              </div>
+            </div>
           <div className="flex justify-center items-start mt-10 mb-4 pb-3">
             <div className="flex items-start">
               <div>
@@ -3520,7 +3592,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               Printed On: {new Date().toLocaleDateString("en-IN")}
             </div>
             <div className="mt-1">
-              Period: {formatDateDMY(startDate)} to {formatDateDMY(endDate)}
+              Period: {formatDate(startDate)} to {formatDate(endDate)}
             </div>
             {branch && <div className="mt-1">Branch: {branch.name}</div>}
           </div>
@@ -4029,7 +4101,7 @@ BalanceSheetPDF.displayName = "BalanceSheetPDF";
 export const DuesStatementPDF = forwardRef<
   HTMLDivElement,
   DuesStatementPDFProps
->(({ data, branch, startDate, endDate }, ref) => {
+>(({ data, branch, startDate, endDate, rowsPerPage = 12 }, ref) => {
   const renderAmount = (amount?: number) => {
     if (!amount) return "₹0.00";
     return `₹${amount.toLocaleString("en-IN", {
@@ -4048,211 +4120,225 @@ export const DuesStatementPDF = forwardRef<
     }
   };
 
+  // Paginate dues into pages of `rowsPerPage` rows
+  const pages: DuesStatement[][] = [];
+  for (let i = 0; i < data.length; i += rowsPerPage) {
+    pages.push(data.slice(i, i + rowsPerPage));
+  }
+  if (pages.length === 0) pages.push([]);
+
+  // Render portrait A4 by default for dues
+  const isLandscape = false;
+  const width = isLandscape ? "297mm" : "210mm";
+  const minHeight = isLandscape ? "210mm" : "297mm";
+
   return (
-    <div
-      ref={ref}
-      className="pdf-landscape bg-white p-6"
-      style={{ width: "297mm", height: "210mm" }}
-    >
-      {/* Header */}
-      <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-4">
-        <div className="flex items-start">
-          <img
-            src={logo}
-            alt="Logo"
-            className="h-20 w-20 mr-4 object-contain"
-          />
-          <div>
-            <div className="font-bold text-2xl">
-              Abeer Motion Picture Pvt. Ltd.
+    <div ref={ref}>
+      {pages.map((pageRows, pageIndex) => (
+        <div
+          key={pageIndex}
+          className="bg-white pdf-page dues-pdf-page"
+          style={{
+            width,
+            minHeight,
+            fontSize: "9px",
+            padding: "12px",
+            boxSizing: "border-box",
+            marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
+            pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+            backgroundColor: "white",
+          }}
+        >
+          <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
+          <div className="flex justify-between items-start mb-6  border-gray-800 pb-4">
+            <div className="flex items-start">
             </div>
-            <div className="text-sm text-gray-600 mt-1">
-              DRB MALL, Mothijheel, Muzaffarpur, Bihar
+            <div className="text-right text-xs">
+              <div className="font-semibold">
+                Printed: {formatDate(new Date().toISOString())}
+              </div>
+              <div className="mt-1">
+                Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+              </div>
+              {branch && <div className="mt-1">Branch: {branch.name}</div>}
             </div>
           </div>
-        </div>
-        <div className="text-right text-sm">
-          <div className="font-semibold">
-            Printed On: {new Date().toLocaleDateString("en-IN")}
-          </div>
-          <div className="mt-1">
-            Period: {formatDateDMY(startDate)} to {formatDateDMY(endDate)}
-          </div>
-          {branch && <div className="mt-1">Branch: {branch.name}</div>}
-        </div>
-      </div>
 
-      <h2 className="text-center text-xl font-bold mb-6 bg-red-100 p-3 border-2 border-red-400">
-        DUES STATEMENT - OUTSTANDING PAYMENTS
-      </h2>
+          <h2 className="text-center text-lg font-bold mb-4 mt-10">Dues Statement</h2>
 
-      {/* Table */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-2 border-gray-600 text-sm">
-          <thead>
-            <tr className="bg-gray-200 border-b-2 border-gray-600">
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                S.No
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                Client Name
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-left">
-                Phone
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-center">
-                No. of Bookings
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-right">
-                Total Booking Amount
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-right">
-                Total Rent Amount
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-right">
-                Total Booking Paid
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-right">
-                Total Rent Paid
-              </th>
-              <th className="border border-gray-400 px-3 py-2 text-right bg-red-50">
-                Outstanding Dues
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.length > 0 ? (
-              data.map((row: any, idx: number) => (
-                <tr
-                  key={idx}
-                  className="border-b border-gray-300 hover:bg-gray-50"
-                >
-                  <td className="border border-gray-300 px-3 py-2">
-                    {idx + 1}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 font-medium">
-                    {row.clientName}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2">
-                    {row.clientPhone}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-center">
-                    {row.bookingCount}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-right">
-                    {renderAmount(row.totalBookingAmount)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-right text-orange-700">
-                    {renderAmount(row.totalRentAmount)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-right text-green-700">
-                    {renderAmount(row.totalPaidAmount)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-right text-blue-700">
-                    {renderAmount(row.totalRentPaid)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-right font-semibold text-red-700 bg-red-50">
-                    {renderAmount(row.totalDuesAmount)}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full border-2 border-gray-600 text-[10px]">
+              <thead>
+                <tr className="bg-gray-200 border-b-2 border-gray-600">
+                  <th className="border border-gray-400 px-3 py-2 text-left">
+                    S.No
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-left">
+                    Client Name
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-left">
+                    Phone
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-center">
+                    No. of Bookings
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-right">
+                    Total Booking Amount
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-right">
+                    Total Rent Amount
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-right">
+                    Total Booking Paid
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-right">
+                    Total Rent Paid
+                  </th>
+                  <th className="border border-gray-400 px-3 py-2 text-right bg-red-50">
+                    Outstanding Dues
+                  </th>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={9}
-                  className="border border-gray-300 px-3 py-8 text-center text-gray-500"
-                >
-                  No outstanding dues found for the selected period
-                </td>
-              </tr>
-            )}
-          </tbody>
-          {data.length > 0 && (
-            <tfoot>
-              <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
-                <td
-                  colSpan={4}
-                  className="border border-gray-400 px-3 py-3 text-right"
-                >
-                  TOTAL:
-                </td>
-                <td className="border border-gray-400 px-3 py-3 text-right">
-                  {renderAmount(
-                    data.reduce(
-                      (sum, row) => sum + (row.totalBookingAmount || 0),
-                      0,
-                    ),
-                  )}
-                </td>
-                <td className="border border-gray-400 px-3 py-3 text-right text-orange-800">
-                  {renderAmount(
-                    data.reduce(
-                      (sum, row) => sum + (row.totalRentAmount || 0),
-                      0,
-                    ),
-                  )}
-                </td>
-                <td className="border border-gray-400 px-3 py-3 text-right text-green-700">
-                  {renderAmount(
-                    data.reduce(
-                      (sum, row) => sum + (row.totalPaidAmount || 0),
-                      0,
-                    ),
-                  )}
-                </td>
-                <td className="border border-gray-400 px-3 py-3 text-right text-blue-800">
-                  {renderAmount(
-                    data.reduce(
-                      (sum, row) => sum + (row.totalRentPaid || 0),
-                      0,
-                    ),
-                  )}
-                </td>
-                <td className="border border-gray-400 px-3 py-3 text-right text-red-800 bg-red-200">
-                  {renderAmount(
-                    data.reduce(
-                      (sum, row) => sum + (row.totalDuesAmount || 0),
-                      0,
-                    ),
-                  )}
-                </td>
-              </tr>
-            </tfoot>
+              </thead>
+              <tbody>
+                {pageRows.length > 0 ? (
+                  pageRows.map((row: any, idx: number) => {
+                    const globalIndex = pageIndex * rowsPerPage + idx;
+                    return (
+                      <tr
+                        key={globalIndex}
+                        className="border-b border-gray-300"
+                      >
+                        <td className="border border-gray-300 px-3 py-2">
+                          {globalIndex + 1}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 font-medium">
+                          {row.clientName}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2">
+                          {row.clientPhone}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-center">
+                          {row.bookingCount}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-right">
+                          {renderAmount(row.totalBookingAmount)}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-right text-orange-700">
+                          {renderAmount(row.totalRentAmount)}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-right text-green-700">
+                          {renderAmount(row.totalPaidAmount)}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-right text-blue-700">
+                          {renderAmount(row.totalRentPaid)}
+                        </td>
+                        <td className="border border-gray-300 px-3 py-2 text-right font-semibold text-red-700 bg-red-50">
+                          {renderAmount(row.totalDuesAmount)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="border border-gray-300 px-3 py-8 text-center text-gray-500"
+                    >
+                      No outstanding dues found for the selected period
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+
+              {/* Totals only on last page */}
+              {pageIndex === pages.length - 1 && data.length > 0 && (
+                <tfoot>
+                  <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
+                    <td
+                      colSpan={4}
+                      className="border border-gray-400 px-3 py-3 text-right"
+                    >
+                      TOTAL:
+                    </td>
+                    <td className="border border-gray-400 px-3 py-3 text-right">
+                      {renderAmount(
+                        data.reduce(
+                          (sum, row) => sum + (row.totalBookingAmount || 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                    <td className="border border-gray-400 px-3 py-3 text-right text-orange-800">
+                      {renderAmount(
+                        data.reduce(
+                          (sum, row) => sum + (row.totalRentAmount || 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                    <td className="border border-gray-400 px-3 py-3 text-right text-green-700">
+                      {renderAmount(
+                        data.reduce(
+                          (sum, row) => sum + (row.totalPaidAmount || 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                    <td className="border border-gray-400 px-3 py-3 text-right text-blue-800">
+                      {renderAmount(
+                        data.reduce(
+                          (sum, row) => sum + (row.totalRentPaid || 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                    <td className="border border-gray-400 px-3 py-3 text-right text-red-800 bg-red-200">
+                      {renderAmount(
+                        data.reduce(
+                          (sum, row) => sum + (row.totalDuesAmount || 0),
+                          0,
+                        ),
+                      )}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+
+          {/* Totals only on last page */}
+          {pageIndex === pages.length - 1 && data.length > 0 && (
+            <div className="mt-6 p-4 border-2 bg-red-50 border-red-500">
+              <div className="text-center">
+                <div className="text-xs font-semibold mb-2">TOTAL OUTSTANDING DUES</div>
+                <div className="text-xl font-bold text-red-700">
+                  ₹
+                  {data
+                    .reduce((sum, row) => sum + (row.totalDuesAmount || 0), 0)
+                    .toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                </div>
+                <div className="text-xs text-gray-600 mt-2">
+                  Total Clients with Dues: {data.length}
+                </div>
+              </div>
+            </div>
           )}
-        </table>
-      </div>
 
-      {/* Total Outstanding Dues */}
-      {data.length > 0 && (
-        <div className="mt-6 p-4 border-2 bg-red-50 border-red-500">
-          <div className="text-center">
-            <div className="text-sm font-semibold mb-2">
-              TOTAL OUTSTANDING DUES
+          {/* Authorized Signatory on every page (smaller spacing for intermediate pages) */}
+          {data.length > 0 && (
+            <div className={pageIndex === pages.length - 1 ? "mt-20 text-right" : "mt-20 text-right"}>
+              <div className="inline-block">
+                <div className="border-t-2 border-gray-800 pt-2 px-8">
+                  <p className="text-xs font-semibold">Authorized Signatory</p>
+                </div>
+              </div>
             </div>
-            <div className="text-3xl font-bold text-red-700">
-              ₹
-              {data
-                .reduce((sum, row) => sum + (row.totalDuesAmount || 0), 0)
-                .toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-            </div>
-            <div className="text-xs text-gray-600 mt-2">
-              Total Clients with Dues: {data.length}
-            </div>
-          </div>
+          )}
         </div>
-      )}
-
-      {/* Signature Section */}
-      <div className="mt-12 text-right">
-        <div className="inline-block">
-          <div className="border-t-2 border-gray-800 pt-2 px-8">
-            <p className="text-sm font-semibold">Authorized Signatory</p>
-          </div>
-        </div>
-      </div>
+      ))}
     </div>
   );
 });

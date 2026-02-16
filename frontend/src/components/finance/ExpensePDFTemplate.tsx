@@ -1,5 +1,4 @@
 import { forwardRef } from "react";
-import logo from "../../images/logo.png";
 
 interface ExpenseData {
   _id: string;
@@ -23,6 +22,11 @@ interface ExpenseData {
   transactionId?: string;
   chequeNumber?: string;
   notes?: string;
+  items?: Array<{
+    description: string;
+    amount: number;
+    notes?: string;
+  }>;
 }
 
 interface ExpensePDFTemplateProps {
@@ -31,6 +35,11 @@ interface ExpensePDFTemplateProps {
 
 const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
   ({ data }, ref) => {
+    // Pagination: 20 rows per page
+    const ROWS_PER_PAGE = 20;
+    const totalItems = data.items?.length || 1; // At least 1 for single expense
+    const totalPages = Math.ceil(totalItems / ROWS_PER_PAGE);
+
     // Helper function to convert number to words
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
@@ -135,7 +144,7 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         upi: "📱 UPI",
         bank_transfer: "🏦 Bank Transfer",
         cheque: "📝 Cheque",
-        other: "🔄 Other",
+        other: "📄 Other",
       };
       return methods[method] || method;
     };
@@ -146,163 +155,92 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
       return b.name || b.companyName || b.code || "";
     };
 
-    return (
-      <div
-        ref={ref}
-        className="bg-white p-8 font-sans text-black"
-        style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
-      >
-        {/* Header Section */}
-        <div className="mb-3">
-          <div className="text-center">
-            <h1 className="text-xl font-bold">PAYMENT VOUCHER</h1>
+    // Header component (reusable for each page)
+    const PageHeader = () => (
+      <div className="mb-2">
+        <div className="text-center">
+          <h1 className="text-xl font-bold">PAYMENT VOUCHER</h1>
+        </div>
+
+        <div className="flex mt-5">
+          {/* Company Info */}
+          <div className="flex items-start w-1/2 pr-2">
+            <div className="text-[9px] leading-tight ml-28">
+              <div className="font-bold text-[11px] mb-0">
+                {data.company?.name || "Abeer Motion Picture Pvt. Ltd."}
+              </div>
+              <div className="mb-0">
+                Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br> Bihar-842001,
+                INDIA
+              </div>
+              <div className="mb-0">
+                Mobile: +91 9835654377 +91 9939392175
+              </div>
+              <div className="mb-0">
+                Email: reportabeermotionpicture@gmail.com
+              </div>
+              <div className="mb-0">CIN: U59111BR2024TTC070910</div>
+              <div className="mb-0">GSTIN: 10ABBCA2108A1ZX</div>
+            </div>
           </div>
 
-          <div className="flex">
-            {/* Company Info */}
-            <div className="flex items-start w-1/2 pr-3">
-              <img
-                src={logo}
-                alt="Company Logo"
-                className="w-16 h-16 mr-0 object-contain"
-              />
-              <div className="text-[9px] leading-tight">
-                <div className="font-bold text-[11px] mb-1">
-                  {data.company?.name || "Abeer Motion Picture Pvt. Ltd."}
-                </div>
-                <div className="mb-0.5">
-                  Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001,
-                  INDIA
-                </div>
-                <div className="mb-0.5">
-                  Mobile: +91 9835654377 +91 9939392175
-                </div>
-                <div className="mb-0.5">
-                  Email: reportabeermotionpicture@gmail.com
-                </div>
-                <div className="mb-0.5">CIN: U59111BR2024TTC070910</div>
-                <div className="mb-0.5">GSTIN: 10ABBCA2108A1ZX</div>
+          {/* Voucher Details */}
+          <div className="w-1/2 pl-2 border-l-2 border-black text-[9px]">
+            <div className="grid grid-cols-2 gap-y-0 gap-x-2">
+              <div className="font-semibold">Voucher No:</div>
+              <div>
+                {data.voucherNumber ||
+                  data._id?.slice(-8).toUpperCase() ||
+                  "-"}
               </div>
-            </div>
 
-            {/* Voucher Details */}
-            <div className="w-1/2 pl-3 border-l-2 border-black text-[9px]">
-              <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
-                <div className="font-semibold">Voucher No:</div>
-                <div>
-                  {data.voucherNumber ||
-                    data._id?.slice(-8).toUpperCase() ||
-                    "-"}
-                </div>
+              <div>Voucher Date:</div>
+              <div>{formatDate(data.date)}</div>
 
-                <div>Voucher Date:</div>
-                <div>{formatDate(data.date)}</div>
+              {data.branch && (
+                <>
+                  <div>Branch:</div>
+                  <div>{getBranchName(data.branch)}</div>
+                </>
+              )}
 
-                {data.branch && (
-                  <>
-                    <div>Branch:</div>
-                    <div>{getBranchName(data.branch)}</div>
-                  </>
-                )}
+              {data.paidBy && (
+                <>
+                  <div className="font-semibold">Issued By:</div>
+                  <div>{data.paidBy.name}</div>
+                </>
+              )}
 
-                {data.paidBy && (
-                  <>
-                    <div className="font-semibold">Issued By:</div>
-                    <div>{data.paidBy.name}</div>
-                  </>
-                )}
-
-                <div className="font-semibold">Payment Method:</div>
-                <div className="font-semibold">
-                  {getPaymentMethodDisplay(data.paymentMethod || "cash")}
-                </div>
-
-                {(data.paymentMethod === "upi" ||
-                  data.paymentMethod === "bank_transfer") &&
-                  data.transactionId && (
-                    <>
-                      <div>Transaction ID:</div>
-                      <div>{data.transactionId}</div>
-                    </>
-                  )}
-
-                {data.paymentMethod === "cheque" && data.chequeNumber && (
-                  <>
-                    <div>Cheque No:</div>
-                    <div>{data.chequeNumber}</div>
-                  </>
-                )}
+              <div className="font-semibold">Payment Method:</div>
+              <div className="font-semibold">
+                {getPaymentMethodDisplay(data.paymentMethod || "cash")}
               </div>
+
+              {(data.paymentMethod === "upi" ||
+                data.paymentMethod === "bank_transfer") &&
+                data.transactionId && (
+                  <>
+                    <div>Transaction ID:</div>
+                    <div>{data.transactionId}</div>
+                  </>
+                )}
+
+              {data.paymentMethod === "cheque" && data.chequeNumber && (
+                <>
+                  <div>Cheque No:</div>
+                  <div>{data.chequeNumber}</div>
+                </>
+              )}
             </div>
           </div>
         </div>
+      </div>
+    );
 
-        {/* Voucher Body */}
-        <div className="border-2 border-black mb-3">
-          <div className="bg-gray-100 border-b-2 border-black">
-            <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
-              <div className="col-span-10 border-r border-black px-2">
-                EXPENSE DESCRIPTION
-              </div>
-              <div className="col-span-2 px-2 text-right">AMOUNT</div>
-            </div>
-          </div>
-
-          <div className="min-h-[400px]">
-            {/* Expense Detail */}
-            <div className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300">
-              <div className="col-span-10 border-r border-black px-1.5">
-                <div className="text-[8px] leading-relaxed">
-                  <span className="font-semibold text-[10px]">
-                    {data.purpose}
-                  </span>
-
-                  {data.client && (
-                    <div className="mt-1">
-                      <span className="font-semibold">Paid To:</span>{" "}
-                      {data.client.name}
-                      {data.client.email && <span> ({data.client.email})</span>}
-                    </div>
-                  )}
-
-                  {data.notes && (
-                    <div className="text-gray-600 mt-2 italic">
-                      Note: {data.notes}
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="col-span-2 px-1.5 text-right font-medium">
-                ₹{" "}
-                {Number(data.amount || 0).toLocaleString("en-IN", {
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 0,
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Totals Section */}
-          <div className="border-t-2 border-black">
-            {/* Grand Total Row */}
-            <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
-              <div className="col-span-10 border-r border-black px-1.5">
-                {amountInWords}
-              </div>
-              <div className="col-span-2 px-1.5 text-right text-[11px]">
-                ₹
-                {Number(data.amount || 0).toLocaleString("en-IN", {
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 0,
-                })}
-                /-
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Signatory Section */}
-        <div className="flex justify-between mt-16 mb-8 px-4">
+    // Footer component (reusable for each page)
+    const PageFooter = () => (
+      <>
+        <div className="flex justify-between mt-8 mb-4 px-4">
           <div className="text-center">
             <div className="border-t border-black w-48 mb-1"></div>
             <div className="text-[9px] font-semibold">Receiver's Signature</div>
@@ -317,6 +255,147 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         <div className="text-center text-[9px] italic mb-2 text-gray-600">
           This is a computer generated voucher.
         </div>
+      </>
+    );
+
+    // Table Header component
+    const TableHeader = () => (
+      <div className="bg-gray-100 border-b-2 border-black">
+        <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
+          <div className="col-span-10 border-r border-black px-2">
+            EXPENSE DESCRIPTION
+          </div>
+          <div className="col-span-2 px-2 text-right">AMOUNT</div>
+        </div>
+      </div>
+    );
+
+    // Render items for a specific page
+    const renderItemsForPage = (pageIndex: number) => {
+      const startIndex = pageIndex * ROWS_PER_PAGE;
+      const endIndex = Math.min(startIndex + ROWS_PER_PAGE, totalItems);
+
+      if (data.items && data.items.length > 0) {
+        return data.items.slice(startIndex, endIndex).map((item, index) => {
+          const actualIndex = startIndex + index;
+          return (
+            <div
+              key={actualIndex}
+              className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300"
+            >
+              <div className="col-span-10 border-r border-black px-1.5">
+                <div className="text-[8px] leading-relaxed">
+                  <span className="font-semibold text-[10px]">
+                    {item.description}
+                  </span>
+
+                  {item.notes && (
+                    <div className="text-gray-600 mt-1 italic">
+                      Note: {item.notes}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="col-span-2 px-1.5 text-right font-medium">
+                ₹{" "}
+                {Number(item.amount || 0).toLocaleString("en-IN", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
+              </div>
+            </div>
+          );
+        });
+      } else {
+        // Single expense item
+        return (
+          <div className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300">
+            <div className="col-span-10 border-r border-black px-1.5">
+              <div className="text-[8px] leading-relaxed">
+                <span className="font-semibold text-[10px]">
+                  {data.purpose}
+                </span>
+
+                {data.client && (
+                  <div className="mt-1">
+                    <span className="font-semibold">Paid To:</span>{" "}
+                    {data.client.name}
+                    {data.client.email && <span> ({data.client.email})</span>}
+                  </div>
+                )}
+
+                {data.notes && (
+                  <div className="text-gray-600 mt-2 italic">
+                    Note: {data.notes}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="col-span-2 px-1.5 text-right font-medium">
+              ₹{" "}
+              {Number(data.amount || 0).toLocaleString("en-IN", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0,
+              })}
+            </div>
+          </div>
+        );
+      }
+    };
+
+    // Totals Section Component (only shown on last page)
+    const TotalsSection = () => (
+      <div className="border-t-2 border-black">
+        {/* Grand Total Row */}
+        <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
+          <div className="col-span-10 border-r border-black px-1.5">
+            {amountInWords}
+          </div>
+          <div className="col-span-2 px-1.5 text-right text-[11px]">
+            ₹
+            {Number(data.amount || 0).toLocaleString("en-IN", {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            })}
+            /-
+          </div>
+        </div>
+      </div>
+    );
+
+    return (
+      <div ref={ref} className="bg-white font-sans text-black">
+        {/* Render pages */}
+        {Array.from({ length: totalPages }, (_, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="p-8"
+            style={{
+              width: "210mm",
+              minHeight: "297mm",
+              fontSize: "10px",
+              pageBreakAfter: pageIndex < totalPages - 1 ? "always" : "auto",
+            }}
+          >
+            {/* Header on every page */}
+            <PageHeader />
+
+            {/* Voucher Body */}
+            <div className="border-2 border-black mb-3 mt-10">
+              {/* Table Header on every page */}
+              <TableHeader />
+
+              {/* Items for this page - reduced height */}
+              <div className="min-h-[300px]">{renderItemsForPage(pageIndex)}</div>
+
+              {/* Totals Section only on last page */}
+              {pageIndex === totalPages - 1 && <TotalsSection />}
+            </div>
+
+            {/* Footer on every page */}
+            <PageFooter />
+          </div>
+        ))}
       </div>
     );
   },

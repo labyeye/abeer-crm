@@ -72,6 +72,14 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
     const documentLabel =
       data.status === "enquiry" ? "Quotation No" : "Invoice No";
 
+    // Pagination: 20 rows per page
+    const ROWS_PER_PAGE = 25;
+    const totalItems =
+      data.schedule && data.schedule.length > 0
+        ? data.schedule.length
+        : data.items.length;
+    const totalPages = Math.ceil(totalItems / ROWS_PER_PAGE);
+
     // Helper function to convert number to words
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
@@ -176,395 +184,88 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       return `${day}.${month}.${year}`;
     };
 
-    return (
-      <div
-        ref={ref}
-        className="bg-white p-8 font-sans text-black"
-        style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
-      >
-        {/* Header Section */}
-        <div className="mb-3">
-          <div className="text-center mb-2">
-            <h1 className="text-xl font-bold">{documentType}</h1>
-          </div>
+    // Header component (reusable for each page)
+    const PageHeader = () => (
+      <div className="mb-2">
+        <div className="text-center mb-1">
+          <h1 className="text-xs font-bold ml-20">{documentType}</h1>
+        </div>
 
-          <div className="border-2 border-black">
-            <div className="flex">
-              {/* Company Info */}
-              <div className="flex items-start w-1/2 p-3 border-r-2 border-black">
-                <img
-                  src={logo}
-                  alt="Company Logo"
-                  className="w-16 h-16 mr-2 object-contain"
-                />
-                <div className="text-[9px] leading-tight">
-                  <div className="font-bold text-[11px] mb-1">
-                    {data.company?.name}
-                  </div>
-                  <div className="mb-0.5">
-                    Address: DRB MALL, Mothijheel, Muzaffarpur, Bihar-842001,
-                    INDIA
-                  </div>
-                  <div className="mb-0.5">
-                    Mobile:+91 9835654377 +91 9939392175
-                  </div>
-                  <div className="mb-0.5">
-                    Email: reportabeermotionpicture@gmail.com
-                  </div>
-                  <div className="mb-0.5">CIN: U59111BR2024TTC070910</div>
-                  <div className="mb-0.5">GSTIN: 10ABBCA2108A1ZX</div>
-
-                  <div className="mb-0.5">Bank: HDFC Bank</div>
-                  <div className="mb-0.5">A/c No: 50200101348320</div>
-                  <div className="mb-0.5">IFSC: HDFC0003716</div>
+        <div className="">
+          <div className="flex">
+            {/* Company Info */}
+            <div className="flex items-start w-1/2 p-2 border-r-2 border-black ml-20">
+              <div className="text-[9px] leading-tight ml-10">
+                <div className="font-bold text-[11px] mb-0.5">
+                  {data.company?.name}
                 </div>
+                <div className="mb-0">
+                  Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br> Bihar-842001,
+                  INDIA
+                </div>
+                <div className="mb-0">Mobile:+91 9835654377 +91 9939392175</div>
+                <div className="mb-0">
+                  Email: reportabeermotionpicture@gmail.com
+                </div>
+                <div className="mb-0">CIN: U59111BR2024TTC070910</div>
+                <div className="mb-0">GSTIN: 10ABBCA2108A1ZX</div>
+
+                <div className="mb-0">Bank: HDFC Bank</div>
+                <div className="mb-0">A/c No: 50200101348320</div>
+                <div className="mb-0">IFSC: HDFC0003716</div>
               </div>
+            </div>
 
-              {/* Invoice Details */}
-              <div className="w-1/2 p-3 text-[9px]">
-                <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
-                  <div className="font-semibold">Name:</div>
-                  <div className="font-semibold">{data.client.name}</div>
-                  {data.client.address && (
-                    <>
-                      <div>Address:</div>
-                      <div>{data.client.address}</div>
-                    </>
-                  )}
+            {/* Invoice Details */}
+            <div className="w-1/2 p-2 text-[9px]">
+              <div className="grid grid-cols-2 ml-6 gap-x-2 gap-y-0">
+                <div className="font-semibold">Name:</div>
+                <div className="font-semibold">{data.client.name}</div>
 
-                  {data.client.phone && (
-                    <>
-                      <div>Phone:</div>
-                      <div>{data.client.phone}</div>
-                    </>
-                  )}
-                  {data.client.email && (
-                    <>
-                      <div>Email:</div>
-                      <div>{data.client.email}</div>
-                    </>
-                  )}
-                  <div>{documentLabel}:</div>
-                  <div>{data.bookingNumber}</div>
-                  {data.branch?.name && (
-                    <>
-                      <div>Branch:</div>
-                      <div>{data.branch.name}</div>
-                    </>
-                  )}
-                  <div>
-                    {documentType === "INVOICE" ? "Invoice" : "Quotation"} Date:
-                  </div>
+                <div>Address:</div>
+                <div>{data.client.address || "-"}</div>
 
-                  <div>{formatDate(data.date)}</div>
+                <div>Contact:</div>
+                <div>{data.client.contact || "-"}</div>
 
-                  {data.client.gstin && (
-                    <>
-                      <div>GSTIN:</div>
-                      <div>{data.client.gstin}</div>
-                    </>
-                  )}
+                <div>Email:</div>
+                <div>{data.client.email || "-"}</div>
 
-                  {data.event && (
-                    <>
-                      <div>Event:</div>
-                      <div className="font-semibold">{data.event}</div>
-                    </>
-                  )}
-                </div>
+                <div>GSTIN:</div>
+                <div>{data.client.gstin || "-"}</div>
 
-                {data.status !== "enquiry" && (
-                  <div className="mt-2 pt-2 border-t-2 border-black">
-                    <div className="grid grid-cols-2 gap-y-0.5 text-[8px]">
-                      {data.backDues !== undefined && data.backDues > 0 && (
-                        <>
-                          <div>Back Invoice Dues:</div>
-                          <div className="font-semibold text-red-600">
-                            ₹{Number(data.backDues).toFixed(2)}
-                          </div>
-                        </>
-                      )}
+                <div>{documentLabel}:</div>
+                <div>{data.bookingNumber}</div>
 
-                      <div>Current Invoice Amount:</div>
-                      <div className="font-semibold">
-                        ₹{Number(finalTotal).toFixed(2)}
-                      </div>
+                <div>Date:</div>
+                <div>{formatDate(data.date)}</div>
 
-                      <div>Total Outstanding:</div>
-                      <div className="font-semibold text-blue-600">
-                        ₹{Number((data.backDues || 0) + finalTotal).toFixed(2)}
-                      </div>
-                    </div>
-                  </div>
+                {data.validTill && (
+                  <>
+                    <div>Valid Till:</div>
+                    <div>{formatDate(data.validTill)}</div>
+                  </>
+                )}
+
+                {data.event && (
+                  <>
+                    <div>Event:</div>
+                    <div>{data.event}</div>
+                  </>
                 )}
               </div>
             </div>
           </div>
         </div>
+      </div>
+    );
 
-        {/* Service Description Table */}
-        <div className="border-2 border-black mb-3 ">
-          <div className="bg-gray-100 border-b-2 border-black">
-            <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
-              <div className="col-span-10 border-r border-black px-2">
-                SERVICE DESCRIPTION
-              </div>
-              <div className="col-span-1 border-r border-black px-2 text-center">
-                RATE
-              </div>
-              <div className="col-span-1 px-2 text-center">AMOUNT</div>
-            </div>
-          </div>
-
-          <div className="min-h-[630px]">
-            {data.schedule && data.schedule.length > 0
-              ? data.schedule.map((item, index) => {
-                  const rate = item.price || 0;
-                  const amount =
-                    item.amount ||
-                    (item.price && item.quantity
-                      ? item.price * item.quantity
-                      : 0);
-
-                  return (
-                    <div
-                      key={index}
-                      className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300"
-                    >
-                      <div className="col-span-10 border-r border-black px-1.5">
-                        <div className="text-[8px] leading-relaxed">
-                          <span className="font-semibold">
-                            {formatDate(item.date)}
-                          </span>
-                          {/* Service and Type */}
-                          <span className="font-semibold ml-2">
-                            {item.serviceGiven || item.serviceType || "Service"}
-                            {item.serviceType &&
-                              item.serviceGiven !== item.serviceType && (
-                                <span className="font-semibold">
-                                  {" "}
-                                  - {item.serviceType}
-                                </span>
-                              )}
-                          </span>
-
-                          {/* Event */}
-                          {(item as any).event && (
-                            <span className="italic ml-2">
-                              {(item as any).event}
-                            </span>
-                          )}
-
-                          {/* Date */}
-
-                          {/* Start Time and End Time */}
-                          {item.startTime && (
-                            <span className="italic ml-2">
-                              {item.startTime}
-                            </span>
-                          )}
-                          {item.endTime && (
-                            <span className="italic ml-2">{item.endTime}</span>
-                          )}
-
-                          {/* Venue */}
-                          {(item.venue?.name || item.venue?.address) && (
-                            <span className="italic ml-2">
-                              {" "}
-                              {[item.venue?.name, item.venue?.address]
-                                .filter(Boolean)
-                                .join(", ")}
-                            </span>
-                          )}
-
-                          {/* Quantity */}
-                          {item.quantity && item.quantity > 1 && (
-                            <span className="italic ml-2">
-                              Qty: {item.quantity}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="col-span-1 border-r border-black px-1.5 text-center">
-                        ₹{" "}
-                        {rate > 0
-                          ? `${rate.toLocaleString("en-IN", {
-                              minimumFractionDigits: 0,
-                              maximumFractionDigits: 0,
-                            })}`
-                          : "-"}
-                      </div>
-                      <div className="col-span-1 px-1.5 text-right">
-                        ₹{" "}
-                        {amount.toLocaleString("en-IN", {
-                          minimumFractionDigits: 0,
-                          maximumFractionDigits: 0,
-                        })}
-                      </div>
-                    </div>
-                  );
-                })
-              : data.items &&
-                data.items.map((item, index) => (
-                  <div
-                    key={index}
-                    className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300"
-                  >
-                    <div className="col-span-6 border-r border-black px-1.5">
-                      <div className="font-semibold text-[10px]">
-                        {item.description}
-                      </div>
-                    </div>
-                    <div className="col-span-2 border-r border-black px-1.5 text-center">
-                      -
-                    </div>
-                    <div className="col-span-2 border-r border-black px-1.5 text-center">
-                      {item.rate > 0
-                        ? `${item.rate.toLocaleString("en-IN", {
-                            minimumFractionDigits: 0,
-                            maximumFractionDigits: 0,
-                          })}`
-                        : "-"}
-                    </div>
-                    <div className="col-span-2 px-1.5 text-right">
-                      {item.amount.toLocaleString("en-IN", {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 0,
-                      })}
-                    </div>
-                  </div>
-                ))}
-          </div>
-
-          {/* Totals Section */}
-          <div className="border-t-2 border-black">
-            {/* Special Discount Row - Only show if discount exists */}
-            {data.discountAmount !== undefined && data.discountAmount > 0 && (
-              <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300 bg-pink-50">
-                <div className="col-span-6 border-r border-black px-1.5">
-                  {/* Output Specifications in the discount row */}
-                  {((data.videoOutputEnabled && data.videoOutput) ||
-                    (data.photoOutputEnabled && data.photoOutput) ||
-                    (data.rawOutputEnabled && data.rawOutput) ||
-                    (data.audioOutputEnabled && data.audioOutput)) && (
-                    <div className="text-[8px] leading-relaxed">
-                      {data.videoOutputEnabled && data.videoOutput && (
-                        <span>
-                          <strong>Video:</strong> {data.videoOutput}
-                          {(data.photoOutputEnabled && data.photoOutput) ||
-                          (data.rawOutputEnabled && data.rawOutput) ||
-                          (data.audioOutputEnabled && data.audioOutput)
-                            ? " | "
-                            : ""}
-                        </span>
-                      )}
-                      {data.photoOutputEnabled && data.photoOutput && (
-                        <span>
-                          <strong>Photo:</strong> {data.photoOutput}
-                          {(data.rawOutputEnabled && data.rawOutput) ||
-                          (data.audioOutputEnabled && data.audioOutput)
-                            ? " | "
-                            : ""}
-                        </span>
-                      )}
-                      {data.rawOutputEnabled && data.rawOutput && (
-                        <span>
-                          <strong>Raw:</strong> {data.rawOutput}
-                          {data.audioOutputEnabled && data.audioOutput
-                            ? " | "
-                            : ""}
-                        </span>
-                      )}
-                      {data.audioOutputEnabled && data.audioOutput && (
-                        <span>
-                          <strong>Audio:</strong> {data.audioOutput}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="col-span-4 border-r border-black px-1.5 text-right font-semibold">
-                  Special Discount:
-                </div>
-                <div className="col-span-2 px-1.5 text-right font-semibold text-pink-600">
-                  (-)₹
-                  {Number(data.discountAmount || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                  })}
-                  /-
-                </div>
-              </div>
-            )}
-
-            {/* GST Row - Only show if GST is applied */}
-            {applyGST && (
-              <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300">
-                <div className="col-span-9 border-r border-black px-1.5">
-                  <div className="flex flex-row gap-2">
-                    {data.videoOutputEnabled && data.videoOutput && (
-                      <div>
-                        <strong>Video:</strong> {data.videoOutput}
-                      </div>
-                    )}
-                    {data.photoOutputEnabled && data.photoOutput && (
-                      <div>
-                        <strong>Photo:</strong> {data.photoOutput}
-                      </div>
-                    )}
-                    {data.rawOutputEnabled && data.rawOutput && (
-                      <div>
-                        <strong>Raw:</strong> {data.rawOutput}
-                      </div>
-                    )}
-                    {data.audioOutputEnabled && data.audioOutput && (
-                      <div>
-                        <strong>Audio:</strong> {data.audioOutput}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="col-span-1 border-r border-black px-1.5 text-right font-semibold">
-                  GST {gstRate}%:
-                </div>
-                <div className="col-span-2 px-1.5 text-right">
-                  ₹
-                  {gstAmount.toLocaleString("en-IN", {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 0,
-                  })}
-                  /-
-                </div>
-              </div>
-            )}
-
-            {/* Grand Total Row */}
-            <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
-              <div className="col-span-9 border-r border-black px-1.5">
-                {amountInWords}
-              </div>
-              <div className="col-span-1 border-r border-black px-1.5 text-right text-[11px]">
-                TOTAL:
-              </div>
-              <div className="col-span-2 px-1.5 text-right text-[11px]">
-                ₹
-                {finalTotal.toLocaleString("en-IN", {
-                  minimumFractionDigits: 0,
-                  maximumFractionDigits: 0,
-                })}
-                /-
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Signatory Section */}
-        <div className="flex justify-between mt-16 mb-8 px-4">
-          <div className="text-center">
-            <div className="border-t border-black w-48 mb-1"></div>
-            <div className="text-[9px] font-semibold">Client Signature</div>
+    // Footer component (reusable for each page)
+    const PageFooter = () => (
+      <>
+        <div className="flex justify-between mt-8 mb-4 px-4">
+          <div className="text-center ml-40">
+            Terms & Conditions printed on the reverse are legally binding
           </div>
           <div className="text-center">
             <div className="border-t border-black w-48 mb-1"></div>
@@ -572,9 +273,295 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
           </div>
         </div>
 
-        <div className="text-center text-[9px] italic mb-2 text-gray-600">
-          Terms & Conditions printed on the reverse are legally binding
+        <div className="text-center text-[9px] italic mb-2 text-gray-600"></div>
+      </>
+    );
+
+    // Table Header component
+    const TableHeader = () => (
+      <div className="bg-gray-100 border-b-2 border-black">
+        <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
+          <div className="col-span-10 border-r border-black px-2 text-center">
+            SERVICE DESCRIPTION
+          </div>
+          <div className="col-span-1 border-r border-black px-2 text-center">
+            RATE
+          </div>
+          <div className="col-span-1 px-2 text-center">AMOUNT</div>
         </div>
+      </div>
+    );
+
+    // Render items for a specific page
+    const renderItemsForPage = (pageIndex: number) => {
+      const startIndex = pageIndex * ROWS_PER_PAGE;
+      const endIndex = Math.min(startIndex + ROWS_PER_PAGE, totalItems);
+
+      if (data.schedule && data.schedule.length > 0) {
+        return data.schedule.slice(startIndex, endIndex).map((item, index) => {
+          const actualIndex = startIndex + index;
+          const rate = item.price || 0;
+          const amount =
+            item.amount ||
+            (item.price && item.quantity ? item.price * item.quantity : 0);
+
+          return (
+            <div
+              key={actualIndex}
+              className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300"
+            >
+              <div className="col-span-10 border-r border-black px-1.5">
+                <div className="text-[8px] leading-relaxed">
+                  <span className="font-semibold">{formatDate(item.date)}</span>
+                  {/* Service and Type */}
+                  <span className="font-semibold ml-2">
+                    {item.serviceGiven || item.serviceType || "Service"}
+                    {item.serviceType &&
+                      item.serviceGiven !== item.serviceType && (
+                        <span className="font-semibold">
+                          {" "}
+                          - {item.serviceType}
+                        </span>
+                      )}
+                  </span>
+
+                  {/* Event */}
+                  {(item as any).event && (
+                    <span className="italic ml-2">{(item as any).event}</span>
+                  )}
+
+                  {/* Start Time and End Time */}
+                  {item.startTime && (
+                    <span className="italic ml-2">{item.startTime}</span>
+                  )}
+                  {item.endTime && (
+                    <span className="italic ml-2">{item.endTime}</span>
+                  )}
+
+                  {/* Venue */}
+                  {(item.venue?.name || item.venue?.address) && (
+                    <span className="italic ml-2">
+                      {" "}
+                      {[item.venue?.name, item.venue?.address]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                  )}
+
+                  {/* Quantity */}
+                  {item.quantity && item.quantity > 1 && (
+                    <span className="italic ml-2">Qty: {item.quantity}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="col-span-1 border-r border-black px-1.5 text-center">
+                ₹{" "}
+                {rate > 0
+                  ? `${rate.toLocaleString("en-IN", {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 0,
+                    })}`
+                  : "-"}
+              </div>
+              <div className="col-span-1 px-1.5 text-right">
+                ₹{" "}
+                {amount.toLocaleString("en-IN", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
+              </div>
+            </div>
+          );
+        });
+      } else {
+        return data.items.slice(startIndex, endIndex).map((item, index) => {
+          const actualIndex = startIndex + index;
+          return (
+            <div
+              key={actualIndex}
+              className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300"
+            >
+              <div className="col-span-6 border-r border-black px-1.5">
+                <div className="font-semibold text-[10px]">
+                  {item.description}
+                </div>
+              </div>
+              <div className="col-span-2 border-r border-black px-1.5 text-center">
+                -
+              </div>
+              <div className="col-span-2 border-r border-black px-1.5 text-center">
+                {item.rate > 0
+                  ? `${item.rate.toLocaleString("en-IN", {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 0,
+                    })}`
+                  : "-"}
+              </div>
+              <div className="col-span-2 px-1.5 text-right">
+                {item.amount.toLocaleString("en-IN", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
+              </div>
+            </div>
+          );
+        });
+      }
+    };
+
+    // Totals Section Component (only shown on last page)
+    const TotalsSection = () => (
+      <div className="border-t-2 border-black">
+        {/* Special Discount Row - Only show if discount exists */}
+        {data.discountAmount !== undefined && data.discountAmount > 0 && (
+          <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300 bg-pink-50">
+            <div className="col-span-6 border-r border-black px-1.5">
+              {/* Output Specifications in the discount row */}
+              {((data.videoOutputEnabled && data.videoOutput) ||
+                (data.photoOutputEnabled && data.photoOutput) ||
+                (data.rawOutputEnabled && data.rawOutput) ||
+                (data.audioOutputEnabled && data.audioOutput)) && (
+                <div className="text-[8px] leading-relaxed">
+                  {data.videoOutputEnabled && data.videoOutput && (
+                    <span>
+                      <strong>Video:</strong> {data.videoOutput}
+                      {(data.photoOutputEnabled && data.photoOutput) ||
+                      (data.rawOutputEnabled && data.rawOutput) ||
+                      (data.audioOutputEnabled && data.audioOutput)
+                        ? " | "
+                        : ""}
+                    </span>
+                  )}
+                  {data.photoOutputEnabled && data.photoOutput && (
+                    <span>
+                      <strong>Photo:</strong> {data.photoOutput}
+                      {(data.rawOutputEnabled && data.rawOutput) ||
+                      (data.audioOutputEnabled && data.audioOutput)
+                        ? " | "
+                        : ""}
+                    </span>
+                  )}
+                  {data.rawOutputEnabled && data.rawOutput && (
+                    <span>
+                      <strong>Raw:</strong> {data.rawOutput}
+                      {data.audioOutputEnabled && data.audioOutput ? " | " : ""}
+                    </span>
+                  )}
+                  {data.audioOutputEnabled && data.audioOutput && (
+                    <span>
+                      <strong>Audio:</strong> {data.audioOutput}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="col-span-4 border-r border-black px-1.5 text-right font-semibold">
+              Special Discount:
+            </div>
+            <div className="col-span-2 px-1.5 text-right font-semibold text-pink-600">
+              (-)₹
+              {Number(data.discountAmount || 0).toLocaleString("en-IN", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0,
+              })}
+              /-
+            </div>
+          </div>
+        )}
+
+        {/* GST Row - Only show if GST is applied */}
+        {applyGST && (
+          <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300">
+            <div className="col-span-9 border-r border-black px-1.5">
+              <div className="flex flex-row gap-2">
+                {data.videoOutputEnabled && data.videoOutput && (
+                  <div>
+                    <strong>Video:</strong> {data.videoOutput}
+                  </div>
+                )}
+                {data.photoOutputEnabled && data.photoOutput && (
+                  <div>
+                    <strong>Photo:</strong> {data.photoOutput}
+                  </div>
+                )}
+                {data.rawOutputEnabled && data.rawOutput && (
+                  <div>
+                    <strong>Raw:</strong> {data.rawOutput}
+                  </div>
+                )}
+                {data.audioOutputEnabled && data.audioOutput && (
+                  <div>
+                    <strong>Audio:</strong> {data.audioOutput}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="col-span-1 border-r border-black px-1.5 text-right font-semibold">
+              GST {gstRate}%:
+            </div>
+            <div className="col-span-2 px-1.5 text-right">
+              ₹
+              {gstAmount.toLocaleString("en-IN", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0,
+              })}
+              /-
+            </div>
+          </div>
+        )}
+
+        {/* Grand Total Row */}
+        <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
+          <div className="col-span-9 border-r border-black px-1.5">
+            {amountInWords}
+          </div>
+          <div className="col-span-1 border-r border-black px-1.5 text-right text-[11px]">
+            TOTAL:
+          </div>
+          <div className="col-span-2 px-1.5 text-right text-[11px]">
+            ₹
+            {finalTotal.toLocaleString("en-IN", {
+              minimumFractionDigits: 0,
+              maximumFractionDigits: 0,
+            })}
+            /-
+          </div>
+        </div>
+      </div>
+    );
+
+    return (
+      <div ref={ref} className="bg-white font-sans text-black">
+        {/* Render pages */}
+        {Array.from({ length: totalPages }, (_, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="p-8"
+            style={{
+              width: "210mm",
+              minHeight: "297mm",
+              fontSize: "10px",
+              pageBreakAfter: pageIndex < totalPages - 1 ? "always" : "auto",
+            }}
+          >
+            {/* Header on every page */}
+            <PageHeader />
+
+            {/* Table Header on every page */}
+            <TableHeader />
+
+            {/* Items for this page */}
+            <div>{renderItemsForPage(pageIndex)}</div>
+
+            {/* Totals Section only on last page */}
+            {pageIndex === totalPages - 1 && <TotalsSection />}
+
+            {/* Footer on every page */}
+            <PageFooter />
+          </div>
+        ))}
       </div>
     );
   },

@@ -188,8 +188,10 @@ const SpecialReports = () => {
         scrollX: -window.scrollX,
       };
 
-      // If component already renders per-page blocks (task pages or staff pages), capture each one.
-      const pageNodes = node.querySelectorAll?.(".task-pdf, .staff-pdf-page");
+      // If component already renders per-page blocks (task, staff, or loan pages), capture each one.
+      const pageNodes = node.querySelectorAll?.(
+        ".task-pdf, .staff-pdf-page, .loan-pdf-page, .dues-pdf-page",
+      );
       if (pageNodes && pageNodes.length > 0) {
         const canvases: HTMLCanvasElement[] = [];
         for (let i = 0; i < pageNodes.length; i++) {
@@ -199,11 +201,12 @@ const SpecialReports = () => {
           const prevBg = pageEl.style.backgroundColor;
           const prevBoxSizing = pageEl.style.boxSizing;
           try {
-            // Choose orientation based on active report (staff -> portrait)
-            const isStaffPortrait = activeReport === "staff";
+            // Choose orientation based on active report (staff or loan -> portrait)
+            const isPortrait =
+              activeReport === "staff" || activeReport === "loan" || activeReport === "dues";
             // Force exact A4 dimensions on the page element before capture
-            pageEl.style.width = isStaffPortrait ? "210mm" : "297mm";
-            pageEl.style.height = isStaffPortrait ? "297mm" : "210mm";
+            pageEl.style.width = isPortrait ? "210mm" : "297mm";
+            pageEl.style.height = isPortrait ? "297mm" : "210mm";
             pageEl.style.backgroundColor = "#ffffff";
             // FIXED: Ensure proper box-sizing to avoid layout issues
             pageEl.style.boxSizing = "border-box";
@@ -227,9 +230,9 @@ const SpecialReports = () => {
       const prevBackground = node.style.backgroundColor;
       const prevBoxSizing = node.style.boxSizing;
       try {
-        const isStaffPortrait = activeReport === "staff";
-        node.style.width = isStaffPortrait ? "210mm" : "297mm";
-        node.style.height = isStaffPortrait ? "297mm" : "210mm";
+        const isPortrait = activeReport === "staff" || activeReport === "loan";
+        node.style.width = isPortrait ? "210mm" : "297mm";
+        node.style.height = isPortrait ? "297mm" : "210mm";
         node.style.backgroundColor = "#ffffff";
         node.style.boxSizing = "border-box";
 
@@ -255,37 +258,37 @@ const SpecialReports = () => {
   const handleDownloadReport = async () => {
     const r = getActiveRef();
     if (!r?.current) return;
-    
+
     const node = r.current as HTMLElement;
-    
+
     // CRITICAL FIX: Force all table cells AND text elements to top-align
     // This works around html2canvas's vertical-align rendering bug
-    
+
     // Fix 1: Table cells (td, th)
-    const allCells = node.querySelectorAll('td, th');
-    const originalCellStyles: Array<{el: HTMLElement, style: string}> = [];
-    
+    const allCells = node.querySelectorAll("td, th");
+    const originalCellStyles: Array<{ el: HTMLElement; style: string }> = [];
+
     allCells.forEach((cell) => {
       const htmlCell = cell as HTMLElement;
       // Save original style
       originalCellStyles.push({
         el: htmlCell,
-        style: htmlCell.getAttribute('style') || ''
+        style: htmlCell.getAttribute("style") || "",
       });
-      
+
       // Force top alignment with multiple methods
-      htmlCell.style.verticalAlign = 'top';
-      htmlCell.style.paddingTop = '6px';
-      htmlCell.style.paddingBottom = '18px';
-      
+      htmlCell.style.verticalAlign = "top";
+      htmlCell.style.paddingTop = "6px";
+      htmlCell.style.paddingBottom = "18px";
+
       // Wrap all content in a top-aligned div
-      if (!htmlCell.querySelector('.top-align-wrapper')) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'top-align-wrapper';
-        wrapper.style.display = 'block';
-        wrapper.style.width = '100%';
-        wrapper.style.textAlign = htmlCell.style.textAlign || 'left';
-        
+      if (!htmlCell.querySelector(".top-align-wrapper")) {
+        const wrapper = document.createElement("div");
+        wrapper.className = "top-align-wrapper";
+        wrapper.style.display = "block";
+        wrapper.style.width = "100%";
+        wrapper.style.textAlign = htmlCell.style.textAlign || "left";
+
         // Move all child nodes into wrapper
         while (htmlCell.firstChild) {
           wrapper.appendChild(htmlCell.firstChild);
@@ -293,42 +296,42 @@ const SpecialReports = () => {
         htmlCell.appendChild(wrapper);
       }
     });
-    
+
     // Fix 2: Text elements (div, p, span) - force vertical top alignment
-    const textElements = node.querySelectorAll('div, p, span');
-    const originalTextStyles: Array<{el: HTMLElement, style: string}> = [];
-    
+    const textElements = node.querySelectorAll("div, p, span");
+    const originalTextStyles: Array<{ el: HTMLElement; style: string }> = [];
+
     textElements.forEach((elem) => {
       const htmlElem = elem as HTMLElement;
       // Skip elements that are already wrappers
-      if (htmlElem.classList.contains('top-align-wrapper')) return;
-      
+      if (htmlElem.classList.contains("top-align-wrapper")) return;
+
       // Save original style
       originalTextStyles.push({
         el: htmlElem,
-        style: htmlElem.getAttribute('style') || ''
+        style: htmlElem.getAttribute("style") || "",
       });
-      
+
       // Force vertical alignment to top
-      htmlElem.style.verticalAlign = 'top';
+      htmlElem.style.verticalAlign = "top";
     });
-    
+
     // Force browser to recalculate layout
     node.offsetHeight;
-    await new Promise(resolve => setTimeout(resolve, 150));
-    
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
     // Now capture
     const canvases = await capturePageCanvases();
-    
+
     // Restore original styles - Table cells
-    originalCellStyles.forEach(({el, style}) => {
+    originalCellStyles.forEach(({ el, style }) => {
       if (style) {
-        el.setAttribute('style', style);
+        el.setAttribute("style", style);
       } else {
-        el.removeAttribute('style');
+        el.removeAttribute("style");
       }
       // Remove wrappers
-      const wrapper = el.querySelector('.top-align-wrapper');
+      const wrapper = el.querySelector(".top-align-wrapper");
       if (wrapper) {
         while (wrapper.firstChild) {
           el.appendChild(wrapper.firstChild);
@@ -336,20 +339,26 @@ const SpecialReports = () => {
         wrapper.remove();
       }
     });
-    
+
     // Restore original styles - Text elements
-    originalTextStyles.forEach(({el, style}) => {
+    originalTextStyles.forEach(({ el, style }) => {
       if (style) {
-        el.setAttribute('style', style);
+        el.setAttribute("style", style);
       } else {
-        el.removeAttribute('style');
+        el.removeAttribute("style");
       }
     });
-    
+
     if (!canvases || canvases.length === 0) return;
 
     try {
-      const orientation = activeReport === "staff" ? "portrait" : "landscape";
+      // Use portrait for staff, loan and dues reports; others remain landscape by default
+      const orientation =
+        activeReport === "staff" ||
+        activeReport === "loan" ||
+        activeReport === "dues"
+          ? "portrait"
+          : "landscape";
       const pdf = new jsPDF({
         orientation: orientation as any,
         unit: "mm",
@@ -362,33 +371,21 @@ const SpecialReports = () => {
 
       for (let i = 0; i < canvases.length; i++) {
         const c = canvases[i];
-
-        // FIXED: Use JPEG instead of PNG for smaller file size and better quality
-        const imgData = c.toDataURL("image/jpeg", 0.95);
-
+        const imgData = c.toDataURL("image/jpeg", 1);
         if (i > 0) pdf.addPage();
-
-        // FIXED: Calculate proper dimensions to maintain aspect ratio and center the image
         const canvasAspect = c.width / c.height;
         const pageAspect = pdfWidth / pdfHeight;
-
         let finalWidth = pdfWidth;
         let finalHeight = pdfHeight;
         let xOffset = 0;
         let yOffset = 0;
-
-        // Adjust to fit while maintaining aspect ratio
         if (canvasAspect > pageAspect) {
-          // Canvas is wider - fit to width
           finalHeight = pdfWidth / canvasAspect;
           yOffset = (pdfHeight - finalHeight) / 2; // Center vertically
         } else {
-          // Canvas is taller - fit to height
           finalWidth = pdfHeight * canvasAspect;
           xOffset = (pdfWidth - finalWidth) / 2; // Center horizontally
         }
-
-        // FIXED: Add image with proper positioning (no more bottom alignment issues)
         pdf.addImage(
           imgData,
           "JPEG",
@@ -397,7 +394,7 @@ const SpecialReports = () => {
           finalWidth,
           finalHeight,
           undefined,
-          "FAST", // FAST compression for better quality
+          "FAST", 
         );
       }
 
