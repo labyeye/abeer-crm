@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useNotification } from "../contexts/NotificationContext";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import {
   FileText,
   Calendar,
@@ -127,6 +129,341 @@ const SpecialReports = () => {
   const expensePdfRef = useRef<HTMLDivElement>(null);
   const balanceSheetPdfRef = useRef<HTMLDivElement>(null);
   const duesPdfRef = useRef<HTMLDivElement>(null);
+  const [capturedImage, setCapturedImage] = useState<string | null>(null);
+  const [showImagePreviewModal, setShowImagePreviewModal] =
+    useState<boolean>(false);
+
+  const getActiveRef = () => {
+    switch (activeReport) {
+      case "loan":
+        return loanPdfRef;
+      case "task":
+        return taskPdfRef;
+      case "staff":
+        return staffPdfRef;
+      case "client":
+        return clientPdfRef;
+      case "income":
+        return incomePdfRef;
+      case "expense":
+        return expensePdfRef;
+      case "balanceSheet":
+        return balanceSheetPdfRef;
+      case "dues":
+        return duesPdfRef;
+      default:
+        return null;
+    }
+  };
+
+  // Capture each `.task-pdf` page individually (if present) else capture the whole node.
+  // FIXED: Higher scale and better rendering options for sharp PDFs
+  const capturePageCanvases = async (): Promise<HTMLCanvasElement[] | null> => {
+    const r = getActiveRef();
+    const node = r?.current as HTMLElement | null;
+    if (!node) {
+      addNotification({
+        type: "error",
+        title: "Capture Failed",
+        message: "Nothing to capture. Generate the report first.",
+      });
+      return null;
+    }
+
+    try {
+      // FIXED: Increased scale to 3 for much better quality (was 2)
+      const options: any = {
+        scale: 3, // Higher scale = sharper text and images
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: "#ffffff",
+        logging: false,
+        // FIXED: Add window dimensions for better rendering
+        windowWidth: node.scrollWidth,
+        windowHeight: node.scrollHeight,
+        // CRITICAL FIX: Force proper text and element rendering
+        letterRendering: true,
+        // Force scrolling to ensure all content is visible
+        scrollY: -window.scrollY,
+        scrollX: -window.scrollX,
+      };
+
+      // If component already renders per-page blocks (task pages or staff pages), capture each one.
+      const pageNodes = node.querySelectorAll?.(".task-pdf, .staff-pdf-page");
+      if (pageNodes && pageNodes.length > 0) {
+        const canvases: HTMLCanvasElement[] = [];
+        for (let i = 0; i < pageNodes.length; i++) {
+          const pageEl = pageNodes[i] as HTMLElement;
+          const prevWidth = pageEl.style.width;
+          const prevHeight = pageEl.style.height;
+          const prevBg = pageEl.style.backgroundColor;
+          const prevBoxSizing = pageEl.style.boxSizing;
+          try {
+            // Choose orientation based on active report (staff -> portrait)
+            const isStaffPortrait = activeReport === "staff";
+            // Force exact A4 dimensions on the page element before capture
+            pageEl.style.width = isStaffPortrait ? "210mm" : "297mm";
+            pageEl.style.height = isStaffPortrait ? "297mm" : "210mm";
+            pageEl.style.backgroundColor = "#ffffff";
+            // FIXED: Ensure proper box-sizing to avoid layout issues
+            pageEl.style.boxSizing = "border-box";
+
+            // capture each page separately so no row splitting occurs
+            const c = await html2canvas(pageEl, options);
+            canvases.push(c);
+          } finally {
+            pageEl.style.width = prevWidth || "";
+            pageEl.style.height = prevHeight || "";
+            pageEl.style.backgroundColor = prevBg || "";
+            pageEl.style.boxSizing = prevBoxSizing || "";
+          }
+        }
+        return canvases;
+      }
+
+      // Fallback: capture entire node
+      const prevWidth = node.style.width;
+      const prevHeight = node.style.height;
+      const prevBackground = node.style.backgroundColor;
+      const prevBoxSizing = node.style.boxSizing;
+      try {
+        const isStaffPortrait = activeReport === "staff";
+        node.style.width = isStaffPortrait ? "210mm" : "297mm";
+        node.style.height = isStaffPortrait ? "297mm" : "210mm";
+        node.style.backgroundColor = "#ffffff";
+        node.style.boxSizing = "border-box";
+
+        const canvas = await html2canvas(node, options);
+        return canvas ? [canvas] : null;
+      } finally {
+        node.style.width = prevWidth || "";
+        node.style.height = prevHeight || "";
+        node.style.backgroundColor = prevBackground || "";
+        node.style.boxSizing = prevBoxSizing || "";
+      }
+    } catch (err: any) {
+      console.error("html2canvas error:", err);
+      addNotification({
+        type: "error",
+        title: "Capture Error",
+        message: err?.message || "Failed to capture report",
+      });
+      return null;
+    }
+  };
+
+  const handleDownloadReport = async () => {
+    const r = getActiveRef();
+    if (!r?.current) return;
+    
+    const node = r.current as HTMLElement;
+    
+    // CRITICAL FIX: Force all table cells AND text elements to top-align
+    // This works around html2canvas's vertical-align rendering bug
+    
+    // Fix 1: Table cells (td, th)
+    const allCells = node.querySelectorAll('td, th');
+    const originalCellStyles: Array<{el: HTMLElement, style: string}> = [];
+    
+    allCells.forEach((cell) => {
+      const htmlCell = cell as HTMLElement;
+      // Save original style
+      originalCellStyles.push({
+        el: htmlCell,
+        style: htmlCell.getAttribute('style') || ''
+      });
+      
+      // Force top alignment with multiple methods
+      htmlCell.style.verticalAlign = 'top';
+      htmlCell.style.paddingTop = '6px';
+      htmlCell.style.paddingBottom = '18px';
+      
+      // Wrap all content in a top-aligned div
+      if (!htmlCell.querySelector('.top-align-wrapper')) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'top-align-wrapper';
+        wrapper.style.display = 'block';
+        wrapper.style.width = '100%';
+        wrapper.style.textAlign = htmlCell.style.textAlign || 'left';
+        
+        // Move all child nodes into wrapper
+        while (htmlCell.firstChild) {
+          wrapper.appendChild(htmlCell.firstChild);
+        }
+        htmlCell.appendChild(wrapper);
+      }
+    });
+    
+    // Fix 2: Text elements (div, p, span) - force vertical top alignment
+    const textElements = node.querySelectorAll('div, p, span');
+    const originalTextStyles: Array<{el: HTMLElement, style: string}> = [];
+    
+    textElements.forEach((elem) => {
+      const htmlElem = elem as HTMLElement;
+      // Skip elements that are already wrappers
+      if (htmlElem.classList.contains('top-align-wrapper')) return;
+      
+      // Save original style
+      originalTextStyles.push({
+        el: htmlElem,
+        style: htmlElem.getAttribute('style') || ''
+      });
+      
+      // Force vertical alignment to top
+      htmlElem.style.verticalAlign = 'top';
+    });
+    
+    // Force browser to recalculate layout
+    node.offsetHeight;
+    await new Promise(resolve => setTimeout(resolve, 150));
+    
+    // Now capture
+    const canvases = await capturePageCanvases();
+    
+    // Restore original styles - Table cells
+    originalCellStyles.forEach(({el, style}) => {
+      if (style) {
+        el.setAttribute('style', style);
+      } else {
+        el.removeAttribute('style');
+      }
+      // Remove wrappers
+      const wrapper = el.querySelector('.top-align-wrapper');
+      if (wrapper) {
+        while (wrapper.firstChild) {
+          el.appendChild(wrapper.firstChild);
+        }
+        wrapper.remove();
+      }
+    });
+    
+    // Restore original styles - Text elements
+    originalTextStyles.forEach(({el, style}) => {
+      if (style) {
+        el.setAttribute('style', style);
+      } else {
+        el.removeAttribute('style');
+      }
+    });
+    
+    if (!canvases || canvases.length === 0) return;
+
+    try {
+      const orientation = activeReport === "staff" ? "portrait" : "landscape";
+      const pdf = new jsPDF({
+        orientation: orientation as any,
+        unit: "mm",
+        format: "a4",
+        compress: true, // Enable PDF compression
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      for (let i = 0; i < canvases.length; i++) {
+        const c = canvases[i];
+
+        // FIXED: Use JPEG instead of PNG for smaller file size and better quality
+        const imgData = c.toDataURL("image/jpeg", 0.95);
+
+        if (i > 0) pdf.addPage();
+
+        // FIXED: Calculate proper dimensions to maintain aspect ratio and center the image
+        const canvasAspect = c.width / c.height;
+        const pageAspect = pdfWidth / pdfHeight;
+
+        let finalWidth = pdfWidth;
+        let finalHeight = pdfHeight;
+        let xOffset = 0;
+        let yOffset = 0;
+
+        // Adjust to fit while maintaining aspect ratio
+        if (canvasAspect > pageAspect) {
+          // Canvas is wider - fit to width
+          finalHeight = pdfWidth / canvasAspect;
+          yOffset = (pdfHeight - finalHeight) / 2; // Center vertically
+        } else {
+          // Canvas is taller - fit to height
+          finalWidth = pdfHeight * canvasAspect;
+          xOffset = (pdfWidth - finalWidth) / 2; // Center horizontally
+        }
+
+        // FIXED: Add image with proper positioning (no more bottom alignment issues)
+        pdf.addImage(
+          imgData,
+          "JPEG",
+          xOffset,
+          yOffset,
+          finalWidth,
+          finalHeight,
+          undefined,
+          "FAST", // FAST compression for better quality
+        );
+      }
+
+      const filename = `${activeReport}_report_${startDate}_to_${endDate}.pdf`;
+      try {
+        pdf.save(filename);
+        addNotification({
+          type: "success",
+          title: "Downloaded",
+          message: `Report downloaded as ${filename}`,
+        });
+      } catch (err: any) {
+        console.error("PDF save error:", err);
+        addNotification({
+          type: "error",
+          title: "Download Failed",
+          message: "Failed to save PDF. Check console for details.",
+        });
+      }
+    } catch (errMain: any) {
+      console.error("handleDownloadReport error:", errMain);
+      addNotification({
+        type: "error",
+        title: "Download Error",
+        message: errMain?.message || "Failed to generate report",
+      });
+    }
+  };
+
+  const handlePreviewReport = async () => {
+    const canvases = await capturePageCanvases();
+    if (!canvases || canvases.length === 0) return;
+    try {
+      if (canvases.length === 1) {
+        setCapturedImage(canvases[0].toDataURL("image/png"));
+        setShowImagePreviewModal(true);
+        return;
+      }
+
+      // Concatenate canvases vertically for preview
+      const totalHeight = canvases.reduce((s, c) => s + c.height, 0);
+      const width = canvases[0].width;
+      const combined = document.createElement("canvas");
+      combined.width = width;
+      combined.height = totalHeight;
+      const ctx = combined.getContext("2d");
+      if (!ctx) throw new Error("Unable to create combined preview canvas");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, combined.width, combined.height);
+      let offset = 0;
+      for (const c of canvases) {
+        ctx.drawImage(c, 0, offset);
+        offset += c.height;
+      }
+
+      setCapturedImage(combined.toDataURL("image/png"));
+      setShowImagePreviewModal(true);
+    } catch (err: any) {
+      console.error("Preview generation failed:", err);
+      addNotification({
+        type: "error",
+        title: "Preview Failed",
+        message: err?.message || "Unable to generate preview",
+      });
+    }
+  };
   useEffect(() => {
     const fetchMyIdentity = async () => {
       if (user?.role === "chairman") {
@@ -850,7 +1187,8 @@ const SpecialReports = () => {
                   finalServiceAmount = serviceRate;
                 } else if (totalBookingAmount > 0 && servicesArray.length > 0) {
                   // distribute total evenly across services when rates/subtotal missing
-                  finalServiceAmount = totalBookingAmount / servicesArray.length;
+                  finalServiceAmount =
+                    totalBookingAmount / servicesArray.length;
                 } else {
                   finalServiceAmount = 0;
                 }
@@ -2875,7 +3213,23 @@ const SpecialReports = () => {
 
         {showPreview && (
           <div className="bg-white rounded-lg shadow-sm p-6">
-            <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePreviewReport}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm flex items-center gap-2"
+                >
+                  Preview
+                </button>
+                <button
+                  onClick={handleDownloadReport}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm flex items-center gap-2"
+                >
+                  Download Report
+                </button>
+              </div>
+            </div>
 
             <div className="border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
               {activeReport === "loan" && loanData.length > 0 && (
@@ -2982,6 +3336,37 @@ const SpecialReports = () => {
           </div>
         )}
       </div>
+      {showImagePreviewModal && capturedImage && (
+        <div className="fixed inset-0 z-[9999] bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-auto p-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Captured Preview</h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={capturedImage}
+                  download={`${activeReport}_report_${new Date().toISOString().split("T")[0]}.png`}
+                  className="px-3 py-1 bg-green-600 text-white rounded-lg"
+                >
+                  Download
+                </a>
+                <button
+                  onClick={() => setShowImagePreviewModal(false)}
+                  className="px-3 py-1 bg-gray-200 rounded-lg"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="overflow-auto">
+              <img
+                src={capturedImage}
+                alt="Report capture"
+                className="w-full h-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

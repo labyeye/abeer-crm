@@ -151,6 +151,24 @@ const formatDate = (dateStr?: string) => {
   });
 };
 const pageStyles = `
+/* GLOBAL FIX: All table cells top-aligned */
+table {
+  border-collapse: collapse !important;
+}
+td, th {
+  vertical-align: top !important;
+  padding-top: 6px !important;
+  padding-bottom: 20px !important;
+}
+/* GLOBAL FIX: All text elements vertically aligned to top */
+div, p, span, label {
+  vertical-align: top !important;
+}
+/* Keep text alignment as defined in className (don't override) */
+.text-left { text-align: left !important; }
+.text-right { text-align: right !important; }
+.text-center { text-align: center !important; }
+
 @media print {
   @page { size: A4 landscape; margin: 5mm; }
   .pdf-page { 
@@ -161,7 +179,16 @@ const pageStyles = `
   }
   table { 
     width: 100% !important; 
-    table-layout: auto !important; /* Taaki columns fail sakein */
+    table-layout: auto !important;
+    border-collapse: collapse !important;
+  }
+  td, th {
+    vertical-align: top !important;
+    padding-top: 6px !important;
+    padding-bottom: 20px !important;
+  }
+  div, p, span {
+    vertical-align: top !important;
   }
   // ... baaki styles
 }
@@ -201,6 +228,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
             <img
               src={logo}
               alt="Company Logo"
+              crossOrigin="anonymous"
               className="h-20 w-20 mr-3 object-contain"
             />
           </div>
@@ -439,14 +467,16 @@ LoanStatementPDF.displayName = "LoanStatementPDF";
 export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
   ({ tasks = [], branch, startDate, endDate }, ref) => {
     const pageStyle: React.CSSProperties = {
-      width: "100%",
+      width: "297mm",
       minHeight: "210mm",
+      height: "210mm",
       padding: "15px 15px 15px 15px",
       backgroundColor: "white",
       fontFamily: "Arial, sans-serif",
       boxSizing: "border-box",
       color: "#000",
       position: "relative",
+      overflow: "hidden",
     };
 
     const headerRowStyle: React.CSSProperties = {
@@ -461,25 +491,28 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
     const thStyle: React.CSSProperties = {
       backgroundColor: "#f3f4f6",
       border: "1px solid #9ca3af",
-      padding: "4px",
+      padding: "0px",
       fontSize: "9px",
       fontWeight: "bold",
       textAlign: "center",
+      verticalAlign: "middle",
+      width: "auto",
     };
 
     const tdStyle: React.CSSProperties = {
       border: "1px solid #9ca3af",
       padding: "0",
       margin: "0",
-      verticalAlign: "top",
+      verticalAlign: "middle",
       fontSize: "9px",
     };
     const contentDivStyle: React.CSSProperties = {
-      display: "block",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "center", // ✅ THIS IS THE KEY FIX
+      minHeight: "28px", // ✅ REQUIRED for canvas height calc
       padding: "4px",
-      width: "100%",
-      boxSizing: "border-box",
-      textAlign: "left",
+      lineHeight: "1.4",
     };
 
     const formatDate = (date: string) => {
@@ -491,148 +524,364 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       }
     };
 
+    const rowsPerPage = 12;
+    const pages: Task[][] = [];
+    for (let i = 0; i < tasks.length; i += rowsPerPage) {
+      pages.push(tasks.slice(i, i + rowsPerPage));
+    }
+    if (pages.length === 0) pages.push([]);
+
     return (
-      <div ref={ref} className="task-pdf" style={pageStyle}>
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
+      <div ref={ref}>
+        {pages.map((pageTasks, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="task-pdf"
+            style={{
+              ...pageStyle,
+              marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+            }}
+          >
+            <style
+              dangerouslySetInnerHTML={{
+                __html: `
             @media print { 
               @page { size: A4 landscape; margin: 5mm; } 
               body { margin: 0; padding: 0; }
             }
             .task-pdf table { border-collapse: collapse; width: 100%; }
+            .task-pdf thead { display: table-header-group; }
+            .task-pdf tr, .task-pdf td, .task-pdf th { page-break-inside: avoid; break-inside: avoid; }
+            .task-pdf td, .task-pdf th { vertical-align: top !important; padding-top: 6px !important; padding-bottom: 20px !important; }
+            .task-pdf div, .task-pdf p, .task-pdf span { vertical-align: top !important; }
             .task-pdf * { box-sizing: border-box; }
           `,
-          }}
-        />
-        <div style={headerRowStyle}>
-          <div style={{ display: "flex", alignItems: "center" }}>
-            <img
-              src={logo}
-              alt="Logo"
-              style={{
-                height: "50px",
-                width: "auto",
-                objectFit: "contain",
-                marginRight: "10px",
               }}
             />
-          </div>
-          <div
-            style={{ textAlign: "right", fontSize: "10px", lineHeight: "1.4" }}
-          >
-            <p style={{ margin: 0, fontWeight: "bold", fontSize: "11px" }}>
-              Prepared On: {format(new Date(), "dd MMM yyyy")}
-            </p>
-            <p style={{ margin: 0, fontSize: "11px" }}>
-              Statement Period: {formatDate(startDate || "")} to{" "}
-              {formatDate(endDate || "")}
-            </p>
-            {branch && (
-              <p style={{ margin: 0, fontSize: "11px" }}>
-                Branch: {branch.name}
-              </p>
-            )}
-          </div>
-        </div>
 
-        <h2
-          style={{
-            textAlign: "center",
-            fontSize: "14px",
-            fontWeight: "bold",
-            margin: "0 0 10px 0",
-          }}
-        >
-          Task Statement
-        </h2>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th style={{ ...thStyle, width: "70px" }}>Date</th>
-              <th style={thStyle}>Booking No</th>
-              <th style={thStyle}>Client</th>
-              <th style={thStyle}>Service & Type</th>
-              <th style={thStyle}>Venue & Address</th>
-              <th style={thStyle}>Time</th>
-              <th style={thStyle}>Internal Staff</th>
-              <th style={thStyle}>Internal Inventory</th>
-              <th style={thStyle}>Professional Staff</th>
-              <th style={thStyle}>Rent Inventory</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tasks.map((task, index) => {
-              const venue = task.venue || task.functionDetails?.venue || {};
-              const timeStart =
-                task.time?.start || task.functionDetails?.time?.start || "-";
-              const timeEnd =
-                task.time?.end || task.functionDetails?.time?.end || "-";
-              const serviceType = Array.isArray(task.serviceType)
-                ? task.serviceType.join(", ")
-                : "-";
+            <div style={headerRowStyle}>
+              <div style={{ display: "flex", alignItems: "center" }}>
+                <img
+                  src={logo}
+                  alt="Logo"
+                  crossOrigin="anonymous"
+                  style={{
+                    height: "50px",
+                    width: "auto",
+                    objectFit: "contain",
+                    marginRight: "10px",
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  textAlign: "right",
+                  fontSize: "10px",
+                  lineHeight: "1.4",
+                }}
+              >
+                <p style={{ margin: 0, fontWeight: "bold", fontSize: "11px" }}>
+                  Prepared On: {format(new Date(), "dd MMM yyyy")}
+                </p>
+                <p style={{ margin: 0, fontSize: "11px" }}>
+                  Statement Period: {formatDate(startDate || "")} to{" "}
+                  {formatDate(endDate || "")}
+                </p>
+                {branch && (
+                  <p style={{ margin: 0, fontSize: "11px" }}>
+                    Branch: {branch.name}
+                  </p>
+                )}
+              </div>
+            </div>
 
-              const internalStaff =
-                task.assignedStaff?.map((s: any) => s.name).join(", ") || "-";
-              const outsourceStaff =
-                task.outsourceStaff?.map((s: any) => s.name).join(", ") || "-";
-              const internalInventory =
-                task.inventorySelection?.map((i: any) => i.name).join(", ") ||
-                "-";
-              const outsourceInventory =
-                task.outsourceEquipment?.map((e: any) => e.name).join(", ") ||
-                "-";
+            <h2
+              style={{
+                textAlign: "center",
+                fontSize: "14px",
+                fontWeight: "bold",
+                margin: "0 0 10px 0",
+                verticalAlign: "middle",
+              }}
+            >
+              Task Statement
+            </h2>
 
-              const Cell = ({ children, bold = false, sub = null }: any) => (
-                <td style={tdStyle}>
-                  <div style={contentDivStyle}>
-                    <div style={{ fontWeight: bold ? "bold" : "normal" }}>
-                      {children}
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Date
                     </div>
-                    {sub && (
-                      <div style={{ color: "#555", marginTop: "2px" }}>
-                        {sub}
-                      </div>
-                    )}
-                  </div>
-                </td>
-              );
-
-              return (
-                <tr key={index} style={{ pageBreakInside: "avoid" }}>
-                  <Cell>
-                    {formatDate(
-                      task.date || task.workStartDate || task.scheduledDate,
-                    )}
-                  </Cell>
-                  <Cell>
-                    {task.bookingNumber || task.booking?.bookingId || "-"}
-                  </Cell>
-                  <Cell>{task.client?.name || "-"}</Cell>
-                  <Cell bold sub={serviceType !== "-" ? serviceType : null}>
-                    {task.bookingService || "-"}
-                  </Cell>
-                  <Cell bold sub={venue.address}>
-                    {venue.name || "-"}
-                  </Cell>
-                  <td style={tdStyle}>
-                    <div style={{ ...contentDivStyle, whiteSpace: "nowrap" }}>
-                      {timeStart} - {timeEnd}
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Booking No
                     </div>
-                  </td>
-                  <Cell>{internalStaff}</Cell>
-                  <Cell>{internalInventory}</Cell>
-                  <Cell>{outsourceStaff}</Cell>
-                  <Cell>{outsourceInventory}</Cell>
+                  </th>
+
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Client
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Service & Type
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Venuw & Address
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Time
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Internal Staff
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Internal Inventory
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Professional Staff
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
+                      Rent Inventory
+                    </div>
+                  </th>
                 </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {pageTasks.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={10}
+                      style={{
+                        ...tdStyle,
+                        textAlign: "center",
+                        padding: "8px",
+                      }}
+                    >
+                      No tasks available
+                    </td>
+                  </tr>
+                ) : (
+                  pageTasks.map((task, index) => {
+                    const venue =
+                      task.venue || task.functionDetails?.venue || {};
+                    const timeStart =
+                      task.time?.start ||
+                      task.functionDetails?.time?.start ||
+                      "-";
+                    const timeEnd =
+                      task.time?.end || task.functionDetails?.time?.end || "-";
+                    const serviceType = Array.isArray(task.serviceType)
+                      ? task.serviceType.join(", ")
+                      : "-";
 
-        <div style={{ marginTop: "20px", textAlign: "right" }}>
-          <p style={{ fontSize: "10px", fontStyle: "italic" }}>Chairman</p>
-        </div>
+                    const internalStaff =
+                      task.assignedStaff?.map((s: any) => s.name).join(", ") ||
+                      "-";
+                    const outsourceStaff =
+                      task.outsourceStaff?.map((s: any) => s.name).join(", ") ||
+                      "-";
+                    const internalInventory =
+                      task.inventorySelection
+                        ?.map((i: any) => i.name)
+                        .join(", ") || "-";
+                    const outsourceInventory =
+                      task.outsourceEquipment
+                        ?.map((e: any) => e.name)
+                        .join(", ") || "-";
+
+                    const Cell = ({
+                      children,
+                      bold = false,
+                      sub = null,
+                    }: any) => (
+                      <td style={tdStyle}>
+                        <div style={contentDivStyle}>
+                          <div
+                            style={{
+                              fontWeight: bold ? "bold" : "normal",
+                              textAlign: "center",
+                            }}
+                          >
+                            {children}
+                          </div>
+                          {sub && (
+                            <div
+                              style={{
+                                color: "#555",
+                                marginTop: "2px",
+                                textAlign: "center",
+                              }}
+                            >
+                              {sub}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                    );
+
+                    return (
+                      <tr key={index} style={{ pageBreakInside: "avoid" }}>
+                        <Cell>
+                          {formatDate(
+                            task.date ||
+                              task.workStartDate ||
+                              task.scheduledDate,
+                          )}
+                        </Cell>
+                        <Cell>
+                          {task.bookingNumber || task.booking?.bookingId || "-"}
+                        </Cell>
+                        <Cell>{task.client?.name || "-"}</Cell>
+                        <Cell
+                          bold
+                          sub={serviceType !== "-" ? serviceType : null}
+                        >
+                          {task.bookingService || "-"}
+                        </Cell>
+                        <Cell bold sub={venue.address}>
+                          {venue.name || "-"}
+                        </Cell>
+                        <td style={tdStyle}>
+                          <div
+                            style={{ ...contentDivStyle, whiteSpace: "nowrap" }}
+                          >
+                            {timeStart} - {timeEnd}
+                          </div>
+                        </td>
+                        <Cell>{internalStaff}</Cell>
+                        <Cell>{internalInventory}</Cell>
+                        <Cell>{outsourceStaff}</Cell>
+                        <Cell>{outsourceInventory}</Cell>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+
+            <div style={{ marginTop: "20px", textAlign: "right" }}>
+              <p
+                style={{
+                  position: "absolute",
+                  right: "20px",
+                  bottom: "20px",
+                  fontSize: "10px",
+                  fontStyle: "italic",
+                }}
+              >
+                Authorized Signatory
+              </p>
+            </div>
+          </div>
+        ))}
       </div>
     );
   },
@@ -654,6 +903,7 @@ export const PendingWorkPDF = forwardRef<HTMLDivElement, PendingWorkProps>(
             <img
               src={logo}
               alt="Company Logo"
+              crossOrigin="anonymous"
               className="h-12 w-12 mr-3 object-contain"
             />
           </div>
@@ -773,13 +1023,12 @@ PendingWorkPDF.displayName = "PendingWorkPDF";
 export const StaffStatementPDF = forwardRef<
   HTMLDivElement,
   StaffStatementProps & { orientation?: "portrait" | "landscape" }
->(({ data, branch, startDate, endDate, orientation = "landscape" }, ref) => {
+>(({ data, orientation = "portrait" }, ref) => {
   const isLandscape = orientation === "landscape";
   const width = isLandscape ? "297mm" : "210mm";
   const minHeight = isLandscape ? "210mm" : "297mm";
-
   const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${
-    isLandscape ? "landscape" : ""
+    isLandscape ? "landscape" : "portrait"
   }; margin: 6mm 8mm 8mm 8mm; } }`;
 
   const salaryType =
@@ -965,430 +1214,437 @@ export const StaffStatementPDF = forwardRef<
     (sum, txn) => sum + txn.credit,
     0,
   );
+  // Pagination: fixed rows per page (excluding header rows like Opening row)
+  const rowsPerPage = 9;
+  const ledgerRows = ledgerWithBalance;
+  const pages: any[] = [];
+
+  let idx = 0;
+  // first page reserves one slot for Opening Balance
+  if (ledgerRows.length === 0) {
+    pages.push([]);
+  } else {
+    while (idx < ledgerRows.length) {
+      if (pages.length === 0) {
+        const take = Math.max(0, rowsPerPage - 1);
+        pages.push(ledgerRows.slice(idx, idx + take));
+        idx += take;
+      } else {
+        pages.push(ledgerRows.slice(idx, idx + rowsPerPage));
+        idx += rowsPerPage;
+      }
+    }
+  }
+
+  // Ensure we have at least one page
+  if (pages.length === 0) pages.push([]);
 
   return (
-    <div
-      ref={ref}
-      className={`bg-white p-3 pdf-page ${
-        isLandscape ? "pdf-landscape" : ""
-      } staff-pdf`}
-      style={{ width, minHeight, fontSize: "10px" }}
-    >
-      <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
-      <div className="flex justify-between items-start mb-6 border-b border-gray-600 pb-3">
-        <div className="flex items-center">
-          <img src={logo} alt="Company Logo" className="h-16 w-16 mr-4" />
-          <div>
-            <h1 style={{ fontSize: "18px", fontWeight: "bold" }}>
-              Staff Ledger
-            </h1>
-            <p style={{ fontSize: "11px", color: "#4B5563", marginTop: "4px" }}>
-              Account Statement
-            </p>
-          </div>
-        </div>
-        <div className="text-right text-xs">
-          <p style={{ fontSize: "11px" }}>
-            Printed: {formatDate(new Date().toISOString())}
-          </p>
-          <p style={{ fontSize: "11px" }}>
-            Period: {formatDate(startDate || "")} to {formatDate(endDate || "")}
-          </p>
-          {branch && <p style={{ fontSize: "11px" }}>Branch: {branch.name}</p>}
-        </div>
-      </div>
+    <div ref={ref} className={`staff-pdf-wrapper`}>
+      {pages.map((pageRows, pageIndex) => (
+        <div
+          key={pageIndex}
+          className="staff-pdf-page bg-white p-4 relative"
+          style={{
+            width,
+            minHeight,
+            fontSize: "10px",
+            boxSizing: "border-box",
+            marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
+            paddingBottom: "64px",
+          }}
+        >
+          <style
+            dangerouslySetInnerHTML={{
+              __html:
+                localPageStyles +
+                `
+            .staff-pdf-page table { border-collapse: collapse; width: 100%; }
+            .staff-pdf-page thead { display: table-header-group; }
+            .staff-pdf-page tr, .staff-pdf-page td, .staff-pdf-page th { page-break-inside: avoid; break-inside: avoid; }
+            .staff-pdf-page td, .staff-pdf-page th { vertical-align: top !important; padding-top: 6px !important; padding-bottom: 20px !important; }
+            .staff-pdf-page div, .staff-pdf-page p, .staff-pdf-page span { vertical-align: top !important; }
+          `,
+            }}
+          />
 
-      <div className="mb-4 bg-gray-50 border border-gray-300 p-3">
-        <div className="grid grid-cols-6 gap-4 text-[12px]">
-          <div>
-            <span className="text-gray-600">Employee ID</span>
-            <span className="font-semibold ml-4">
-              {data?.staff?.employeeId || data?.staff?._id?.slice(-6)}
-            </span>
-          </div>
-          <div>
-            <span className="text-gray-600">Name</span>
-            <span className="font-semibold ml-4">{data?.staff?.name}</span>
-          </div>
-          <div>
-            <span className="text-gray-600">Department</span>
-            <span className="font-semibold ml-4">
-              {data?.staff?.department || "Camera"}
-            </span>
-          </div>
-          <div>
-            <span className="text-gray-600">Designation</span>
-            <span className="font-semibold ml-4">
-              {data?.staff?.designation}
-            </span>
-          </div>
-          <div>
-            <span className="text-gray-600">Salary Type</span>
-            <span className="font-semibold ml-4">
-              {isPerTask
-                ? "Per Task"
-                : isPerDay
-                  ? "Per Day"
-                  : isMonthly
-                    ? "Monthly"
-                    : salaryType}
-            </span>
-          </div>
-          <div>
-            <span className="text-gray-600">Rate</span>
-            <span className="font-semibold ml-4">
-              ₹
-              {(
-                data?.staff?.salary ||
-                data?.staff?.perTaskSalary ||
-                data?.staff?.salaryPerTask ||
-                0
-              ).toLocaleString("en-IN")}
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className="mb-6">
-        <h3 className="text-sm font-bold mb-3 text-center bg-gray-200 p-2 border border-gray-600">
-          LEDGER ACCOUNT
-        </h3>
-
-        <table className="w-full border-collapse border border-gray-600 text-xs">
-          <thead>
-            <tr className="bg-gray-300">
-              <th className="border border-gray-600 p-2 text-left w-20">
-                Date
-              </th>
-              <th className="border border-gray-600 p-2 text-left">
-                Particulars
-              </th>
-              <th className="border border-gray-600 p-2 text-center w-20">
-                Vch Type
-              </th>
-              <th className="border border-gray-600 p-2 text-center w-20">
-                Vch No.
-              </th>
-              <th className="border border-gray-600 p-2 text-right w-24">
-                Debit (₹)
-              </th>
-              <th className="border border-gray-600 p-2 text-right w-24">
-                Credit (₹)
-              </th>
-              <th className="border border-gray-600 p-2 text-right w-28">
-                Balance (₹)
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="bg-blue-50 font-semibold">
-              <td className="border border-gray-600 p-2" colSpan={4}>
-                Opening Balance
-              </td>
-              <td className="border border-gray-600 p-2 text-right">
-                {openingBalance > 0
-                  ? openingBalance.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })
-                  : "-"}
-              </td>
-              <td className="border border-gray-600 p-2 text-right">
-                {openingBalance < 0
-                  ? Math.abs(openingBalance).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })
-                  : "-"}
-              </td>
-              <td className="border border-gray-600 p-2 text-right font-bold">
-                {openingBalance.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                })}
-              </td>
-            </tr>
-
-            {ledgerWithBalance.length > 0 ? (
-              ledgerWithBalance.map((txn, idx) => (
-                <tr
-                  key={idx}
-                  className={
-                    txn.type === "advance"
-                      ? "bg-red-50"
-                      : txn.type === "repayment"
-                        ? "bg-green-50"
-                        : ""
-                  }
+          <div className="flex justify-center items-start mt-10 mb-4 pb-3">
+            <div className="flex items-start">
+              <div>
+                <h1 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                  Crew Member
+                </h1>
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: "#4B5563",
+                    textAlign: "center",
+                  }}
                 >
-                  <td className="border border-gray-600 p-2">
-                    {formatDate(txn.date)}
-                  </td>
-                  <td className="border border-gray-600 p-2">
-                    {txn.particulars}
-                    {txn.deduction ? ` [₹${txn.deduction}]` : ""}
-                    {txn.eventName && (
-                      <div className="text-[10px] text-gray-600 mt-0.5">
-                        [{txn.eventName}]
-                      </div>
-                    )}
-                    {(txn.venueName || txn.venueAddress) && (
-                      <div className="text-[10px] text-gray-500 mt-0.5 italic">
-                        {txn.venueName || "Venue"}
-                        {txn.venueAddress ? ` - ${txn.venueAddress}` : ""}
-                      </div>
-                    )}
-                  </td>
-                  <td className="border border-gray-600 p-2 text-center text-[10px]">
-                    {txn.voucherType}
-                  </td>
-                  <td className="border border-gray-600 p-2 text-center text-[10px]">
-                    {txn.voucherNo}
+                  Salary Statement
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mb-3 bg-gray-50 border border-gray-300 p-2 mt-12">
+            <div className="grid grid-cols-3 gap-4 text-[12px]">
+              <div>
+                <span className="text-gray-600">Employee ID</span>
+                <span className="font-semibold ml-4">
+                  {data?.staff?.employeeId || data?.staff?._id?.slice(-6)}
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-600">Name</span>
+                <span className="font-semibold ml-4">{data?.staff?.name}</span>
+              </div>
+              <div>
+                <span className="text-gray-600">Department</span>
+                <span className="font-semibold ml-4">
+                  {data?.staff?.department || "Camera"}
+                </span>
+              </div>
+            </div>
+          </div>
+          <table className="w-full border-collapse border border-gray-600 text-xs">
+            <thead>
+              <tr className="bg-gray-300">
+                <th className="border border-gray-600 p-2 text-left w-20">
+                  Date
+                </th>
+                <th className="border border-gray-600 p-2 text-left">
+                  Particulars
+                </th>
+                <th className="border border-gray-600 p-2 text-center w-20">
+                  Vch Type
+                </th>
+                <th className="border border-gray-600 p-2 text-center w-20">
+                  Vch No.
+                </th>
+                <th className="border border-gray-600 p-2 text-right w-24">
+                  Debit (₹)
+                </th>
+                <th className="border border-gray-600 p-2 text-right w-24">
+                  Credit (₹)
+                </th>
+                <th className="border border-gray-600 p-2 text-right w-28">
+                  Balance (₹)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* Opening Balance only on first page */}
+              {pageIndex === 0 && (
+                <tr className="bg-blue-50 font-semibold">
+                  <td className="border border-gray-600 p-2" colSpan={4}>
+                    Opening Balance
                   </td>
                   <td className="border border-gray-600 p-2 text-right">
-                    {txn.debit > 0
-                      ? txn.debit.toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })
-                      : txn.deduction
-                        ? `(₹${txn.deduction})`
-                        : "-"}
-                  </td>
-                  <td className="border border-gray-600 p-2 text-right">
-                    {txn.credit > 0
-                      ? txn.credit.toLocaleString("en-IN", {
+                    {openingBalance > 0
+                      ? openingBalance.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
                         })
                       : "-"}
                   </td>
-                  <td
-                    className={`border border-gray-600 p-2 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}
-                  >
-                    {txn.balance.toLocaleString("en-IN", {
+                  <td className="border border-gray-600 p-2 text-right">
+                    {openingBalance < 0
+                      ? Math.abs(openingBalance).toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })
+                      : "-"}
+                  </td>
+                  <td className="border border-gray-600 p-2 text-right font-bold">
+                    {openingBalance.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                     })}
                   </td>
                 </tr>
-              ))
-            ) : (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="border border-gray-600 p-4 text-center text-gray-500"
-                >
-                  No transactions found for the selected period
-                </td>
-              </tr>
-            )}
+              )}
 
-            {ledgerWithBalance.length > 0 && (
-              <tr className="bg-blue-100 font-bold text-sm">
-                <td className="border border-gray-600 p-2" colSpan={4}>
-                  Closing Balance
-                </td>
-                <td className="border border-gray-600 p-2 text-right">
-                  {closingBalance > 0
-                    ? closingBalance.toLocaleString("en-IN", {
+              {pageRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="border border-gray-600 p-4 text-center text-gray-500"
+                  >
+                    No transactions found for the selected period
+                  </td>
+                </tr>
+              ) : (
+                pageRows.map((txn: any, idx2: number) => (
+                  <tr
+                    key={idx2}
+                    className={
+                      txn.type === "advance"
+                        ? "bg-red-50"
+                        : txn.type === "repayment"
+                          ? "bg-green-50"
+                          : ""
+                    }
+                  >
+                    <td className="border border-gray-600 p-2">
+                      {formatDate(txn.date)}
+                    </td>
+                    <td className="border border-gray-600 p-2">
+                      {txn.particulars}
+                      {txn.deduction ? ` [₹${txn.deduction}]` : ""}
+                      {txn.eventName && (
+                        <div className="text-[10px] text-gray-600 mt-0.5">
+                          [{txn.eventName}]
+                        </div>
+                      )}
+                      {(txn.venueName || txn.venueAddress) && (
+                        <div className="text-[10px] text-gray-500 mt-0.5 italic">
+                          {txn.venueName || "Venue"}
+                          {txn.venueAddress ? ` - ${txn.venueAddress}` : ""}
+                        </div>
+                      )}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-center text-[10px]">
+                      {txn.voucherType}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-center text-[10px]">
+                      {txn.voucherNo}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-right">
+                      {txn.debit > 0
+                        ? txn.debit.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })
+                        : txn.deduction
+                          ? `(₹${txn.deduction})`
+                          : "-"}
+                    </td>
+                    <td className="border border-gray-600 p-2 text-right">
+                      {txn.credit > 0
+                        ? txn.credit.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })
+                        : "-"}
+                    </td>
+                    <td
+                      className={`border border-gray-600 p-2 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}
+                    >
+                      {txn.balance.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
-                      })
-                    : "-"}
-                </td>
-                <td className="border border-gray-600 p-2 text-right">
-                  {closingBalance < 0
-                    ? Math.abs(closingBalance).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })
-                    : "-"}
-                </td>
-                <td
-                  className={`border border-gray-600 p-2 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
-                >
-                  {closingBalance.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            )}
+                      })}
+                    </td>
+                  </tr>
+                ))
+              )}
 
-            {ledgerWithBalance.length > 0 && (
-              <tr className="bg-gray-700 text-white font-bold">
-                <td className="border border-gray-600 p-2" colSpan={4}>
-                  TOTAL
-                </td>
-                <td className="border border-gray-600 p-2 text-right">
-                  {totalDebit.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                  })}
-                </td>
-                <td className="border border-gray-600 p-2 text-right">
-                  {totalCredit.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                  })}
-                </td>
-                <td className="border border-gray-600 p-2 text-right">-</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              {/* Closing / Total rows: only on last page */}
+              {pageIndex === pages.length - 1 &&
+                ledgerWithBalance.length > 0 && (
+                  <>
+                    <tr className="bg-blue-100 font-bold text-sm">
+                      <td className="border border-gray-600 p-2" colSpan={4}>
+                        Closing Balance
+                      </td>
+                      <td className="border border-gray-600 p-2 text-right">
+                        {closingBalance > 0
+                          ? closingBalance.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                            })
+                          : "-"}
+                      </td>
+                      <td className="border border-gray-600 p-2 text-right">
+                        {closingBalance < 0
+                          ? Math.abs(closingBalance).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                            })
+                          : "-"}
+                      </td>
+                      <td
+                        className={`border border-gray-600 p-2 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
+                      >
+                        {closingBalance.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                    </tr>
 
-      {ledgerWithBalance.length > 0 && (
-        <div className="mb-6 grid grid-cols-2 gap-4">
-          <div className="border border-gray-400 p-3 bg-gray-50">
-            <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">
-              ACCOUNT SUMMARY
-            </h4>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span>Total Salary Earned:</span>
-                <span className="font-semibold">
-                  ₹
-                  {ledgerTransactions
-                    .filter((t) => t.type === "salary_earned")
-                    .reduce((s, t) => s + t.debit, 0)
-                    .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    <tr className="bg-gray-700 text-white font-bold">
+                      <td className="border border-gray-600 p-2" colSpan={4}>
+                        TOTAL
+                      </td>
+                      <td className="border border-gray-600 p-2 text-right">
+                        {totalDebit.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="border border-gray-600 p-2 text-right">
+                        {totalCredit.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="border border-gray-600 p-2 text-right">
+                        -
+                      </td>
+                    </tr>
+                  </>
+                )}
+            </tbody>
+          </table>
+
+          {/* On last page show summaries and net amount */}
+          {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
+            <>
+              <div className="mb-4 grid grid-cols-2 gap-4 mt-4">
+                <div className="border border-gray-400 p-3 bg-gray-50">
+                  <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">
+                    ACCOUNT SUMMARY
+                  </h4>
+                  <div className="space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Total Salary Earned:</span>
+                      <span className="font-semibold">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "salary_earned")
+                          .reduce((s, t) => s + t.debit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Salary Paid:</span>
+                      <span className="font-semibold text-green-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "salary_paid")
+                          .reduce((s, t) => s + t.credit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Salary Pending:</span>
+                      <span className="font-semibold text-orange-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "salary_earned")
+                            .reduce((s, t) => s + t.debit, 0) -
+                          ledgerTransactions
+                            .filter((t) => t.type === "salary_paid")
+                            .reduce((s, t) => s + t.credit, 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-gray-400 p-3 bg-gray-50">
+                  <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">
+                    ADVANCE SUMMARY
+                  </h4>
+                  <div className="space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Total Advance Taken:</span>
+                      <span className="font-semibold text-red-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "advance")
+                          .reduce((s, t) => s + t.credit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Advance Repaid:</span>
+                      <span className="font-semibold text-green-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "repayment")
+                            .reduce((s, t) => s + t.debit, 0) +
+                          ledgerTransactions
+                            .filter((t) => t.type === "repayment_auto")
+                            .reduce((s, t) => s + (t.deduction || 0), 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Advance Balance:</span>
+                      <span className="font-semibold text-orange-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "advance")
+                            .reduce((s, t) => s + t.credit, 0) -
+                          (ledgerTransactions
+                            .filter((t) => t.type === "repayment")
+                            .reduce((s, t) => s + t.debit, 0) +
+                            ledgerTransactions
+                              .filter((t) => t.type === "repayment_auto")
+                              .reduce((s, t) => s + (t.deduction || 0), 0))
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-4 border border-blue-600 bg-blue-50 p-3">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-bold">
+                    NET AMOUNT {closingBalance >= 0 ? "RECEIVABLE" : "PAYABLE"}:
+                  </span>
+                  <span
+                    className={`text-lg font-bold ${closingBalance >= 0 ? "text-green-700" : "text-red-700"}`}
+                  >
+                    ₹
+                    {Math.abs(closingBalance).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                    })}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Footer / Signature repeated on every page */}
+          <div className="absolute bottom-[120px] left-0 right-0 px-4">
+            <div className="flex justify-between items-end">
+              <div
+                className="text-center flex-col flex"
+                style={{ width: "45%" }}
+              >
+                <div
+                  className="border-t border-gray-600 mb-1"
+                  style={{ height: 1 }}
+                />
+                <span className="text-[10px] font-semibold mt-2">
+                  Authorized Signatory
+                </span>
+                <span className="text-[10px] text-gray-600">
+                  Abeer Motion Picture Pvt. Ltd.
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span>Total Salary Paid:</span>
-                <span className="font-semibold text-green-700">
-                  ₹
-                  {ledgerTransactions
-                    .filter((t) => t.type === "salary_paid")
-                    .reduce((s, t) => s + t.credit, 0)
-                    .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+              <div
+                className="text-center flex-col flex"
+                style={{ width: "45%" }}
+              >
+                <div
+                  className="border-t border-gray-600 mb-1"
+                  style={{ height: 1 }}
+                />
+                <span className="text-[10px] font-semibold mt-2">
+                  {data?.staff?.name || "Staff Member"}
                 </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Salary Pending:</span>
-                <span className="font-semibold text-orange-700">
-                  ₹
-                  {(
-                    ledgerTransactions
-                      .filter((t) => t.type === "salary_earned")
-                      .reduce((s, t) => s + t.debit, 0) -
-                    ledgerTransactions
-                      .filter((t) => t.type === "salary_paid")
-                      .reduce((s, t) => s + t.credit, 0)
-                  ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                <span className="text-[10px] text-gray-600">
+                  Crew Signature
                 </span>
               </div>
             </div>
           </div>
-
-          <div className="border border-gray-400 p-3 bg-gray-50">
-            <h4 className="text-xs font-bold mb-2 border-b border-gray-400 pb-1">
-              ADVANCE SUMMARY
-            </h4>
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between">
-                <span>Total Advance Taken:</span>
-                <span className="font-semibold text-red-700">
-                  ₹
-                  {ledgerTransactions
-                    .filter((t) => t.type === "advance")
-                    .reduce((s, t) => s + t.credit, 0)
-                    .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Total Advance Repaid:</span>
-                <span className="font-semibold text-green-700">
-                  ₹
-                  {(
-                    ledgerTransactions
-                      .filter((t) => t.type === "repayment")
-                      .reduce((s, t) => s + t.debit, 0) +
-                    ledgerTransactions
-                      .filter((t) => t.type === "repayment_auto")
-                      .reduce((s, t) => s + (t.deduction || 0), 0)
-                  ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Advance Balance:</span>
-                <span className="font-semibold text-orange-700">
-                  ₹
-                  {(
-                    ledgerTransactions
-                      .filter((t) => t.type === "advance")
-                      .reduce((s, t) => s + t.credit, 0) -
-                    (ledgerTransactions
-                      .filter((t) => t.type === "repayment")
-                      .reduce((s, t) => s + t.debit, 0) +
-                      ledgerTransactions
-                        .filter((t) => t.type === "repayment_auto")
-                        .reduce((s, t) => s + (t.deduction || 0), 0))
-                  ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
-          </div>
         </div>
-      )}
-
-      {ledgerWithBalance.length > 0 && (
-        <div className="mb-6 border border-blue-600 bg-blue-50 p-4">
-          <div className="flex justify-between items-center">
-            <span className="text-sm font-bold">
-              NET AMOUNT {closingBalance >= 0 ? "RECEIVABLE" : "PAYABLE"}:
-            </span>
-            <span
-              className={`text-xl font-bold ${closingBalance >= 0 ? "text-green-700" : "text-red-700"}`}
-            >
-              ₹
-              {Math.abs(closingBalance).toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-              })}
-            </span>
-          </div>
-          <p className="text-xs text-gray-600 mt-2">
-            {closingBalance >= 0
-              ? "Amount to be paid to staff member"
-              : "Amount staff member owes to company (advance balance)"}
-          </p>
-        </div>
-      )}
-
-      <div className="mb-6 text-[10px] bg-gray-100 p-2 border border-gray-300">
-        <p className="font-semibold mb-1">Legend:</p>
-        <div className="grid grid-cols-3 gap-2">
-          <div>
-            <span className="font-semibold">Debit:</span> Salary earned, Advance
-            repayment
-          </div>
-          <div>
-            <span className="font-semibold">Credit:</span> Salary paid, Advance
-            taken
-          </div>
-          <div>
-            <span className="font-semibold">Balance:</span>{" "}
-            <span className="text-green-700">Positive</span> = Receivable,{" "}
-            <span className="text-red-700">Negative</span> = Payable
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-8 border-gray-400 pt-12">
-        <div className="flex justify-between items-end">
-          <div className="text-center" style={{ width: "45%" }}>
-            <div
-              className="border-t border-gray-600 mb-1"
-              style={{ height: "1px" }}
-            ></div>
-            <p className="text-xs font-semibold mt-2">Authorized Signatory</p>
-            <p className="text-[10px] text-gray-600">
-              Abeer Motion Picture Pvt. Ltd.
-            </p>
-          </div>
-          <div className="text-center" style={{ width: "45%" }}>
-            <div
-              className="border-t border-gray-600 mb-1"
-              style={{ height: "1px" }}
-            ></div>
-            <p className="text-xs font-semibold mt-2">
-              {data?.staff?.name || "Staff Member"}
-            </p>
-            <p className="text-[10px] text-gray-600">Staff Signature</p>
-          </div>
-        </div>
-      </div>
+      ))}
     </div>
   );
 });
@@ -1568,6 +1824,17 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         style={{ width, minHeight, fontSize: "9px", padding: "20px" }}
       >
         <style>{localPageStyles}</style>
+        <style>{`
+          .client-pdf table { border-collapse: collapse; width: 100%; }
+          .client-pdf td, .client-pdf th { 
+            vertical-align: top !important; 
+            padding-top: 6px !important; 
+            padding-bottom: 20px !important; 
+          }
+          .client-pdf div, .client-pdf p, .client-pdf span { 
+            vertical-align: top !important; 
+          }
+        `}</style>
 
         {/* Header */}
         <div className="flex justify-between items-start mb-2 border-b border-gray-600 pb-1">
@@ -2067,6 +2334,7 @@ export const IncomeStatementPDF = forwardRef<
             <img
               src={logo}
               alt="Company Logo"
+              crossOrigin="anonymous"
               className="h-12 w-12 object-contain"
             />
             <div>
@@ -3235,6 +3503,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
             <img
               src={logo}
               alt="Logo"
+              crossOrigin="anonymous"
               className="h-20 w-20 mr-4 object-contain"
             />
             <div>
