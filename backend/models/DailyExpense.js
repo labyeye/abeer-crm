@@ -2,6 +2,11 @@ const mongoose = require("mongoose");
 
 const DailyExpenseSchema = new mongoose.Schema(
   {
+    voucherNumber: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     date: {
       type: Date,
       default: Date.now,

@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { protect, authorize } = require("../middleware/auth");
+const Counter = require("../models/Counter");
 const DailyExpense = require("../models/DailyExpense");
 const DailyExpensePurpose = require("../models/DailyExpensePurpose");
 const { updateBranchStats } = require("../utils/branchUtils");
@@ -178,7 +179,44 @@ router.post(
         expenseBranch = req.user.branchId || null;
       }
 
+      // Generate voucher number PV-0001
+      let voucherNumber;
+      try {
+        const counterKey = `pv_counter`;
+        let counter = await Counter.findOne({ _id: counterKey });
+        let seq;
+
+        if (
+          counter &&
+          counter.deletedNumbers &&
+          counter.deletedNumbers.length > 0
+        ) {
+          counter.deletedNumbers.sort((a, b) => a - b);
+          seq = counter.deletedNumbers[0];
+          await Counter.findOneAndUpdate(
+            { _id: counterKey },
+            { $pull: { deletedNumbers: seq } },
+          );
+        } else {
+          counter = await Counter.findOneAndUpdate(
+            { _id: counterKey },
+            { $inc: { seq: 1 } },
+            { new: true, upsert: true },
+          );
+          seq = counter.seq || 1;
+        }
+        const padded = String(seq).padStart(4, "0");
+        voucherNumber = `PV-${padded}`;
+      } catch (err) {
+        console.warn(
+          "Failed to allocate voucher number, falling back to timestamp",
+          err && err.message,
+        );
+        voucherNumber = `PV-${Date.now()}`;
+      }
+
       const created = await DailyExpense.create({
+        voucherNumber,
         date: date || new Date(),
         purpose,
         amount: Number(amount),

@@ -1293,29 +1293,70 @@ const Dashboard = () => {
                                 ? b.items
                                 : [];
 
-                      const perServiceEntries = (rawPerServiceEntries || []).filter(
-                        (svc: any) => {
-                          if (!svc) return false;
+                      const perServiceEntries = (
+                        rawPerServiceEntries || []
+                      ).filter((svc: any) => {
+                        if (!svc) return false;
 
-                          // Common deletion flags used across the app
-                          if (svc.deleted || svc._deleted || svc.isDeleted || svc.removed) return false;
+                        // Common deletion flags used across the app
+                        if (
+                          svc.deleted ||
+                          svc._deleted ||
+                          svc.isDeleted ||
+                          svc.removed
+                        )
+                          return false;
 
-                          const svcStatus = String(svc.status || "").toLowerCase();
-                          if (["cancelled", "removed", "deleted", "inactive"].includes(svcStatus)) return false;
+                        const svcStatus = String(
+                          svc.status || "",
+                        ).toLowerCase();
+                        if (
+                          [
+                            "cancelled",
+                            "removed",
+                            "deleted",
+                            "inactive",
+                          ].includes(svcStatus)
+                        )
+                          return false;
 
-                          // Consider the entry meaningful if it has a name/service label, time/venue/event or any staff/inventory assignment
-                          const qtyVal = Number(svc.quantity || svc.qty || svc.count || 1) || 0;
-                          if (qtyVal === 0) return false;
+                        // Consider the entry meaningful if it has a name/service label, time/venue/event or any staff/inventory assignment
+                        const qtyVal =
+                          Number(svc.quantity || svc.qty || svc.count || 1) ||
+                          0;
+                        if (qtyVal === 0) return false;
 
-                          const hasStaff = (Array.isArray(svc.assignedStaff) && svc.assignedStaff.length > 0) || (Array.isArray(svc.staffAssignment) && svc.staffAssignment.length > 0) || (Array.isArray(svc.outsourceStaff) && svc.outsourceStaff.length > 0);
-                          const hasInv = (Array.isArray(svc.inventorySelection) && svc.inventorySelection.length > 0) || (Array.isArray(svc.inventory) && svc.inventory.length > 0) || (Array.isArray(svc.outsourceEquipment) && svc.outsourceEquipment.length > 0);
-                          const hasTiming = !!(svc.time || (svc.startDate || svc.endDate) || svc.venue || svc.event);
-                          const hasPrice = svc.rate || svc.price || svc.amount || svc.serviceRate || svc.totalAmount;
+                        const hasStaff =
+                          (Array.isArray(svc.assignedStaff) &&
+                            svc.assignedStaff.length > 0) ||
+                          (Array.isArray(svc.staffAssignment) &&
+                            svc.staffAssignment.length > 0) ||
+                          (Array.isArray(svc.outsourceStaff) &&
+                            svc.outsourceStaff.length > 0);
+                        const hasInv =
+                          (Array.isArray(svc.inventorySelection) &&
+                            svc.inventorySelection.length > 0) ||
+                          (Array.isArray(svc.inventory) &&
+                            svc.inventory.length > 0) ||
+                          (Array.isArray(svc.outsourceEquipment) &&
+                            svc.outsourceEquipment.length > 0);
+                        const hasTiming = !!(
+                          svc.time ||
+                          svc.startDate ||
+                          svc.endDate ||
+                          svc.venue ||
+                          svc.event
+                        );
+                        const hasPrice =
+                          svc.rate ||
+                          svc.price ||
+                          svc.amount ||
+                          svc.serviceRate ||
+                          svc.totalAmount;
 
-                          // Require at least one meaningful attribute other than just a name
-                          return hasStaff || hasInv || hasTiming || !!hasPrice;
-                        },
-                      );
+                        // Require at least one meaningful attribute other than just a name
+                        return hasStaff || hasInv || hasTiming || !!hasPrice;
+                      });
 
                       return perServiceEntries
                         .map((svc: any) => {
@@ -1819,8 +1860,13 @@ const Dashboard = () => {
                       if (dOnly < startOfToday) {
                         return false;
                       }
-                      const rowStatus = String(row.booking?.status || "").toLowerCase();
-                      if (rowStatus === "enquiry" || rowStatus === "cancelled") {
+                      const rowStatus = String(
+                        row.booking?.status || "",
+                      ).toLowerCase();
+                      if (
+                        rowStatus === "enquiry" ||
+                        rowStatus === "cancelled"
+                      ) {
                         return false;
                       }
 
@@ -2055,7 +2101,9 @@ const Dashboard = () => {
             if (user?.role === "admin" && user?.branchId && scheduleData) {
               scheduleData = scheduleData.filter((booking: any) => {
                 const bookingBranch =
-                  booking.branch?._id || booking.branch || booking.bookingBranch;
+                  booking.branch?._id ||
+                  booking.branch ||
+                  booking.bookingBranch;
                 return String(bookingBranch) === String(user.branchId);
               });
             }
@@ -2071,16 +2119,21 @@ const Dashboard = () => {
             const cards = [...scheduleData]
               .flatMap((b: any) => {
                 const perServiceEntries =
-                  Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
+                  Array.isArray(b.functionDetailsList) &&
+                  b.functionDetailsList.length
                     ? b.functionDetailsList
                     : b.servicesSchedule?.length
                       ? b.servicesSchedule
                       : b.services?.length
                         ? b.services.map((svc: any) => ({
-                            date: b.functionDetails?.date || b.date || b.scheduledDate,
+                            date:
+                              b.functionDetails?.date ||
+                              b.date ||
+                              b.scheduledDate,
                             time: b.functionDetails?.time || {},
                             venue: b.functionDetails?.venue || {},
-                            service: svc.service || svc.serviceName || "Service",
+                            service:
+                              svc.service || svc.serviceName || "Service",
                             serviceType: svc.serviceType || svc.type || [],
                             event: svc.event || b.event || "",
                             assignedStaff: [],
@@ -2088,10 +2141,16 @@ const Dashboard = () => {
                           }))
                         : [
                             {
-                              date: b.functionDetails?.date || b.date || b.scheduledDate,
+                              date:
+                                b.functionDetails?.date ||
+                                b.date ||
+                                b.scheduledDate,
                               time: b.functionDetails?.time || {},
                               venue: b.functionDetails?.venue || {},
-                              service: b.functionDetails?.type || b.serviceName || "Service",
+                              service:
+                                b.functionDetails?.type ||
+                                b.serviceName ||
+                                "Service",
                               serviceType: [],
                               event: b.event || "",
                               assignedStaff: [],
@@ -2102,12 +2161,14 @@ const Dashboard = () => {
                 let entriesToRender = perServiceEntries;
                 if (user?.role === "staff" && !hasRole("chairman")) {
                   entriesToRender = perServiceEntries.filter((svc: any) => {
-                    const assigned = svc.assignedStaff || svc.staffAssignment || [];
+                    const assigned =
+                      svc.assignedStaff || svc.staffAssignment || [];
                     if (Array.isArray(assigned)) {
                       return assigned.some((s: any) => {
                         const staffIdToCheck = String(s._id || s);
                         return (
-                          (user.staffId && staffIdToCheck === String(user.staffId)) ||
+                          (user.staffId &&
+                            staffIdToCheck === String(user.staffId)) ||
                           staffIdToCheck === String(user.id)
                         );
                       });
@@ -2117,7 +2178,9 @@ const Dashboard = () => {
                 } else if (user?.role === "client") {
                   const clientEmail = user.email;
                   const isMainClient =
-                    (b.client && (b.client.email === clientEmail || String(b.client._id) === String(user.id))) ||
+                    (b.client &&
+                      (b.client.email === clientEmail ||
+                        String(b.client._id) === String(user.id))) ||
                     b.email === clientEmail ||
                     String(b.client) === String(user.id);
 
@@ -2127,24 +2190,44 @@ const Dashboard = () => {
                       const isStaffMatch =
                         Array.isArray(outsourceStaffList) &&
                         outsourceStaffList.some((os: any) => {
-                          const osId = String(os.personId?._id || os.personId || "");
+                          const osId = String(
+                            os.personId?._id || os.personId || "",
+                          );
                           const osEmail = os.personId?.email || os.email;
                           const osPhone = os.personId?.phone || os.phone;
-                          if (user.id && osId && String(user.id) === osId) return true;
-                          if (osEmail && clientEmail && osEmail === clientEmail) return true;
+                          if (user.id && osId && String(user.id) === osId)
+                            return true;
+                          if (osEmail && clientEmail && osEmail === clientEmail)
+                            return true;
                           return false;
                         });
 
                       if (isStaffMatch) return true;
 
-                      const outsourceEquipmentList = svc.outsourceEquipment || [];
+                      const outsourceEquipmentList =
+                        svc.outsourceEquipment || [];
                       const isEquipmentMatch =
                         Array.isArray(outsourceEquipmentList) &&
                         outsourceEquipmentList.some((oe: any) => {
-                          const providerId = String(oe.rentingFromPersonId?._id || oe.rentingFromPersonId || "");
-                          const providerEmail = oe.rentingFromPersonId?.email || oe.email;
-                          if (user.id && providerId && String(user.id) === providerId) return true;
-                          if (providerEmail && clientEmail && providerEmail === clientEmail) return true;
+                          const providerId = String(
+                            oe.rentingFromPersonId?._id ||
+                              oe.rentingFromPersonId ||
+                              "",
+                          );
+                          const providerEmail =
+                            oe.rentingFromPersonId?.email || oe.email;
+                          if (
+                            user.id &&
+                            providerId &&
+                            String(user.id) === providerId
+                          )
+                            return true;
+                          if (
+                            providerEmail &&
+                            clientEmail &&
+                            providerEmail === clientEmail
+                          )
+                            return true;
                           return false;
                         });
 
@@ -2158,22 +2241,50 @@ const Dashboard = () => {
                   const d = rawDate ? new Date(rawDate) : null;
 
                   const serviceName =
-                    serviceEntry.service || serviceEntry.serviceName || serviceEntry.name || serviceEntry.title || "Service";
+                    serviceEntry.service ||
+                    serviceEntry.serviceName ||
+                    serviceEntry.name ||
+                    serviceEntry.title ||
+                    "Service";
                   const serviceType = Array.isArray(serviceEntry.serviceType)
                     ? serviceEntry.serviceType.join(", ")
                     : serviceEntry.serviceType || serviceEntry.type || "";
-                  const displayService = serviceType ? `${serviceName} (${serviceType})` : serviceName;
+                  const displayService = serviceType
+                    ? `${serviceName} (${serviceType})`
+                    : serviceName;
 
                   const serviceStaffNames: string[] = [];
                   if (Array.isArray(serviceEntry.assignedStaff)) {
                     serviceEntry.assignedStaff.forEach((staffId: any) => {
-                      const staff = staffStats.find((s: any) => s._id === (staffId._id || staffId));
+                      const staff = staffStats.find(
+                        (s: any) => s._id === (staffId._id || staffId),
+                      );
                       if (staff) serviceStaffNames.push(staff.name);
-                      else if (typeof staffId === "object" && staffId.name) serviceStaffNames.push(staffId.name);
+                      else if (typeof staffId === "object" && staffId.name)
+                        serviceStaffNames.push(staffId.name);
                       else if (typeof staffId === "string") {
-                        const s2 = staffStats.find((s: any) => s._id === staffId);
+                        const s2 = staffStats.find(
+                          (s: any) => s._id === staffId,
+                        );
                         if (s2) serviceStaffNames.push(s2.name);
                       }
+                    });
+                  }
+                  // ✅ ADD: outsource staff (this is what was missing)
+                  if (
+                    Array.isArray(serviceEntry.outsourceStaff) &&
+                    serviceEntry.outsourceStaff.length > 0
+                  ) {
+                    serviceEntry.outsourceStaff.forEach((os: any) => {
+                      if (!os) return;
+                      if (typeof os === "string") serviceStaffNames.push(os);
+                      else if (os.name)
+                        serviceStaffNames.push(
+                          os.name ||
+                            `${os.firstName || ""} ${os.lastName || ""}`.trim(),
+                        );
+                      else if (os.clientId && os.name)
+                        serviceStaffNames.push(os.name);
                     });
                   }
 
@@ -2181,12 +2292,25 @@ const Dashboard = () => {
                   if (Array.isArray(serviceEntry.inventorySelection)) {
                     serviceEntry.inventorySelection.forEach((inv: any) => {
                       if (!inv) return;
-                      if (typeof inv === "object" && inv.name) equipmentNames.push(inv.name);
+                      if (typeof inv === "object" && inv.name)
+                        equipmentNames.push(inv.name);
                       else if (typeof inv === "string") {
                         const resolved = inventoryIdToName.get(inv);
                         if (resolved) equipmentNames.push(resolved);
                         else equipmentNames.push(inv);
                       }
+                    });
+                  }
+                  // ✅ ADD: outsource equipment (this is what was missing)
+                  if (
+                    Array.isArray(serviceEntry.outsourceEquipment) &&
+                    serviceEntry.outsourceEquipment.length > 0
+                  ) {
+                    serviceEntry.outsourceEquipment.forEach((oe: any) => {
+                      if (!oe) return;
+                      if (typeof oe === "string") equipmentNames.push(oe);
+                      else if (oe.name) equipmentNames.push(oe.name);
+                      else if (oe.itemName) equipmentNames.push(oe.itemName);
                     });
                   }
 
@@ -2204,17 +2328,29 @@ const Dashboard = () => {
               })
               .filter((row: any) => {
                 if (!row.dateObj) return false;
-                const dOnly = new Date(row.dateObj.getFullYear(), row.dateObj.getMonth(), row.dateObj.getDate()).getTime();
+                const dOnly = new Date(
+                  row.dateObj.getFullYear(),
+                  row.dateObj.getMonth(),
+                  row.dateObj.getDate(),
+                ).getTime();
                 if (dOnly < startOfToday) return false;
-                const rowStatus = String(row.booking?.status || "").toLowerCase();
-                if (rowStatus === "enquiry" || rowStatus === "cancelled") return false;
+                const rowStatus = String(
+                  row.booking?.status || "",
+                ).toLowerCase();
+                if (rowStatus === "enquiry" || rowStatus === "cancelled")
+                  return false;
                 return true;
               })
-              .sort((a: any, b: any) => a.dateObj.getTime() - b.dateObj.getTime());
+              .sort(
+                (a: any, b: any) => a.dateObj.getTime() - b.dateObj.getTime(),
+              );
 
             return cards.map((row: any, idx: number) => {
               return (
-                <div key={`${row.booking._id}-${idx}`} className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+                <div
+                  key={`${row.booking._id}-${idx}`}
+                  className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4"
+                >
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="text-sm text-gray-900">
@@ -2222,20 +2358,30 @@ const Dashboard = () => {
                       </div>
                       <div className="text-lg font-semibold text-black">
                         {row.dateObj
-                          ? row.dateObj.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })
+                          ? row.dateObj.toLocaleDateString("en-IN", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })
                           : "—"}
                       </div>
-                      
+
                       <div className="text-sm text-gray-600">
                         {row.booking.client?.name || "Unknown"}
-                        {((user?.role === "staff" || hasRole("chairman")) && row.booking.client?.phone) && (
-                          <span className="block text-xs text-gray-500">{row.booking.client.phone}</span>
-                        )}
+                        {(user?.role === "staff" || hasRole("chairman")) &&
+                          row.booking.client?.phone && (
+                            <span className="block text-xs text-gray-500">
+                              {row.booking.client.phone}
+                            </span>
+                          )}
                       </div>
                     </div>
                     <div className="text-sm text-right">
-                      <div className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold ${row.booking.status === "confirmed" || row.booking.status === "completed" ? "bg-green-50 text-green-700" : row.booking.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-yellow-50 text-yellow-700"}`}>
-                        {row.booking.status?.charAt(0).toUpperCase() + row.booking.status?.slice(1)}
+                      <div
+                        className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold ${row.booking.status === "confirmed" || row.booking.status === "completed" ? "bg-green-50 text-green-700" : row.booking.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-yellow-50 text-yellow-700"}`}
+                      >
+                        {row.booking.status?.charAt(0).toUpperCase() +
+                          row.booking.status?.slice(1)}
                       </div>
                     </div>
                   </div>
@@ -2262,10 +2408,16 @@ const Dashboard = () => {
                       </div>
                     </div>
                     <div>
-                      <strong>Staff:</strong> {row.serviceStaffNames.length ? row.serviceStaffNames.join(", ") : "–"}
+                      <strong>Staff:</strong>{" "}
+                      {row.serviceStaffNames.length
+                        ? row.serviceStaffNames.join(", ")
+                        : "–"}
                     </div>
                     <div>
-                      <strong>Inventory:</strong> {row.equipmentNames.length ? row.equipmentNames.join(", ") : "–"}
+                      <strong>Inventory:</strong>{" "}
+                      {row.equipmentNames.length
+                        ? row.equipmentNames.join(", ")
+                        : "–"}
                     </div>
                   </div>
                 </div>

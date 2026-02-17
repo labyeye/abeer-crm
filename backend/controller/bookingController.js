@@ -467,8 +467,8 @@ const createBooking = asyncHandler(async (req, res) => {
       err && err.message,
     );
     const bookingStatus = (req.body.status || "").toLowerCase();
-    const prefix = bookingStatus === "enquiry" ? "QUT" : "AMP";
-    req.body.bookingNumber = `${prefix}/${Date.now()}`;
+    const prefix = bookingStatus === "enquiry" ? "QT" : "INV";
+    req.body.bookingNumber = `${prefix}-${Date.now()}`;
   }
 
   const booking = await Booking.create(req.body);
@@ -599,8 +599,7 @@ const updateBooking = asyncHandler(async (req, res) => {
           oldBooking.functionDetailsList[0] &&
           oldBooking.functionDetailsList[0].date) ||
         new Date().toISOString();
-      const fy = computeFinancialYear(functionDate);
-      const counterKey = `amp_${fy}`;
+      const counterKey = `inv_counter`;
       let counter = await Counter.findOne({ _id: counterKey });
       let seq;
 
@@ -624,18 +623,17 @@ const updateBooking = asyncHandler(async (req, res) => {
         seq = counter.seq || 1;
       }
 
-      const padded = String(seq).padStart(5, "0");
-      req.body.bookingNumber = `AMP/${fy}/${padded}`;
+      const padded = String(seq).padStart(4, "0");
+      req.body.bookingNumber = `INV-${padded}`;
 
       if (
         oldBooking.bookingNumber &&
-        oldBooking.bookingNumber.startsWith("QUT/")
+        oldBooking.bookingNumber.startsWith("QT-")
       ) {
-        const parts = oldBooking.bookingNumber.split("/");
-        if (parts.length === 3) {
-          const oldSeq = parseInt(parts[2], 10);
-          const oldFy = parts[1];
-          const oldCounterKey = `qut_${oldFy}`;
+        const parts = oldBooking.bookingNumber.split("-");
+        if (parts.length === 2) {
+          const oldSeq = parseInt(parts[1], 10);
+          const oldCounterKey = `qt_counter`;
           await Counter.findOneAndUpdate(
             { _id: oldCounterKey },
             { $addToSet: { deletedNumbers: oldSeq } },

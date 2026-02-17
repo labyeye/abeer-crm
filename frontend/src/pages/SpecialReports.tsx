@@ -171,9 +171,9 @@ const SpecialReports = () => {
     }
 
     try {
-      // FIXED: Increased scale to 3 for much better quality (was 2)
+      // FIXED: Increased scale to 5 for 4K quality (higher scale = sharper text and images)
       const options: any = {
-        scale: 3, // Higher scale = sharper text and images
+        scale: 5, // 4K quality rendering
         useCORS: true,
         allowTaint: false,
         backgroundColor: "#ffffff",
@@ -188,9 +188,9 @@ const SpecialReports = () => {
         scrollX: -window.scrollX,
       };
 
-      // If component already renders per-page blocks (task, staff, or loan pages), capture each one.
+      // If component already renders per-page blocks (task, staff, loan, dues, client, income, expense, or balance sheet pages), capture each one.
       const pageNodes = node.querySelectorAll?.(
-        ".task-pdf, .staff-pdf-page, .loan-pdf-page, .dues-pdf-page",
+        ".task-pdf, .staff-pdf-page, .loan-pdf-page, .dues-pdf-page, .client-pdf-page, .income-pdf-page, .expense-pdf-page, .balance-sheet-pdf-page",
       );
       if (pageNodes && pageNodes.length > 0) {
         const canvases: HTMLCanvasElement[] = [];
@@ -201,17 +201,12 @@ const SpecialReports = () => {
           const prevBg = pageEl.style.backgroundColor;
           const prevBoxSizing = pageEl.style.boxSizing;
           try {
-            // Choose orientation based on active report (staff or loan -> portrait)
             const isPortrait =
               activeReport === "staff" || activeReport === "loan" || activeReport === "dues";
-            // Force exact A4 dimensions on the page element before capture
             pageEl.style.width = isPortrait ? "210mm" : "297mm";
             pageEl.style.height = isPortrait ? "297mm" : "210mm";
             pageEl.style.backgroundColor = "#ffffff";
-            // FIXED: Ensure proper box-sizing to avoid layout issues
             pageEl.style.boxSizing = "border-box";
-
-            // capture each page separately so no row splitting occurs
             const c = await html2canvas(pageEl, options);
             canvases.push(c);
           } finally {
@@ -1624,10 +1619,10 @@ const SpecialReports = () => {
               if (Array.isArray(p.allocations)) {
                 p.allocations.forEach((a: any) => {
                   if (a.booking && typeof a.booking === "object") {
-                    bookingNumbers.push(
-                      a.booking.bookingNumber || a.booking._id,
-                    );
-                  } else if (a.booking) bookingNumbers.push(String(a.booking));
+                    if (a.booking.bookingNumber) {
+                      bookingNumbers.push(a.booking.bookingNumber);
+                    }
+                  }
                 });
               }
               if (p.booking && p.booking.bookingNumber) {
@@ -2236,6 +2231,8 @@ const SpecialReports = () => {
                         expenseCategories.salary.push({
                           staffName: staff.name,
                           amount: task.amount || 0,
+                          taskDate: task.taskDate || task.paymentDate || null,
+                          date: task.taskDate || task.paymentDate || null,
                         });
                       });
                     }
@@ -2302,6 +2299,7 @@ const SpecialReports = () => {
               expenseCategories.daily = dailyArray.map((exp: any) => ({
                 purpose: exp.purpose,
                 amount: exp.amount || 0,
+                date: exp.date || exp.createdAt || null,
               }));
             } catch (e) {
               console.warn("Failed to load daily expenses:", e);
@@ -2331,6 +2329,7 @@ const SpecialReports = () => {
                           ? loan.bankName
                           : loan.client?.name,
                       amount: rep.amount || 0,
+                      date: rep.date || rep.createdAt || null,
                     });
                   });
                 }
@@ -2369,6 +2368,7 @@ const SpecialReports = () => {
                         type: "Staff",
                         name: staff.name,
                         amount: staff.rentingAmount || 0,
+                        date: svc.date || svcDate || null,
                       });
                     });
                   }
@@ -2379,6 +2379,7 @@ const SpecialReports = () => {
                         type: "Equipment",
                         name: equip.name || equip.modelNo,
                         amount: equip.rentingAmount || 0,
+                        date: svc.date || svcDate || null,
                       });
                     });
                   }
@@ -2442,9 +2443,11 @@ const SpecialReports = () => {
                 );
 
                 if (amountInRange > 0) {
+                  const latestPayment = inRange.length > 0 ? inRange[inRange.length - 1] : null;
                   expenseCategories.fixed.push({
                     name: exp.title || exp.name,
                     amount: amountInRange,
+                    date: latestPayment?.date || exp.startDate || exp.createdAt || null,
                   });
                 } else if (inRange.length === 0) {
                   const expDate = exp.startDate || exp.createdAt || null;
@@ -2454,6 +2457,7 @@ const SpecialReports = () => {
                       expenseCategories.fixed.push({
                         name: exp.title || exp.name,
                         amount: exp.amount || 0,
+                        date: expDate || null,
                       });
                     }
                   }
@@ -2754,7 +2758,7 @@ const SpecialReports = () => {
     { id: "client", label: "Client Report", icon: Users },
     { id: "income", label: "Income Statement", icon: IndianRupee },
     { id: "expense", label: "Expense Statement", icon: IndianRupee },
-    { id: "balanceSheet", label: "Balance Sheet", icon: FileText },
+    { id: "balanceSheet", label: "Profit/Loss Statement", icon: FileText },
     { id: "dues", label: "Dues Statement", icon: IndianRupee },
   ];
 

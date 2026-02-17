@@ -55,20 +55,10 @@ router.post(
       }
     }
 
-    // Allocate a receipt number following pattern RCPT/<FY>/<5-digit seq>
+    // Allocate a receipt number following pattern RCP-0001
     let receiptNumber;
     try {
-      function computeFinancialYear(d) {
-        const dateObj = d ? new Date(d) : new Date();
-        const year = dateObj.getFullYear();
-        const month = dateObj.getMonth() + 1;
-        if (month >= 4) return `${year}-${year + 1}`;
-        return `${year - 1}-${year}`;
-      }
-
-      const paymentDate = date || new Date().toISOString();
-      const fy = computeFinancialYear(paymentDate);
-      const counterKey = `receipt_${fy}`;
+      const counterKey = `rcp_counter`;
 
       // Check for deleted numbers to reuse
       let counter = await Counter.findOne({ _id: counterKey });
@@ -92,14 +82,14 @@ router.post(
         );
         seq = counter.seq || 1;
       }
-      const padded = String(seq).padStart(5, "0");
-      receiptNumber = `RCPT/${fy}/${padded}`;
+      const padded = String(seq).padStart(4, "0");
+      receiptNumber = `RCP-${padded}`;
     } catch (err) {
       console.warn(
         "Failed to allocate receipt sequence counter, falling back to timestamp id",
         err && err.message,
       );
-      receiptNumber = `AMP/${Date.now()}`;
+      receiptNumber = `RCP-${Date.now()}`;
     }
 
     const payment = await Payment.create({

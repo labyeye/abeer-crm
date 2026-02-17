@@ -35,12 +35,9 @@ interface ExpensePDFTemplateProps {
 
 const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
   ({ data }, ref) => {
-    // Pagination: 20 rows per page
     const ROWS_PER_PAGE = 20;
-    const totalItems = data.items?.length || 1; // At least 1 for single expense
+    const totalItems = data.items?.length || 1;
     const totalPages = Math.ceil(totalItems / ROWS_PER_PAGE);
-
-    // Helper function to convert number to words
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
 
@@ -126,8 +123,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
     };
 
     const amountInWords = numberToWords(Math.floor(data.amount)) + " Only";
-
-    // Format date
     const formatDate = (dateStr?: string) => {
       if (!dateStr) return "-";
       const date = new Date(dateStr);
@@ -136,8 +131,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
       const year = date.getFullYear();
       return `${day}.${month}.${year}`;
     };
-
-    // Get payment method display
     const getPaymentMethodDisplay = (method: string) => {
       const methods: Record<string, string> = {
         cash: "💵 Cash",
@@ -154,8 +147,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
       if (typeof b === "string") return b;
       return b.name || b.companyName || b.code || "";
     };
-
-    // Header component (reusable for each page)
     const PageHeader = () => (
       <div className="mb-2">
         <div className="text-center">
@@ -163,19 +154,16 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         </div>
 
         <div className="flex mt-5">
-          {/* Company Info */}
           <div className="flex items-start w-1/2 pr-2">
             <div className="text-[9px] leading-tight ml-28">
               <div className="font-bold text-[11px] mb-0">
                 {data.company?.name || "Abeer Motion Picture Pvt. Ltd."}
               </div>
               <div className="mb-0">
-                Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br> Bihar-842001,
-                INDIA
+                Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br>{" "}
+                Bihar-842001, INDIA
               </div>
-              <div className="mb-0">
-                Mobile: +91 9835654377 +91 9939392175
-              </div>
+              <div className="mb-0">Mobile: +91 9835654377 +91 9939392175</div>
               <div className="mb-0">
                 Email: reportabeermotionpicture@gmail.com
               </div>
@@ -183,15 +171,11 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
               <div className="mb-0">GSTIN: 10ABBCA2108A1ZX</div>
             </div>
           </div>
-
-          {/* Voucher Details */}
           <div className="w-1/2 pl-2 border-l-2 border-black text-[9px]">
             <div className="grid grid-cols-2 gap-y-0 gap-x-2">
               <div className="font-semibold">Voucher No:</div>
               <div>
-                {data.voucherNumber ||
-                  data._id?.slice(-8).toUpperCase() ||
-                  "-"}
+                {data.voucherNumber || data._id?.slice(-8).toUpperCase() || "-"}
               </div>
 
               <div>Voucher Date:</div>
@@ -236,8 +220,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         </div>
       </div>
     );
-
-    // Footer component (reusable for each page)
     const PageFooter = () => (
       <>
         <div className="flex justify-between mt-8 mb-4 px-4">
@@ -257,8 +239,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         </div>
       </>
     );
-
-    // Table Header component
     const TableHeader = () => (
       <div className="bg-gray-100 border-b-2 border-black">
         <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
@@ -269,8 +249,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         </div>
       </div>
     );
-
-    // Render items for a specific page
     const renderItemsForPage = (pageIndex: number) => {
       const startIndex = pageIndex * ROWS_PER_PAGE;
       const endIndex = Math.min(startIndex + ROWS_PER_PAGE, totalItems);
@@ -307,7 +285,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
           );
         });
       } else {
-        // Single expense item
         return (
           <div className="grid grid-cols-12 text-[9px] py-1.5 px-2 border-b border-gray-300">
             <div className="col-span-10 border-r border-black px-1.5">
@@ -342,11 +319,8 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
         );
       }
     };
-
-    // Totals Section Component (only shown on last page)
     const TotalsSection = () => (
       <div className="border-t-2 border-black">
-        {/* Grand Total Row */}
         <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
           <div className="col-span-10 border-r border-black px-1.5">
             {amountInWords}
@@ -365,7 +339,6 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
 
     return (
       <div ref={ref} className="bg-white font-sans text-black">
-        {/* Render pages */}
         {Array.from({ length: totalPages }, (_, pageIndex) => (
           <div
             key={pageIndex}
@@ -377,22 +350,14 @@ const ExpensePDFTemplate = forwardRef<HTMLDivElement, ExpensePDFTemplateProps>(
               pageBreakAfter: pageIndex < totalPages - 1 ? "always" : "auto",
             }}
           >
-            {/* Header on every page */}
             <PageHeader />
-
-            {/* Voucher Body */}
             <div className="border-2 border-black mb-3 mt-10">
-              {/* Table Header on every page */}
               <TableHeader />
-
-              {/* Items for this page - reduced height */}
-              <div className="min-h-[300px]">{renderItemsForPage(pageIndex)}</div>
-
-              {/* Totals Section only on last page */}
+              <div className="min-h-[300px]">
+                {renderItemsForPage(pageIndex)}
+              </div>
               {pageIndex === totalPages - 1 && <TotalsSection />}
             </div>
-
-            {/* Footer on every page */}
             <PageFooter />
           </div>
         ))}

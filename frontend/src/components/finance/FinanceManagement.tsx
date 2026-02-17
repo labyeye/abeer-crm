@@ -1160,12 +1160,7 @@ const FinanceManagement = () => {
               </ResponsiveContainer>
             </div>
           </div>
-
-          {/* Branch Performance & Expense Distribution */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Branch Performance Bar Chart */}
-
-            {/* Expense Categories Pie Chart */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
                 Expense Distribution
@@ -1248,10 +1243,7 @@ const FinanceManagement = () => {
               </ResponsiveContainer>
             </div>
           </div>
-
-          {/* Income vs Expense Overview */}
           <div>
-            {/* Branch Statistics Detail */}
             <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
                 Detailed Branch Statistics
@@ -1334,8 +1326,6 @@ const FinanceManagement = () => {
               </div>
             </div>
           </div>
-
-          {/* Recent Transactions */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">
@@ -1403,8 +1393,6 @@ const FinanceManagement = () => {
                 )}
               </div>
             </div>
-
-            {/* Pending Invoices */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-semibold text-gray-900">
@@ -1493,8 +1481,6 @@ const FinanceManagement = () => {
               </div>
             </div>
           </div>
-
-          {/* Salary Breakdown Section */}
           {salaries.length > 0 && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">
               <div className="flex items-center justify-between mb-6">
@@ -1596,8 +1582,6 @@ const FinanceManagement = () => {
               </div>
             </div>
           )}
-
-          {/* Fixed Expenses Section */}
           {fixedExpenses.length > 0 && (
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mt-6">
               <div className="flex items-center justify-between mb-6">
@@ -1681,10 +1665,6 @@ const FinanceManagement = () => {
               </div>
             </div>
           )}
-
-          {/* Expense Analysis */}
-
-          {/* Quick Actions */}
         </>
       )}
     </div>

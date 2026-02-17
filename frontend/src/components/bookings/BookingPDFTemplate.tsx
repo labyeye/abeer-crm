@@ -1,5 +1,4 @@
 import { forwardRef } from "react";
-import logo from "../../images/logo.png";
 
 interface BookingItem {
   description: string;
@@ -12,7 +11,7 @@ interface BookingItem {
 interface BookingData {
   bookingNumber: string;
   date: string;
-  status: string; // This determines if it's "Quotation" or "Invoice"
+  status: string; 
   client: {
     name: string;
     address: string;

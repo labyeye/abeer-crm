@@ -78,6 +78,7 @@ type IncomeStatementPDFProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  rowsPerPage?: number;
 };
 
 type ExpenseData = {
@@ -96,6 +97,7 @@ type ExpenseStatementPDFProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  rowsPerPage?: number;
 };
 
 type BalanceSheetData = {
@@ -123,6 +125,7 @@ type BalanceSheetPDFProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
+  rowsPerPage?: number;
 };
 
 type DuesStatement = {
@@ -1083,7 +1086,7 @@ PendingWorkPDF.displayName = "PendingWorkPDF";
 export const StaffStatementPDF = forwardRef<
   HTMLDivElement,
   StaffStatementProps & { orientation?: "portrait" | "landscape" }
->(({ data,startDate,endDate, orientation = "portrait" }, ref) => {
+>(({ data, startDate, endDate, orientation = "portrait" }, ref) => {
   const isLandscape = orientation === "landscape";
   const width = isLandscape ? "297mm" : "210mm";
   const minHeight = isLandscape ? "210mm" : "297mm";
@@ -1328,18 +1331,18 @@ export const StaffStatementPDF = forwardRef<
             }}
           />
           <div className="flex items-center justify-between w-full">
-              <div></div>
-              <div className="text-right text-xs leading-tight">
-                <div className="font-semibold">
-                  Prepared: {formatDate(new Date().toISOString())}
-                </div>
-                <div>
-                  Statement Period: {formatDate(startDate || "")} to{" "}
-                  {formatDate(endDate || "")}
-                </div>
-                {data?.branch && <div>Branch: {data.branch.name}</div>}
+            <div></div>
+            <div className="text-right text-xs leading-tight">
+              <div className="font-semibold">
+                Prepared: {formatDate(new Date().toISOString())}
               </div>
+              <div>
+                Statement Period: {formatDate(startDate || "")} to{" "}
+                {formatDate(endDate || "")}
+              </div>
+              {data?.branch && <div>Branch: {data.branch.name}</div>}
             </div>
+          </div>
           <div className="flex justify-center items-start mt-10 mb-4 pb-3">
             <div className="flex items-start">
               <div>
@@ -1761,9 +1764,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     { bookingRows, rows, client, branch, startDate, endDate, payments = [] },
     ref,
   ) => {
-    // Removed internal clientExpenses state and fetch as it is redundant (passed via payments prop)
-    // and was missing amount data.
-
     const isLandscape = true;
     const width = isLandscape ? "297mm" : "210mm";
     const minHeight = isLandscape ? "210mm" : "297mm";
@@ -1889,32 +1889,27 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       0,
     );
 
-    return (
-      <div
-        ref={ref}
-        className="bg-white pdf-page pdf-landscape client-pdf"
-        style={{ width, minHeight, fontSize: "9px", padding: "20px" }}
-      >
-        <style>{localPageStyles}</style>
-        <style>{`
-          .client-pdf table { border-collapse: collapse; width: 100%; }
-          .client-pdf td, .client-pdf th { 
-            vertical-align: top !important; 
-            padding-top: 6px !important; 
-            padding-bottom: 20px !important; 
-          }
-          .client-pdf div, .client-pdf p, .client-pdf span { 
-            vertical-align: top !important; 
-          }
-        `}</style>
+    // Paginate ledger transactions (15 rows per page for landscape)
+    const rowsPerPage = 6;
+    const pages: any[][] = [];
+    for (let i = 0; i < ledgerWithBalance.length; i += rowsPerPage) {
+      pages.push(ledgerWithBalance.slice(i, i + rowsPerPage));
+    }
+    if (pages.length === 0) pages.push([]);
 
-        {/* Header */}
+    const headerBlock = () => (
+      <>
         <div className="flex justify-between items-start mb-2 border-b border-gray-600 pb-1">
           <div className="flex items-center">
-            <img src={logo} alt="Company Logo" className="h-10 w-10 mr-2" />
+            <img
+              src={logo}
+              alt="Company Logo"
+              crossOrigin="anonymous"
+              className="h-10 w-10 mr-2"
+            />
             <div>
               <h1 className="font-bold text-[10px]">Client Ledger</h1>
-              <p className="text-[9px] text-gray-600">Account Statement</p>
+              <p className="text-[10px] text-gray-600">Account Statement</p>
             </div>
           </div>
           <div className="text-right">
@@ -1929,7 +1924,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
           </div>
         </div>
 
-        {/* Client Info */}
         <div className="mb-1 bg-gray-50 border border-gray-300 p-1">
           <div className="grid grid-cols-4 gap-x-4 text-[6px]">
             <div>
@@ -1956,407 +1950,440 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             </div>
           </div>
         </div>
+      </>
+    );
 
-        {/* Tally-Style Ledger Table */}
-        <div className="mb-2">
-          <h3 className="text-xs font-bold mb-1 text-center bg-gray-200 p-1 border border-gray-600">
-            LEDGER ACCOUNT
-          </h3>
+    return (
+      <div ref={ref} className="bg-white client-pdf">
+        <style>{localPageStyles}</style>
+        <style>{`
+          .client-pdf table { border-collapse: collapse; width: 100%; }
+          .client-pdf td, .client-pdf th { 
+            vertical-align: top !important; 
+            padding-top: 6px !important; 
+            padding-bottom: 20px !important; 
+          }
+          .client-pdf div, .client-pdf p, .client-pdf span { 
+            vertical-align: top !important; 
+          }
+        `}</style>
 
-          <table className="w-full border-collapse border border-gray-600 text-[10px]">
-            <thead>
-              <tr className="bg-gray-300">
-                <th className="border border-gray-600 p-1 text-left w-20">
-                  Date
-                </th>
-                <th className="border border-gray-600 p-1 text-left">
-                  Particulars
-                </th>
-                <th className="border border-gray-600 p-1 text-center w-20">
-                  Vch Type
-                </th>
-                <th className="border border-gray-600 p-1 text-center w-20">
-                  Vch No.
-                </th>
-                <th className="border border-gray-600 p-1 text-right w-24">
-                  Debit (₹)
-                </th>
-                <th className="border border-gray-600 p-1 text-right w-24">
-                  Credit (₹)
-                </th>
-                <th className="border border-gray-600 p-1 text-right w-28">
-                  Balance (₹)
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Opening Balance Row */}
-              <tr className="bg-blue-50 font-semibold">
-                <td className="border border-gray-600 p-1" colSpan={4}>
-                  Opening Balance
-                </td>
-                <td className="border border-gray-600 p-1 text-right">
-                  {openingBalance > 0
-                    ? openingBalance.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })
-                    : "-"}
-                </td>
-                <td className="border border-gray-600 p-1 text-right">
-                  {openingBalance < 0
-                    ? Math.abs(openingBalance).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })
-                    : "-"}
-                </td>
-                <td className="border border-gray-600 p-1 text-right font-bold">
-                  {openingBalance.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
+        {pages.map((pageRows, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="client-pdf-page"
+            style={{
+              width,
+              minHeight,
+              fontSize: "9px",
+              padding: "12px",
+              boxSizing: "border-box",
+              backgroundColor: "white",
+              marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+            }}
+          >
+            {/* Header repeated */}
+            {headerBlock()}
 
-              {/* Transaction Rows */}
-              {ledgerWithBalance.length > 0 ? (
-                ledgerWithBalance.map((txn, idx) => (
-                  <tr
-                    key={idx}
-                    className={
-                      txn.type === "service_sale"
-                        ? "bg-green-50"
-                        : txn.type === "payment_received"
-                          ? "bg-blue-50"
-                          : txn.type === "professional_service" ||
-                              txn.type === "inventory_rent"
-                            ? "bg-yellow-50"
-                            : txn.type === "payment_to_client"
-                              ? "bg-purple-50"
-                              : ""
-                    }
-                  >
-                    <td className="border border-gray-600 p-1">
-                      {formatDate(txn.date)}
-                    </td>
-                    <td className="border border-gray-600 p-1">
-                      {txn.particulars}
-                      {txn.details?.serviceType && (
-                        <div className="text-[8px] text-gray-600">
-                          {txn.details.serviceType}
-                        </div>
-                      )}
-                      {txn.details?.eventName && (
-                        <div className="text-[8px] text-gray-600">
-                          {txn.details.eventName} - {txn.details.venue}
-                        </div>
-                      )}
-                      {txn.details?.method && (
-                        <div className="text-[8px] text-gray-600">
-                          Method: {txn.details.method}
-                        </div>
-                      )}
-                    </td>
-                    <td className="border border-gray-600 p-1 text-center text-[9px]">
-                      {txn.voucherType}
-                    </td>
-                    <td className="border border-gray-600 p-1 text-center text-[9px]">
-                      {txn.voucherNo}
-                    </td>
-                    <td className="border border-gray-600 p-1 text-right">
-                      {txn.debit > 0
-                        ? txn.debit.toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                          })
-                        : "-"}
-                    </td>
-                    <td className="border border-gray-600 p-1 text-right">
-                      {txn.credit > 0
-                        ? txn.credit.toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                          })
-                        : "-"}
-                    </td>
-                    <td
-                      className={`border border-gray-600 p-1 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}
-                    >
-                      {txn.balance.toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                      })}
-                    </td>
+            {/* Ledger Table */}
+            <div className="mb-2">
+              <h3 className="text-xs font-bold mb-1 text-center bg-gray-200 p-1 border border-gray-600">
+                LEDGER ACCOUNT
+              </h3>
+
+              <table className="w-full border-collapse border border-gray-600 text-[10px]">
+                <thead>
+                  <tr className="bg-gray-300">
+                    <th className="border border-gray-600 p-1 text-left w-20">
+                      Date
+                    </th>
+                    <th className="border border-gray-600 p-1 text-left">
+                      Particulars
+                    </th>
+                    <th className="border border-gray-600 p-1 text-center w-20">
+                      Vch Type
+                    </th>
+                    <th className="border border-gray-600 p-1 text-center w-20">
+                      Vch No.
+                    </th>
+                    <th className="border border-gray-600 p-1 text-right w-24">
+                      Debit (₹)
+                    </th>
+                    <th className="border border-gray-600 p-1 text-right w-24">
+                      Credit (₹)
+                    </th>
+                    <th className="border border-gray-600 p-1 text-right w-28">
+                      Balance (₹)
+                    </th>
                   </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="border border-gray-600 p-4 text-center text-gray-500"
-                  >
-                    No transactions found for the selected period
-                  </td>
-                </tr>
-              )}
-
-              {/* Closing Balance Row */}
-              {ledgerWithBalance.length > 0 && (
-                <tr className="bg-blue-100 font-bold text-sm">
-                  <td className="border border-gray-600 p-1" colSpan={4}>
-                    Closing Balance
-                  </td>
-                  <td className="border border-gray-600 p-1 text-right">
-                    {closingBalance > 0
-                      ? closingBalance.toLocaleString("en-IN", {
+                </thead>
+                <tbody>
+                  {/* Opening Balance Row (only on first page) */}
+                  {pageIndex === 0 && (
+                    <tr className="bg-blue-50 font-semibold">
+                      <td className="border border-gray-600 p-1" colSpan={4}>
+                        Opening Balance
+                      </td>
+                      <td className="border border-gray-600 p-1 text-right">
+                        {openingBalance > 0
+                          ? openingBalance.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                            })
+                          : "-"}
+                      </td>
+                      <td className="border border-gray-600 p-1 text-right">
+                        {openingBalance < 0
+                          ? Math.abs(openingBalance).toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                            })
+                          : "-"}
+                      </td>
+                      <td className="border border-gray-600 p-1 text-right font-bold">
+                        {openingBalance.toLocaleString("en-IN", {
                           minimumFractionDigits: 2,
-                        })
-                      : "-"}
-                  </td>
-                  <td className="border border-gray-600 p-1 text-right">
-                    {closingBalance < 0
-                      ? Math.abs(closingBalance).toLocaleString("en-IN", {
-                          minimumFractionDigits: 2,
-                        })
-                      : "-"}
-                  </td>
-                  <td
-                    className={`border border-gray-600 p-1 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
+                        })}
+                      </td>
+                    </tr>
+                  )}
+
+                  {/* Transaction Rows */}
+                  {pageRows.length > 0
+                    ? pageRows.map((txn, idx) => (
+                        <tr
+                          key={pageIndex * rowsPerPage + idx}
+                          className={
+                            txn.type === "service_sale"
+                              ? "bg-green-50"
+                              : txn.type === "payment_received"
+                                ? "bg-blue-50"
+                                : txn.type === "professional_service" ||
+                                    txn.type === "inventory_rent"
+                                  ? "bg-yellow-50"
+                                  : txn.type === "payment_to_client"
+                                    ? "bg-purple-50"
+                                    : ""
+                          }
+                        >
+                          <td className="border border-gray-600 p-1">
+                            {formatDate(txn.date)}
+                          </td>
+                          <td className="border border-gray-600 p-1">
+                            {txn.particulars}
+                            {txn.details?.serviceType && (
+                              <div className="text-[10px] text-gray-600">
+                                {txn.details.serviceType}
+                              </div>
+                            )}
+                            {txn.details?.eventName && (
+                              <div className="text-[10px] text-gray-600">
+                                {txn.details.eventName} - {txn.details.venue}
+                              </div>
+                            )}
+                            {txn.details?.method && (
+                              <div className="text-[10px] text-gray-600">
+                                Method: {txn.details.method}
+                              </div>
+                            )}
+                          </td>
+                          <td className="border border-gray-600 p-1 text-center text-[10px]">
+                            {txn.voucherType}
+                          </td>
+                          <td className="border border-gray-600 p-1 text-center text-[10px]">
+                            {txn.voucherNo}
+                          </td>
+                          <td className="border border-gray-600 p-1 text-right">
+                            {txn.debit > 0
+                              ? txn.debit.toLocaleString("en-IN", {
+                                  minimumFractionDigits: 2,
+                                })
+                              : "-"}
+                          </td>
+                          <td className="border border-gray-600 p-1 text-right">
+                            {txn.credit > 0
+                              ? txn.credit.toLocaleString("en-IN", {
+                                  minimumFractionDigits: 2,
+                                })
+                              : "-"}
+                          </td>
+                          <td
+                            className={`border border-gray-600 p-1 text-right font-semibold ${txn.balance < 0 ? "text-red-700" : "text-green-700"}`}
+                          >
+                            {txn.balance.toLocaleString("en-IN", {
+                              minimumFractionDigits: 2,
+                            })}
+                          </td>
+                        </tr>
+                      ))
+                    : pageIndex === 0 && (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="border border-gray-600 p-4 text-center text-gray-500"
+                          >
+                            No transactions found for the selected period
+                          </td>
+                        </tr>
+                      )}
+
+                  {/* Closing Balance Row (only on last page) */}
+                  {pageIndex === pages.length - 1 &&
+                    ledgerWithBalance.length > 0 && (
+                      <tr className="bg-blue-100 font-bold text-xs">
+                        <td className="border border-gray-600 p-1" colSpan={4}>
+                          Closing Balance
+                        </td>
+                        <td className="border border-gray-600 p-1 text-right">
+                          {closingBalance > 0
+                            ? closingBalance.toLocaleString("en-IN", {
+                                minimumFractionDigits: 2,
+                              })
+                            : "-"}
+                        </td>
+                        <td className="border border-gray-600 p-1 text-right">
+                          {closingBalance < 0
+                            ? Math.abs(closingBalance).toLocaleString("en-IN", {
+                                minimumFractionDigits: 2,
+                              })
+                            : "-"}
+                        </td>
+                        <td
+                          className={`border border-gray-600 p-1 text-right ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
+                        >
+                          {closingBalance.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                        </td>
+                      </tr>
+                    )}
+
+                  {/* Total Row (only on last page) */}
+                  {pageIndex === pages.length - 1 &&
+                    ledgerWithBalance.length > 0 && (
+                      <tr className="bg-gray-700 text-white font-bold">
+                        <td className="border border-gray-600 p-1" colSpan={4}>
+                          TOTAL
+                        </td>
+                        <td className="border border-gray-600 p-1 text-right">
+                          {totalDebit.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td className="border border-gray-600 p-1 text-right">
+                          {totalCredit.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                        </td>
+                        <td className="border border-gray-600 p-1 text-right">
+                          -
+                        </td>
+                      </tr>
+                    )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Summary Section (only on last page) */}
+            {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
+              <div className="mb-2 grid grid-cols-3 gap-2">
+                <div className="border border-gray-400 p-2 bg-gray-50">
+                  <h4 className="text-[10px] font-bold mb-1 border-b border-gray-400 pb-1">
+                    SALES SUMMARY
+                  </h4>
+                  <div className="space-y-0.5 text-[10px]">
+                    <div className="flex justify-between">
+                      <span>Total Service Sales:</span>
+                      <span className="font-semibold">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "service_sale")
+                          .reduce((s, t) => s + t.debit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Payments Received:</span>
+                      <span className="font-semibold text-green-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "payment_received")
+                          .reduce((s, t) => s + t.credit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Outstanding from Client:</span>
+                      <span className="font-semibold text-orange-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "service_sale")
+                            .reduce((s, t) => s + t.debit, 0) -
+                          ledgerTransactions
+                            .filter((t) => t.type === "payment_received")
+                            .reduce((s, t) => s + t.credit, 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-gray-400 p-2 bg-gray-50">
+                  <h4 className="text-[10px] font-bold mb-1 border-b border-gray-400 pb-1">
+                    PURCHASE SUMMARY
+                  </h4>
+                  <div className="space-y-0.5 text-[10px]">
+                    <div className="flex justify-between">
+                      <span>Professional Services:</span>
+                      <span className="font-semibold text-red-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "professional_service")
+                          .reduce((s, t) => s + t.credit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Inventory Rent:</span>
+                      <span className="font-semibold text-red-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "inventory_rent")
+                          .reduce((s, t) => s + t.credit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Purchase:</span>
+                      <span className="font-semibold text-red-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "professional_service")
+                            .reduce((s, t) => s + t.credit, 0) +
+                          ledgerTransactions
+                            .filter((t) => t.type === "inventory_rent")
+                            .reduce((s, t) => s + t.credit, 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-gray-400 p-2 bg-gray-50">
+                  <h4 className="text-[10px] font-bold mb-1 border-b border-gray-400 pb-1">
+                    PAYMENT TO CLIENT
+                  </h4>
+                  <div className="space-y-0.5 text-[10px]">
+                    <div className="flex justify-between">
+                      <span>Amount Payable:</span>
+                      <span className="font-semibold text-red-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "professional_service")
+                            .reduce((s, t) => s + t.credit, 0) +
+                          ledgerTransactions
+                            .filter((t) => t.type === "inventory_rent")
+                            .reduce((s, t) => s + t.credit, 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Amount Paid:</span>
+                      <span className="font-semibold text-green-700">
+                        ₹
+                        {ledgerTransactions
+                          .filter((t) => t.type === "payment_to_client")
+                          .reduce((s, t) => s + t.debit, 0)
+                          .toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Balance Payable:</span>
+                      <span className="font-semibold text-orange-700">
+                        ₹
+                        {(
+                          ledgerTransactions
+                            .filter((t) => t.type === "professional_service")
+                            .reduce((s, t) => s + t.credit, 0) +
+                          ledgerTransactions
+                            .filter((t) => t.type === "inventory_rent")
+                            .reduce((s, t) => s + t.credit, 0) -
+                          ledgerTransactions
+                            .filter((t) => t.type === "payment_to_client")
+                            .reduce((s, t) => s + t.debit, 0)
+                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Net Closing Balance (only on last page) */}
+            {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
+              <div className="mb-2 border border-blue-600 bg-blue-50 p-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-bold">
+                    NET CLOSING BALANCE:
+                  </span>
+                  <span
+                    className={`text-sm font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
                   >
-                    {closingBalance.toLocaleString("en-IN", {
+                    ₹
+                    {Math.abs(closingBalance).toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                     })}
-                  </td>
-                </tr>
-              )}
-
-              {/* Total Row */}
-              {ledgerWithBalance.length > 0 && (
-                <tr className="bg-gray-700 text-white font-bold">
-                  <td className="border border-gray-600 p-1" colSpan={4}>
-                    TOTAL
-                  </td>
-                  <td className="border border-gray-600 p-1 text-right">
-                    {totalDebit.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-gray-600 p-1 text-right">
-                    {totalCredit.toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </td>
-                  <td className="border border-gray-600 p-1 text-right">-</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Summary Section */}
-        {ledgerWithBalance.length > 0 && (
-          <div className="mb-2 grid grid-cols-3 gap-2">
-            <div className="border border-gray-400 p-2 bg-gray-50">
-              <h4 className="text-[9px] font-bold mb-1 border-b border-gray-400 pb-1">
-                SALES SUMMARY
-              </h4>
-              <div className="space-y-0.5 text-[9px]">
-                <div className="flex justify-between">
-                  <span>Total Service Sales:</span>
-                  <span className="font-semibold">
-                    ₹
-                    {ledgerTransactions
-                      .filter((t) => t.type === "service_sale")
-                      .reduce((s, t) => s + t.debit, 0)
-                      .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Payments Received:</span>
-                  <span className="font-semibold text-green-700">
-                    ₹
-                    {ledgerTransactions
-                      .filter((t) => t.type === "payment_received")
-                      .reduce((s, t) => s + t.credit, 0)
-                      .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Outstanding from Client:</span>
-                  <span className="font-semibold text-orange-700">
-                    ₹
-                    {(
-                      ledgerTransactions
-                        .filter((t) => t.type === "service_sale")
-                        .reduce((s, t) => s + t.debit, 0) -
-                      ledgerTransactions
-                        .filter((t) => t.type === "payment_received")
-                        .reduce((s, t) => s + t.credit, 0)
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+                <p className="text-xs text-gray-600 mt-2">
+                  {closingBalance >= 0
+                    ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
+                    : `Amount payable to ${client?.name || "Client"} (company owes to client)`}
+                </p>
               </div>
-            </div>
-
-            <div className="border border-gray-400 p-2 bg-gray-50">
-              <h4 className="text-[9px] font-bold mb-1 border-b border-gray-400 pb-1">
-                PURCHASE SUMMARY
-              </h4>
-              <div className="space-y-0.5 text-[9px]">
-                <div className="flex justify-between">
-                  <span>Professional Services:</span>
-                  <span className="font-semibold text-red-700">
-                    ₹
-                    {ledgerTransactions
-                      .filter((t) => t.type === "professional_service")
-                      .reduce((s, t) => s + t.credit, 0)
-                      .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
+            )}
+            <div
+              className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
+            >
+              <div className="flex justify-between items-end mt-3">
+                <div className="text-center" style={{ width: "45%" }}>
+                  <div
+                    className="border-t border-gray-600 mb-1"
+                    style={{ height: "1px" }}
+                  ></div>
+                  <p className="text-xs font-semibold mt-1">Signature</p>
+                  <p className="text-[10px] text-gray-600">
+                    {client?.name || "Client"}
+                  </p>
                 </div>
-                <div className="flex justify-between">
-                  <span>Inventory Rent:</span>
-                  <span className="font-semibold text-red-700">
-                    ₹
-                    {ledgerTransactions
-                      .filter((t) => t.type === "inventory_rent")
-                      .reduce((s, t) => s + t.credit, 0)
-                      .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Total Purchase:</span>
-                  <span className="font-semibold text-red-700">
-                    ₹
-                    {(
-                      ledgerTransactions
-                        .filter((t) => t.type === "professional_service")
-                        .reduce((s, t) => s + t.credit, 0) +
-                      ledgerTransactions
-                        .filter((t) => t.type === "inventory_rent")
-                        .reduce((s, t) => s + t.credit, 0)
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border border-gray-400 p-2 bg-gray-50">
-              <h4 className="text-[9px] font-bold mb-1 border-b border-gray-400 pb-1">
-                PAYMENT TO CLIENT
-              </h4>
-              <div className="space-y-0.5 text-[9px]">
-                <div className="flex justify-between">
-                  <span>Amount Payable:</span>
-                  <span className="font-semibold text-red-700">
-                    ₹
-                    {(
-                      ledgerTransactions
-                        .filter((t) => t.type === "professional_service")
-                        .reduce((s, t) => s + t.credit, 0) +
-                      ledgerTransactions
-                        .filter((t) => t.type === "inventory_rent")
-                        .reduce((s, t) => s + t.credit, 0)
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Amount Paid:</span>
-                  <span className="font-semibold text-green-700">
-                    ₹
-                    {ledgerTransactions
-                      .filter((t) => t.type === "payment_to_client")
-                      .reduce((s, t) => s + t.debit, 0)
-                      .toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Balance Payable:</span>
-                  <span className="font-semibold text-orange-700">
-                    ₹
-                    {(
-                      ledgerTransactions
-                        .filter((t) => t.type === "professional_service")
-                        .reduce((s, t) => s + t.credit, 0) +
-                      ledgerTransactions
-                        .filter((t) => t.type === "inventory_rent")
-                        .reduce((s, t) => s + t.credit, 0) -
-                      ledgerTransactions
-                        .filter((t) => t.type === "payment_to_client")
-                        .reduce((s, t) => s + t.debit, 0)
-                    ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                  </span>
+                <div className="text-center" style={{ width: "45%" }}>
+                  <div
+                    className="border-t border-gray-600 mb-1"
+                    style={{ height: "1px" }}
+                  ></div>
+                  <p className="text-xs font-semibold mt-1">
+                    Authorized Signatory
+                  </p>
+                  <p className="text-[10px] text-gray-600">
+                    Abeer Motion Picture Pvt. Ltd.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
-        )}
-
-        {/* Net Closing Balance */}
-        {ledgerWithBalance.length > 0 && (
-          <div className="mb-2 border border-blue-600 bg-blue-50 p-4">
-            <div className="flex justify-between items-center">
-              <span className="text-xs font-bold">NET CLOSING BALANCE:</span>
-              <span
-                className={`text-sm font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
-              >
-                ₹
-                {Math.abs(closingBalance).toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                })}
-              </span>
-            </div>
-            <p className="text-xs text-gray-600 mt-2">
-              {closingBalance >= 0
-                ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
-                : `Amount payable to ${client?.name || "Client"} (company owes to client)`}
-            </p>
-          </div>
-        )}
-
-        {/* Legend */}
-        <div className="mb-14 text-[10px] bg-gray-100 p-2 border border-gray-300">
-          <p className="font-semibold mb-1">Legend:</p>
-          <div className="grid grid-cols-4 gap-2">
-            <div>
-              <span className="font-semibold">Debit:</span> Sales, Payments to
-              client
-            </div>
-            <div>
-              <span className="font-semibold">Credit:</span> Purchases from
-              client, Payments received
-            </div>
-            <div>
-              <span className="bg-green-50 px-1">Sales</span> |{" "}
-              <span className="bg-blue-50 px-1">Receipt</span>
-            </div>
-            <div>
-              <span className="bg-yellow-50 px-1">Purchase</span> |{" "}
-              <span className="bg-purple-50 px-1">Payment</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Signature Section */}
-        <div className="mt-4 border-gray-400 pt-6">
-          <div className="flex justify-between items-end">
-            <div className="text-center" style={{ width: "45%" }}>
-              <div
-                className="border-t border-gray-600 mb-1"
-                style={{ height: "1px" }}
-              ></div>
-              <p className="text-xs font-semibold mt-1">Authorized Signatory</p>
-              <p className="text-[10px] text-gray-600">
-                Abeer Motion Picture Pvt. Ltd.
-              </p>
-            </div>
-            <div className="text-center" style={{ width: "45%" }}>
-              <div
-                className="border-t border-gray-600 mb-1"
-                style={{ height: "1px" }}
-              ></div>
-              <p className="text-xs font-semibold mt-1">Signature</p>
-
-              <p className="text-[10px] text-gray-600">
-                {client?.name || "Client"}
-              </p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
     );
   },
@@ -2367,7 +2394,7 @@ ClientReportPDF.displayName = "ClientReportPDF";
 export const IncomeStatementPDF = forwardRef<
   HTMLDivElement,
   IncomeStatementPDFProps
->(({ data = [], branch, startDate, endDate }, ref) => {
+>(({ data = [], branch, startDate, endDate, rowsPerPage = 10 }, ref) => {
   const totalIncome = data.reduce((sum, row) => sum + (row.amount || 0), 0);
   const uniqueClients = new Set(data.map((r) => r.clientName)).size;
   const averageReceiptAmount = data.length > 0 ? totalIncome / data.length : 0;
@@ -2385,246 +2412,293 @@ export const IncomeStatementPDF = forwardRef<
     };
   });
 
+  // Paginate data
+  const pages: (typeof data)[] = [];
+  for (let i = 0; i < data.length; i += rowsPerPage) {
+    pages.push(data.slice(i, i + rowsPerPage));
+  }
+  const totalPages = pages.length || 1;
+
   return (
-    <div
-      ref={ref}
-      className="bg-white pdf-page pdf-landscape"
-      style={{
-        width: "297mm",
-        minHeight: "210mm",
-        padding: "12px",
-        fontSize: "8px",
-        fontFamily: "Arial, sans-serif",
-      }}
-    >
+    <div ref={ref}>
       <style>{pageStyles}</style>
-
-      {/* Header Section - Tally Style */}
-      <div className="border-b-2 border-gray-800 mb-3 pb-2">
-        <div className="flex justify-between items-start">
-          <div className="flex items-center gap-2">
-            <img
-              src={logo}
-              alt="Company Logo"
-              crossOrigin="anonymous"
-              className="h-12 w-12 object-contain"
-            />
-            <div>
-              <h1 className="font-bold text-[11px] leading-tight">
-                Abeer Motion Picture Pvt. Ltd.
-              </h1>
-              <p className="text-[10px] font-semibold text-gray-700">
-                Income Receipt Vouchers
-              </p>
-            </div>
-          </div>
-          <div className="text-right text-[8px] leading-tight">
-            <div className="font-semibold">
-              Prepared: {formatDate(new Date().toISOString())}
-            </div>
-            <div className="text-[8px]">
-              Period: {formatDate(startDate)} to {formatDate(endDate)}
-            </div>
-            {branch && (
-              <div className="text-[8px] font-medium">
-                Branch: {branch.name}
+      {pages.map((pageData, pageIndex) => (
+        <div
+          key={pageIndex}
+          className="income-pdf-page bg-white pdf-page pdf-landscape"
+          style={{
+            width: "297mm",
+            minHeight: "210mm",
+            padding: "12px",
+            fontSize: "8px",
+            fontFamily: "Arial, sans-serif",
+            pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+          }}
+        >
+          {/* Header Section - Tally Style - Repeated on every page */}
+          <div className="border-b-2 border-gray-800 mb-3 pb-2">
+            <div className="flex justify-between items-start">
+              <div className="flex items-center gap-2">
+                <img
+                  src={logo}
+                  alt="Company Logo"
+                  crossOrigin="anonymous"
+                  className="h-12 w-12 object-contain"
+                />
+                <div>
+                  <h1 className="font-bold text-[11px] leading-tight">
+                    Abeer Motion Picture Pvt. Ltd.
+                  </h1>
+                  <p className="text-[10px] font-semibold text-gray-700">
+                    Income Receipt Vouchers
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Summary Box - Tally Style */}
-      <div className="mb-3 border border-gray-600 bg-blue-50 p-2">
-        <table className="w-full text-[8px]">
-          <tbody>
-            <tr>
-              <td className="font-semibold border-r border-gray-300 pr-2 py-1">
-                TOTAL RECEIPTS:
-              </td>
-              <td className="text-right font-bold pr-3">
-                ₹
-                {totalIncome.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                NO. OF RECEIPTS:
-              </td>
-              <td className="text-right font-bold pr-3">{data.length}</td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                AVG RECEIPT:
-              </td>
-              <td className="text-right font-bold">
-                ₹
-                {averageReceiptAmount.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                UNIQUE CLIENTS:
-              </td>
-              <td className="text-right font-bold">{uniqueClients}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* Main Receipt Table - Tally Style */}
-      <table
-        className="w-full border-collapse text-[8px]"
-        style={{ tableLayout: "fixed" }}
-      >
-        <thead>
-          <tr
-            className="bg-gray-300"
-            style={{
-              borderTop: "2px solid #000",
-              borderBottom: "2px solid #000",
-            }}
-          >
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Date
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Rcpt#
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Client Name
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Phone
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Booking Ref
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Method
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Chq/Ref No
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-              Remarks
-            </th>
-            <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-              Amount
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((row, idx) => (
-            <tr
-              key={idx}
-              style={{
-                backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-              }}
-            >
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.date || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.receiptNumber || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.clientName || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
-                {row.clientPhone || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.bookings || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.method || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.reference || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                {row.notes || "-"}
-              </td>
-              <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                {(row.amount || 0).toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr
-            style={{
-              backgroundColor: "#e5e5e5",
-              borderTop: "2px solid #000",
-              borderBottom: "2px solid #000",
-              fontWeight: "bold",
-            }}
-          >
-            <td
-              colSpan={8}
-              className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-            >
-              TOTAL INCOME:
-            </td>
-            <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-              ₹
-              {totalIncome.toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-
-      {/* Footer Section - Tally Style */}
-      <div className="mt-3 border-t-2 border-gray-800 pt-2 text-[8px]">
-        <div className="grid grid-cols-2 gap-4">
-          {/* Payment Method Summary */}
-          <div>
-            <div className="font-semibold mb-1 text-[8px]">
-              PAYMENT METHODS:
+              <div className="text-right text-[10px] leading-tight">
+                <div className="font-semibold">
+                  Prepared: {formatDate(new Date().toISOString())}
+                </div>
+                <div className="text-[10px]">
+                  Period: {formatDate(startDate)} to {formatDate(endDate)}
+                </div>
+                {branch && (
+                  <div className="text-[10px] font-medium">
+                    Branch: {branch.name}
+                  </div>
+                )}
+                <div className="text-[10px] text-gray-600 mt-1">
+                  Page {pageIndex + 1} of {totalPages}
+                </div>
+              </div>
             </div>
-            <table className="w-full border border-gray-400 text-[7px]">
-              <tbody>
-                {methodSummary.map((item, idx) => (
+          </div>
+
+          {/* Main Receipt Table */}
+          <table
+            className="w-full border-collapse text-[10px]"
+            style={{ tableLayout: "fixed" }}
+          >
+            <thead>
+              <tr
+                className="bg-gray-300"
+                style={{
+                  borderTop: "2px solid #000",
+                  borderBottom: "2px solid #000",
+                }}
+              >
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Date
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Rcpt#
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Client Name
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Phone
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Booking Ref
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Method
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Chq/Ref No
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]">
+                  Remarks
+                </th>
+                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[10px]">
+                  Amount
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {pageData.map((row, idx) => (
+                <tr
+                  key={idx}
+                  style={{
+                    backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                  }}
+                >
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.date || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.receiptNumber || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.clientName || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-center text-[10px]">
+                    {row.clientPhone || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.bookings || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.method || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.reference || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.notes || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[10px]">
+                    {(row.amount || 0).toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Footer on last page only - with totals and summary */}
+          {pageIndex === pages.length - 1 && (
+            <>
+              {/* Totals Row */}
+              <table
+                className="w-full border-collapse text-[10px] mt-0"
+                style={{ tableLayout: "fixed" }}
+              >
+                <tfoot>
                   <tr
-                    key={idx}
-                    className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                    style={{
+                      backgroundColor: "#e5e5e5",
+                      borderTop: "2px solid #000",
+                      borderBottom: "2px solid #000",
+                      fontWeight: "bold",
+                    }}
                   >
-                    <td className="border border-gray-300 px-1 py-0.5">
-                      {item.method}
+                    <td
+                      colSpan={8}
+                      className="border border-gray-600 px-1 py-1 text-right text-[10px]"
+                    >
+                      TOTAL INCOME:
                     </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold">
+                    <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[10px]">
                       ₹
-                      {item.total.toLocaleString("en-IN", {
+                      {totalIncome.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
                     </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
-                      ({item.count})
-                    </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </tfoot>
+              </table>
 
-          {/* Signature Section */}
-          <div>
-            <div className="mt-8 text-center">
-              <div className="border-t border-gray-800 pt-1 text-[7px]">
-                Authorized By
+              {/* Summary Box - Tally Style */}
+              <div className="mt-3 mb-3 border border-gray-600 bg-blue-50 p-2">
+                <table className="w-full text-[10px]">
+                  <tbody>
+                    <tr>
+                      <td className="font-semibold border-r border-gray-300 pr-2 py-1">
+                        TOTAL RECEIPTS:
+                      </td>
+                      <td className="text-right font-bold pr-3">
+                        ₹
+                        {totalIncome.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
+                        NO. OF RECEIPTS:
+                      </td>
+                      <td className="text-right font-bold pr-3">
+                        {data.length}
+                      </td>
+                      <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
+                        AVG RECEIPT:
+                      </td>
+                      <td className="text-right font-bold">
+                        ₹
+                        {averageReceiptAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </td>
+                      <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
+                        UNIQUE CLIENTS:
+                      </td>
+                      <td className="text-right font-bold">{uniqueClients}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Footer Section - Tally Style */}
+              <div className="border-t-2 border-gray-800 pt-2 text-[10px]">
+                <div className="grid grid-cols-1 gap-4">
+                  {/* Payment Method Summary */}
+                  <div>
+                    <div className="font-semibold mb-1 text-[10px]">
+                      PAYMENT METHODS:
+                    </div>
+                    <table className="w-full border border-gray-400 text-[10px]">
+                      <tbody>
+                        {methodSummary.map((item, idx) => (
+                          <tr
+                            key={idx}
+                            className={
+                              idx % 2 === 0 ? "bg-white" : "bg-gray-50"
+                            }
+                          >
+                            <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                              {item.method}
+                            </td>
+                            <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[10px]">
+                              ₹
+                              {item.total.toLocaleString("en-IN", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                            </td>
+                            <td className="border border-gray-300 px-1 py-0.5 text-center text-[10px]">
+                              ({item.count})
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Signature Section */}
+                  <div>
+                    <div className="mt-auto pt-4 border-t-2 border-gray-800 text-[10px]">
+                      <div className="text-right">
+                        <div className="mt-6 inline-block">
+                          <div className="border-t border-gray-800 pt-1 text-[10px]">
+                            Authorized Signatory
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Footer on every page (except last) - with signature only */}
+          {pageIndex < pages.length - 1 && (
+            <div className="mt-auto pt-4 border-t-2 border-gray-800 text-[10px]">
+              <div className="text-right">
+                <div className="mt-8 inline-block">
+                  <div className="border-t border-gray-800 pt-1 text-[10px]">
+                    Authorized Signatory
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      ))}
     </div>
   );
 });
@@ -2634,7 +2708,7 @@ IncomeStatementPDF.displayName = "IncomeStatementPDF";
 export const ExpenseStatementPDF = forwardRef<
   HTMLDivElement,
   ExpenseStatementPDFProps
->(({ data, branch, startDate, endDate }, ref) => {
+>(({ data, branch, startDate, endDate, rowsPerPage = 9 }, ref) => {
   const categoryTotals = {
     inventory: data.inventory.reduce(
       (sum, i) => sum + (Number(i.total) || 0),
@@ -2656,123 +2730,131 @@ export const ExpenseStatementPDF = forwardRef<
 
   const grandTotal = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
 
+  // Flatten all expenses into a single array for pagination
+  type FlatExpense = {
+    category: string;
+    date: string;
+    description: string;
+    details: string;
+    amount: number;
+  };
+
+  const allExpenses: FlatExpense[] = [
+    ...data.inventory.map((item: any) => ({
+      category: "INVENTORY",
+      date: item.date || "-",
+      description: item.name || "-",
+      details: `${item.category || ""} | ${item.buyingMethod || ""} | ${(item.supplier && (item.supplier.name || item.supplierName)) || ""} | Qty: ${item.quantity || ""}`,
+      amount: Number(item.total) || 0,
+    })),
+    ...data.salary.map((item: any) => ({
+      category: "SALARY",
+      date: item.taskDate ? formatDate(item.taskDate) : "-",
+      description: item.staffName || "-",
+      details: `${item.staffType || ""} | ${item.bookingNumber || ""} | ${item.service || ""}`,
+      amount: Number(item.amount) || 0,
+    })),
+    ...data.daily.map((item: any) => ({
+      category: "DAILY",
+      date: item.date ? formatDate(item.date) : "-",
+      description: item.purpose || "-",
+      details: `${item.category || ""} | ${typeof item.paidBy === "object" ? item.paidBy?.name || "" : item.paidBy || ""} | ${typeof item.branch === "object" ? item.branch?.name || "" : item.branch || ""}`,
+      amount: Number(item.amount) || 0,
+    })),
+    ...data.loan.map((item: any) => ({
+      category: "LOAN",
+      date: item.date ? formatDate(item.date) : "-",
+      description: item.loanName || "-",
+      details: "Loan Repayment",
+      amount: Number(item.amount) || 0,
+    })),
+    ...data.outsource.map((item: any) => ({
+      category: "OUTSOURCE",
+      date: item.date ? formatDate(item.date) : "-",
+      description: item.name || item.vendor || "-",
+      details: `${item.type || ""} | ${item.booking || ""}`,
+      amount: Number(item.amount) || 0,
+    })),
+    ...data.fixed.map((item: any) => ({
+      category: "FIXED",
+      date: "-",
+      description: item.name || "-",
+      details: `${item.category || ""} | ${item.frequency || ""}`,
+      amount: Number(item.amount) || 0,
+    })),
+    ...(data.reimbursements || []).map((item: any) => ({
+      category: "REIMBURSEMENT",
+      date: item.date ? formatDate(item.date) : "-",
+      description: item.staffName || "-",
+      details: `${item.bookingNumber || ""} | ${item.purpose || ""}`,
+      amount: Number(item.amount) || 0,
+    })),
+  ];
+
+  // Paginate flattened expenses
+  const pages: FlatExpense[][] = [];
+  for (let i = 0; i < allExpenses.length; i += rowsPerPage) {
+    pages.push(allExpenses.slice(i, i + rowsPerPage));
+  }
+  const totalPages = pages.length || 1;
+
   return (
-    <div
-      ref={ref}
-      className="bg-white pdf-page pdf-landscape"
-      style={{
-        width: "297mm",
-        minHeight: "210mm",
-        padding: "12px",
-        fontSize: "8px",
-        fontFamily: "Arial, sans-serif",
-      }}
-    >
+    <div ref={ref}>
       <style>{pageStyles}</style>
-
-      {/* Header Section - Tally Style */}
-      <div className="border-b-2 border-gray-800 mb-3 pb-2">
-        <div className="flex justify-between items-start">
-          <div className="flex items-center gap-2">
-            <img
-              src={logo}
-              alt="Company Logo"
-              className="h-12 w-12 object-contain"
-            />
-            <div>
-              <h1 className="font-bold text-[11px] leading-tight">
-                Abeer Motion Picture Pvt. Ltd.
-              </h1>
-              <p className="text-[10px] font-semibold text-gray-700">
-                Expense Payment Vouchers
-              </p>
-            </div>
-          </div>
-          <div className="text-right text-[8px] leading-tight">
-            <div className="font-semibold">
-              Prepared: {formatDate(new Date().toISOString())}
-            </div>
-            <div className="text-[8px]">
-              Period: {formatDate(startDate)} to {formatDate(endDate)}
-            </div>
-            {branch && (
-              <div className="text-[8px] font-medium">
-                Branch: {branch.name}
+      {pages.map((pageData, pageIndex) => (
+        <div
+          key={pageIndex}
+          className="expense-pdf-page bg-white pdf-page pdf-landscape"
+          style={{
+            width: "297mm",
+            minHeight: "210mm",
+            padding: "12px",
+            fontSize: "8px",
+            fontFamily: "Arial, sans-serif",
+            pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+          }}
+        >
+          {/* Header Section - Tally Style - Repeated on every page */}
+          <div className="border-b-2 border-gray-800 mb-3 pb-2">
+            <div className="flex justify-between items-start">
+              <div className="flex items-center gap-2">
+                <img
+                  src={logo}
+                  alt="Company Logo"
+                  crossOrigin="anonymous"
+                  className="h-12 w-12 object-contain"
+                />
+                <div>
+                  <h1 className="font-bold text-[11px] leading-tight">
+                    Abeer Motion Picture Pvt. Ltd.
+                  </h1>
+                  <p className="text-[10px] font-semibold text-gray-700">
+                    Expense Payment Vouchers
+                  </p>
+                </div>
               </div>
-            )}
+              <div className="text-right text-[10px] leading-tight">
+                <div className="font-semibold">
+                  Prepared: {formatDate(new Date().toISOString())}
+                </div>
+                <div className="text-[10px]">
+                  Period: {formatDate(startDate)} to {formatDate(endDate)}
+                </div>
+                {branch && (
+                  <div className="text-[10px] font-medium">
+                    Branch: {branch.name}
+                  </div>
+                )}
+                <div className="text-[10px] text-gray-600 mt-1">
+                  Page {pageIndex + 1} of {totalPages}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Summary Box - Tally Style */}
-      <div className="mb-3 border border-gray-600 bg-orange-50 p-2">
-        <table className="w-full text-[7px]">
-          <tbody>
-            <tr>
-              <td className="font-semibold border-r border-gray-300 pr-2 py-1">
-                TOTAL EXPENSES:
-              </td>
-              <td className="text-right font-bold pr-3">
-                ₹
-                {grandTotal.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                INVENTORY:
-              </td>
-              <td className="text-right font-bold pr-3">
-                ₹
-                {categoryTotals.inventory.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                SALARY:
-              </td>
-              <td className="text-right font-bold pr-3">
-                ₹
-                {categoryTotals.salary.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                DAILY:
-              </td>
-              <td className="text-right font-bold">
-                ₹
-                {categoryTotals.daily.toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-              <td className="font-semibold border-l border-r border-gray-300 px-2 py-1">
-                REIMBURSEMENTS:
-              </td>
-              <td className="text-right font-bold">
-                ₹
-                {(categoryTotals.reimbursements || 0).toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* Unified Expense Category Tables */}
-      <div>
-        {/* Inventory */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            INVENTORY EXPENSES
-          </div>
+          {/* Main Expense Table */}
           <table
-            className="w-full border-collapse text-[7px] mb-3"
+            className="w-full border-collapse text-[10px]"
             style={{ tableLayout: "fixed" }}
           >
             <thead>
@@ -2783,692 +2865,60 @@ export const ExpenseStatementPDF = forwardRef<
                   borderBottom: "2px solid #000",
                 }}
               >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Item Name
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
+                <th
+                  className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
+                  style={{ width: "10%" }}
+                >
                   Category
                 </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Buying Method
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Supplier
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">
-                  Qty
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Price
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Total
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.inventory && data.inventory.length > 0 ? (
-                data.inventory.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.name || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.category || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.buyingMethod || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {(row.supplier &&
-                        (row.supplier.name || row.supplierName)) ||
-                        "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
-                      {row.quantity || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right text-[7px]">
-                      {(row.purchasePrice || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.total || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic"
-                    colSpan={7}
-                  >
-                    No inventory purchases
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={6}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
+                <th
+                  className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
+                  style={{ width: "10%" }}
                 >
-                  INVENTORY SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.inventory || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Salary */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            SALARY EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Staff Name
+                  Date
                 </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Staff Type
+                <th
+                  className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
+                  style={{ width: "20%" }}
+                >
+                  Description
                 </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Booking
+                <th
+                  className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
+                  style={{ width: "45%" }}
+                >
+                  Details
                 </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Service
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-center font-bold text-[7px]">
-                  Task Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
+                <th
+                  className="border border-gray-600 px-1 py-1 text-right font-bold text-[10px]"
+                  style={{ width: "15%" }}
+                >
                   Amount
                 </th>
               </tr>
             </thead>
             <tbody>
-              {data.salary && data.salary.length > 0 ? (
-                data.salary.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.staffName || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] uppercase">
-                      {row.staffType || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.bookingNumber || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.service || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-center text-[7px]">
-                      {row.taskDate ? formatDate(row.taskDate) : "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
-                    colSpan={6}
-                  >
-                    No salary expenses
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={5}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  SALARY SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.salary || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Daily */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            DAILY EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Purpose
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Category
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Paid By
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Branch
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.daily && data.daily.length > 0 ? (
-                data.daily.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.date ? formatDate(row.date) : "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.purpose || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
-                      {row.category || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {typeof row.paidBy === "object"
-                        ? row.paidBy?.name || "-"
-                        : row.paidBy || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {typeof row.branch === "object"
-                        ? row.branch?.name || "-"
-                        : row.branch || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
-                    colSpan={6}
-                  >
-                    No daily expenses
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={5}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  DAILY SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.daily || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Loan */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            LOAN REPAYMENT EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Loan Source/Name
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Repayment Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.loan && data.loan.length > 0 ? (
-                data.loan.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.date ? formatDate(row.date) : "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.loanName || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
-                    colSpan={3}
-                  >
-                    No loan repayments
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={2}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  LOAN SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.loan || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Outsource */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            OUTSOURCE EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Type
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Name/Vendor
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Booking
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.outsource && data.outsource.length > 0 ? (
-                data.outsource.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.date ? formatDate(row.date) : "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.type || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.name || row.vendor || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.booking || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
-                    colSpan={5}
-                  >
-                    No outsource expenses
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={4}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  OUTSOURCE SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.outsource || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Reimbursements */}
-        <div className="mb-4">
-          <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-            6. Reimbursements (Approved)
-          </div>
-          <table className="w-full text-xs mb-3">
-            <tbody>
-              {data.reimbursements && data.reimbursements.length > 0 ? (
-                data.reimbursements.map((item: any, idx: number) => (
-                  <tr key={idx} className="border-b border-gray-200">
-                    <td className="py-1 px-2">{item.staffName || "Staff"}</td>
-                    <td className="py-1 px-2">{item.bookingNumber || "-"}</td>
-                    <td className="py-1 px-2 text-right">
-                      {(item.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td className="py-1 px-2 text-gray-500 italic" colSpan={3}>
-                    No reimbursements
-                  </td>
-                </tr>
-              )}
-              <tr className="font-semibold bg-gray-50">
-                <td colSpan={2} className="py-1 px-2">
-                  Subtotal:
-                </td>
-                <td className="py-1 px-2 text-right">
-                  {(categoryTotals.reimbursements || 0).toLocaleString(
-                    "en-IN",
-                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-                  )}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Fixed */}
-        <div className="mb-4">
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            FIXED EXPENSES
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr
-                className="bg-gray-300"
-                style={{
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                }}
-              >
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Expense Name
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Category
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Frequency
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Paid Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.fixed && data.fixed.length > 0 ? (
-                data.fixed.map((row: any, idx: number) => (
-                  <tr
-                    key={idx}
-                    style={{
-                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
-                    }}
-                  >
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                      {row.name || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
-                      {row.category || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-[7px] capitalize">
-                      {row.frequency || "-"}
-                    </td>
-                    <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                      {(row.amount || 0).toLocaleString("en-IN", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td
-                    className="border border-gray-300 px-1 py-0.5 text-gray-500 italic text-center"
-                    colSpan={4}
-                  >
-                    No fixed expenses
-                  </td>
-                </tr>
-              )}
-              <tr
-                style={{
-                  backgroundColor: "#e5e5e5",
-                  borderTop: "2px solid #000",
-                  borderBottom: "2px solid #000",
-                  fontWeight: "bold",
-                }}
-              >
-                <td
-                  colSpan={3}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  FIXED SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.fixed || 0).toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Reimbursements Section (Approved only) */}
-      {data.reimbursements && data.reimbursements.length > 0 && (
-        <>
-          <div className="mb-2 font-bold text-[8px] bg-gray-200 px-2 py-1 border border-gray-600">
-            REIMBURSEMENTS (APPROVED)
-          </div>
-          <table
-            className="w-full border-collapse text-[7px] mb-3"
-            style={{ tableLayout: "fixed" }}
-          >
-            <thead>
-              <tr className="bg-gray-300">
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Date
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Staff
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Booking
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-left font-bold text-[7px]">
-                  Purpose
-                </th>
-                <th className="border border-gray-600 px-1 py-1 text-right font-bold text-[7px]">
-                  Amount
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.reimbursements.map((row: any, idx: number) => (
+              {pageData.map((row, idx) => (
                 <tr
                   key={idx}
                   style={{
                     backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
                   }}
                 >
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.date ? formatDate(row.date) : "-"}
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px] font-semibold">
+                    {row.category}
                   </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.staffName || "-"}
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.date}
                   </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.bookingNumber || "-"}
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.description}
                   </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-[7px]">
-                    {row.purpose || "-"}
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px]">
+                    {row.details}
                   </td>
-                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[7px]">
-                    {(row.amount || 0).toLocaleString("en-IN", {
+                  <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[10px]">
+                    {row.amount.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}
@@ -3476,67 +2926,133 @@ export const ExpenseStatementPDF = forwardRef<
                 </tr>
               ))}
             </tbody>
-            <tfoot>
-              <tr className="font-semibold bg-gray-50">
-                <td
-                  colSpan={4}
-                  className="border border-gray-600 px-1 py-1 text-right text-[8px]"
-                >
-                  REIMBURSEMENTS SUBTOTAL:
-                </td>
-                <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[8px]">
-                  ₹
-                  {(categoryTotals.reimbursements || 0).toLocaleString(
-                    "en-IN",
-                    { minimumFractionDigits: 2, maximumFractionDigits: 2 },
-                  )}
-                </td>
-              </tr>
-            </tfoot>
           </table>
-        </>
-      )}
 
-      <div>
-        <table className="w-full border-collapse text-[7px] mb-3">
-          <tbody>
-            {[
-              { label: "Outsource", value: categoryTotals.outsource },
-              { label: "Fixed", value: categoryTotals.fixed },
-            ].map((item, idx) => (
-              <tr
-                key={idx}
-                className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+          {/* Footer on last page only - with totals and summary */}
+          {pageIndex === pages.length - 1 && (
+            <>
+              {/* Totals Row */}
+              <table
+                className="w-full border-collapse text-[10px] mt-0"
+                style={{ tableLayout: "fixed" }}
               >
-                <td className="border border-gray-300 px-1 py-0.5 font-semibold">
-                  {item.label}
-                </td>
-                <td className="border border-gray-300 px-1 py-0.5 text-right">
-                  ₹
-                  {item.value.toLocaleString("en-IN", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                <tfoot>
+                  <tr
+                    style={{
+                      backgroundColor: "#e5e5e5",
+                      borderTop: "2px solid #000",
+                      borderBottom: "2px solid #000",
+                      fontWeight: "bold",
+                    }}
+                  >
+                    <td
+                      colSpan={4}
+                      className="border border-gray-600 px-1 py-1 text-right text-[10px]"
+                    >
+                      GRAND TOTAL EXPENSES:
+                    </td>
+                    <td className="border border-gray-600 px-1 py-1 text-right font-bold text-[10px]">
+                      ₹
+                      {grandTotal.toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
 
-      {/* Grand Total */}
-      <div className="mt-2 bg-gray-800 text-white px-2 py-1 text-center font-bold text-[9px]">
-        GRAND TOTAL EXPENSES: ₹
-        {grandTotal.toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })}
-      </div>
+              {/* Category Breakdown */}
+              <div className="text-[10px]">
+                <div className="font-semibold mb-1 text-[10px]">
+                  EXPENSE CATEGORIES:
+                </div>
+                <div className="flex justify-between items-center border border-gray-400 bg-gray-50 p-2">
+                  {[
+                    { label: "Inventory", value: categoryTotals.inventory },
+                    { label: "Salary", value: categoryTotals.salary },
+                    { label: "Daily", value: categoryTotals.daily },
+                    { label: "Loan", value: categoryTotals.loan },
+                    { label: "Outsource", value: categoryTotals.outsource },
+                    { label: "Fixed", value: categoryTotals.fixed },
+                    {
+                      label: "Reimbursements",
+                      value: categoryTotals.reimbursements,
+                    },
+                  ].map((item, idx) => (
+                    <div key={idx} className="text-center">
+                      <div className="text-[9px] text-gray-600">
+                        {item.label}
+                      </div>
+                      <div className="font-semibold text-[10px]">
+                        ₹
+                        {item.value.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
-      {/* Signature Section */}
-      <div className="mt-3 text-center text-[7px]">
-        <div className="border-t border-gray-800 pt-1">Authorized By</div>
-      </div>
+                {/* Signature Section */}
+              </div>
+              <div
+                className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
+              >
+                <div className="flex justify-between items-end mt-3">
+                  <div className="text-center" style={{ width: "45%" }}>
+                    <div
+                      className="border-gray-600 mb-1"
+                      style={{ height: "1px" }}
+                    ></div>
+                  </div>
+                  <div className="text-center" style={{ width: "45%" }}>
+                    <div
+                      className="border-t border-gray-600 mb-1"
+                      style={{ height: "1px" }}
+                    ></div>
+                    <p className="text-xs font-semibold mt-1">
+                      Authorized Signatory
+                    </p>
+                    <p className="text-[10px] text-gray-600">
+                      Abeer Motion Picture Pvt. Ltd.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Footer on every page (except last) - with signature only */}
+          {pageIndex < pages.length - 1 && (
+            <div
+              className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
+            >
+              <div className="flex justify-between items-end mt-3">
+                <div className="text-center" style={{ width: "45%" }}>
+                  <div
+                    className="border-gray-600 mb-1"
+                    style={{ height: "1px" }}
+                  ></div>
+                </div>
+                <div className="text-center" style={{ width: "45%" }}>
+                  <div
+                    className="border-t border-gray-600 mb-1"
+                    style={{ height: "1px" }}
+                  ></div>
+                  <p className="text-xs font-semibold mt-1">
+                    Authorized Signatory
+                  </p>
+                  <p className="text-[10px] text-gray-600">
+                    Abeer Motion Picture Pvt. Ltd.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 });
@@ -3544,7 +3060,7 @@ export const ExpenseStatementPDF = forwardRef<
 ExpenseStatementPDF.displayName = "ExpenseStatementPDF";
 
 export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
-  ({ data, branch, startDate, endDate }, ref) => {
+  ({ data, branch, startDate, endDate, rowsPerPage = 13 }, ref) => {
     const renderAmount = (amount?: number) => {
       if (!amount) return "₹0.00";
       return `₹${amount.toLocaleString("en-IN", {
@@ -3553,544 +3069,272 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
       })}`;
     };
 
-    const formatDateDMY = (date?: string | Date) => {
-      if (!date) return "-";
-      try {
-        const d = new Date(date);
-        return d.toLocaleDateString("en-IN");
-      } catch {
-        return "-";
-      }
+    // Flatten all transactions for pagination
+    type FlatTransaction = {
+      type: "expense" | "income";
+      category: string;
+      description: string;
+      amount: number;
+      date?: string;
     };
 
+    const allTransactions: FlatTransaction[] = [
+      ...data.expense.categories.inventory.map((item: any) => ({
+        type: "expense" as const,
+        category: "Inventory",
+        description: item.name || "Item",
+        amount: Number(item.total) || 0,
+        date: item.purchaseDate || item.date || item.createdAt,
+      })),
+      ...data.expense.categories.salary.map((item: any) => ({
+        type: "expense" as const,
+        category: "Salary",
+        description: item.staffName || "Staff",
+        amount: Number(item.amount) || 0,
+        date: item.taskDate || item.paidDate || item.date || item.createdAt,
+      })),
+      ...data.expense.categories.daily.map((item: any) => ({
+        type: "expense" as const,
+        category: "Daily",
+        description: item.purpose || "Expense",
+        amount: Number(item.amount) || 0,
+        date: item.date || item.createdAt,
+      })),
+      ...data.expense.categories.loan.map((item: any) => ({
+        type: "expense" as const,
+        category: "Loan",
+        description: item.loanName || "Loan",
+        amount: Number(item.amount) || 0,
+        date: item.date || item.repaymentDate || item.createdAt,
+      })),
+      ...data.expense.categories.outsource.map((item: any) => ({
+        type: "expense" as const,
+        category: "Outsource",
+        description: `${item.type || ""} - ${item.name || "Vendor"}`,
+        amount: Number(item.amount) || 0,
+        date: item.date || item.serviceDate || item.createdAt,
+      })),
+      ...data.expense.categories.fixed.map((item: any) => ({
+        type: "expense" as const,
+        category: "Fixed",
+        description: item.name || "Fixed Expense",
+        amount: Number(item.amount) || 0,
+        date: item.paidAt || item.month || item.startDate || item.date || item.createdAt,
+      })),
+      ...(data.expense.categories.reimbursements || []).map((item: any) => ({
+        type: "expense" as const,
+        category: "Reimbursement",
+        description: item.staffName || "Staff",
+        amount: Number(item.amount) || 0,
+        date: item.date || item.createdAt,
+      })),
+      ...data.income.details.map((item: any) => ({
+        type: "income" as const,
+        category: "",
+        description: item.clientName || item.description || "Receipt",
+        amount: Number(item.amount) || 0,
+        date: item.date || item.receiptDate || item.createdAt,
+      })),
+    ];
+
+    // Paginate transactions
+    const pages: FlatTransaction[][] = [];
+    for (let i = 0; i < allTransactions.length; i += rowsPerPage) {
+      pages.push(allTransactions.slice(i, i + rowsPerPage));
+    }
     return (
-      <div
-        ref={ref}
-        className="pdf-landscape bg-white p-6"
-        style={{ width: "297mm", height: "210mm" }}
-      >
-        {/* Header */}
-        <div className="flex justify-between items-start mb-6 border-b-2 border-gray-800 pb-4">
-          <div className="flex items-start">
-            <img
-              src={logo}
-              alt="Logo"
-              crossOrigin="anonymous"
-              className="h-20 w-20 mr-4 object-contain"
-            />
-            <div>
-              <div className="font-bold text-2xl">
-                Abeer Motion Picture Pvt. Ltd.
-              </div>
-              <div className="text-sm text-gray-600 mt-1">
-                DRB MALL, Mothijheel, Muzaffarpur, Bihar
-              </div>
-            </div>
-          </div>
-          <div className="text-right text-sm">
-            <div className="font-semibold">
-              Printed On: {new Date().toLocaleDateString("en-IN")}
-            </div>
-            <div className="mt-1">
-              Period: {formatDate(startDate)} to {formatDate(endDate)}
-            </div>
-            {branch && <div className="mt-1">Branch: {branch.name}</div>}
-          </div>
-        </div>
-
-        <h2 className="text-center text-xl font-bold mb-6 bg-gray-100 p-3 border-2 border-gray-400">
-          PROFIT & LOSS STATEMENT
-        </h2>
-
-        {/* Two Column Layout */}
-        <div className="grid grid-cols-2 gap-4">
-          {/* Expenses Column */}
-          <div className="border-2 border-gray-600 flex flex-col">
-            <div className="bg-red-100 border-b-2 border-gray-600 p-2">
-              <h3 className="font-bold text-center text-red-800">EXPENSES</h3>
-            </div>
-
-            <div className="p-3 flex-grow">
-              {/* Inventory */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  1. Inventory Purchases
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.inventory.length > 0 ? (
-                      data.expense.categories.inventory.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">{item.name || "Item"}</td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.total)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No inventory purchases
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.inventory.reduce(
-                            (s: number, i: any) => s + (i.total || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Salary */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  2. Salary Expenses
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.salary.length > 0 ? (
-                      data.expense.categories.salary.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.staffName || "Staff"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No salary expenses
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.salary.reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Daily */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  3. Daily Expenses
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.daily.length > 0 ? (
-                      data.expense.categories.daily.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.purpose || "Expense"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No daily expenses
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.daily.reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Loan */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  4. Loan Repayments
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.loan.length > 0 ? (
-                      data.expense.categories.loan.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.loanName || "Loan"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No loan repayments
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.loan.reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Outsource */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  5. Outsource Expenses
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.outsource.length > 0 ? (
-                      data.expense.categories.outsource.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.type} - {item.name || "Vendor"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No outsource expenses
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.outsource.reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Reimbursements */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  6. Reimbursements (Approved)
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.reimbursements &&
-                    data.expense.categories.reimbursements.length > 0 ? (
-                      data.expense.categories.reimbursements.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.staffName || "Staff"}
-                            </td>
-                            <td className="py-1 px-2">
-                              {item.bookingNumber || "-"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={3}
-                        >
-                          No reimbursements
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td colSpan={2} className="py-1 px-2">
-                        Subtotal:
-                      </td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          (data.expense.categories.reimbursements || []).reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Fixed */}
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  6. Fixed Expenses
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.expense.categories.fixed.length > 0 ? (
-                      data.expense.categories.fixed.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="border-b border-gray-200">
-                            <td className="py-1 px-2">
-                              {item.name || "Fixed Expense"}
-                            </td>
-                            <td className="py-1 px-2 text-right">
-                              {renderAmount(item.amount)}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No fixed expenses
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(
-                          data.expense.categories.fixed.reduce(
-                            (s: number, i: any) => s + (i.amount || 0),
-                            0,
-                          ),
-                        )}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Net Profit Indicator */}
-              {data.netProfitLoss > 0 && (
-                <div className="mb-2">
-                  <div className="font-bold text-sm bg-green-100 p-2 border border-green-400 text-green-800">
-                    Net Profit
+      <div ref={ref}>
+        <style>{pageStyles}</style>
+        {pages.map((pageData, pageIndex) => (
+          <div
+            key={pageIndex}
+            className="balance-sheet-pdf-page pdf-landscape bg-white p-6"
+            style={{
+              width: "297mm",
+              minHeight: "210mm",
+              boxSizing: "border-box",
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+            }}
+          >
+            {/* Header - repeated on every page */}
+            <div className="flex justify-between items-start mb-4  border-gray-800">
+              <div className="flex items-start">
+                <img
+                  src={logo}
+                  alt="Logo"
+                  crossOrigin="anonymous"
+                  className="h-10 w-10 mr-4 object-contain"
+                />
+                <div>
+                  <div className="font-bold text-md">
+                    Abeer Motion Picture Pvt. Ltd.
                   </div>
-                  <table className="w-full text-xs">
-                    <tbody>
-                      <tr className="font-bold bg-green-50">
-                        <td className="py-2 px-2">Profit for the period</td>
-                        <td className="py-2 px-2 text-right text-green-700">
-                          {renderAmount(data.netProfitLoss)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/* Expenses Total */}
-            <div className="bg-red-200 border-t-2 border-gray-600 p-3 mt-auto">
-              <div className="flex justify-between font-bold text-sm">
-                <span>TOTAL:</span>
-                <span className="text-red-800">
-                  {renderAmount(
-                    data.expense.total +
-                      (data.netProfitLoss > 0 ? data.netProfitLoss : 0),
-                  )}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Income Column */}
-          <div className="border-2 border-gray-600 flex flex-col">
-            <div className="bg-green-100 border-b-2 border-gray-600 p-2">
-              <h3 className="font-bold text-center text-green-800">INCOME</h3>
-            </div>
-
-            <div className="p-3 flex-grow">
-              <div className="mb-4">
-                <div className="font-semibold text-sm bg-gray-100 p-2 border-b border-gray-400">
-                  Revenue from Operations
-                </div>
-                <table className="w-full text-xs">
-                  <tbody>
-                    {data.income.details.length > 0 ? (
-                      data.income.details.map((item: any, idx: number) => (
-                        <tr key={idx} className="border-b border-gray-200">
-                          <td className="py-1 px-2">
-                            <div>{item.clientName || "Client"}</div>
-                            <div className="text-[10px] text-gray-500">
-                              {item.receiptNumber
-                                ? `Receipt: ${item.receiptNumber}`
-                                : ""}
-                              {item.date
-                                ? ` | ${formatDateDMY(item.date)}`
-                                : ""}
-                            </div>
-                          </td>
-                          <td className="py-1 px-2 text-right">
-                            {renderAmount(item.amount)}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td
-                          className="py-1 px-2 text-gray-500 italic"
-                          colSpan={2}
-                        >
-                          No income received
-                        </td>
-                      </tr>
-                    )}
-                    <tr className="font-semibold bg-gray-50">
-                      <td className="py-1 px-2">Subtotal:</td>
-                      <td className="py-1 px-2 text-right">
-                        {renderAmount(data.income.total)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Net Loss Indicator */}
-              {data.netProfitLoss < 0 && (
-                <div className="mb-2">
-                  <div className="font-bold text-sm bg-red-100 p-2 border border-red-400 text-red-800">
-                    Net Loss
+                  <div className="text-sm text-gray-600">
+                    DRB MALL, Mothijheel, Muzaffarpur, Bihar
                   </div>
-                  <table className="w-full text-xs">
-                    <tbody>
-                      <tr className="font-bold bg-red-50">
-                        <td className="py-2 px-2">Loss for the period</td>
-                        <td className="py-2 px-2 text-right text-red-700">
-                          {renderAmount(Math.abs(data.netProfitLoss))}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
                 </div>
-              )}
-            </div>
-
-            {/* Income Total */}
-            <div className="bg-green-200 border-t-2 border-gray-600 p-3 mt-auto">
-              <div className="flex justify-between font-bold text-sm">
-                <span>TOTAL:</span>
-                <span className="text-green-800">
-                  {renderAmount(
-                    data.income.total +
-                      (data.netProfitLoss < 0
-                        ? Math.abs(data.netProfitLoss)
-                        : 0),
-                  )}
-                </span>
+              </div>
+              <div className="text-right text-xs">
+                <div className="font-semibold">
+                  Printed On: {new Date().toLocaleDateString("en-IN")}
+                </div>
+                <div className="mt-1">
+                  Period: {formatDate(startDate)} to {formatDate(endDate)}
+                </div>
+                {branch && <div className="mt-1">Branch: {branch.name}</div>}
+                
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Net Profit/Loss Summary */}
-        <div
-          className={`mt-6 p-4 border-2 ${
-            data.netProfitLoss >= 0
-              ? "bg-green-50 border-green-500"
-              : "bg-red-50 border-red-500"
-          }`}
-        >
-          <div className="text-center">
-            <div className="text-sm font-semibold mb-2">
-              {data.netProfitLoss >= 0 ? "NET PROFIT" : "NET LOSS"}
-            </div>
-            <div
-              className={`text-3xl font-bold ${
-                data.netProfitLoss >= 0 ? "text-green-700" : "text-red-700"
-              }`}
+            <h2 className="text-center text-[10px] font-bold mb-4 bg-gray-100 px-2 py-2 border-2 border-gray-400">
+              PROFIT & LOSS STATEMENT
+            </h2>
+
+            {/* Transaction Table */}
+            <table
+              className="w-full border-collapse"
+              style={{ tableLayout: "fixed", lineHeight: "1.1" }}
             >
-              ₹
-              {Math.abs(data.netProfitLoss).toLocaleString("en-IN", {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </div>
-            <div className="text-xs text-gray-600 mt-2">
-              Total Income: {renderAmount(data.income.total)} | Total Expenses:{" "}
-              {renderAmount(data.expense.total)}
-            </div>
-          </div>
-        </div>
+              <thead>
+                <tr
+                  className="bg-gray-300"
+                  style={{
+                    borderTop: "2px solid #000",
+                    borderBottom: "2px solid #000",
+                  }}
+                >
+                  <th
+                    className="border border-gray-600 px-1 text-left font-bold text-[10px]"
+                    style={{ width: "12%", padding: "3px 4px" }}
+                  >
+                    Type
+                  </th>
+                  <th
+                    className="border border-gray-600 px-1 text-left font-bold text-[10px]"
+                    style={{ width: "15%", padding: "3px 4px" }}
+                  >
+                    Date
+                  </th>
+                  <th
+                    className="border border-gray-600 px-1 text-left font-bold text-[10px]"
+                    style={{ width: "15%", padding: "3px 4px" }}
+                  >
+                    Category
+                  </th>
+                  <th
+                    className="border border-gray-600 px-1 text-left font-bold text-[10px]"
+                    style={{ width: "40%", padding: "3px 4px" }}
+                  >
+                    Description
+                  </th>
+                  <th
+                    className="border border-gray-600 px-1 text-right font-bold text-[10px]"
+                    style={{ width: "18%", padding: "3px 4px" }}
+                  >
+                    Amount
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageData.map((row, idx) => (
+                  <tr
+                    key={idx}
+                    style={{
+                      backgroundColor: idx % 2 === 0 ? "#ffffff" : "#f9f9f9",
+                      lineHeight: "1",
+                    }}
+                  >
+                    <td
+                      className={`border border-gray-300 px-1 font-semibold text-[9px] ${
+                        row.type === "expense" ? "text-red-700" : "text-green-700"
+                      }`}
+                      style={{ padding: "2px 4px" }}
+                    >
+                      {row.type === "expense" ? "EXPENSE" : "INCOME"}
+                    </td>
+                    <td className="border border-gray-300 px-1 text-[9px]" style={{ padding: "2px 4px" }}>
+                      {row.date ? formatDate(row.date) : "-"}
+                    </td>
+                    {row.type === "expense" ? (
+                      <td className="border border-gray-300 px-1 text-[9px] font-semibold" style={{ padding: "2px 4px" }}>
+                        {row.category}
+                      </td>
+                    ) : (
+                      <td className="border border-gray-300 px-1 text-[9px] font-semibold" style={{ padding: "2px 4px" }}></td>
+                    )}
+                    <td className="border border-gray-300 px-1 text-[9px]" style={{ padding: "2px 4px" }}>
+                      {row.description}
+                    </td>
+                    <td className="border border-gray-300 px-1 text-right font-semibold text-[9px]" style={{ padding: "2px 4px" }}>
+                      {renderAmount(row.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-        {/* Signature Section */}
-        <div className="mt-12 text-right">
-          <div className="inline-block">
-            <div className="border-t-2 border-gray-800 pt-2 px-8">
-              <p className="text-sm font-semibold">Authorized Signatory</p>
-            </div>
+            {/* Summary on last page only */}
+            {pageIndex === pages.length - 1 && (
+              <>
+                {/* Totals in one row */}
+                <div className="flex gap-2 mt-0">
+                  <div className="flex-1 border-2 border-red-600 bg-red-50 p-2">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-[10px] text-red-800">TOTAL EXPENSES:</span>
+                      <span className="font-bold text-[10px] text-red-800">{renderAmount(data.expense.total)}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="flex-1 border-2 border-green-600 bg-green-50 p-2">
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-[10px] text-green-800">TOTAL INCOME:</span>
+                      <span className="font-bold text-[10px] text-green-800">{renderAmount(data.income.total)}</span>
+                    </div>
+                  </div>
+                  
+                  <div className={`flex-1 border-2 p-2 ${
+                    data.netProfitLoss >= 0
+                      ? "bg-green-100 border-green-600"
+                      : "bg-red-100 border-red-600"
+                  }`}>
+                    <div className="flex justify-between items-center">
+                      <span className="font-bold text-[10px]">
+                        {data.netProfitLoss >= 0 ? "NET PROFIT:" : "NET LOSS:"}
+                      </span>
+                      <span className={`font-bold text-[10px] ${
+                        data.netProfitLoss >= 0 ? "text-green-700" : "text-red-700"
+                      }`}>
+                        {renderAmount(Math.abs(data.netProfitLoss))}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Signature */}
+                <div className="mt-12 text-right">
+                  <div className="inline-block">
+                    <div className="border-t-2 border-gray-800 pt-2 px-8">
+                      <p className="text-sm font-semibold">
+                        Authorized Signatory
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Signature on intermediate pages */}
+            {pageIndex < pages.length - 1 && (
+              <div className="mt-12 text-right">
+                <div className="inline-block">
+                  <div className="border-t-2 border-gray-800 pt-2 px-8">
+                    <p className="text-sm font-semibold">Authorized Signatory</p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        ))}
       </div>
     );
   },
@@ -4101,7 +3345,7 @@ BalanceSheetPDF.displayName = "BalanceSheetPDF";
 export const DuesStatementPDF = forwardRef<
   HTMLDivElement,
   DuesStatementPDFProps
->(({ data, branch, startDate, endDate, rowsPerPage = 12 }, ref) => {
+>(({ data, branch, startDate, endDate, rowsPerPage = 8 }, ref) => {
   const renderAmount = (amount?: number) => {
     if (!amount) return "₹0.00";
     return `₹${amount.toLocaleString("en-IN", {
@@ -4109,25 +3353,12 @@ export const DuesStatementPDF = forwardRef<
       maximumFractionDigits: 2,
     })}`;
   };
-
-  const formatDateDMY = (date?: string | Date) => {
-    if (!date) return "-";
-    try {
-      const d = new Date(date);
-      return d.toLocaleDateString("en-IN");
-    } catch {
-      return "-";
-    }
-  };
-
-  // Paginate dues into pages of `rowsPerPage` rows
   const pages: DuesStatement[][] = [];
   for (let i = 0; i < data.length; i += rowsPerPage) {
     pages.push(data.slice(i, i + rowsPerPage));
   }
   if (pages.length === 0) pages.push([]);
 
-  // Render portrait A4 by default for dues
   const isLandscape = false;
   const width = isLandscape ? "297mm" : "210mm";
   const minHeight = isLandscape ? "210mm" : "297mm";
@@ -4151,20 +3382,22 @@ export const DuesStatementPDF = forwardRef<
         >
           <style dangerouslySetInnerHTML={{ __html: pageStyles }} />
           <div className="flex justify-between items-start mb-6  border-gray-800 pb-4">
-            <div className="flex items-start">
-            </div>
+            <div className="flex items-start"></div>
             <div className="text-right text-xs">
               <div className="font-semibold">
                 Printed: {formatDate(new Date().toISOString())}
               </div>
               <div className="mt-1">
-                Statement Period: {formatDate(startDate)} to {formatDate(endDate)}
+                Statement Period: {formatDate(startDate)} to{" "}
+                {formatDate(endDate)}
               </div>
               {branch && <div className="mt-1">Branch: {branch.name}</div>}
             </div>
           </div>
 
-          <h2 className="text-center text-lg font-bold mb-4 mt-10">Dues Statement</h2>
+          <h2 className="text-center text-lg font-bold mb-4 mt-10">
+            Dues Statement
+          </h2>
 
           <div className="overflow-x-auto">
             <table className="w-full border-2 border-gray-600 text-[10px]">
@@ -4310,7 +3543,9 @@ export const DuesStatementPDF = forwardRef<
           {pageIndex === pages.length - 1 && data.length > 0 && (
             <div className="mt-6 p-4 border-2 bg-red-50 border-red-500">
               <div className="text-center">
-                <div className="text-xs font-semibold mb-2">TOTAL OUTSTANDING DUES</div>
+                <div className="text-xs font-semibold mb-2">
+                  TOTAL OUTSTANDING DUES
+                </div>
                 <div className="text-xl font-bold text-red-700">
                   ₹
                   {data
@@ -4329,7 +3564,13 @@ export const DuesStatementPDF = forwardRef<
 
           {/* Authorized Signatory on every page (smaller spacing for intermediate pages) */}
           {data.length > 0 && (
-            <div className={pageIndex === pages.length - 1 ? "mt-20 text-right" : "mt-20 text-right"}>
+            <div
+              className={
+                pageIndex === pages.length - 1
+                  ? "mt-20 text-right"
+                  : "mt-20 text-right"
+              }
+            >
               <div className="inline-block">
                 <div className="border-t-2 border-gray-800 pt-2 px-8">
                   <p className="text-xs font-semibold">Authorized Signatory</p>
