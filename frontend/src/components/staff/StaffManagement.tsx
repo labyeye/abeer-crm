@@ -2314,9 +2314,6 @@ const StaffManagement = () => {
                           className="px-3 py-2 border rounded text-base"
                           style={{ WebkitAppearance: 'none', appearance: 'none' }}
                         />
-                          }
-                          className="px-3 py-2 border rounded"
-                        />
                         <button
                           type="button"
                           onClick={() => removeExperienceEntry(idx)}
