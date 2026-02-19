@@ -8,9 +8,6 @@ import {
   Save,
   X,
   Building,
-  Star,
-  Clock,
-  IndianRupee,
   Shield,
   Eye,
   EyeOff,
@@ -55,40 +52,6 @@ const ProfilePage = () => {
     loginAlerts: true,
   });
 
-  const recentActivity = [
-    {
-      id: 1,
-      type: "project",
-      title: "Wedding Photography Completed",
-      description: "Johnson Family Wedding - Central Park",
-      date: "2024-01-15",
-      status: "completed",
-    },
-    {
-      id: 2,
-      type: "payment",
-      title: "Payment Received",
-      description: "$2,500 from Corporate Event",
-      date: "2024-01-14",
-      status: "received",
-    },
-    {
-      id: 3,
-      type: "booking",
-      title: "New Booking Assigned",
-      description: "Family Portrait Session",
-      date: "2024-01-13",
-      status: "assigned",
-    },
-    {
-      id: 4,
-      type: "review",
-      title: "Client Review Received",
-      description: "5-star rating from Sarah Johnson",
-      date: "2024-01-12",
-      status: "positive",
-    },
-  ];
 
   const upcomingTasks = [
     {
@@ -155,36 +118,6 @@ const ProfilePage = () => {
       addNotification({ type: 'error', title: 'Error', message });
     } finally {
       setIsChangingPassword(false);
-    }
-  };
-
-  const getActivityIcon = (type: string) => {
-    switch (type) {
-      case "project":
-        return Camera;
-      case "payment":
-        return IndianRupee;
-      case "booking":
-        return Calendar;
-      case "review":
-        return Star;
-      default:
-        return User;
-    }
-  };
-
-  const getActivityColor = (type: string) => {
-    switch (type) {
-      case "project":
-        return "bg-blue-50 text-blue-600";
-      case "payment":
-        return "bg-emerald-50 text-emerald-600";
-      case "booking":
-        return "bg-purple-50 text-purple-600";
-      case "review":
-        return "bg-amber-50 text-amber-600";
-      default:
-        return "bg-gray-50 text-gray-600";
     }
   };
 
@@ -283,7 +216,6 @@ const ProfilePage = () => {
           <nav className="flex space-x-8 px-6">
             {[
               { id: "profile", name: "Profile Information", icon: User },
-              { id: "activity", name: "Recent Activity", icon: Clock },
               { id: "security", name: "Security Settings", icon: Shield },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -496,42 +428,6 @@ const ProfilePage = () => {
                   </div>
                 </div>
               </div>
-            </div>
-          )}
-
-          
-
-          {activeTab === "activity" && (
-            <div className="space-y-4">
-              {recentActivity.map((activity) => {
-                const Icon = getActivityIcon(activity.type);
-
-                return (
-                  <div
-                    key={activity.id}
-                    className="flex items-start p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
-                  >
-                    <div
-                      className={`p-2 rounded-lg mr-4 ${getActivityColor(
-                        activity.type
-                      )}`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1">
-                      <h4 className="font-medium text-gray-900">
-                        {activity.title}
-                      </h4>
-                      <p className="text-gray-600 text-sm">
-                        {activity.description}
-                      </p>
-                      <span className="text-xs text-gray-500">
-                        {activity.date}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
             </div>
           )}
 

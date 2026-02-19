@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Menu,
-  Settings,
   LogOut,
   User,
   ChevronDown,
@@ -126,25 +125,22 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
               <ChevronDown className="w-4 h-4 text-neutral-500" />
             </button>
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-48 modal bg-white rounded-xl shadow-xl border z-50">
+              <div className="absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-neutral-200 z-50">
                 <div className="p-2">
                   <button
                     onClick={() => { setActiveTab('profile'); setShowUserMenu(false); }}
                     className="w-full flex items-center px-3 py-2.5 text-sm text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors"
                   >
-                    <User className="w-4 h-4 mr-3 text-neutral-500" />
+                    <User className="w-4 h-4 mr-3 flex-shrink-0 text-neutral-500" />
                     <span className="font-medium">Profile</span>
                   </button>
-                  <button className="w-full flex items-center px-3 py-2.5 text-sm text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors">
-                    <Settings className="w-4 h-4 mr-3 text-neutral-500" />
-                    <span className="font-medium">Settings</span>
-                  </button>
+                  
                   <hr className="my-2 border-neutral-200" />
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center px-3 py-2.5 text-sm text-error-600 hover:bg-error-50 rounded-lg transition-colors"
                   >
-                    <LogOut className="w-4 h-4 mr-3" />
+                    <LogOut className="w-4 h-4 mr-3 flex-shrink-0" />
                     <span className="font-medium">Logout</span>
                   </button>
                 </div>
