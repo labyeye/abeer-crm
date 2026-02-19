@@ -2921,7 +2921,8 @@ const SalaryManagement = () => {
                               date: e.target.value,
                             })
                           }
-                          className="w-full px-2 py-1 border rounded"
+                          className="w-full px-2 py-1 border rounded text-base"
+                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
                         />
                       </div>
                     );
@@ -3512,7 +3513,8 @@ const SalaryManagement = () => {
                           paymentDate: e.target.value,
                         })
                       }
-                      className="w-full px-2 py-1 border rounded"
+                      className="w-full px-2 py-1 border rounded text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     />
                   </div>
                   <div>
@@ -3777,7 +3779,8 @@ const SalaryManagement = () => {
                       onChange={(e) =>
                         setAdvanceForm({ ...advanceForm, date: e.target.value })
                       }
-                      className="w-full px-3 py-2 border rounded"
+                      className="w-full px-3 py-2 border rounded text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     />
                   </div>
                 </div>

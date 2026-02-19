@@ -20,7 +20,8 @@ const DateInputDDMMYYYY: React.FC<Props> = ({ value, onChange, className, id, na
         type="date"
         value={value || ''}
         onChange={(e) => onChange && onChange(e.target.value)}
-        className="px-3 py-2 border rounded bg-white"
+        className="w-full px-3 py-2 border rounded bg-white text-base"
+        style={{ WebkitAppearance: 'none', appearance: 'none' }}
         min={min}
         max={max}
         disabled={disabled}

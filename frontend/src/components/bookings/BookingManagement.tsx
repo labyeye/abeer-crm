@@ -2809,7 +2809,8 @@ const BookingManagement = () => {
                                         e.target.value,
                                       )
                                     }
-                                    className="w-full px-3 py-2 border rounded"
+                                    className="w-full px-3 py-2 border rounded text-base"
+                                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
                                   />
                                 </div>
                                 <div>

@@ -323,6 +323,7 @@ const AdvancedAnalytics = () => {
               value={dateRange.startDate}
               onChange={(e) => setDateRange({ ...dateRange, startDate: e.target.value })}
               className="rounded-lg border border-gray-300 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              style={{ WebkitAppearance: 'none', appearance: 'none' }}
             />
             <span className="text-gray-500">to</span>
             <input
@@ -330,6 +331,7 @@ const AdvancedAnalytics = () => {
               value={dateRange.endDate}
               onChange={(e) => setDateRange({ ...dateRange, endDate: e.target.value })}
               className="rounded-lg border border-gray-300 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              style={{ WebkitAppearance: 'none', appearance: 'none' }}
             />
           </div>
           <NeomorphicButton

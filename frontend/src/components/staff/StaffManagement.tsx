@@ -1689,7 +1689,8 @@ const StaffManagement = () => {
                           joiningDate: e.target.value,
                         })
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     />
                   </div>
                   <div>
@@ -2297,7 +2298,8 @@ const StaffManagement = () => {
                               e.target.value,
                             )
                           }
-                          className="px-3 py-2 border rounded"
+                          className="px-3 py-2 border rounded text-base"
+                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
                         />
                         <input
                           type="date"
@@ -2308,6 +2310,10 @@ const StaffManagement = () => {
                               "endDate",
                               e.target.value,
                             )
+                          }
+                          className="px-3 py-2 border rounded text-base"
+                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                        />
                           }
                           className="px-3 py-2 border rounded"
                         />

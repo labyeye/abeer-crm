@@ -730,7 +730,8 @@ const LoanManagement: React.FC = () => {
               onChange={(e) =>
                 setForm({ ...form, dateReceived: e.target.value })
               }
-              className="w-full border px-2 py-1 rounded-md"
+              className="w-full border px-2 py-1 rounded-md text-base"
+              style={{ WebkitAppearance: 'none', appearance: 'none' }}
             />
           </div>
 
@@ -1212,6 +1213,7 @@ const LoanManagement: React.FC = () => {
                         setForm({ ...form, dateReceived: e.target.value })
                       }
                       className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     />
                   </div>
                   <div>

@@ -371,7 +371,8 @@ const DailyExpenses = () => {
                       onChange={(e) =>
                         setFormData({ ...formData, date: e.target.value })
                       }
-                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     />
                     {formData.date && (
                       <p className="mt-1 text-xs text-gray-500">
@@ -994,7 +995,8 @@ const DailyExpenses = () => {
                   onChange={(e) =>
                     setEditFormData({ ...editFormData, date: e.target.value })
                   }
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base"
+                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
                 />
                 {editFormData.date && (
                   <p className="mt-1 text-xs text-gray-500">

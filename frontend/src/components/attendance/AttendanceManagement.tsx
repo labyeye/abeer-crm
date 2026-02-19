@@ -805,7 +805,8 @@ const AttendanceManagement = () => {
                     type="date"
                     value={leaveFromDate}
                     onChange={(e) => setLeaveFromDate(e.target.value)}
-                    className="mt-1 block w-full border border-gray-200 rounded p-2"
+                    className="mt-1 block w-full border border-gray-200 rounded p-2 text-base"
+                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
                   />
                 </div>
                 <div>
@@ -816,7 +817,8 @@ const AttendanceManagement = () => {
                     type="date"
                     value={leaveToDate}
                     onChange={(e) => setLeaveToDate(e.target.value)}
-                    className="mt-1 block w-full border border-gray-200 rounded p-2"
+                    className="mt-1 block w-full border border-gray-200 rounded p-2 text-base"
+                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
                   />
                 </div>
                 <div>
@@ -1126,7 +1128,8 @@ const AttendanceManagement = () => {
                   <label className="text-sm block mb-1">From</label>
                   <input
                     type="date"
-                    className="w-full border p-2 rounded"
+                    className="w-full border p-2 rounded text-base"
+                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     value={
                       editingGroup.from
                         ? new Date(editingGroup.from).toISOString().slice(0, 10)
@@ -1139,7 +1142,8 @@ const AttendanceManagement = () => {
                   <label className="text-sm block mb-1">To</label>
                   <input
                     type="date"
-                    className="w-full border p-2 rounded"
+                    className="w-full border p-2 rounded text-base"
+                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
                     value={editToDate}
                     onChange={(e) => setEditToDate(e.target.value)}
                   />
@@ -1274,14 +1278,16 @@ const AttendanceManagement = () => {
                 <label className="text-sm text-gray-600">From</label>
                 <input
                   type="date"
-                  className="border p-1 rounded"
+                  className="border p-1 rounded text-base"
+                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
                   value={historyStartDate}
                   onChange={(e) => setHistoryStartDate(e.target.value)}
                 />
                 <label className="text-sm text-gray-600">To</label>
                 <input
                   type="date"
-                  className="border p-1 rounded"
+                  className="border p-1 rounded text-base"
+                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
                   value={historyEndDate}
                   onChange={(e) => setHistoryEndDate(e.target.value)}
                 />
@@ -1630,7 +1636,8 @@ const AttendanceManagement = () => {
                     <label className="text-sm block mb-1">From</label>
                     <input
                       type="date"
-                      className="w-full border p-2 rounded"
+                      className="w-full border p-2 rounded text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                       value={emergencyFrom}
                       onChange={(e) => setEmergencyFrom(e.target.value)}
                     />
@@ -1639,7 +1646,8 @@ const AttendanceManagement = () => {
                     <label className="text-sm block mb-1">To</label>
                     <input
                       type="date"
-                      className="w-full border p-2 rounded"
+                      className="w-full border p-2 rounded text-base"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
                       value={emergencyTo}
                       onChange={(e) => setEmergencyTo(e.target.value)}
                     />
@@ -2059,7 +2067,8 @@ const AttendanceManagement = () => {
                         </label>
                         <input
                           type="date"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-base"
+                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
                           value={emergencyFrom}
                           onChange={(e) => setEmergencyFrom(e.target.value)}
                         />
@@ -2070,7 +2079,8 @@ const AttendanceManagement = () => {
                         </label>
                         <input
                           type="date"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-base"
+                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
                           value={emergencyTo}
                           onChange={(e) => setEmergencyTo(e.target.value)}
                         />
