@@ -11,7 +11,7 @@ interface BookingItem {
 interface BookingData {
   bookingNumber: string;
   date: string;
-  status: string; 
+  status: string;
   client: {
     name: string;
     address: string;
@@ -41,7 +41,6 @@ interface BookingData {
   photoOutput?: string;
   rawOutput?: string;
   audioOutput?: string;
-  // flags to control whether the output lines should appear in the bill
   videoOutputEnabled?: boolean;
   photoOutputEnabled?: boolean;
   rawOutputEnabled?: boolean;
@@ -66,20 +65,15 @@ interface BookingPDFTemplateProps {
 
 const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
   ({ data }, ref) => {
-    // Determine document type based on booking status
     const documentType = data.status === "enquiry" ? "QUOTATION" : "INVOICE";
     const documentLabel =
       data.status === "enquiry" ? "Quotation No" : "Invoice No";
-
-    // Pagination: 20 rows per page
     const ROWS_PER_PAGE = 25;
     const totalItems =
       data.schedule && data.schedule.length > 0
         ? data.schedule.length
         : data.items.length;
     const totalPages = Math.ceil(totalItems / ROWS_PER_PAGE);
-
-    // Helper function to convert number to words
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
 
@@ -163,17 +157,11 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         (remainder !== 0 ? " " + numberToWords(remainder) : "")
       );
     };
-
-    // Use GST information from booking data (not hardcoded)
     const applyGST = data.applyGST || false;
     const gstRate = data.gstRate || 0;
     const gstAmount = data.gstAmount || 0;
-
-    // Use provided total or calculated total
     const finalTotal = data.total;
     const amountInWords = numberToWords(Math.floor(finalTotal)) + " Only";
-
-    // Format date
     const formatDate = (dateStr?: string) => {
       if (!dateStr) return "-";
       const date = new Date(dateStr);
@@ -182,8 +170,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       const year = date.getFullYear();
       return `${day}.${month}.${year}`;
     };
-
-    // Header component (reusable for each page)
     const PageHeader = () => (
       <div className="mb-2">
         <div className="text-center mb-1">
@@ -192,15 +178,14 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
 
         <div className="">
           <div className="flex">
-            {/* Company Info */}
             <div className="flex items-start w-1/2 p-2 border-r-2 border-black ml-20">
               <div className="text-[9px] leading-tight ml-10">
                 <div className="font-bold text-[11px] mb-0.5">
                   {data.company?.name}
                 </div>
                 <div className="mb-0">
-                  Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br> Bihar-842001,
-                  INDIA
+                  Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br>{" "}
+                  Bihar-842001, INDIA
                 </div>
                 <div className="mb-0">Mobile:+91 9835654377 +91 9939392175</div>
                 <div className="mb-0">
@@ -214,8 +199,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
                 <div className="mb-0">IFSC: HDFC0003716</div>
               </div>
             </div>
-
-            {/* Invoice Details */}
             <div className="w-1/2 p-2 text-[9px]">
               <div className="grid grid-cols-2 ml-6 gap-x-2 gap-y-0">
                 <div className="font-semibold">Name:</div>
@@ -258,8 +241,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         </div>
       </div>
     );
-
-    // Footer component (reusable for each page)
     const PageFooter = () => (
       <>
         <div className="flex justify-between mt-8 mb-4 px-4">
@@ -275,8 +256,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         <div className="text-center text-[9px] italic mb-2 text-gray-600"></div>
       </>
     );
-
-    // Table Header component
     const TableHeader = () => (
       <div className="bg-gray-100 border-b-2 border-black">
         <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
@@ -290,8 +269,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         </div>
       </div>
     );
-
-    // Render items for a specific page
     const renderItemsForPage = (pageIndex: number) => {
       const startIndex = pageIndex * ROWS_PER_PAGE;
       const endIndex = Math.min(startIndex + ROWS_PER_PAGE, totalItems);
@@ -312,7 +289,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
               <div className="col-span-10 border-r border-black px-1.5">
                 <div className="text-[8px] leading-relaxed">
                   <span className="font-semibold">{formatDate(item.date)}</span>
-                  {/* Service and Type */}
                   <span className="font-semibold ml-2">
                     {item.serviceGiven || item.serviceType || "Service"}
                     {item.serviceType &&
@@ -323,21 +299,15 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
                         </span>
                       )}
                   </span>
-
-                  {/* Event */}
                   {(item as any).event && (
                     <span className="italic ml-2">{(item as any).event}</span>
                   )}
-
-                  {/* Start Time and End Time */}
                   {item.startTime && (
                     <span className="italic ml-2">{item.startTime}</span>
                   )}
                   {item.endTime && (
                     <span className="italic ml-2">{item.endTime}</span>
                   )}
-
-                  {/* Venue */}
                   {(item.venue?.name || item.venue?.address) && (
                     <span className="italic ml-2">
                       {" "}
@@ -346,8 +316,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
                         .join(", ")}
                     </span>
                   )}
-
-                  {/* Quantity */}
                   {item.quantity && item.quantity > 1 && (
                     <span className="italic ml-2">Qty: {item.quantity}</span>
                   )}
@@ -408,15 +376,11 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         });
       }
     };
-
-    // Totals Section Component (only shown on last page)
     const TotalsSection = () => (
       <div className="border-t-2 border-black">
-        {/* Special Discount Row - Only show if discount exists */}
         {data.discountAmount !== undefined && data.discountAmount > 0 && (
           <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300 bg-pink-50">
             <div className="col-span-6 border-r border-black px-1.5">
-              {/* Output Specifications in the discount row */}
               {((data.videoOutputEnabled && data.videoOutput) ||
                 (data.photoOutputEnabled && data.photoOutput) ||
                 (data.rawOutputEnabled && data.rawOutput) ||
@@ -469,8 +433,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
             </div>
           </div>
         )}
-
-        {/* GST Row - Only show if GST is applied */}
         {applyGST && (
           <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300">
             <div className="col-span-9 border-r border-black px-1.5">
@@ -510,8 +472,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
             </div>
           </div>
         )}
-
-        {/* Grand Total Row */}
         <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
           <div className="col-span-9 border-r border-black px-1.5">
             {amountInWords}
@@ -540,24 +500,22 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
             className="p-8"
             style={{
               width: "210mm",
-              minHeight: "297mm",
+              minHeight: "280mm",
               fontSize: "10px",
               pageBreakAfter: pageIndex < totalPages - 1 ? "always" : "auto",
+              display: "flex",
+              flexDirection: "column",
             }}
           >
-            {/* Header on every page */}
             <PageHeader />
-
-            {/* Table Header on every page */}
             <TableHeader />
 
-            {/* Items for this page */}
-            <div>{renderItemsForPage(pageIndex)}</div>
+            {/* Make the items area expand to fill available vertical space so footer stays at bottom */}
+            <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+              <div style={{ flex: 1 }}>{renderItemsForPage(pageIndex)}</div>
+            </div>
 
-            {/* Totals Section only on last page */}
             {pageIndex === totalPages - 1 && <TotalsSection />}
-
-            {/* Footer on every page */}
             <PageFooter />
           </div>
         ))}

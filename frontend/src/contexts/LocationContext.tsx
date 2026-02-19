@@ -56,6 +56,10 @@ export const useLocation = () => {
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  
+  // Check if running on Vercel (serverless) - Socket.IO not supported
+  const isVercelDeployment = typeof window !== 'undefined' && window.location.hostname.includes('vercel.app');
+  
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
   const [currentLocation, setCurrentLocation] = useState<LocationData | null>(null);
@@ -71,6 +75,13 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    */
   useEffect(() => {
     if (!user) return;
+
+    // Skip socket connection if backend is on Vercel (serverless) - WebSocket not supported
+    if (isVercelDeployment) {
+      console.log('⚠️ Socket.IO skipped: Vercel serverless deployment detected');
+      setConnected(false);
+      return;
+    }
 
     console.log('🔌 Initializing socket connection...');
 

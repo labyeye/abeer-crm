@@ -83,13 +83,13 @@ router.post(
         seq = counter.seq || 1;
       }
       const padded = String(seq).padStart(4, "0");
-      receiptNumber = `RCP-${padded}`;
+      receiptNumber = `RCP/AMP-${padded}`;
     } catch (err) {
       console.warn(
         "Failed to allocate receipt sequence counter, falling back to timestamp id",
         err && err.message,
       );
-      receiptNumber = `RCP-${Date.now()}`;
+      receiptNumber = `RCP/AMP-${Date.now()}`;
     }
 
     const payment = await Payment.create({

@@ -3,12 +3,10 @@ const Client = require("../models/Client");
 const Staff = require("../models/Staff");
 const Inventory = require("../models/Inventory");
 const Branch = require("../models/Branch");
-const Invoice = require("../models/Invoice");
 const automatedMessaging = require("../services/automatedMessaging");
 const taskAutoAssignment = require("../services/taskAutoAssignment");
 const asyncHandler = require("../utils/asyncHandler");
 const {
-  updateBranchRevenue,
   updateBranchStats,
 } = require("../utils/branchUtils");
 
@@ -422,7 +420,6 @@ const createBooking = asyncHandler(async (req, res) => {
       );
     }
   } catch (err) {}
-
   try {
     const functionDate =
       (req.body.functionDetails && req.body.functionDetails.date) ||
@@ -433,8 +430,18 @@ const createBooking = asyncHandler(async (req, res) => {
     const fy = computeFinancialYear(functionDate);
 
     const bookingStatus = (req.body.status || "").toLowerCase();
-    const prefix = bookingStatus === "enquiry" ? "QUT" : "AMP";
-    const counterKey = `${prefix.toLowerCase()}_${fy}`;
+    const isGSTApplied = req.body.pricing && req.body.pricing.applyGST;
+    
+    let prefix;
+    if (bookingStatus === "enquiry") {
+      prefix = "QUT/AMP";
+    } else if (isGSTApplied) {
+      prefix = "AMP";
+    } else {
+      prefix = "AMP";
+    }
+    
+    const counterKey = `${prefix.toLowerCase().replace(/\//g, '_')}_${fy}`;
 
     let counter = await Counter.findOne({ _id: counterKey });
     let seq;
@@ -459,8 +466,15 @@ const createBooking = asyncHandler(async (req, res) => {
       seq = counter.seq || 1;
     }
 
-    const padded = String(seq).padStart(5, "0");
-    req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
+    const padded = String(seq).padStart(4, "0");
+    
+    if (bookingStatus === "enquiry") {
+      req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
+    } else if (isGSTApplied) {
+      req.body.bookingNumber = `AMP/${fy}/${padded}`;
+    } else {
+      req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
+    }
   } catch (err) {
     console.warn(
       "Failed to allocate booking sequence counter, falling back to timestamp id",
@@ -624,7 +638,7 @@ const updateBooking = asyncHandler(async (req, res) => {
       }
 
       const padded = String(seq).padStart(4, "0");
-      req.body.bookingNumber = `INV-${padded}`;
+      req.body.bookingNumber = `INV/AMP-${padded}`;
 
       if (
         oldBooking.bookingNumber &&

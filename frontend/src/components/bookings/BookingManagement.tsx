@@ -325,7 +325,6 @@ const BookingManagement = () => {
           ? staffRes.data
           : staffRes?.data?.data || staffRes?.data || [];
 
-        // Sort staff A-Z
         if (Array.isArray(staffData)) {
           staffData.sort((a: any, b: any) =>
             (a.name || "").localeCompare(b.name || ""),
@@ -400,7 +399,6 @@ const BookingManagement = () => {
         ? clientsRes.data
         : clientsRes.data.data || [];
 
-      // Sort clients A-Z
       allClients.sort((a: any, b: any) =>
         (a.name || "").localeCompare(b.name || ""),
       );
@@ -427,7 +425,6 @@ const BookingManagement = () => {
           : Array.isArray(inventoryRes.data)
             ? inventoryRes.data
             : [];
-      // Fallback for paginated object at root data
       if (
         !Array.isArray(fetchedInventory) &&
         inventoryRes.data?.docs &&
@@ -1557,16 +1554,23 @@ const BookingManagement = () => {
 
   const filteredBookings = bookings.filter((booking) => {
     const bookingBranchId =
-      (booking as any).branch?._id || booking.bookingBranch?._id || booking.bookingBranch || "";
+      (booking as any).branch?._id ||
+      booking.bookingBranch?._id ||
+      booking.bookingBranch ||
+      "";
 
-    // client may be an object or an id string depending on API; handle both
-    const bookingClientId = (booking as any).client?._id || (typeof (booking as any).client === "string" ? (booking as any).client : "") || "";
+    const bookingClientId =
+      (booking as any).client?._id ||
+      (typeof (booking as any).client === "string"
+        ? (booking as any).client
+        : "") ||
+      "";
 
     const bookingNumberSafe = (booking.bookingNumber || "").toString();
     const clientNameSafe =
       (booking as any).client && typeof (booking as any).client === "object"
         ? (booking as any).client.name || ""
-        : (clients.find((c) => c._id === (booking as any).client)?.name || "");
+        : clients.find((c) => c._id === (booking as any).client)?.name || "";
 
     const functionTypeSafe =
       (booking.functionDetails && booking.functionDetails.type) || "";
@@ -1578,9 +1582,12 @@ const BookingManagement = () => {
       clientNameSafe.toLowerCase().includes(q) ||
       functionTypeSafe.toLowerCase().includes(q);
 
-    const matchesStatus = filterStatus === "all" || booking.status === filterStatus;
-    const matchesBranch = filterBranch === "all" || bookingBranchId === filterBranch;
-    const matchesClient = filterClient === "all" || bookingClientId === filterClient;
+    const matchesStatus =
+      filterStatus === "all" || booking.status === filterStatus;
+    const matchesBranch =
+      filterBranch === "all" || bookingBranchId === filterBranch;
+    const matchesClient =
+      filterClient === "all" || bookingClientId === filterClient;
 
     return matchesSearch && matchesStatus && matchesBranch && matchesClient;
   });
@@ -1935,7 +1942,7 @@ const BookingManagement = () => {
                     const seqStr = parts[parts.length - 1] || "0";
                     return parseInt(seqStr, 10) || 0;
                   };
-                  return getSeq(a.bookingNumber) - getSeq(b.bookingNumber);
+                  return getSeq(b.bookingNumber) - getSeq(a.bookingNumber);
                 })
                 .map((booking) => (
                   <tr key={booking._id || booking.bookingNumber}>
@@ -1974,11 +1981,7 @@ const BookingManagement = () => {
                               booking.bookingBranch?.name ||
                               "—"}
                           </div>
-                          <div className="text-sm text-gray-500">
-                            {(booking as any).branch?._id ||
-                              booking.bookingBranch?._id ||
-                              ""}
-                          </div>
+                          
                         </div>
                       </td>
                     )}
@@ -2172,7 +2175,7 @@ const BookingManagement = () => {
                 const seqStr = parts[parts.length - 1] || "0";
                 return parseInt(seqStr, 10) || 0;
               };
-              return getSeq(a.bookingNumber) - getSeq(b.bookingNumber);
+              return getSeq(b.bookingNumber) - getSeq(a.bookingNumber);
             })
             .map((booking) => (
               <div
@@ -2810,7 +2813,10 @@ const BookingManagement = () => {
                                       )
                                     }
                                     className="w-full px-3 py-2 border rounded text-base"
-                                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                                    style={{
+                                      WebkitAppearance: "none",
+                                      appearance: "none",
+                                    }}
                                   />
                                 </div>
                                 <div>
@@ -3441,7 +3447,7 @@ const BookingManagement = () => {
                                                           isExpanded
                                                             ? "rotate-180"
                                                             : ""
-                                                        }`} // Rotate when expanded
+                                                        }`}
                                                         fill="none"
                                                         viewBox="0 0 24 24"
                                                         stroke="currentColor"
@@ -3450,7 +3456,7 @@ const BookingManagement = () => {
                                                           strokeLinecap="round"
                                                           strokeLinejoin="round"
                                                           strokeWidth={2}
-                                                          d="M19 9l-7 7-7-7" // Down arrow
+                                                          d="M19 9l-7 7-7-7"
                                                         />
                                                       </svg>
                                                       <span className="font-medium text-sm">

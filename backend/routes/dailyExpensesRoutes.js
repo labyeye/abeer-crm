@@ -206,7 +206,7 @@ router.post(
           seq = counter.seq || 1;
         }
         const padded = String(seq).padStart(4, "0");
-        voucherNumber = `PV-${padded}`;
+        voucherNumber = `PV/AMP/-${padded}`;
       } catch (err) {
         console.warn(
           "Failed to allocate voucher number, falling back to timestamp",
