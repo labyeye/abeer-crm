@@ -43,8 +43,10 @@ interface LocationContextType {
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
-const SOCKET_URL = 'https://abeer-crm-44fd.vercel.app';
-const LOCATION_UPDATE_INTERVAL = 10000; // Update every 10 seconds
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
+const LOCATION_UPDATE_INTERVAL = 10000; 
+
+const SOCKET_DISABLED = !SOCKET_URL || SOCKET_URL.includes('vercel.app');
 
 export const useLocation = () => {
   const context = useContext(LocationContext);
@@ -56,9 +58,6 @@ export const useLocation = () => {
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  
-  // Check if running on Vercel (serverless) - Socket.IO not supported
-  const isVercelDeployment = typeof window !== 'undefined' && window.location.hostname.includes('vercel.app');
   
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
@@ -76,20 +75,21 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     if (!user) return;
 
-    // Skip socket connection if backend is on Vercel (serverless) - WebSocket not supported
-    if (isVercelDeployment) {
-      console.log('⚠️ Socket.IO skipped: Vercel serverless deployment detected');
+    // Skip socket connection when no dedicated WebSocket backend is available.
+    // Vercel serverless functions do not support persistent WebSocket connections.
+    if (SOCKET_DISABLED) {
+      console.log('⚠️ Socket.IO skipped: no WebSocket-capable backend configured (set VITE_SOCKET_URL to a Railway/Render/etc. URL to enable).');
       setConnected(false);
       return;
     }
 
-    console.log('🔌 Initializing socket connection...');
+    console.log('🔌 Initializing socket connection to', SOCKET_URL);
 
     const newSocket = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
       reconnection: true,
-      reconnectionDelay: 1000,
-      reconnectionAttempts: 5
+      reconnectionDelay: 2000,
+      reconnectionAttempts: 3
     });
 
     newSocket.on('connect', () => {
