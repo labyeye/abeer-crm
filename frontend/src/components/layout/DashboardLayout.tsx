@@ -22,6 +22,7 @@ import { SystemIntegration } from "../integration/SystemIntegration";
 import DailyExpenses from "../dailyExpenses/DailyExpenses";
 import LoanManagement from "../loans/LoanManagement";
 import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
+import StaffLocationTracking from "../../pages/StaffLocationTracking";
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -52,6 +53,7 @@ const DashboardLayout = () => {
       "/request-reimbursement": "request-reimbursement",
       "/categories": "categories",
       "/special-reports": "special-reports",
+      "/location-tracking": "location-tracking",
     };
     return map[path] || "dashboard";
   };
@@ -165,6 +167,10 @@ const DashboardLayout = () => {
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <SystemIntegration />;
 
+      case "location-tracking":
+        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        return <StaffLocationTracking />;
+
       default:
         return <Dashboard />;
     }
@@ -196,6 +202,7 @@ const DashboardLayout = () => {
       "/request-reimbursement": "request-reimbursement",
       "/categories": "categories",
       "/special-reports": "special-reports",
+      "/location-tracking": "location-tracking",
     };
     if (map[path]) setActiveTab(map[path]);
   }, []);
@@ -223,6 +230,7 @@ const DashboardLayout = () => {
       "request-reimbursement": "/request-reimbursement",
       categories: "/categories",
       "special-reports": "/special-reports",
+      "location-tracking": "/location-tracking",
     };
     const next = reverseMap[activeTab] || "/";
     try {

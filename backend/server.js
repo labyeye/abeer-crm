@@ -137,6 +137,10 @@ const server = app.listen(
   ),
 );
 
+// Initialize Socket.IO for real-time location tracking
+const { initializeSocketIO } = require('./config/socket');
+initializeSocketIO(server);
+
 process.on("unhandledRejection", (err, promise) => {
   console.log(`Error: ${err.message}`.red);
 

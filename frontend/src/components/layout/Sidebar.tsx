@@ -14,6 +14,7 @@ import {
   Star,
   HandCoins,
   Wallet,
+  MapPin,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import logo from "../../images/abeer-mobile.png";
@@ -201,6 +202,16 @@ const Sidebar: React.FC<SidebarProps> = ({
       permission: "own_attendance",
       roles: ["staff"],
       color: "pink",
+    },
+
+    // Location Tracking - Chairman & Branch Admin
+    {
+      id: "location-tracking",
+      name: "Location Tracking",
+      icon: MapPin,
+      permission: "location_tracking",
+      roles: ["chairman", "admin"],
+      color: "blue",
     },
 
     // Expenses - Chairman & Branch Admin

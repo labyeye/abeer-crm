@@ -1,9 +1,11 @@
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { NotificationProvider } from './contexts/NotificationContext';
+import { LocationProvider } from './contexts/LocationContext';
 import LoginPage from './pages/LoginPage';
 import DashboardLayout from './components/layout/DashboardLayout';
 import LoadingSpinner from './components/ui/LoadingSpinner';
+import LocationGuard from './components/location/LocationGuard';
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -13,7 +15,11 @@ function AppContent() {
   if (!user) {
     return <LoginPage />;
   }
-  return <DashboardLayout />;
+  return (
+    <LocationGuard>
+      <DashboardLayout />
+    </LocationGuard>
+  );
 }
 
 function App() {
@@ -21,7 +27,9 @@ function App() {
     <AuthProvider>
       <ThemeProvider>
         <NotificationProvider>
-          <AppContent />
+          <LocationProvider>
+            <AppContent />
+          </LocationProvider>
         </NotificationProvider>
       </ThemeProvider>
     </AuthProvider>
