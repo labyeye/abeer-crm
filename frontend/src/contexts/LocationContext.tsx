@@ -43,7 +43,7 @@ interface LocationContextType {
 
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || '';
+const SOCKET_URL = "https://abeer-crm-backend-render.onrender.com";
 const LOCATION_UPDATE_INTERVAL = 10000; 
 
 const SOCKET_DISABLED = !SOCKET_URL || SOCKET_URL.includes('vercel.app');
