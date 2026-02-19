@@ -120,6 +120,11 @@ export const authAPI = {
     const response = await api.post("/auth/switch-role", { newRole });
     return response.data;
   },
+
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const response = await api.put("/auth/change-password", { currentPassword, newPassword });
+    return response.data;
+  },
 };
 
 export const branchAPI = {

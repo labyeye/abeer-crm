@@ -9,8 +9,6 @@ import {
   X,
   Building,
   Star,
-  Award,
-  TrendingUp,
   Clock,
   IndianRupee,
   Shield,
@@ -19,6 +17,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
+import { authAPI } from "../../services/api";
 
 const ProfilePage = () => {
   const { user } = useAuth();
@@ -26,6 +25,7 @@ const ProfilePage = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
   const [showPassword, setShowPassword] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const [profileData, setProfileData] = useState({
     name: user?.name || "",
@@ -129,12 +129,33 @@ const ProfilePage = () => {
     setIsEditing(false);
   };
 
-  const handleSecurityUpdate = () => {
-    addNotification({
-      type: "success",
-      title: "Security Settings Updated",
-      message: "Your security settings have been successfully updated.",
-    });
+  const handleSecurityUpdate = async () => {
+    const { currentPassword, newPassword, confirmPassword } = securitySettings;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      addNotification({ type: 'error', title: 'Validation Error', message: 'Please fill in all password fields.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      addNotification({ type: 'error', title: 'Validation Error', message: 'New password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      addNotification({ type: 'error', title: 'Validation Error', message: 'New password and confirm password do not match.' });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      await authAPI.changePassword(currentPassword, newPassword);
+      addNotification({ type: 'success', title: 'Password Updated', message: 'Your password has been changed successfully.' });
+      setSecuritySettings((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
+    } catch (err: any) {
+      const message = err?.response?.data?.message || 'Failed to update password. Please try again.';
+      addNotification({ type: 'error', title: 'Error', message });
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   const getActivityIcon = (type: string) => {
@@ -262,9 +283,7 @@ const ProfilePage = () => {
           <nav className="flex space-x-8 px-6">
             {[
               { id: "profile", name: "Profile Information", icon: User },
-              { id: "performance", name: "Performance", icon: TrendingUp },
               { id: "activity", name: "Recent Activity", icon: Clock },
-              { id: "tasks", name: "Upcoming Tasks", icon: Calendar },
               { id: "security", name: "Security Settings", icon: Shield },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -634,159 +653,27 @@ const ProfilePage = () => {
 
                       <button
                         onClick={handleSecurityUpdate}
-                        className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                        disabled={isChangingPassword}
+                        className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed flex items-center"
                       >
-                        Update Password
+                        {isChangingPassword ? (
+                          <>
+                            <svg className="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                            </svg>
+                            Updating...
+                          </>
+                        ) : 'Update Password'}
                       </button>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-6">
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                      Security Preferences
-                    </h3>
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            Two-Factor Authentication
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Add an extra layer of security
-                          </p>
-                        </div>
-                        <button
-                          onClick={() =>
-                            setSecuritySettings({
-                              ...securitySettings,
-                              twoFactorEnabled:
-                                !securitySettings.twoFactorEnabled,
-                            })
-                          }
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            securitySettings.twoFactorEnabled
-                              ? "bg-blue-600"
-                              : "bg-gray-200"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              securitySettings.twoFactorEnabled
-                                ? "translate-x-6"
-                                : "translate-x-1"
-                            }`}
-                          />
-                        </button>
-                      </div>
+                  
 
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            Login Alerts
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Get notified of new logins
-                          </p>
-                        </div>
-                        <button
-                          onClick={() =>
-                            setSecuritySettings({
-                              ...securitySettings,
-                              loginAlerts: !securitySettings.loginAlerts,
-                            })
-                          }
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            securitySettings.loginAlerts
-                              ? "bg-blue-600"
-                              : "bg-gray-200"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              securitySettings.loginAlerts
-                                ? "translate-x-6"
-                                : "translate-x-1"
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                      Notification Preferences
-                    </h3>
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            Email Notifications
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Receive updates via email
-                          </p>
-                        </div>
-                        <button
-                          onClick={() =>
-                            setSecuritySettings({
-                              ...securitySettings,
-                              emailNotifications:
-                                !securitySettings.emailNotifications,
-                            })
-                          }
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            securitySettings.emailNotifications
-                              ? "bg-blue-600"
-                              : "bg-gray-200"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              securitySettings.emailNotifications
-                                ? "translate-x-6"
-                                : "translate-x-1"
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            SMS Notifications
-                          </p>
-                          <p className="text-sm text-gray-600">
-                            Receive updates via SMS
-                          </p>
-                        </div>
-                        <button
-                          onClick={() =>
-                            setSecuritySettings({
-                              ...securitySettings,
-                              smsNotifications:
-                                !securitySettings.smsNotifications,
-                            })
-                          }
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                            securitySettings.smsNotifications
-                              ? "bg-blue-600"
-                              : "bg-gray-200"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              securitySettings.smsNotifications
-                                ? "translate-x-6"
-                                : "translate-x-1"
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  
                 </div>
               </div>
             </div>

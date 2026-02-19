@@ -12,9 +12,10 @@ import { staffAPI, clientAPI } from "../../services/api";
 import logo from "../../images/abeer-mobile.png";
 interface HeaderProps {
   setSidebarOpen: (open: boolean) => void;
+  setActiveTab: (tab: string) => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ setSidebarOpen }) => {
+const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const { user, logout } = useAuth();
   const { addNotification } = useNotification();
@@ -127,7 +128,10 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen }) => {
             {showUserMenu && (
               <div className="absolute right-0 mt-2 w-48 modal bg-white rounded-xl shadow-xl border z-50">
                 <div className="p-2">
-                  <button className="w-full flex items-center px-3 py-2.5 text-sm text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors">
+                  <button
+                    onClick={() => { setActiveTab('profile'); setShowUserMenu(false); }}
+                    className="w-full flex items-center px-3 py-2.5 text-sm text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors"
+                  >
                     <User className="w-4 h-4 mr-3 text-neutral-500" />
                     <span className="font-medium">Profile</span>
                   </button>

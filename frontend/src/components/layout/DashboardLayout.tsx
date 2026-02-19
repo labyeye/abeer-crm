@@ -23,6 +23,7 @@ import DailyExpenses from "../dailyExpenses/DailyExpenses";
 import LoanManagement from "../loans/LoanManagement";
 import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
 import StaffLocationTracking from "../../pages/StaffLocationTracking";
+import ProfilePage from "../profile/ProfilePage";
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -54,6 +55,7 @@ const DashboardLayout = () => {
       "/categories": "categories",
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
+      "/profile": "profile",
     };
     return map[path] || "dashboard";
   };
@@ -171,6 +173,9 @@ const DashboardLayout = () => {
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <StaffLocationTracking />;
 
+      case "profile":
+        return <ProfilePage />;
+
       default:
         return <Dashboard />;
     }
@@ -203,6 +208,7 @@ const DashboardLayout = () => {
       "/categories": "categories",
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
+      "/profile": "profile",
     };
     if (map[path]) setActiveTab(map[path]);
   }, []);
@@ -231,6 +237,7 @@ const DashboardLayout = () => {
       categories: "/categories",
       "special-reports": "/special-reports",
       "location-tracking": "/location-tracking",
+      "profile": "/profile",
     };
     const next = reverseMap[activeTab] || "/";
     try {
@@ -248,7 +255,7 @@ const DashboardLayout = () => {
       />
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Header setSidebarOpen={setSidebarOpen} />
+        <Header setSidebarOpen={setSidebarOpen} setActiveTab={setActiveTab} />
 
         <main className="flex-1 overflow-auto bg-gray-50 p-6">
           <div className="w-full max-w-full mx-auto px-4 sm:px-6 lg:px-8">

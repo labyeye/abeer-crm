@@ -201,6 +201,47 @@ exports.getMe = asyncHandler(async (req, res, next) => {
     },
   });
 });
+exports.changePassword = asyncHandler(async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body;
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ success: false, message: 'Please provide current and new password' });
+  }
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({ success: false, message: 'New password must be at least 6 characters' });
+  }
+
+  // Handle both staff/admin/chairman (User model) and client (Client model)
+  let account = await User.findById(req.user.id).select('+password');
+
+  if (!account) {
+    account = await Client.findById(req.user.id).select('+password');
+    if (!account) {
+      return res.status(404).json({ success: false, message: 'Account not found' });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, account.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    account.password = await bcrypt.hash(newPassword, 10);
+    await account.save();
+    return res.status(200).json({ success: true, message: 'Password updated successfully' });
+  }
+
+  const isMatch = await account.comparePassword(currentPassword);
+  if (!isMatch) {
+    return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+  }
+
+  account.password = newPassword; // User model pre-save hook will hash it
+  await account.save();
+
+  res.status(200).json({ success: true, message: 'Password updated successfully' });
+});
+
 exports.switchRole = asyncHandler(async (req, res, next) => {
   const { newRole } = req.body;
   const user = await User.findById(req.user.id);
