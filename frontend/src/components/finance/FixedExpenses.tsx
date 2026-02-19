@@ -340,7 +340,6 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                             className="p-1.5 border border-gray-300 rounded text-sm w-36 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                             style={{ WebkitAppearance: 'none', appearance: 'none' }}
                           />
-                          />
                         </div>
 
                         {/* Status Select */}
