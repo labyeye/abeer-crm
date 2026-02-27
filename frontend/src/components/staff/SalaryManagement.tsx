@@ -1856,112 +1856,107 @@ const SalaryManagement = () => {
               </div>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="bg-white p-4 rounded-lg shadow-sm mt-4">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium">Recent Advances</h4>
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                  <h4 className="font-semibold text-gray-800">Recent Advances</h4>
                 </div>
-                <div className="overflow-x-auto">
-                  {filteredAdvances.length === 0 ? (
-                    <div className="text-sm text-gray-500 py-4 text-center">
-                      No matching records found
+                {filteredAdvances.length === 0 ? (
+                  <div className="text-sm text-gray-500 py-6 text-center">No matching records found</div>
+                ) : (
+                  <>
+                    {/* Mobile */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                      {filteredAdvances.slice(0, 6).map((a: any, i: number) => {
+                        const staffName = a.staff ? a.staff.name || a.staff : staffList.find((st) => st._id === (a.staffId || selectedStaffId))?.name || "-";
+                        const statusText = a.applyToSalary || a.repaymentStatus === "paid" ? "applied" : "pending";
+                        return (
+                          <div key={i} className="p-4 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-medium text-gray-900">{staffName}</p>
+                              <p className="text-xs text-gray-500">{a.createdAt ? new Date(a.createdAt).toLocaleDateString() : a.date ? new Date(a.date).toLocaleDateString() : "-"}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-sm font-medium text-gray-900">₹{(a.amount || 0).toLocaleString()}</p>
+                              <span className={getStatusBadgeClasses(statusText)}>{statusText}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                  ) : (
-                    <table className="min-w-full divide-y divide-gray-200">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                            Staff
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                            Date
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                            Amount
-                          </th>
-                          <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                            Status
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {filteredAdvances
-                          .slice(0, 6)
-                          .map((a: any, i: number) => {
-                            const staffName = a.staff
-                              ? a.staff.name || a.staff
-                              : staffList.find(
-                                  (st) =>
-                                    st._id === (a.staffId || selectedStaffId),
-                                )?.name || "-";
-                            const statusText =
-                              a.applyToSalary || a.repaymentStatus === "paid"
-                                ? "applied"
-                                : "pending";
+                    {/* Desktop */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="min-w-full divide-y divide-gray-100">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
+                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
+                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
+                            <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {filteredAdvances.slice(0, 6).map((a: any, i: number) => {
+                            const staffName = a.staff ? a.staff.name || a.staff : staffList.find((st) => st._id === (a.staffId || selectedStaffId))?.name || "-";
+                            const statusText = a.applyToSalary || a.repaymentStatus === "paid" ? "applied" : "pending";
                             return (
-                              <tr
-                                key={i}
-                                className="hover:bg-gray-50 transition"
-                              >
-                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                                  {staffName}
-                                </td>
-                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                                  {a.createdAt
-                                    ? new Date(a.createdAt).toLocaleDateString()
-                                    : a.date
-                                      ? new Date(a.date).toLocaleDateString()
-                                      : "-"}
-                                </td>
-                                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                                  ₹{(a.amount || 0).toLocaleString()}
-                                </td>
-                                <td className="px-4 py-3 whitespace-nowrap">
-                                  <span
-                                    className={getStatusBadgeClasses(
-                                      statusText,
-                                    )}
-                                  >
-                                    {statusText}
-                                  </span>
-                                </td>
+                              <tr key={i} className="hover:bg-gray-50 transition">
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{staffName}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">{a.createdAt ? new Date(a.createdAt).toLocaleDateString() : a.date ? new Date(a.date).toLocaleDateString() : "-"}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">₹{(a.amount || 0).toLocaleString()}</td>
+                                <td className="px-4 py-3 whitespace-nowrap"><span className={getStatusBadgeClasses(statusText)}>{statusText}</span></td>
                               </tr>
                             );
                           })}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
               </div>
 
-              <div className="bg-white p-4 rounded-lg shadow-sm">
-                <h3 className="font-medium mb-3">Advance History</h3>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div className="px-4 py-3 border-b border-gray-100">
+                  <h3 className="font-semibold text-gray-800">Advance History</h3>
+                </div>
+                {/* Mobile */}
+                <div className="md:hidden divide-y divide-gray-100">
+                  {filteredAdvances.length === 0 ? (
+                    <div className="py-6 text-center text-sm text-gray-500">No matching records found</div>
+                  ) : filteredAdvances.map((a: any) => {
+                    const staffObj = a.staff ? typeof a.staff === "object" ? a.staff : staffList.find((st) => st._id === a.staff) : staffList.find((st) => st._id === (a.staffId || selectedStaffId));
+                    const staffName = staffObj?.name || staffObj?.staffName || "-";
+                    const statusText = a.status === "returned" ? "returned" : a.status === "deducted" ? "deducted" : a.repaymentStatus === "paid" ? "applied" : a.repaymentStatus === "partial" ? "partial" : "pending";
+                    return (
+                      <div key={a._id} className="p-4 hover:bg-gray-50 transition">
+                        <div className="flex items-start justify-between mb-1">
+                          <p className="text-sm font-semibold text-gray-900">{staffName}</p>
+                          <span className={getStatusBadgeClasses(statusText)}>{statusText}</span>
+                        </div>
+                        <div className="flex justify-between text-xs text-gray-500 mb-2">
+                          <span>{new Date(a.date || a.createdAt).toLocaleDateString()}</span>
+                          <span className="font-medium text-gray-900">₹{(a.amount || 0).toLocaleString()}</span>
+                        </div>
+                        {a.notes && <p className="text-xs text-gray-400 italic">{a.notes}</p>}
+                      </div>
+                    );
+                  })}
+                </div>
+                {/* Desktop */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="min-w-full divide-y divide-gray-100">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                          Staff Name
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                          Amount
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                          Notes
-                        </th>
-                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                          Status
-                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff Name</th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Notes</th>
+                        <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
                         {user?.role !== "staff" && (
-                          <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                            Actions
-                          </th>
+                          <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
                         )}
                       </tr>
                     </thead>
-                    <tbody className="bg-white divide-y divide-gray-200">
+                    <tbody className="bg-white divide-y divide-gray-100">
                       {filteredAdvances.length === 0 ? (
                         <tr>
                           <td
@@ -2281,24 +2276,43 @@ const SalaryManagement = () => {
                 if (user?.role === "staff" && !isMonthly) return null;
 
                 return (
-                  <div className="bg-white rounded-lg shadow border border-gray-200">
-                    <div className="px-4 py-3 bg-gradient-to-r from-blue-50 to-blue-100 border-b border-gray-200">
-                      <h4 className="font-semibold text-gray-800">
-                        Monthly Salary Records
-                      </h4>
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <h4 className="font-semibold text-gray-800">Monthly Salary Records</h4>
                     </div>
-                    <div className="overflow-x-auto">
+                    {/* Mobile */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                      {filteredSalaryRecords.filter((s: any) => { const st = s.staff; const staffId = st && (st._id || (typeof st === "string" ? st : null)); const lookup = staffId ? staffList.find((x) => x._id === staffId) : null; const staffType = (lookup?.staffType || "").toString().toLowerCase(); return staffType === "monthly" || (!staffType.includes("task") && !staffType.includes("day")); }).length === 0 ? (
+                        <div className="py-6 text-center text-sm text-gray-500">No monthly salary records found</div>
+                      ) : filteredSalaryRecords.filter((s: any) => { const st = s.staff; const staffId = st && (st._id || (typeof st === "string" ? st : null)); const lookup = staffId ? staffList.find((x) => x._id === staffId) : null; const staffType = (lookup?.staffType || "").toString().toLowerCase(); return staffType === "monthly" || (!staffType.includes("task") && !staffType.includes("day")); }).slice(0, 6).map((s: any, i: number) => {
+                          const st = s.staff; const nameFromObj = st && (st.name || st.staffName || st.staff_name); const idFromObj = st && (st._id || (typeof st === "string" ? st : null)); const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                          const name = nameFromObj || lookup?.name || (typeof st === "string" ? st : "-");
+                          const m = Number(s.month); const y = Number(s.year);
+                          const monthStr = m && y && !Number.isNaN(m) && !Number.isNaN(y) ? new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : `${s.month || "-"}/${s.year || ""}`;
+                          return (
+                            <div key={i} className="p-4 hover:bg-gray-50 transition">
+                              <div className="flex items-start justify-between mb-1">
+                                <p className="text-sm font-semibold text-gray-900">{name}</p>
+                                <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>{s.paymentStatus || "paid"}</span>
+                              </div>
+                              <div className="flex justify-between text-xs text-gray-500">
+                                <span>{monthStr}</span>
+                                <span className="font-medium text-gray-900">₹{(s.netSalary || s.basicSalary || 0).toLocaleString()}</span>
+                              </div>
+                              {s.paymentDate && <p className="text-xs text-gray-400 mt-1">Paid: {new Date(s.paymentDate).toLocaleDateString()}</p>}
+                            </div>
+                          );
+                        })}
+                    </div>
+                    {/* Desktop */}
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                          <tr className="bg-gray-50 border-b border-gray-100 text-xs font-semibold text-gray-600 uppercase tracking-wider">
                             <th className="px-4 py-3 text-left">Staff Name</th>
-                            <th className="px-4 py-3 text-left">
-                              Month / Year
-                            </th>
+                            <th className="px-4 py-3 text-left">Month / Year</th>
                             <th className="px-4 py-3 text-right">Amount</th>
-                            <th className="px-4 py-3 text-left">
-                              Payment Date
-                            </th>
+                            <th className="px-4 py-3 text-left">Payment Date</th>
                             <th className="px-4 py-3 text-center">Status</th>
                             {user?.role !== "staff" && (
                               <th className="px-4 py-3 text-right">Actions</th>
@@ -2475,28 +2489,78 @@ const SalaryManagement = () => {
                 if (user?.role === "staff" && !isPerTask) return null;
 
                 return (
-                  <div className="bg-white p-4 rounded-lg shadow-sm">
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-medium">
-                        Recent Salary Given (Per Task)
-                      </h4>
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <h4 className="font-semibold text-gray-800">Recent Salary Given (Per Task)</h4>
                     </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm divide-y divide-gray-100">
-                        <thead>
-                          <tr className="text-left text-xs text-gray-500">
-                            <th className="py-2">Staff</th>
-                            <th className="py-2">Booking ID</th>
-                            <th className="py-2">Service</th>
-                            <th className="py-2">Task Amount</th>
-                            <th className="py-2">Payment Date</th>
-                            <th className="py-2">Status</th>
+
+                    {/* Mobile card view */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                      {(() => {
+                        const taskCards: any[] = [];
+                        filteredSalaryRecords
+                          .filter((s: any) => {
+                            const st = s.staff;
+                            const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                            const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                            return staffType === "per_task" || staffType.includes("task");
+                          })
+                          .forEach((s: any) => {
+                            const st = s.staff;
+                            const nameFromObj = st && (st.name || st.staffName || st.staff_name);
+                            const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                            const staffName = nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
+                            if (s.paidTasks && Array.isArray(s.paidTasks) && s.paidTasks.length > 0) {
+                              s.paidTasks.forEach((task: any) => {
+                                taskCards.push({ staffName, bookingNumber: task.bookingNumber || "-", service: task.service || "-", amount: task.amount || 0, paymentDate: s.paymentDate, paymentStatus: s.paymentStatus || "paid", originalRecord: s });
+                              });
+                            } else {
+                              taskCards.push({ staffName, bookingNumber: "-", service: "-", amount: s.netSalary || s.basicSalary || 0, paymentDate: s.paymentDate, paymentStatus: s.paymentStatus || "paid", originalRecord: s });
+                            }
+                          });
+                        if (taskCards.length === 0) return <div className="py-6 text-center text-sm text-gray-500">No per-task payment records found</div>;
+                        return taskCards.slice(0, 10).map((row: any, idx: number) => (
+                          <div key={idx} className="p-4 hover:bg-gray-50 transition">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="font-medium text-gray-900">{row.staffName}</span>
+                              <span className={getStatusBadgeClasses(row.paymentStatus)}>{row.paymentStatus}</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-600 mb-2">
+                              <div><span className="text-gray-400">Booking:</span> {row.bookingNumber}</div>
+                              <div><span className="text-gray-400">Service:</span> {row.service}</div>
+                              <div><span className="text-gray-400">Amount:</span> <span className="font-semibold text-gray-900">₹{row.amount.toLocaleString()}</span></div>
+                              <div><span className="text-gray-400">Date:</span> {row.paymentDate ? new Date(row.paymentDate).toLocaleDateString() : "-"}</div>
+                            </div>
                             {user?.role !== "staff" && (
-                              <th className="py-2 text-right">Actions</th>
+                              <div className="flex gap-2 mt-2">
+                                <button onClick={() => openEditSalaryModal(row.originalRecord)} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><Pencil className="w-4 h-4" /></button>
+                                <button onClick={() => handleDeleteSalary(row.originalRecord?._id)} className="p-1 text-red-600 hover:bg-red-50 rounded" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                              </div>
+                            )}
+                          </div>
+                        ));
+                      })()}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-sm divide-y divide-gray-100">
+                        <thead className="bg-gray-50">
+                          <tr className="text-left">
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Booking ID</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Service</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Task Amount</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Payment Date</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                            {user?.role !== "staff" && (
+                              <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right">Actions</th>
                             )}
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="bg-white divide-y divide-gray-100">
                           {(() => {
                             // Flatten all per_task salary records into individual task rows
                             const taskRows: any[] = [];
@@ -2627,27 +2691,13 @@ const SalaryManagement = () => {
                           })()}
                           {salaryRecords.filter((s: any) => {
                             const st = s.staff;
-                            const staffId =
-                              st &&
-                              (st._id || (typeof st === "string" ? st : null));
-                            const lookup = staffId
-                              ? staffList.find((x) => x._id === staffId)
-                              : null;
-                            const staffType = (lookup?.staffType || "")
-                              .toString()
-                              .toLowerCase();
-                            return (
-                              staffType === "per_task" ||
-                              staffType.includes("task")
-                            );
+                            const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                            const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                            const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                            return staffType === "per_task" || staffType.includes("task");
                           }).length === 0 && (
                             <tr>
-                              <td
-                                colSpan={6}
-                                className="py-4 text-center text-gray-500 text-sm"
-                              >
-                                No per-task payment records found
-                              </td>
+                              <td colSpan={6} className="py-4 text-center text-gray-500 text-sm">No per-task payment records found</td>
                             </tr>
                           )}
                         </tbody>
@@ -2659,41 +2709,77 @@ const SalaryManagement = () => {
 
               {/* Per Day Staff Payments */}
               {(() => {
-                const currentStaff =
-                  user?.role === "staff" && staffList.length > 0
-                    ? staffList[0]
-                    : null;
-                const isPerDay =
-                  !currentStaff ||
-                  (currentStaff.staffType || "")
-                    .toString()
-                    .toLowerCase()
-                    .includes("day");
-
+                const currentStaff = user?.role === "staff" && staffList.length > 0 ? staffList[0] : null;
+                const isPerDay = !currentStaff || (currentStaff.staffType || "").toString().toLowerCase().includes("day");
                 if (user?.role === "staff" && !isPerDay) return null;
-
                 return (
-                  <div className="bg-white p-4 rounded-lg shadow-sm">
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-medium">
-                        Recent Salary Given (Per Day)
-                      </h4>
+                  <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <h4 className="font-semibold text-gray-800">Recent Salary Given (Per Day)</h4>
                     </div>
-                    <div className="overflow-x-auto">
+
+                    {/* Mobile card view */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                      {filteredSalaryRecords
+                        .filter((s: any) => {
+                          const st = s.staff;
+                          const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                          const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                          const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                          return staffType === "per_day" || staffType.includes("day");
+                        })
+                        .slice(0, 6)
+                        .map((s: any, i: number) => {
+                          const st = s.staff;
+                          const nameFromObj = st && (st.name || st.staffName || st.staff_name);
+                          const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
+                          const lookup = idFromObj ? staffList.find((x) => x._id === idFromObj) : null;
+                          const staffName = nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
+                          return (
+                            <div key={i} className="p-4 hover:bg-gray-50 transition">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="font-medium text-gray-900">{staffName}</span>
+                                <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>{s.paymentStatus || "paid"}</span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-gray-600 mb-2">
+                                <div><span className="text-gray-400">Date:</span> {s.date ? new Date(s.date).toLocaleDateString() : "-"}</div>
+                                <div><span className="text-gray-400">Amount:</span> <span className="font-semibold text-gray-900">₹{(s.netSalary || s.basicSalary || 0).toLocaleString()}</span></div>
+                                <div><span className="text-gray-400">Payment Date:</span> {s.paymentDate ? new Date(s.paymentDate).toLocaleDateString() : "-"}</div>
+                              </div>
+                              {user?.role !== "staff" && (
+                                <div className="flex gap-2 mt-2">
+                                  <button onClick={() => openEditSalaryModal(s)} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><Pencil className="w-4 h-4" /></button>
+                                  <button onClick={() => handleDeleteSalary(s._id)} className="p-1 text-red-600 hover:bg-red-50 rounded" title="Delete"><Trash2 className="w-4 h-4" /></button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      {filteredSalaryRecords.filter((s: any) => {
+                        const st = s.staff;
+                        const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                        const lookup = staffId ? staffList.find((x) => x._id === staffId) : null;
+                        const staffType = (lookup?.staffType || "").toString().toLowerCase();
+                        return staffType === "per_day" || staffType.includes("day");
+                      }).length === 0 && <div className="py-6 text-center text-sm text-gray-500">No per-day payment records found</div>}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-sm divide-y divide-gray-100">
-                        <thead>
-                          <tr className="text-left text-xs text-gray-500">
-                            <th className="py-2">Staff</th>
-                            <th className="py-2">Date</th>
-                            <th className="py-2">Amount</th>
-                            <th className="py-2">Payment Date</th>
-                            <th className="py-2">Status</th>
+                        <thead className="bg-gray-50">
+                          <tr className="text-left">
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Payment Date</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
                             {user?.role !== "staff" && (
-                              <th className="py-2 text-right">Actions</th>
+                              <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider text-right">Actions</th>
                             )}
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="bg-white divide-y divide-gray-100">
                           {filteredSalaryRecords
                             .filter((s: any) => {
                               const st = s.staff;
@@ -2715,7 +2801,7 @@ const SalaryManagement = () => {
                             .slice(0, 6)
                             .map((s: any, i: number) => (
                               <tr key={i} className="hover:bg-gray-50">
-                                <td className="py-2">
+                                <td className="px-4 py-3">
                                   {(() => {
                                     const st = s.staff;
                                     const nameFromObj =
@@ -2741,12 +2827,12 @@ const SalaryManagement = () => {
                                     );
                                   })()}
                                 </td>
-                                <td className="py-2">
+                                <td className="px-4 py-3">
                                   {s.date
                                     ? new Date(s.date).toLocaleDateString()
                                     : "-"}
                                 </td>
-                                <td className="py-2 font-medium">
+                                <td className="px-4 py-3 font-medium">
                                   ₹
                                   {(
                                     s.netSalary ||
@@ -2754,14 +2840,14 @@ const SalaryManagement = () => {
                                     0
                                   ).toLocaleString()}
                                 </td>
-                                <td className="py-2">
+                                <td className="px-4 py-3">
                                   {s.paymentDate
                                     ? new Date(
                                         s.paymentDate,
                                       ).toLocaleDateString()
                                     : "-"}
                                 </td>
-                                <td className="py-2">
+                                <td className="px-4 py-3">
                                   <span
                                     className={getStatusBadgeClasses(
                                       s.paymentStatus || "paid",
@@ -2771,8 +2857,8 @@ const SalaryManagement = () => {
                                   </span>
                                 </td>
                                 {user?.role !== "staff" && (
-                                  <td className="py-2 text-right">
-                                    <div className="flex justify-end gap-2 px-4">
+                                  <td className="px-4 py-3 text-right">
+                                    <div className="flex justify-end gap-2">
                                       <button
                                         onClick={() => openEditSalaryModal(s)}
                                         className="p-1 text-blue-600 hover:bg-blue-50 rounded"

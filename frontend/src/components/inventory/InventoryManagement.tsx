@@ -902,37 +902,122 @@ const InventoryManagement = () => {
           </div>
         </div>
 
-        {/* Inventory List */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        {/* Inventory Mobile Card View */}
+        <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
+          {filteredInventory.length === 0 ? (
+            <div className="text-center py-12">
+              <Package className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+              <p className="font-medium text-gray-900">No items found</p>
+              <p className="text-sm text-gray-600">Add your first inventory item to get started.</p>
+            </div>
+          ) : (
+            filteredInventory.map((item) => {
+              const stockStatus = getStockStatus(item);
+              return (
+                <div key={item._id} className="overflow-hidden">
+                  {/* Header */}
+                  <div className="bg-primary px-4 py-3 flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center flex-shrink-0">
+                      {getCategoryIcon(item.category)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-white text-sm truncate">{item.name}</p>
+                      <p className="text-xs text-white/70">{item.brand} {item.model} · SKU: {item.sku}</p>
+                    </div>
+                    <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full flex-shrink-0 ${stockStatus.color}`}>
+                      {stockStatus.status}
+                    </span>
+                  </div>
+                  {/* Body */}
+                  <div className="p-4 hover:bg-gray-50 transition">
+                  <div className="space-y-1 mb-3 text-xs text-gray-600">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Branch</span>
+                      <span>{item.branch ? `${item.branch.name}` : "No Branch"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Stock</span>
+                      <span className="font-medium">{item.quantity} {item.unit} (min: {item.minQuantity})</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Price</span>
+                      <span className="font-medium text-gray-900">₹{Number(item.purchasePrice).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Method</span>
+                      <span className="flex items-center gap-1">
+                        {item.buyingMethod === "emi" ? (
+                          <CreditCard className="w-3 h-3 text-blue-500" />
+                        ) : (
+                          <Banknote className="w-3 h-3 text-green-500" />
+                        )}
+                        {item.buyingMethod.toUpperCase()}
+                        {item.buyingMethod === "emi" && item.emiDetails && ` · ${item.emiDetails.months}mo`}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => handleEditItem(item)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleDeleteItem(item._id, item.name)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const newVal = !item.forBooking;
+                        try {
+                          const payload = { ...item, forBooking: newVal } as any;
+                          await inventoryAPI.updateInventoryItem(item._id, payload);
+                          addNotification({ type: "success", title: "Updated", message: `Visibility for booking set to ${newVal ? "Yes" : "No"}` });
+                          fetchData();
+                        } catch (err) {
+                          addNotification({ type: "error", title: "Error", message: "Failed to update visibility" });
+                        }
+                      }}
+                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${item.forBooking ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}`}
+                    >
+                      {item.forBooking ? "For Booking" : "Hidden"}
+                    </button>
+                  </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Inventory Desktop Table */}
+        <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-max w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-max w-full divide-y divide-gray-100">
+              <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Item Details
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Branch & Location
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Stock & Status
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Purchase Info
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     EMI Details
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Actions
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white divide-y divide-gray-100">
                 {filteredInventory.map((item) => {
                   const stockStatus = getStockStatus(item);
                   return (
-                    <tr key={item._id}>
+                    <tr key={item._id} className="hover:bg-gray-50 transition">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="flex-shrink-0 h-10 w-10">
@@ -1104,7 +1189,7 @@ const InventoryManagement = () => {
         </div>
 
         {filteredInventory.length === 0 && (
-          <div className="text-center py-12">
+          <div className="hidden md:block text-center py-12">
             <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
             <h3 className="text-lg font-medium text-gray-900 mb-2">
               No items found

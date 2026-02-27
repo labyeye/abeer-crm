@@ -308,33 +308,32 @@ const DailyExpenses = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 page-animate w-full">
       {/* Header */}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-lg shadow-lg p-6 text-white">
-        <div className="flex flex-col md:flex-row justify-between items-center">
-          <div>
-            <h2 className="text-2xl font-bold flex items-center">
-              <IndianRupee className="w-8 h-8 mr-3" /> Daily Expenses
-            </h2>
-            <p className="text-primary-900 mt-1 text-sm">
-              Track and manage your daily business expenses
-            </p>
-          </div>
-          <div className="flex items-center space-x-3 mt-5">
-            <button
-              onClick={() => setShowForm(true)}
-              className="px-4 py-2.5 bg-white text-primary-600 rounded-lg font-semibold hover:bg-primary transition flex items-center shadow-md"
-            >
-              Add Expense
-            </button>
-            <button
-              onClick={() => setShowFixedExpenses((s) => !s)}
-              className="px-4 py-2.5 bg-primary  text-white rounded-lg font-semibold hover:bg-primary  transition shadow-md"
-              title="Fixed Expenses"
-            >
-              Fixed Expenses
-            </button>
-          </div>
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            Daily Expenses
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
+            Track and manage your daily business expenses
+          </p>
+        </div>
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
+          >
+            <Plus className="w-5 h-5" />
+            <span>Add Expense</span>
+          </button>
+          <button
+            onClick={() => setShowFixedExpenses((s) => !s)}
+            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 gap-2 font-medium"
+            title="Fixed Expenses"
+          >
+            Fixed Expenses
+          </button>
         </div>
       </div>
 
@@ -372,7 +371,7 @@ const DailyExpenses = () => {
                         setFormData({ ...formData, date: e.target.value })
                       }
                       className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base"
-                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      style={{ WebkitAppearance: "none", appearance: "none" }}
                     />
                     {formData.date && (
                       <p className="mt-1 text-xs text-gray-500">
@@ -996,7 +995,7 @@ const DailyExpenses = () => {
                     setEditFormData({ ...editFormData, date: e.target.value })
                   }
                   className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent text-base"
-                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                  style={{ WebkitAppearance: "none", appearance: "none" }}
                 />
                 {editFormData.date && (
                   <p className="mt-1 text-xs text-gray-500">
@@ -1439,10 +1438,10 @@ const DailyExpenses = () => {
       )}
 
       {/* Expenses Table */}
-      <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+      <div className="flex flex-col bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
           <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
           </div>
         ) : expenses.length === 0 ? (
           <div className="text-center py-12">
@@ -1453,112 +1452,183 @@ const DailyExpenses = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Purpose
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Amount
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Client
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Paid By
-                  </th>
-                  {user && user.role === "chairman" && (
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Branch
-                    </th>
-                  )}
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Notes
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {expenses.map((exp) => (
-                  <tr key={exp._id} className="hover:bg-gray-50 transition">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {formatDateDMY(exp.date || exp.createdAt)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary  text-white">
+          <>
+            {/* Mobile Card View */}
+            <div className="md:hidden divide-y divide-gray-100">
+              {expenses.map((exp) => (
+                <div key={exp._id} className="p-4 hover:bg-gray-50 transition">
+                  <div className="flex items-start justify-between mb-2">
+                    <div>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary text-white">
                         {exp.purpose}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-secondary-600">
+                      <p className="text-xs text-gray-400 mt-1">
+                        {formatDateDMY(exp.date || exp.createdAt)}
+                      </p>
+                    </div>
+                    <p className="text-base font-bold text-gray-900">
                       ₹{exp.amount?.toLocaleString("en-IN")}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      {exp.client ? (
-                        <div>
-                          <div className="font-medium">{exp.client.name}</div>
-                          {exp.client.email && (
-                            <div className="text-xs text-gray-500">
-                              {exp.client.email}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="text-gray-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                      {exp.paidBy?.name || "-"}
-                    </td>
+                    </p>
+                  </div>
+                  {exp.client && (
+                    <p className="text-sm text-gray-600 mb-1">
+                      <span className="font-medium">Client:</span>{" "}
+                      {exp.client.name}
+                    </p>
+                  )}
+                  {exp.paidBy?.name && (
+                    <p className="text-sm text-gray-600 mb-1">
+                      <span className="font-medium">Paid by:</span>{" "}
+                      {exp.paidBy.name}
+                    </p>
+                  )}
+                  {user && user.role === "chairman" && (
+                    <p className="text-sm text-gray-600 mb-1">
+                      <span className="font-medium">Branch:</span>{" "}
+                      {getBranchName(exp.branch)}
+                    </p>
+                  )}
+                  {exp.notes && (
+                    <p className="text-xs text-gray-500 mb-2 truncate">
+                      {exp.notes}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2 mt-2">
+                    <button
+                      onClick={() => {
+                        setSelectedExpenseForPDF(exp);
+                        setTimeout(() => handlePrint(), 100);
+                      }}
+                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      title="Download Voucher"
+                    >
+                      <Download className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleEdit(exp)}
+                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(exp._id)}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      title="Delete"
+                    >
+                      <Trash className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-100">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Purpose
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Amount
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Client
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Paid By
+                    </th>
                     {user && user.role === "chairman" && (
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                        {getBranchName(exp.branch)}
-                      </td>
+                      <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Branch
+                      </th>
                     )}
-                    <td className="px-6 py-4 text-sm text-gray-700 max-w-xs truncate">
-                      {exp.notes || <span className="text-gray-400">-</span>}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => {
-                            setSelectedExpenseForPDF(exp);
-                            setTimeout(() => {
-                              handlePrint();
-                            }, 100);
-                          }}
-                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
-                          title="Download Voucher"
-                        >
-                          <Download className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleEdit(exp)}
-                          className="p-2 text-primary-600 hover:bg-primary rounded-lg transition"
-                          title="Edit"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(exp._id)}
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
-                          title="Delete"
-                        >
-                          <Trash className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Notes
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-100">
+                  {expenses.map((exp) => (
+                    <tr key={exp._id} className="hover:bg-gray-50 transition">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {formatDateDMY(exp.date || exp.createdAt)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary text-white">
+                          {exp.purpose}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-900">
+                        ₹{exp.amount?.toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {exp.client ? (
+                          <div>
+                            <div className="font-medium">{exp.client.name}</div>
+                            {exp.client.email && (
+                              <div className="text-xs text-gray-500">
+                                {exp.client.email}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-gray-400">-</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                        {exp.paidBy?.name || "-"}
+                      </td>
+                      {user && user.role === "chairman" && (
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                          {getBranchName(exp.branch)}
+                        </td>
+                      )}
+                      <td className="px-6 py-4 text-sm text-gray-700 max-w-xs truncate">
+                        {exp.notes || <span className="text-gray-400">-</span>}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => {
+                              setSelectedExpenseForPDF(exp);
+                              setTimeout(() => handlePrint(), 100);
+                            }}
+                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                            title="Download Voucher"
+                          >
+                            <Download className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleEdit(exp)}
+                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(exp._id)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                            title="Delete"
+                          >
+                            <Trash className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

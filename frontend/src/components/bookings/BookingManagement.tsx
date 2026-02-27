@@ -2180,50 +2180,55 @@ const BookingManagement = () => {
             .map((booking) => (
               <div
                 key={booking._id || booking.bookingNumber}
-                className="bg-white rounded-xl shadow-sm border border-gray-200 p-4"
+                className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
               >
-                {}
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex-1">
-                    <div className="text-sm font-bold text-gray-900 mb-1">
-                      {booking.bookingNumber}
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      {booking.client.name}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {booking.client.phone}
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-2">
+                {/* Header */}
+                <div className="bg-primary px-4 py-3 flex justify-between items-center">
+                  <span className="text-white font-bold text-sm tracking-wide">
+                    {booking.bookingNumber}
+                  </span>
+                  <div className="flex items-center gap-2">
                     <span
-                      className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full whitespace-nowrap ${
+                      className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full whitespace-nowrap ${
                         booking.status === "completed"
-                          ? "bg-emerald-500 text-white"
+                          ? "bg-emerald-400 text-white"
                           : booking.status === "confirmed"
-                            ? "bg-primary text-white"
+                            ? "bg-white/20 text-white ring-1 ring-white/40"
                             : booking.status === "pending"
                               ? "bg-secondary text-white"
                               : booking.status === "in_progress"
-                                ? "bg-orange-500 text-white"
+                                ? "bg-orange-400 text-white"
                                 : booking.status === "cancelled"
-                                  ? "bg-red-500 text-white"
+                                  ? "bg-red-400 text-white"
                                   : booking.status === "enquiry"
-                                    ? "bg-purple-500 text-white"
-                                    : "bg-gray-100 text-gray-800"
+                                    ? "bg-purple-400 text-white"
+                                    : "bg-white/20 text-white"
                       }`}
                     >
                       {booking.status}
                     </span>
                     {(booking as any).paymentStatus === "completed" ? (
-                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
+                      <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700">
                         Paid
                       </span>
                     ) : (booking as any).paymentStatus === "partial" ? (
-                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                      <span className="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-700">
                         Partial
                       </span>
                     ) : null}
+                  </div>
+                </div>
+
+                {/* Body */}
+                <div className="p-4">
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex-1">
+                    <div className="text-sm font-semibold text-gray-900">
+                      {booking.client.name}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      {booking.client.phone}
+                    </div>
                   </div>
                 </div>
 
@@ -2365,6 +2370,7 @@ const BookingManagement = () => {
                       </button>
                     </>
                   )}
+                </div>
                 </div>
               </div>
             ))}

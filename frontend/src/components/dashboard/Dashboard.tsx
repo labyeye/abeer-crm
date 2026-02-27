@@ -1244,7 +1244,7 @@ const Dashboard = () => {
         (user?.role === "staff" &&
           user?.additionalRoles &&
           user.additionalRoles.length > 0)) && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="bg-gray-50 rounded-xl p-1">
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-gray-900">
               Incomplete Assignments
@@ -1253,7 +1253,9 @@ const Dashboard = () => {
               Bookings missing staff and/or inventory assignment
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm">
+
+          {/* Desktop table */}
+          <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm hidden sm:block">
             <table className="min-w-[1000px] w-full">
               <thead>
                 <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
@@ -1496,10 +1498,100 @@ const Dashboard = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile cards for Incomplete Assignments */}
+          <div className="block sm:hidden space-y-3 mt-2">
+            {(() => {
+              const incompleteRows = (bookingStats || [])
+                .flatMap((b: any) => {
+                  const bStatus = String(b.status || "").toLowerCase();
+                  if (bStatus === "enquiry" || bStatus === "cancelled") return [];
+                  const rawEntries =
+                    Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
+                      ? b.functionDetailsList
+                      : b.servicesSchedule?.length
+                        ? b.servicesSchedule
+                        : b.services?.length
+                          ? b.services
+                          : b.items?.length
+                            ? b.items
+                            : [];
+                  return rawEntries
+                    .map((svc: any) => {
+                      if (!svc) return null;
+                      const hasStaff =
+                        (Array.isArray(svc.assignedStaff) && svc.assignedStaff.length > 0) ||
+                        (Array.isArray(svc.staffAssignment) && svc.staffAssignment.length > 0) ||
+                        (Array.isArray(svc.outsourceStaff) && svc.outsourceStaff.length > 0);
+                      const hasInv =
+                        (Array.isArray(svc.inventorySelection) && svc.inventorySelection.length > 0) ||
+                        (Array.isArray(svc.inventory) && svc.inventory.length > 0) ||
+                        (Array.isArray(svc.outsourceEquipment) && svc.outsourceEquipment.length > 0);
+                      if (hasStaff && hasInv) return null;
+                      const serviceName = svc.service || svc.serviceName || svc.name || svc.title || "Service";
+                      const serviceType = Array.isArray(svc.serviceType) ? svc.serviceType.join(", ") : svc.serviceType || svc.type || "";
+                      const rawDate = svc.date || b?.functionDetails?.date || b?.date || b?.scheduledDate || null;
+                      return { booking: b, service: serviceType ? `${serviceName} (${serviceType})` : serviceName, hasStaff, hasInv, dateObj: rawDate ? new Date(rawDate) : null };
+                    })
+                    .filter(Boolean);
+                })
+              if (incompleteRows.length === 0) {
+                return (
+                  <div className="flex flex-col items-center justify-center py-8 text-gray-400">
+                    <Package className="w-10 h-10 mb-2 opacity-30" />
+                    <p className="text-sm">No incomplete assignments found</p>
+                  </div>
+                );
+              }
+              return incompleteRows.map((row: any, idx: number) => (
+                <div key={`inc-mob-${row.booking._id}-${idx}`} className="rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                  {/* Card Header */}
+                  <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
+                    <span className="text-white font-bold text-sm tracking-wide">
+                      {row.booking.bookingNumber || row.booking._id}
+                    </span>
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 text-amber-900">
+                      Incomplete
+                    </span>
+                  </div>
+                  {/* Card Body */}
+                  <div className="bg-white px-4 py-3 space-y-2">
+                    {row.dateObj && (
+                      <p className="text-xs text-gray-400">
+                        {row.dateObj.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", weekday: "short" })}
+                      </p>
+                    )}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Client</span>
+                      <span className="font-semibold text-gray-900 text-right">{row.booking.client?.name || "Unknown"}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Service</span>
+                      <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.service}</span>
+                    </div>
+                    <div className="border-t border-gray-100 pt-2 flex gap-4">
+                      <div className="flex items-center gap-1.5 text-sm">
+                        {row.hasStaff
+                          ? <CheckCircle className="w-4 h-4 text-green-500" />
+                          : <XCircle className="w-4 h-4 text-red-500" />}
+                        <span className={row.hasStaff ? "text-green-700" : "text-red-600"}>Staff</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-sm">
+                        {row.hasInv
+                          ? <CheckCircle className="w-4 h-4 text-green-500" />
+                          : <XCircle className="w-4 h-4 text-red-500" />}
+                        <span className={row.hasInv ? "text-green-700" : "text-red-600"}>Inventory</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ));
+            })()}
+          </div>
         </div>
       )}
       {}
-      <div className="bg-gradient-to-br from-white to-gray-50 rounded-2xl shadow-lg border border-gray-200 p-6 transform transition-all duration-300 hover:shadow-xl">
+      <div className="bg-gray-50 rounded-2xl  p-1 transform transition-all duration-300 hover:shadow-xl">
         <div className="mb-6 pb-4 border-b-2 border-gray-200">
           <div className="flex items-center justify-between">
             <div>
@@ -2194,7 +2286,6 @@ const Dashboard = () => {
                             os.personId?._id || os.personId || "",
                           );
                           const osEmail = os.personId?.email || os.email;
-                          const osPhone = os.personId?.phone || os.phone;
                           if (user.id && osId && String(user.id) === osId)
                             return true;
                           if (osEmail && clientEmail && osEmail === clientEmail)
@@ -2349,76 +2440,84 @@ const Dashboard = () => {
               return (
                 <div
                   key={`${row.booking._id}-${idx}`}
-                  className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4"
+                  className="rounded-xl border border-gray-200 overflow-hidden shadow-sm mb-3"
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="text-sm text-gray-900">
-                        {row.booking.bookingNumber || row.booking._id}
-                      </div>
-                      <div className="text-lg font-semibold text-black">
-                        {row.dateObj
-                          ? row.dateObj.toLocaleDateString("en-IN", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })
-                          : "—"}
-                      </div>
-
-                      <div className="text-sm text-gray-600">
-                        {row.booking.client?.name || "Unknown"}
-                        {(user?.role === "staff" || hasRole("chairman")) &&
-                          row.booking.client?.phone && (
-                            <span className="block text-xs text-gray-500">
-                              {row.booking.client.phone}
-                            </span>
-                          )}
-                      </div>
-                    </div>
-                    <div className="text-sm text-right">
-                      <div
-                        className={`inline-flex items-center px-2 py-1 rounded-md text-xs font-semibold ${row.booking.status === "confirmed" || row.booking.status === "completed" ? "bg-green-50 text-green-700" : row.booking.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-yellow-50 text-yellow-700"}`}
-                      >
-                        {row.booking.status?.charAt(0).toUpperCase() +
-                          row.booking.status?.slice(1)}
-                      </div>
-                    </div>
+                  {/* Card Header */}
+                  <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
+                    <span className="text-white font-bold text-sm tracking-wide">
+                      {row.booking.bookingNumber || row.booking._id}
+                    </span>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
+                        row.booking.status === "confirmed" || row.booking.status === "completed"
+                          ? "bg-green-400 text-green-900"
+                          : row.booking.status === "cancelled"
+                            ? "bg-red-400 text-red-900"
+                            : "bg-amber-400 text-amber-900"
+                      }`}
+                    >
+                      {(row.booking.status || "pending").charAt(0).toUpperCase() +
+                        (row.booking.status || "pending").slice(1)}
+                    </span>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-1 gap-2 text-sm text-gray-700">
-                    <div>
-                      <strong>Service:</strong> {row.service}
+                  {/* Card Body */}
+                  <div className="bg-white px-4 py-3 space-y-2">
+                    {row.event && (
+                      <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">{row.event}</p>
+                    )}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Customer</span>
+                      <span className="font-semibold text-gray-900 text-right">
+                        {row.booking.client?.name || "Unknown"}
+                      </span>
                     </div>
-                    <div>
-                      <strong>Event:</strong> {row.event || "–"}
-                    </div>
-                    <div>
-                      <strong>Venue:</strong> {row.venue?.name || "–"}
-                    </div>
-                    <div>
-                      <strong>Address:</strong> {row.venue?.address || "–"}
-                    </div>
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <strong>Start:</strong> {row.time?.start || "–"}
+                    {(user?.role === "staff" || hasRole("chairman")) && row.booking.client?.phone && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Phone</span>
+                        <span className="font-medium text-gray-800">{row.booking.client.phone}</span>
                       </div>
-                      <div>
-                        <strong>End:</strong> {row.time?.end || "–"}
+                    )}
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Date</span>
+                      <span className="font-medium text-gray-800">
+                        {row.dateObj
+                          ? row.dateObj.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" })
+                          : "—"}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Service</span>
+                      <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.service || "—"}</span>
+                    </div>
+                    {(row.venue?.name || row.venue?.address) && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Venue</span>
+                        <span className="font-medium text-gray-800 text-right max-w-[60%]">
+                          {[row.venue?.name, row.venue?.address].filter(Boolean).join(", ")}
+                        </span>
                       </div>
-                    </div>
-                    <div>
-                      <strong>Staff:</strong>{" "}
-                      {row.serviceStaffNames.length
-                        ? row.serviceStaffNames.join(", ")
-                        : "–"}
-                    </div>
-                    <div>
-                      <strong>Inventory:</strong>{" "}
-                      {row.equipmentNames.length
-                        ? row.equipmentNames.join(", ")
-                        : "–"}
-                    </div>
+                    )}
+                    {(row.time?.start || row.time?.end) && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Time</span>
+                        <span className="font-medium text-gray-800">
+                          {[row.time?.start, row.time?.end].filter(Boolean).join(" – ")}
+                        </span>
+                      </div>
+                    )}
+                    {row.serviceStaffNames.length > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Staff</span>
+                        <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.serviceStaffNames.join(", ")}</span>
+                      </div>
+                    )}
+                    {row.equipmentNames.length > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-gray-500">Equipment</span>
+                        <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.equipmentNames.join(", ")}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );

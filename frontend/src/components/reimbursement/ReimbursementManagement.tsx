@@ -29,6 +29,7 @@ import { useReactToPrint } from "react-to-print";
 import ReimbursementPDFTemplate from "./ReimbursementPDFTemplate";
 import { BranchDropdown } from "../common/BranchDropdown";
 import { useBranchFilter } from "../../hooks";
+import StatCard from "../ui/StatCard";
 
 interface BankAccountDetails {
   holderName: string;
@@ -675,61 +676,38 @@ const ReimbursementManagement: React.FC = () => {
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600">Total</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {stats.total}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <Wallet className="w-6 h-6 text-blue-600" />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600">Pending</p>
-                  <p className="text-2xl font-bold text-yellow-600">
-                    {stats.pending}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-yellow-100 rounded-lg flex items-center justify-center">
-                  <Clock className="w-6 h-6 text-yellow-600" />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600">Approved</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {stats.approved}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <CheckCircle className="w-6 h-6 text-green-600" />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-600">Total Amount</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ₹{stats.totalAmount.toLocaleString("en-IN")}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <DollarSign className="w-6 h-6 text-purple-600" />
-                </div>
-              </div>
-            </div>
+            <StatCard
+              title="Total"
+              value={stats.total}
+              icon={Wallet}
+              color="#3b82f6"
+              iconColor="text-white"
+              iconBg="bg-blue-500"
+            />
+            <StatCard
+              title="Pending"
+              value={stats.pending}
+              icon={Clock}
+              color="#f59e0b"
+              iconColor="text-white"
+              iconBg="bg-yellow-500"
+            />
+            <StatCard
+              title="Approved"
+              value={stats.approved}
+              icon={CheckCircle}
+              color="#10b981"
+              iconColor="text-white"
+              iconBg="bg-green-500"
+            />
+            <StatCard
+              title="Total Amount"
+              value={`₹${stats.totalAmount.toLocaleString("en-IN")}`}
+              icon={DollarSign}
+              color="#8b5cf6"
+              iconColor="text-white"
+              iconBg="bg-purple-500"
+            />
           </div>
 
           {/* Filters */}
@@ -850,39 +828,112 @@ const ReimbursementManagement: React.FC = () => {
             </div>
           </div>
 
-          {/* Table */}
-          <div className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
+          {/* Reimbursement Mobile Card View */}
+          <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
+            {filteredReimbursements.length === 0 ? (
+              <div className="py-12 text-center text-gray-500">
+                <Wallet className="w-10 h-10 mx-auto mb-3 text-gray-400" />
+                <p className="font-medium">No reimbursements found</p>
+                <p className="text-sm">Click "Add Reimbursement" to create one</p>
+              </div>
+            ) : (
+              filteredReimbursements.map((reimbursement) => (
+                <div key={reimbursement._id} className="overflow-hidden">
+                  {/* Header */}
+                  <div className="bg-primary px-4 py-3 flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-white text-sm">
+                        {reimbursement.staff?.name || reimbursement.client?.name}
+                      </p>
+                      <p className="text-xs text-white/70">
+                        {reimbursement.staff?.employeeId || (reimbursement.client ? "(Client)" : "")} · ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1 justify-end">
+                      {Array.from(new Set(reimbursement.items.map((i) => i.status))).map((status) => (
+                        <span key={status} className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(status)}`}>
+                          {status}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {/* Body */}
+                  <div className="p-4 hover:bg-gray-50 transition">
+                  <div className="space-y-1 mb-3 text-xs text-gray-600">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Booking</span>
+                      <span>{reimbursement.booking?.bookingNumber || "-"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Items</span>
+                      <span>{reimbursement.items.length} item{reimbursement.items.length !== 1 ? "s" : ""} · {reimbursement.items[0]?.purpose}{reimbursement.items.length > 1 ? "..." : ""}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Total Amount</span>
+                      <span className="font-medium text-gray-900">₹{reimbursement.totalAmount.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Date</span>
+                      <span>{new Date(reimbursement.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => handleView(reimbursement)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="View">
+                      <Eye className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handlePrintVoucher(reimbursement)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Print">
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    {user?.role !== "staff" && (
+                      <>
+                        <button onClick={() => handleEdit(reimbursement)} className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition" title="Edit">
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button onClick={() => handleDelete(reimbursement._id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Reimbursement Desktop Table */}
+          <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-gray-50 border-b border-gray-200">
+                <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Staff / Client
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Booking
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Items
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Total Qty
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Total Amount
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Status
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Date
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                       Actions
                     </th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
+                <tbody className="bg-white divide-y divide-gray-100">
                   {filteredReimbursements.length === 0 ? (
                     <tr>
                       <td

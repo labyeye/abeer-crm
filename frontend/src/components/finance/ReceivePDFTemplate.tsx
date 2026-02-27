@@ -325,8 +325,13 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
                           Payment for Invoice:{" "}
                           {booking?.bookingNumber ||
                             booking?.title ||
-                            allocation.booking}
+                            `Booking ${index + 1}`}
                         </span>
+                        {index === data.allocations!.length - 1 && data.notes && (
+                          <div className="text-gray-600 mt-1 italic">
+                            Note: {data.notes}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="col-span-2 px-1.5 text-right">

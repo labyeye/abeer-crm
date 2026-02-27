@@ -881,65 +881,132 @@ const LoanManagement: React.FC = () => {
         </form>
       </div>
 
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 mt-3">
-        <h3 className="font-medium mb-3">Loans</h3>
+      {/* Loans Mobile Card View */}
+      <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100 mt-3">
+        {loans.length === 0 ? (
+          <div className="py-8 text-center text-gray-500 text-sm">No loans found</div>
+        ) : (
+          loans.map((l) => {
+            const status = getLoanStatus(l);
+            return (
+              <div key={l._id} className="overflow-hidden">
+                {/* Header */}
+                <div className="bg-primary px-4 py-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-white text-sm capitalize">{l.type.replace("_", " ")} Loan</p>
+                    <p className="text-xs text-white/70">{l.type === "bank" ? l.bankName : l.client?.name}</p>
+                  </div>
+                  <span className={getStatusBadgeClasses(status)}>{status}</span>
+                </div>
+                {/* Body */}
+                <div className="p-4 hover:bg-gray-50 transition">
+                <div className="space-y-1 mb-3 text-xs text-gray-600">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Date</span>
+                    <span>{new Date(l.dateReceived).toLocaleDateString()}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Branch</span>
+                    <span>{getBranchName(l)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Amount</span>
+                    <span className="font-medium text-gray-900">₹{(l.amount || 0).toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Remaining</span>
+                    <span className="font-medium text-gray-900">₹{(l.remainingAmount || 0).toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => openRepayModal(l)}
+                    className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary-dark text-white rounded-lg text-xs font-medium transition-colors"
+                  >
+                    Repay
+                  </button>
+                  <button
+                    onClick={() => openEditModal(l)}
+                    className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium transition-colors"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => handleDelete(l)}
+                    className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors"
+                  >
+                    Delete
+                  </button>
+                </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Loans Desktop Table */}
+      <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-3">
+        <div className="px-6 py-4 border-b border-gray-100">
+          <h3 className="font-semibold text-gray-900">Loans</h3>
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm divide-y divide-gray-100">
-            <thead>
-              <tr className="text-left text-xs text-gray-500">
-                <th className="py-3 px-3">Date</th>
-                <th className="py-3 px-3">Branch</th>
-                <th className="py-3 px-3">Type</th>
-                <th className="py-3 px-3">Counterparty</th>
-                <th className="py-3 px-3">Amount</th>
-                <th className="py-3 px-3">Remaining</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3 text-right">Action</th>
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b border-gray-100">
+              <tr>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Type</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Counterparty</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Remaining</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Action</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="bg-white divide-y divide-gray-100">
               {loans.map((l) => {
                 const status = getLoanStatus(l);
                 return (
-                  <tr key={l._id} className="border-t hover:bg-gray-50">
-                    <td className="py-3 px-3">
+                  <tr key={l._id} className="hover:bg-gray-50 transition">
+                    <td className="px-4 py-3">
                       {new Date(l.dateReceived).toLocaleDateString()}
                     </td>
-                    <td className="py-3 px-3">{getBranchName(l)}</td>
-                    <td className="py-3 px-3 capitalize">
+                    <td className="px-4 py-3">{getBranchName(l)}</td>
+                    <td className="px-4 py-3 capitalize">
                       {l.type.replace("_", " ")}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="px-4 py-3">
                       {l.type === "bank" ? l.bankName : l.client?.name}
                     </td>
-                    <td className="py-3 px-3 font-medium">
+                    <td className="px-4 py-3 font-medium">
                       ₹{(l.amount || 0).toLocaleString("en-IN")}
                     </td>
-                    <td className="py-3 px-3 font-medium">
+                    <td className="px-4 py-3 font-medium">
                       ₹{(l.remainingAmount || 0).toLocaleString("en-IN")}
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="px-4 py-3">
                       <span className={getStatusBadgeClasses(status)}>
                         {status}
                       </span>
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openRepayModal(l)}
-                          className="px-3 py-1 bg-primary hover:bg-primary-dark text-white rounded text-xs transition-colors"
+                          className="px-3 py-1 bg-primary hover:bg-primary-dark text-white rounded-lg text-xs font-medium transition-colors"
                         >
                           Repay
                         </button>
                         <button
                           onClick={() => openEditModal(l)}
-                          className="px-3 py-1 bg-gray-600 hover:bg-gray-700 text-white rounded text-xs transition-colors"
+                          className="px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium transition-colors"
                         >
                           Edit
                         </button>
                         <button
                           onClick={() => handleDelete(l)}
-                          className="px-3 py-1 bg-secondary hover:bg-secondary-dark text-white rounded text-xs transition-colors"
+                          className="px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors"
                         >
                           Delete
                         </button>
@@ -950,10 +1017,7 @@ const LoanManagement: React.FC = () => {
               })}
               {loans.length === 0 && (
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="py-8 text-center text-gray-500 text-sm"
-                  >
+                  <td colSpan={8} className="py-8 text-center text-gray-500 text-sm">
                     No loans found
                   </td>
                 </tr>
@@ -964,8 +1028,8 @@ const LoanManagement: React.FC = () => {
       </div>
       {/* Repay modal */}
       {modalLoan && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 z-40 flex items-center justify-center">
-          <div className="bg-white rounded-lg w-full max-w-2xl p-6">
+        <div className="fixed inset-0 bg-black bg-opacity-40 z-40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
             <h3 className="text-lg font-medium mb-2">
               Repay Loan -{" "}
               {modalLoan.type === "bank"
@@ -1465,74 +1529,142 @@ const LoanManagement: React.FC = () => {
                 Show EMI schedule
               </label>
               {showSchedule && schedule.length > 0 && (
-                <div className="mt-2 overflow-x-auto">
-                  <table className="w-full text-sm divide-y divide-gray-100">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 bg-gray-50">
-                        <th className="py-2 px-3">#</th>
-                        <th className="py-2 px-3">Date</th>
-                        <th className="py-2 px-3">Principal</th>
-                        <th className="py-2 px-3">Interest</th>
-                        <th className="py-2 px-3">Amount</th>
-                        <th className="py-2 px-3">Outstanding</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {schedule.map((s) => (
-                        <tr
-                          key={s.instalment}
-                          className="border-t hover:bg-gray-50"
-                        >
-                          <td className="py-2 px-3">{s.instalment}</td>
-                          <td className="py-2 px-3">
+                <div className="mt-2">
+                  {/* Mobile EMI cards */}
+                  <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
+                    {schedule.map((s) => (
+                      <div key={s.instalment} className="p-4 hover:bg-gray-50 transition">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="font-semibold text-gray-900 text-sm">
+                            Installment #{s.instalment}
+                          </span>
+                          <span className="text-xs text-gray-500">
                             {new Date(s.date).toLocaleDateString()}
-                          </td>
-                          <td className="py-2 px-3 font-medium">
-                            ₹{(s.principalPart || 0).toLocaleString("en-IN")}
-                          </td>
-                          <td className="py-2 px-3 font-medium">
-                            ₹{(s.interest || 0).toLocaleString("en-IN")}
-                          </td>
-                          <td className="py-2 px-3 font-medium">
-                            ₹{(s.amount || 0).toLocaleString("en-IN")}
-                          </td>
-                          <td className="py-2 px-3 font-medium">
-                            ₹{(s.outstanding || 0).toLocaleString("en-IN")}
-                          </td>
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                          <div className="flex justify-between">
+                            <span className="text-gray-400">EMI:</span>
+                            <span className="font-semibold text-gray-900">
+                              ₹{(s.amount || 0).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-400">Outstanding:</span>
+                            <span className="text-gray-700">
+                              ₹{(s.outstanding || 0).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-400">Principal:</span>
+                            <span className="text-gray-700">
+                              ₹{(s.principalPart || 0).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-400">Interest:</span>
+                            <span className="text-gray-700">
+                              ₹{(s.interest || 0).toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {/* Mobile totals row */}
+                    {(() => {
+                      const totals = computeScheduleTotals(schedule);
+                      return (
+                        <div className="p-4 bg-blue-50 font-semibold">
+                          <div className="text-sm font-bold text-gray-800 mb-2">Totals</div>
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-500">Principal:</span>
+                              <span>₹{(totals.totalPrincipal || 0).toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-500">Interest:</span>
+                              <span>₹{(totals.totalInterest || 0).toLocaleString("en-IN")}</span>
+                            </div>
+                            <div className="flex justify-between col-span-2">
+                              <span className="text-gray-500">Total Payable:</span>
+                              <span>₹{(totals.totalPayable || 0).toLocaleString("en-IN")}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-sm divide-y divide-gray-100">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500 bg-gray-50">
+                          <th className="py-2 px-3">#</th>
+                          <th className="py-2 px-3">Date</th>
+                          <th className="py-2 px-3">Principal</th>
+                          <th className="py-2 px-3">Interest</th>
+                          <th className="py-2 px-3">Amount</th>
+                          <th className="py-2 px-3">Outstanding</th>
                         </tr>
-                      ))}
-                      {/* schedule totals row */}
-                      {(() => {
-                        const totals = computeScheduleTotals(schedule);
-                        return (
-                          <tr className="border-t font-semibold bg-blue-50">
-                            <td colSpan={2} className="py-2 px-3">
-                              Totals
-                            </td>
+                      </thead>
+                      <tbody>
+                        {schedule.map((s) => (
+                          <tr
+                            key={s.instalment}
+                            className="border-t hover:bg-gray-50"
+                          >
+                            <td className="py-2 px-3">{s.instalment}</td>
                             <td className="py-2 px-3">
-                              ₹
-                              {(totals.totalPrincipal || 0).toLocaleString(
-                                "en-IN",
-                              )}
+                              {new Date(s.date).toLocaleDateString()}
                             </td>
-                            <td className="py-2 px-3">
-                              ₹
-                              {(totals.totalInterest || 0).toLocaleString(
-                                "en-IN",
-                              )}
+                            <td className="py-2 px-3 font-medium">
+                              ₹{(s.principalPart || 0).toLocaleString("en-IN")}
                             </td>
-                            <td className="py-2 px-3">
-                              ₹
-                              {(totals.totalPayable || 0).toLocaleString(
-                                "en-IN",
-                              )}
+                            <td className="py-2 px-3 font-medium">
+                              ₹{(s.interest || 0).toLocaleString("en-IN")}
                             </td>
-                            <td className="py-2 px-3"></td>
+                            <td className="py-2 px-3 font-medium">
+                              ₹{(s.amount || 0).toLocaleString("en-IN")}
+                            </td>
+                            <td className="py-2 px-3 font-medium">
+                              ₹{(s.outstanding || 0).toLocaleString("en-IN")}
+                            </td>
                           </tr>
-                        );
-                      })()}
-                    </tbody>
-                  </table>
+                        ))}
+                        {/* schedule totals row */}
+                        {(() => {
+                          const totals = computeScheduleTotals(schedule);
+                          return (
+                            <tr className="border-t font-semibold bg-blue-50">
+                              <td colSpan={2} className="py-2 px-3">
+                                Totals
+                              </td>
+                              <td className="py-2 px-3">
+                                ₹
+                                {(totals.totalPrincipal || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </td>
+                              <td className="py-2 px-3">
+                                ₹
+                                {(totals.totalInterest || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </td>
+                              <td className="py-2 px-3">
+                                ₹
+                                {(totals.totalPayable || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </td>
+                              <td className="py-2 px-3"></td>
+                            </tr>
+                          );
+                        })()}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -1543,33 +1675,53 @@ const LoanManagement: React.FC = () => {
               modalLoan.repayments.length > 0 && (
                 <div className="mb-4">
                   <h4 className="font-medium mb-2">Repayment History</h4>
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="w-full text-sm divide-y divide-gray-100">
-                      <thead>
-                        <tr className="text-left text-xs text-gray-500 bg-gray-50">
-                          <th className="py-2 px-3">Date</th>
-                          <th className="py-2 px-3">Amount</th>
-                          <th className="py-2 px-3">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {modalLoan.repayments.map((r: any, idx: number) => (
-                          <tr key={idx} className="border-t hover:bg-gray-50">
-                            <td className="py-2 px-3">
-                              {new Date(r.date).toLocaleDateString()}
-                            </td>
-                            <td className="py-2 px-3 font-medium">
+                  <div className="mt-2">
+                    {/* Mobile repayment cards */}
+                    <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
+                      {modalLoan.repayments.map((r: any, idx: number) => (
+                        <div key={idx} className="p-4 hover:bg-gray-50 transition flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-medium text-gray-900">
                               ₹{(r.amount || 0).toLocaleString("en-IN")}
-                            </td>
-                            <td className="py-2 px-3">
-                              <span className={getStatusBadgeClasses("paid")}>
-                                paid
-                              </span>
-                            </td>
+                            </div>
+                            <div className="text-xs text-gray-500 mt-0.5">
+                              {new Date(r.date).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <span className={getStatusBadgeClasses("paid")}>paid</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Desktop table */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full text-sm divide-y divide-gray-100">
+                        <thead>
+                          <tr className="text-left text-xs text-gray-500 bg-gray-50">
+                            <th className="py-2 px-3">Date</th>
+                            <th className="py-2 px-3">Amount</th>
+                            <th className="py-2 px-3">Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {modalLoan.repayments.map((r: any, idx: number) => (
+                            <tr key={idx} className="border-t hover:bg-gray-50">
+                              <td className="py-2 px-3">
+                                {new Date(r.date).toLocaleDateString()}
+                              </td>
+                              <td className="py-2 px-3 font-medium">
+                                ₹{(r.amount || 0).toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-2 px-3">
+                                <span className={getStatusBadgeClasses("paid")}>
+                                  paid
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                 </div>
               )}

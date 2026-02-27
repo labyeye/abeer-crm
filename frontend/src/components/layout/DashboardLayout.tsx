@@ -257,8 +257,8 @@ const DashboardLayout = () => {
       <div className="flex-1 flex flex-col overflow-hidden">
         <Header setSidebarOpen={setSidebarOpen} setActiveTab={setActiveTab} />
 
-        <main className="flex-1 overflow-auto bg-gray-50 p-6">
-          <div className="w-full max-w-full mx-auto px-4 sm:px-6 lg:px-8">
+        <main className="flex-1 overflow-auto bg-gray-50 p-4">
+          <div className="w-full max-w-full mx-auto px-0 sm:px-6 lg:px-8">
             {renderContent()}
           </div>
         </main>
