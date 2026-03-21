@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useNotification } from "../contexts/NotificationContext";
 import LoadingSpinner from "../components/ui/LoadingSpinner";
 import logo from "../images/logo.png";
+import bgimage from "../images/bg.jpg";
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,12 +51,11 @@ const LoginPage = () => {
       <div
         className="absolute inset-0 z-0"
         style={{
-          backgroundImage:
-            'url("https://ik.imagekit.io/n9v4i0fjb/Shrishti.jpg?updatedAt=1750330463919?v=685916a0b209e953f2095b40")',
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          backgroundRepeat: "no-repeat",
-        }}
+    backgroundImage: `url(${bgimage})`,
+    backgroundSize: "cover",
+    backgroundPosition: "center",
+    backgroundRepeat: "no-repeat",
+  }}
       >
         {/* Dark gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-br from-black/70 via-black/60 to-black/70"></div>
