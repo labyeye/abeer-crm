@@ -1399,8 +1399,8 @@ const ReimbursementManagement: React.FC = () => {
                             <span className="truncate">
                               {formData.staff
                                 ? staff.find((s) => s._id === formData.staff)
-                                    ?.name || "Select Staff"
-                                : "Select Staff"}
+                                    ?.name || "Select crew"
+                                : "Select crew"}
                             </span>
                             <ChevronDown
                               className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
@@ -1427,7 +1427,7 @@ const ReimbursementManagement: React.FC = () => {
                                   }}
                                   className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
                                 >
-                                  -- Select Staff --
+                                  -- Select crew --
                                 </button>
                                 {staff
                                   .filter(

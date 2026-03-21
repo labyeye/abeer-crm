@@ -901,7 +901,7 @@ const AttendanceManagement = () => {
               Attendance Management
             </h1>
             <p className="text-gray-500 mt-1 text-sm">
-              Track staff attendance and working hours
+              Track crew attendance and working hours
             </p>
           </div>
           <div className="flex gap-3">
@@ -966,7 +966,7 @@ const AttendanceManagement = () => {
           <table className="min-w-full text-sm border">
             <thead>
               <tr className="bg-gray-100">
-                <th className="p-2">Staff</th>
+                <th className="p-2">Crew</th>
                 <th className="p-2">Employee ID</th>
                 <th className="p-2">Designation</th>
                 <th className="p-2">Branch</th>
@@ -1573,9 +1573,9 @@ const AttendanceManagement = () => {
                                 ? `${s.name}${
                                     s.employeeId ? ` (${s.employeeId})` : ""
                                   }`
-                                : "Select staff";
+                                : "Select crew";
                             })()
-                          : "Select staff"}
+                          : "Select crew"}
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
@@ -1598,7 +1598,7 @@ const AttendanceManagement = () => {
                             }}
                             className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
                           >
-                            Select staff
+                            Select crew
                           </button>
                           {staffList.map((s) => (
                             <button
@@ -1969,7 +1969,7 @@ const AttendanceManagement = () => {
                     {/* Staff Selection */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Select Staff
+                        Select crew
                       </label>
                       <div className="relative">
                         <button
@@ -1993,9 +1993,9 @@ const AttendanceManagement = () => {
                                   );
                                   return s
                                     ? `${s.name} - ${s.employeeId || ""}`
-                                    : "Select staff member";
+                                    : "Select crew member";
                                 })()
-                              : "Select staff member"}
+                              : "Select crew member"}
                           </span>
                           <ChevronDown
                             className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
@@ -2020,7 +2020,7 @@ const AttendanceManagement = () => {
                                 }}
                                 className="w-full text-left px-4 py-3 text-base text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
                               >
-                                Select staff member
+                                Select crew member
                               </button>
                               {staffList.map((s) => (
                                 <button

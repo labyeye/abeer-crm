@@ -6,6 +6,18 @@ const DailyExpense = require("../models/DailyExpense");
 const DailyExpensePurpose = require("../models/DailyExpensePurpose");
 const { updateBranchStats } = require("../utils/branchUtils");
 
+function computeFinancialYear(date) {
+  const value = date ? new Date(date) : new Date();
+  const year = value.getFullYear();
+  const month = value.getMonth() + 1;
+
+  if (month >= 4) {
+    return `${year}-${year + 1}`;
+  }
+
+  return `${year - 1}-${year}`;
+}
+
 router.get(
   "/",
   protect,
@@ -179,10 +191,11 @@ router.post(
         expenseBranch = req.user.branchId || null;
       }
 
-      // Generate voucher number PV-0001
+      // Generate voucher number: PV/AMP/{financialYear}/000X
       let voucherNumber;
       try {
-        const counterKey = `pv_counter`;
+        const financialYear = computeFinancialYear(date || new Date());
+        const counterKey = `pv_counter_${financialYear}`;
         let counter = await Counter.findOne({ _id: counterKey });
         let seq;
 
@@ -206,13 +219,14 @@ router.post(
           seq = counter.seq || 1;
         }
         const padded = String(seq).padStart(4, "0");
-        voucherNumber = `PV/AMP/-${padded}`;
+        voucherNumber = `PV/AMP/${financialYear}/${padded}`;
       } catch (err) {
         console.warn(
           "Failed to allocate voucher number, falling back to timestamp",
           err && err.message,
         );
-        voucherNumber = `PV-${Date.now()}`;
+        const financialYear = computeFinancialYear(date || new Date());
+        voucherNumber = `PV/AMP/${financialYear}/${Date.now()}`;
       }
 
       const created = await DailyExpense.create({

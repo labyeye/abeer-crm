@@ -1502,39 +1502,65 @@ const Dashboard = () => {
           {/* Mobile cards for Incomplete Assignments */}
           <div className="block sm:hidden space-y-3 mt-2">
             {(() => {
-              const incompleteRows = (bookingStats || [])
-                .flatMap((b: any) => {
-                  const bStatus = String(b.status || "").toLowerCase();
-                  if (bStatus === "enquiry" || bStatus === "cancelled") return [];
-                  const rawEntries =
-                    Array.isArray(b.functionDetailsList) && b.functionDetailsList.length
-                      ? b.functionDetailsList
-                      : b.servicesSchedule?.length
-                        ? b.servicesSchedule
-                        : b.services?.length
-                          ? b.services
-                          : b.items?.length
-                            ? b.items
-                            : [];
-                  return rawEntries
-                    .map((svc: any) => {
-                      if (!svc) return null;
-                      const hasStaff =
-                        (Array.isArray(svc.assignedStaff) && svc.assignedStaff.length > 0) ||
-                        (Array.isArray(svc.staffAssignment) && svc.staffAssignment.length > 0) ||
-                        (Array.isArray(svc.outsourceStaff) && svc.outsourceStaff.length > 0);
-                      const hasInv =
-                        (Array.isArray(svc.inventorySelection) && svc.inventorySelection.length > 0) ||
-                        (Array.isArray(svc.inventory) && svc.inventory.length > 0) ||
-                        (Array.isArray(svc.outsourceEquipment) && svc.outsourceEquipment.length > 0);
-                      if (hasStaff && hasInv) return null;
-                      const serviceName = svc.service || svc.serviceName || svc.name || svc.title || "Service";
-                      const serviceType = Array.isArray(svc.serviceType) ? svc.serviceType.join(", ") : svc.serviceType || svc.type || "";
-                      const rawDate = svc.date || b?.functionDetails?.date || b?.date || b?.scheduledDate || null;
-                      return { booking: b, service: serviceType ? `${serviceName} (${serviceType})` : serviceName, hasStaff, hasInv, dateObj: rawDate ? new Date(rawDate) : null };
-                    })
-                    .filter(Boolean);
-                })
+              const incompleteRows = (bookingStats || []).flatMap((b: any) => {
+                const bStatus = String(b.status || "").toLowerCase();
+                if (bStatus === "enquiry" || bStatus === "cancelled") return [];
+                const rawEntries =
+                  Array.isArray(b.functionDetailsList) &&
+                  b.functionDetailsList.length
+                    ? b.functionDetailsList
+                    : b.servicesSchedule?.length
+                      ? b.servicesSchedule
+                      : b.services?.length
+                        ? b.services
+                        : b.items?.length
+                          ? b.items
+                          : [];
+                return rawEntries
+                  .map((svc: any) => {
+                    if (!svc) return null;
+                    const hasStaff =
+                      (Array.isArray(svc.assignedStaff) &&
+                        svc.assignedStaff.length > 0) ||
+                      (Array.isArray(svc.staffAssignment) &&
+                        svc.staffAssignment.length > 0) ||
+                      (Array.isArray(svc.outsourceStaff) &&
+                        svc.outsourceStaff.length > 0);
+                    const hasInv =
+                      (Array.isArray(svc.inventorySelection) &&
+                        svc.inventorySelection.length > 0) ||
+                      (Array.isArray(svc.inventory) &&
+                        svc.inventory.length > 0) ||
+                      (Array.isArray(svc.outsourceEquipment) &&
+                        svc.outsourceEquipment.length > 0);
+                    if (hasStaff && hasInv) return null;
+                    const serviceName =
+                      svc.service ||
+                      svc.serviceName ||
+                      svc.name ||
+                      svc.title ||
+                      "Service";
+                    const serviceType = Array.isArray(svc.serviceType)
+                      ? svc.serviceType.join(", ")
+                      : svc.serviceType || svc.type || "";
+                    const rawDate =
+                      svc.date ||
+                      b?.functionDetails?.date ||
+                      b?.date ||
+                      b?.scheduledDate ||
+                      null;
+                    return {
+                      booking: b,
+                      service: serviceType
+                        ? `${serviceName} (${serviceType})`
+                        : serviceName,
+                      hasStaff,
+                      hasInv,
+                      dateObj: rawDate ? new Date(rawDate) : null,
+                    };
+                  })
+                  .filter(Boolean);
+              });
               if (incompleteRows.length === 0) {
                 return (
                   <div className="flex flex-col items-center justify-center py-8 text-gray-400">
@@ -1544,13 +1570,21 @@ const Dashboard = () => {
                 );
               }
               return incompleteRows.map((row: any, idx: number) => (
-                <div key={`inc-mob-${row.booking._id}-${idx}`} className="rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+                <div
+                  key={`inc-mob-${row.booking._id}-${idx}`}
+                  className="rounded-xl border border-gray-200 overflow-hidden shadow-sm"
+                >
                   {/* Card Header */}
                   <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
-                      {row.booking.bookingNumber || row.booking._id}
+                      {row.dateObj.toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        weekday: "short",
+                      })}
                     </span>
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-400 text-amber-900">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#FF2C2C] text-white">
                       Incomplete
                     </span>
                   </div>
@@ -1558,29 +1592,49 @@ const Dashboard = () => {
                   <div className="bg-white px-4 py-3 space-y-2">
                     {row.dateObj && (
                       <p className="text-xs text-gray-400">
-                        {row.dateObj.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", weekday: "short" })}
+                        {row.booking.bookingNumber || row.booking._id}
                       </p>
                     )}
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Client</span>
-                      <span className="font-semibold text-gray-900 text-right">{row.booking.client?.name || "Unknown"}</span>
+                      <span className="font-semibold text-gray-900 text-right">
+                        {row.booking.client?.name || "Unknown"}
+                      </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Service</span>
-                      <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.service}</span>
+                      <span className="font-medium text-gray-800 text-right max-w-[60%]">
+                        {row.service}
+                      </span>
                     </div>
                     <div className="border-t border-gray-100 pt-2 flex gap-4">
                       <div className="flex items-center gap-1.5 text-sm">
-                        {row.hasStaff
-                          ? <CheckCircle className="w-4 h-4 text-green-500" />
-                          : <XCircle className="w-4 h-4 text-red-500" />}
-                        <span className={row.hasStaff ? "text-green-700" : "text-red-600"}>Staff</span>
+                        {row.hasStaff ? (
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-red-500" />
+                        )}
+                        <span
+                          className={
+                            row.hasStaff ? "text-green-700" : "text-red-600"
+                          }
+                        >
+                          Crew
+                        </span>
                       </div>
                       <div className="flex items-center gap-1.5 text-sm">
-                        {row.hasInv
-                          ? <CheckCircle className="w-4 h-4 text-green-500" />
-                          : <XCircle className="w-4 h-4 text-red-500" />}
-                        <span className={row.hasInv ? "text-green-700" : "text-red-600"}>Inventory</span>
+                        {row.hasInv ? (
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                        ) : (
+                          <XCircle className="w-4 h-4 text-red-500" />
+                        )}
+                        <span
+                          className={
+                            row.hasInv ? "text-green-700" : "text-red-600"
+                          }
+                        >
+                          Inventory
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1653,7 +1707,7 @@ const Dashboard = () => {
                   ⏱️ End Time
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  👥 Staff
+                  👥 Crew
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
                   📦 Inventory
@@ -2445,56 +2499,75 @@ const Dashboard = () => {
                   {/* Card Header */}
                   <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
-                      {row.booking.bookingNumber || row.booking._id}
+                      {row.dateObj
+                        ? row.dateObj.toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                          })
+                        : "—"}
                     </span>
                     <span
                       className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                        row.booking.status === "confirmed" || row.booking.status === "completed"
+                        row.booking.status === "confirmed" ||
+                        row.booking.status === "completed"
                           ? "bg-green-400 text-green-900"
                           : row.booking.status === "cancelled"
                             ? "bg-red-400 text-red-900"
                             : "bg-amber-400 text-amber-900"
                       }`}
                     >
-                      {(row.booking.status || "pending").charAt(0).toUpperCase() +
+                      {(row.booking.status || "pending")
+                        .charAt(0)
+                        .toUpperCase() +
                         (row.booking.status || "pending").slice(1)}
                     </span>
                   </div>
 
                   {/* Card Body */}
                   <div className="bg-white px-4 py-3 space-y-2">
-                    {row.event && (
-                      <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">{row.event}</p>
-                    )}
+                    <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">
+                      {row.booking.bookingNumber || row.booking._id}
+                    </p>
+
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Customer</span>
                       <span className="font-semibold text-gray-900 text-right">
                         {row.booking.client?.name || "Unknown"}
                       </span>
                     </div>
-                    {(user?.role === "staff" || hasRole("chairman")) && row.booking.client?.phone && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Phone</span>
-                        <span className="font-medium text-gray-800">{row.booking.client.phone}</span>
-                      </div>
-                    )}
+                    {(user?.role === "staff" || hasRole("chairman")) &&
+                      row.booking.client?.phone && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-500">Phone</span>
+                          <span className="font-medium text-gray-800">
+                            {row.booking.client.phone}
+                          </span>
+                        </div>
+                      )}
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-500">Date</span>
+                      <span className="text-gray-500">Event</span>
                       <span className="font-medium text-gray-800">
-                        {row.dateObj
-                          ? row.dateObj.toLocaleDateString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric" })
-                          : "—"}
+                        {row.event && (
+                          <span className="text-black font-medium">
+                            {row.event}
+                          </span>
+                        )}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Service</span>
-                      <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.service || "—"}</span>
+                      <span className="font-medium text-gray-800 text-right max-w-[60%]">
+                        {row.service || "—"}
+                      </span>
                     </div>
                     {(row.venue?.name || row.venue?.address) && (
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500">Venue</span>
                         <span className="font-medium text-gray-800 text-right max-w-[60%]">
-                          {[row.venue?.name, row.venue?.address].filter(Boolean).join(", ")}
+                          {[row.venue?.name, row.venue?.address]
+                            .filter(Boolean)
+                            .join(", ")}
                         </span>
                       </div>
                     )}
@@ -2502,20 +2575,26 @@ const Dashboard = () => {
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500">Time</span>
                         <span className="font-medium text-gray-800">
-                          {[row.time?.start, row.time?.end].filter(Boolean).join(" – ")}
+                          {[row.time?.start, row.time?.end]
+                            .filter(Boolean)
+                            .join(" – ")}
                         </span>
                       </div>
                     )}
                     {row.serviceStaffNames.length > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Staff</span>
-                        <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.serviceStaffNames.join(", ")}</span>
+                        <span className="text-gray-500">Crew</span>
+                        <span className="font-medium text-gray-800 text-right max-w-[60%]">
+                          {row.serviceStaffNames.join(", ")}
+                        </span>
                       </div>
                     )}
                     {row.equipmentNames.length > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500">Equipment</span>
-                        <span className="font-medium text-gray-800 text-right max-w-[60%]">{row.equipmentNames.join(", ")}</span>
+                        <span className="font-medium text-gray-800 text-right max-w-[60%]">
+                          {row.equipmentNames.join(", ")}
+                        </span>
                       </div>
                     )}
                   </div>

@@ -113,6 +113,7 @@ exports.login = asyncHandler(async (req, res, next) => {
         phone: user.phone,
         branchId: user.branch,
         availableRoles: availableRoles,
+        additionalRoles: staffRecord ? staffRecord.additionalRoles || [] : [],
         staffId: staffRecord ? staffRecord._id : null,
       },
     });
@@ -146,6 +147,7 @@ exports.login = asyncHandler(async (req, res, next) => {
       role: "client",
       phone: client.phone,
       branchId: client.branch,
+      category: client.category,
     },
   });
 });
@@ -197,7 +199,9 @@ exports.getMe = asyncHandler(async (req, res, next) => {
       phone: user.phone,
       branchId: user.branch || user.branchId,
       availableRoles: availableRoles,
+      additionalRoles: staffRecord ? staffRecord.additionalRoles || [] : [],
       staffId: staffRecord ? staffRecord._id : null,
+      category: user.category,
     },
   });
 });

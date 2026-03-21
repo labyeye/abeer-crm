@@ -1,6 +1,6 @@
 /**
  * Location Tracking Service
- * Manages real-time staff location tracking using Socket.IO
+ * Manages real-time Crew Location Tracking using Socket.IO
  * 
  * Features:
  * - Real-time location updates from staff members

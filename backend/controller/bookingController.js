@@ -309,6 +309,10 @@ const getBooking = asyncHandler(async (req, res) => {
 
 const Counter = require("../models/Counter");
 
+const INVOICE_PREFIX = "INV/AMP";
+const GST_INVOICE_PREFIX = "AMP";
+const NON_INVOICE_PREFIX = "QUT/AMP";
+
 function computeFinancialYear(date) {
   const d = date ? new Date(date) : new Date();
   const year = d.getFullYear();
@@ -317,6 +321,91 @@ function computeFinancialYear(date) {
     return `${year}-${year + 1}`;
   }
   return `${year - 1}-${year}`;
+}
+
+function getCounterKey(prefix, financialYear) {
+  return `${prefix.toLowerCase().replace(/\//g, "_")}_${financialYear}`;
+}
+
+function isInvoiceEligibleStatus(status) {
+  const normalized = String(status || "").toLowerCase();
+  return normalized !== "enquiry" && normalized !== "cancelled";
+}
+
+function isInvoicePrefix(prefix) {
+  return prefix === INVOICE_PREFIX || prefix === GST_INVOICE_PREFIX;
+}
+
+function getBookingPrefix({ status, applyGST }) {
+  if (!isInvoiceEligibleStatus(status)) {
+    return NON_INVOICE_PREFIX;
+  }
+  return applyGST ? GST_INVOICE_PREFIX : INVOICE_PREFIX;
+}
+
+function parseBookingNumber(bookingNumber) {
+  const normalized = String(bookingNumber || "");
+  const match = normalized.match(
+    /^((?:INV\/AMP|QUT\/AMP|AMP))\/(\d{4}-\d{4})\/(\d{4})$/,
+  );
+  if (!match) return null;
+
+  const prefix = match[1];
+  const financialYear = match[2];
+  const seq = Number.parseInt(match[3], 10);
+  if (!Number.isFinite(seq)) return null;
+
+  return {
+    prefix,
+    financialYear,
+    seq,
+    counterKey: getCounterKey(prefix, financialYear),
+  };
+}
+
+async function allocateBookingNumber({ status, functionDate, applyGST }) {
+  const financialYear = computeFinancialYear(functionDate);
+  const prefix = getBookingPrefix({ status, applyGST });
+  const counterKey = getCounterKey(prefix, financialYear);
+
+  let counter = await Counter.findOne({ _id: counterKey });
+  let seq;
+
+  if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
+    counter.deletedNumbers.sort((a, b) => a - b);
+    seq = counter.deletedNumbers[0];
+    await Counter.findOneAndUpdate(
+      { _id: counterKey },
+      { $pull: { deletedNumbers: seq } },
+    );
+  } else {
+    counter = await Counter.findOneAndUpdate(
+      { _id: counterKey },
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true },
+    );
+    seq = counter.seq || 1;
+  }
+
+  return {
+    prefix,
+    financialYear,
+    seq,
+    bookingNumber: `${prefix}/${financialYear}/${String(seq).padStart(4, "0")}`,
+  };
+}
+
+async function releaseBookingNumber(bookingNumber) {
+  const parsed = parseBookingNumber(bookingNumber);
+  if (!parsed) return false;
+
+  await Counter.findOneAndUpdate(
+    { _id: parsed.counterKey },
+    { $addToSet: { deletedNumbers: parsed.seq } },
+    { upsert: true },
+  );
+
+  return true;
 }
 
 const createBooking = asyncHandler(async (req, res) => {
@@ -420,6 +509,7 @@ const createBooking = asyncHandler(async (req, res) => {
       );
     }
   } catch (err) {}
+  let allocatedBookingNumber = null;
   try {
     const functionDate =
       (req.body.functionDetails && req.body.functionDetails.date) ||
@@ -427,65 +517,42 @@ const createBooking = asyncHandler(async (req, res) => {
         req.body.functionDetailsList[0] &&
         req.body.functionDetailsList[0].date) ||
       new Date().toISOString();
-    const fy = computeFinancialYear(functionDate);
-
-    const bookingStatus = (req.body.status || "").toLowerCase();
-    const isGSTApplied = req.body.pricing && req.body.pricing.applyGST;
-    
-    let prefix;
-    if (bookingStatus === "enquiry") {
-      prefix = "QUT/AMP";
-    } else if (isGSTApplied) {
-      prefix = "AMP";
-    } else {
-      prefix = "AMP";
-    }
-    
-    const counterKey = `${prefix.toLowerCase().replace(/\//g, '_')}_${fy}`;
-
-    let counter = await Counter.findOne({ _id: counterKey });
-    let seq;
-
-    if (
-      counter &&
-      counter.deletedNumbers &&
-      counter.deletedNumbers.length > 0
-    ) {
-      counter.deletedNumbers.sort((a, b) => a - b);
-      seq = counter.deletedNumbers[0];
-      await Counter.findOneAndUpdate(
-        { _id: counterKey },
-        { $pull: { deletedNumbers: seq } },
-      );
-    } else {
-      counter = await Counter.findOneAndUpdate(
-        { _id: counterKey },
-        { $inc: { seq: 1 } },
-        { new: true, upsert: true },
-      );
-      seq = counter.seq || 1;
-    }
-
-    const padded = String(seq).padStart(4, "0");
-    
-    if (bookingStatus === "enquiry") {
-      req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
-    } else if (isGSTApplied) {
-      req.body.bookingNumber = `AMP/${fy}/${padded}`;
-    } else {
-      req.body.bookingNumber = `${prefix}/${fy}/${padded}`;
-    }
+    const statusForNumber = req.body.status || "enquiry";
+    const applyGSTForNumber = !!req.body.pricing?.applyGST;
+    const allocated = await allocateBookingNumber({
+      status: statusForNumber,
+      functionDate,
+      applyGST: applyGSTForNumber,
+    });
+    req.body.bookingNumber = allocated.bookingNumber;
+    allocatedBookingNumber = allocated.bookingNumber;
   } catch (err) {
     console.warn(
       "Failed to allocate booking sequence counter, falling back to timestamp id",
       err && err.message,
     );
     const bookingStatus = (req.body.status || "").toLowerCase();
-    const prefix = bookingStatus === "enquiry" ? "QT" : "INV";
+    const isGstBooking = !!req.body.pricing?.applyGST;
+    const prefix = bookingStatus === "enquiry" ? "QT" : isGstBooking ? "AMP" : "INV";
     req.body.bookingNumber = `${prefix}-${Date.now()}`;
   }
 
-  const booking = await Booking.create(req.body);
+  let booking;
+  try {
+    booking = await Booking.create(req.body);
+  } catch (err) {
+    if (allocatedBookingNumber && req.body.bookingNumber === allocatedBookingNumber) {
+      try {
+        await releaseBookingNumber(allocatedBookingNumber);
+      } catch (releaseErr) {
+        console.warn(
+          "Failed to release allocated booking number after create error:",
+          releaseErr && releaseErr.message,
+        );
+      }
+    }
+    throw err;
+  }
 
   await booking.populate([
     { path: "client", select: "name phone email address" },
@@ -601,63 +668,80 @@ const updateBooking = asyncHandler(async (req, res) => {
   const oldPaymentStatus = oldBooking.paymentStatus;
   const oldTotalAmount = oldBooking.pricing?.totalAmount;
 
+  const nextStatus = req.body.status || oldBooking.status;
+  const nextApplyGST =
+    req.body.pricing?.applyGST !== undefined
+      ? !!req.body.pricing.applyGST
+      : !!oldBooking.pricing?.applyGST;
+  const oldParsedNumber = parseBookingNumber(oldBooking.bookingNumber);
+  const oldIsInvoiceNumber = oldParsedNumber
+    ? isInvoicePrefix(oldParsedNumber.prefix)
+    : false;
+  const nextShouldBeInvoiceNumber = isInvoiceEligibleStatus(nextStatus);
+  const nextPrefix = getBookingPrefix({
+    status: nextStatus,
+    applyGST: nextApplyGST,
+  });
+
+  let newlyAllocatedBookingNumber = null;
+  let numberToReleaseAfterSave = null;
+
   if (
-    oldStatus === "enquiry" &&
-    req.body.status &&
-    req.body.status !== "enquiry"
+    (nextShouldBeInvoiceNumber && !oldIsInvoiceNumber) ||
+    (oldParsedNumber && oldParsedNumber.prefix !== nextPrefix)
   ) {
     try {
       const functionDate =
+        (req.body.functionDetails && req.body.functionDetails.date) ||
+        (req.body.functionDetailsList &&
+          req.body.functionDetailsList[0] &&
+          req.body.functionDetailsList[0].date) ||
         (oldBooking.functionDetails && oldBooking.functionDetails.date) ||
         (oldBooking.functionDetailsList &&
           oldBooking.functionDetailsList[0] &&
           oldBooking.functionDetailsList[0].date) ||
         new Date().toISOString();
-      const counterKey = `inv_counter`;
-      let counter = await Counter.findOne({ _id: counterKey });
-      let seq;
 
-      if (
-        counter &&
-        counter.deletedNumbers &&
-        counter.deletedNumbers.length > 0
-      ) {
-        counter.deletedNumbers.sort((a, b) => a - b);
-        seq = counter.deletedNumbers[0];
-        await Counter.findOneAndUpdate(
-          { _id: counterKey },
-          { $pull: { deletedNumbers: seq } },
-        );
-      } else {
-        counter = await Counter.findOneAndUpdate(
-          { _id: counterKey },
-          { $inc: { seq: 1 } },
-          { new: true, upsert: true },
-        );
-        seq = counter.seq || 1;
-      }
-
-      const padded = String(seq).padStart(4, "0");
-      req.body.bookingNumber = `INV/AMP-${padded}`;
-
-      if (
-        oldBooking.bookingNumber &&
-        oldBooking.bookingNumber.startsWith("QT-")
-      ) {
-        const parts = oldBooking.bookingNumber.split("-");
-        if (parts.length === 2) {
-          const oldSeq = parseInt(parts[1], 10);
-          const oldCounterKey = `qt_counter`;
-          await Counter.findOneAndUpdate(
-            { _id: oldCounterKey },
-            { $addToSet: { deletedNumbers: oldSeq } },
-            { upsert: true },
-          );
-        }
+      const allocated = await allocateBookingNumber({
+        status: nextStatus,
+        functionDate,
+        applyGST: nextApplyGST,
+      });
+      req.body.bookingNumber = allocated.bookingNumber;
+      newlyAllocatedBookingNumber = allocated.bookingNumber;
+      if (oldParsedNumber && oldParsedNumber.prefix !== nextPrefix) {
+        numberToReleaseAfterSave = oldBooking.bookingNumber;
       }
     } catch (err) {
       console.warn(
-        "Failed to convert booking number from QUT to AMP:",
+        "Failed to allocate invoice booking number during status transition:",
+        err && err.message,
+      );
+    }
+  } else if (!nextShouldBeInvoiceNumber && oldIsInvoiceNumber) {
+    try {
+      const functionDate =
+        (req.body.functionDetails && req.body.functionDetails.date) ||
+        (req.body.functionDetailsList &&
+          req.body.functionDetailsList[0] &&
+          req.body.functionDetailsList[0].date) ||
+        (oldBooking.functionDetails && oldBooking.functionDetails.date) ||
+        (oldBooking.functionDetailsList &&
+          oldBooking.functionDetailsList[0] &&
+          oldBooking.functionDetailsList[0].date) ||
+        new Date().toISOString();
+
+      const allocated = await allocateBookingNumber({
+        status: nextStatus,
+        functionDate,
+        applyGST: nextApplyGST,
+      });
+      req.body.bookingNumber = allocated.bookingNumber;
+      newlyAllocatedBookingNumber = allocated.bookingNumber;
+      numberToReleaseAfterSave = oldBooking.bookingNumber;
+    } catch (err) {
+      console.warn(
+        "Failed to allocate non-invoice booking number during status transition:",
         err && err.message,
       );
     }
@@ -740,9 +824,30 @@ const updateBooking = asyncHandler(async (req, res) => {
     oldBooking.set(req.body);
     await oldBooking.save();
   } catch (err) {
+    if (newlyAllocatedBookingNumber) {
+      try {
+        await releaseBookingNumber(newlyAllocatedBookingNumber);
+      } catch (releaseErr) {
+        console.warn(
+          "Failed to release allocated booking number after update error:",
+          releaseErr && releaseErr.message,
+        );
+      }
+    }
     return res
       .status(500)
       .json({ success: false, message: "Failed to save booking updates" });
+  }
+
+  if (numberToReleaseAfterSave) {
+    try {
+      await releaseBookingNumber(numberToReleaseAfterSave);
+    } catch (releaseErr) {
+      console.warn(
+        "Failed to release previous booking number after successful status transition:",
+        releaseErr && releaseErr.message,
+      );
+    }
   }
 
   const booking = oldBooking;
@@ -873,19 +978,7 @@ const deleteBooking = asyncHandler(async (req, res) => {
   }
 
   try {
-    const bookingNumberMatch = booking.bookingNumber.match(
-      /AMP\/(\d{4}-\d{4})\/(\d{5})/,
-    );
-    if (bookingNumberMatch) {
-      const fy = bookingNumberMatch[1];
-      const seq = parseInt(bookingNumberMatch[2], 10);
-      const counterKey = `booking_${fy}`;
-      await Counter.findOneAndUpdate(
-        { _id: counterKey },
-        { $addToSet: { deletedNumbers: seq } },
-        { upsert: true },
-      );
-    }
+    await releaseBookingNumber(booking.bookingNumber);
   } catch (err) {
     console.warn(
       "Failed to track deleted booking number for reuse:",

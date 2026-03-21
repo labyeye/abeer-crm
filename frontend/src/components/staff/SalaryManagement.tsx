@@ -1221,7 +1221,7 @@ const SalaryManagement = () => {
     if (!modalPaymentStaffId) {
       addNotification({
         type: "error",
-        title: "Select staff",
+        title: "Select crew",
         message: "Please select a staff member before saving the salary.",
       });
       return;
@@ -1586,7 +1586,7 @@ const SalaryManagement = () => {
                             if (!selectedStaffId) {
                               addNotification({
                                 type: "error",
-                                title: "Select staff",
+                                title: "Select crew",
                                 message:
                                   "Select a staff member to mark salary given.",
                               });
@@ -2948,7 +2948,7 @@ const SalaryManagement = () => {
                           ? staffList.find((s) => s._id === modalPaymentStaffId)
                               ?.name +
                             ` (${staffList.find((s) => s._id === modalPaymentStaffId)?.designation})`
-                          : "-- Select staff --"}
+                          : "-- Select crew --"}
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffPaymentDropdownOpen ? "rotate-180" : ""}`}
@@ -3767,7 +3767,7 @@ const SalaryManagement = () => {
               <h3 className="text-lg font-medium mb-4">Record Advance</h3>
               <div className="space-y-3">
                 <div>
-                  <label className="text-sm text-gray-600">Select Staff</label>
+                  <label className="text-sm text-gray-600">Select crew</label>
                   <div className="relative">
                     <button
                       type="button"
@@ -3783,7 +3783,7 @@ const SalaryManagement = () => {
                           ? staffList.find((s) => s._id === advanceForm.staffId)
                               ?.name +
                             ` (${staffList.find((s) => s._id === advanceForm.staffId)?.designation})`
-                          : "-- Select staff --"}
+                          : "-- Select crew --"}
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffAdvanceDropdownOpen ? "rotate-180" : ""}`}

@@ -28,6 +28,17 @@ interface TimelinePoint {
   timestamp: string;
 }
 
+interface TimelineResponse {
+  staffId: string;
+  timeline?: TimelinePoint[];
+  availableDates?: string[];
+}
+
+interface CurrentLocationResponse {
+  staffId: string;
+  location: LocationData | null;
+}
+
 interface LocationContextType {
   socket: Socket | null;
   connected: boolean;
@@ -58,6 +69,9 @@ export const useLocation = () => {
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const isProfessionalClient = user?.role === 'client' && user?.category === 'professional';
+  const canShareLocation = Boolean(user?.staffId) || user?.role === 'staff' || isProfessionalClient;
+  const trackingEntityId = user?.staffId || user?.id || null;
   
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
@@ -169,7 +183,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       // Request permission
       return new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
-          (position) => {
+          () => {
             console.log('✅ Location permission granted');
             setPermissionGranted(true);
             setPermissionDenied(false);
@@ -207,7 +221,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    * Start continuous location tracking (for staff)
    */
   const startLocationTracking = useCallback(() => {
-    if (!navigator.geolocation || !user || !socket || !connected) {
+    if (!navigator.geolocation || !user || !socket || !connected || !canShareLocation || !trackingEntityId) {
       return;
     }
 
@@ -222,14 +236,14 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           lat: latitude,
           lng: longitude,
           timestamp: new Date().toISOString(),
-          staffId: user.staffId || user.id,
+          staffId: trackingEntityId,
           staffName: user.name,
           staffEmail: user.email
         });
 
         // Send to server
         socket.emit('location-update', {
-          staffId: user.staffId || user.id,
+          staffId: trackingEntityId,
           lat: latitude,
           lng: longitude,
           staffName: user.name,
@@ -253,7 +267,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           const { latitude, longitude } = position.coords;
           
           socket.emit('location-update', {
-            staffId: user.staffId || user.id,
+            staffId: trackingEntityId,
             lat: latitude,
             lng: longitude,
             staffName: user.name,
@@ -270,7 +284,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       );
     }, LOCATION_UPDATE_INTERVAL);
-  }, [user, socket, connected]);
+  }, [user, socket, connected, canShareLocation, trackingEntityId]);
 
   /**
    * Stop location tracking
@@ -293,21 +307,21 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    * Auto-start tracking for staff when permission is granted
    */
   useEffect(() => {
-    if (user?.role === 'staff' && permissionGranted && socket && connected) {
+    if (canShareLocation && permissionGranted && socket && connected) {
       startLocationTracking();
     }
 
     return () => {
       stopLocationTracking();
     };
-  }, [user, permissionGranted, socket, connected, startLocationTracking, stopLocationTracking]);
+  }, [canShareLocation, permissionGranted, socket, connected, startLocationTracking, stopLocationTracking]);
 
   /**
    * Check for previously granted permission on mount
    */
   useEffect(() => {
     const checkAndRequestPermission = async () => {
-      if (user?.role !== 'staff') return;
+      if (!canShareLocation) return;
 
       const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
       const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
@@ -355,22 +369,22 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
 
     checkAndRequestPermission();
-  }, [user, requestLocationPermission]);
+  }, [canShareLocation, requestLocationPermission]);
 
   /**
    * Manual location update (for testing)
    */
   const updateLocation = useCallback((lat: number, lng: number) => {
-    if (!socket || !connected || !user) return;
+    if (!socket || !connected || !user || !trackingEntityId) return;
 
     socket.emit('location-update', {
-      staffId: user.staffId || user.id,
+      staffId: trackingEntityId,
       lat,
       lng,
       staffName: user.name,
       staffEmail: user.email
     });
-  }, [socket, connected, user]);
+  }, [socket, connected, user, trackingEntityId]);
 
   /**
    * Get timeline for a staff member on a specific date
@@ -383,7 +397,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
 
       // Listen for response
-      const handleTimelineData = (data: any) => {
+      const handleTimelineData = (data: TimelineResponse) => {
         if (data.staffId === staffId) {
           socket.off('timeline-data', handleTimelineData);
           resolve({
@@ -416,7 +430,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         return;
       }
 
-      const handleCurrentLocation = (data: any) => {
+      const handleCurrentLocation = (data: CurrentLocationResponse) => {
         if (data.staffId === staffId) {
           socket.off('current-location', handleCurrentLocation);
           resolve(data.location);

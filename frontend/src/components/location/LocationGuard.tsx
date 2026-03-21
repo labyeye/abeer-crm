@@ -19,14 +19,15 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { permissionGranted, permissionDenied, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
+  const isProfessionalClient = user?.role === 'client' && user?.category === 'professional';
+  const canShareLocation = Boolean(user?.staffId) || user?.role === 'staff' || isProfessionalClient;
 
   /**
    * Check permission status on mount
    */
   useEffect(() => {
     const checkPermission = async () => {
-      // Only check for staff members
-      if (user?.role !== 'staff') {
+      if (!canShareLocation) {
         setChecking(false);
         return;
       }
@@ -51,7 +52,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     };
 
     checkPermission();
-  }, [user, requestLocationPermission]);
+  }, [canShareLocation, requestLocationPermission, permissionGranted]);
 
   /**
    * Handle permission granted
@@ -81,7 +82,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   }
 
   // Show permission screen if needed
-  if (showPermissionScreen && user?.role === 'staff') {
+  if (showPermissionScreen && canShareLocation) {
     return (
       <LocationPermission
         onPermissionGranted={handlePermissionGranted}

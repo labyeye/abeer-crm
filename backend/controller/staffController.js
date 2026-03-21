@@ -1224,6 +1224,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             paymentDate: payload.paymentDate
               ? new Date(payload.paymentDate)
               : new Date(),
+            transactionId: payload.transactionId || undefined,
+            paymentMethod: payload.paymentMethod || undefined,
           });
         });
       }
@@ -1443,6 +1445,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           taskCount: Number(task.taskCount || 1),
           amount: adjustedAmount, // Store adjusted amount after advance deduction
           paymentDate: paymentDateValue || new Date(),
+          transactionId: payload.transactionId || undefined,
+          paymentMethod: payload.paymentMethod || undefined,
         };
       });
     }
@@ -1545,6 +1549,29 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   }
 
   await salaryDoc.save();
+
+  // For daily staff, update the attendance record with payment info
+  if (isDaily && payload.paymentDate) {
+    const dateStart = new Date(payload.date);
+    dateStart.setHours(0, 0, 0, 0);
+    const dateEnd = new Date(payload.date);
+    dateEnd.setHours(23, 59, 59, 999);
+    
+    await Attendance.findOneAndUpdate(
+      {
+        staff: staffId,
+        date: { $gte: dateStart, $lte: dateEnd },
+        isDeleted: false,
+      },
+      {
+        paymentDate: payload.paymentDate ? new Date(payload.paymentDate) : undefined,
+        paymentMethod: payload.paymentMethod || undefined,
+        transactionId: payload.transactionId || undefined,
+        paymentStatus: payload.paymentStatus || "paid",
+      },
+      { new: true },
+    );
+  }
 
   // Create advance if excess payment (skip for per_task staff)
   if (advanceToAdd > 0 && !isPerTask) {

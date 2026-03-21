@@ -1195,6 +1195,8 @@ export const StaffStatementPDF = forwardRef<
           debit: 0,
           credit: netPaid,
           type: "salary_paid",
+          transactionId: task.transactionId || task.paymentId || "-",
+          paymentMethod: task.paymentMethod || "-",
         });
 
         if (deduction > 0) {
@@ -1250,6 +1252,8 @@ export const StaffStatementPDF = forwardRef<
             debit: 0,
             credit: salaryAmount,
             type: "salary_paid",
+            transactionId: att.transactionId || att.paymentId || "-",
+            paymentMethod: att.paymentMethod || "-",
           });
         }
       }
@@ -1475,6 +1479,16 @@ export const StaffStatementPDF = forwardRef<
                           {txn.venueAddress ? ` - ${txn.venueAddress}` : ""}
                         </div>
                       )}
+                      {txn.type === "salary_paid" && (
+                        <div className="text-[9px] text-gray-500 mt-1 border-t border-gray-300 pt-1 space-y-0.5">
+                          {txn.transactionId && txn.transactionId !== "-" && (
+                            <div>Transaction ID: {txn.transactionId}</div>
+                          )}
+                          {txn.paymentMethod && txn.paymentMethod !== "-" && (
+                            <div>Payment Method: {txn.paymentMethod}</div>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="border border-gray-600 p-2 text-center text-[10px]">
                       {txn.voucherType}
@@ -1695,10 +1709,10 @@ export const StaffStatementPDF = forwardRef<
                   style={{ height: 1 }}
                 />
                 <span className="text-[10px] font-semibold mt-2">
-                  Authorized Signatory
+                  {data?.staff?.name || "Crew Member"}
                 </span>
                 <span className="text-[10px] text-gray-600">
-                  Abeer Motion Picture Pvt. Ltd.
+                  Crew Signature
                 </span>
               </div>
               <div
@@ -1710,10 +1724,10 @@ export const StaffStatementPDF = forwardRef<
                   style={{ height: 1 }}
                 />
                 <span className="text-[10px] font-semibold mt-2">
-                  {data?.staff?.name || "Staff Member"}
+                  Authorized Signatory
                 </span>
                 <span className="text-[10px] text-gray-600">
-                  Crew Signature
+                  Abeer Motion Picture Pvt. Ltd.
                 </span>
               </div>
             </div>
@@ -3119,7 +3133,12 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         category: "Fixed",
         description: item.name || "Fixed Expense",
         amount: Number(item.amount) || 0,
-        date: item.paidAt || item.month || item.startDate || item.date || item.createdAt,
+        date:
+          item.paidAt ||
+          item.month ||
+          item.startDate ||
+          item.date ||
+          item.createdAt,
       })),
       ...(data.expense.categories.reimbursements || []).map((item: any) => ({
         type: "expense" as const,
@@ -3182,7 +3201,6 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                   Period: {formatDate(startDate)} to {formatDate(endDate)}
                 </div>
                 {branch && <div className="mt-1">Branch: {branch.name}</div>}
-                
               </div>
             </div>
 
@@ -3246,26 +3264,43 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                   >
                     <td
                       className={`border border-gray-300 px-1 font-semibold text-[9px] ${
-                        row.type === "expense" ? "text-red-700" : "text-green-700"
+                        row.type === "expense"
+                          ? "text-red-700"
+                          : "text-green-700"
                       }`}
                       style={{ padding: "2px 4px" }}
                     >
                       {row.type === "expense" ? "EXPENSE" : "INCOME"}
                     </td>
-                    <td className="border border-gray-300 px-1 text-[9px]" style={{ padding: "2px 4px" }}>
+                    <td
+                      className="border border-gray-300 px-1 text-[9px]"
+                      style={{ padding: "2px 4px" }}
+                    >
                       {row.date ? formatDate(row.date) : "-"}
                     </td>
                     {row.type === "expense" ? (
-                      <td className="border border-gray-300 px-1 text-[9px] font-semibold" style={{ padding: "2px 4px" }}>
+                      <td
+                        className="border border-gray-300 px-1 text-[9px] font-semibold"
+                        style={{ padding: "2px 4px" }}
+                      >
                         {row.category}
                       </td>
                     ) : (
-                      <td className="border border-gray-300 px-1 text-[9px] font-semibold" style={{ padding: "2px 4px" }}></td>
+                      <td
+                        className="border border-gray-300 px-1 text-[9px] font-semibold"
+                        style={{ padding: "2px 4px" }}
+                      ></td>
                     )}
-                    <td className="border border-gray-300 px-1 text-[9px]" style={{ padding: "2px 4px" }}>
+                    <td
+                      className="border border-gray-300 px-1 text-[9px]"
+                      style={{ padding: "2px 4px" }}
+                    >
                       {row.description}
                     </td>
-                    <td className="border border-gray-300 px-1 text-right font-semibold text-[9px]" style={{ padding: "2px 4px" }}>
+                    <td
+                      className="border border-gray-300 px-1 text-right font-semibold text-[9px]"
+                      style={{ padding: "2px 4px" }}
+                    >
                       {renderAmount(row.amount)}
                     </td>
                   </tr>
@@ -3280,30 +3315,44 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                 <div className="flex gap-2 mt-0">
                   <div className="flex-1 border-2 border-red-600 bg-red-50 p-2">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-[10px] text-red-800">TOTAL EXPENSES:</span>
-                      <span className="font-bold text-[10px] text-red-800">{renderAmount(data.expense.total)}</span>
+                      <span className="font-bold text-[10px] text-red-800">
+                        TOTAL EXPENSES:
+                      </span>
+                      <span className="font-bold text-[10px] text-red-800">
+                        {renderAmount(data.expense.total)}
+                      </span>
                     </div>
                   </div>
-                  
+
                   <div className="flex-1 border-2 border-green-600 bg-green-50 p-2">
                     <div className="flex justify-between items-center">
-                      <span className="font-bold text-[10px] text-green-800">TOTAL INCOME:</span>
-                      <span className="font-bold text-[10px] text-green-800">{renderAmount(data.income.total)}</span>
+                      <span className="font-bold text-[10px] text-green-800">
+                        TOTAL INCOME:
+                      </span>
+                      <span className="font-bold text-[10px] text-green-800">
+                        {renderAmount(data.income.total)}
+                      </span>
                     </div>
                   </div>
-                  
-                  <div className={`flex-1 border-2 p-2 ${
-                    data.netProfitLoss >= 0
-                      ? "bg-green-100 border-green-600"
-                      : "bg-red-100 border-red-600"
-                  }`}>
+
+                  <div
+                    className={`flex-1 border-2 p-2 ${
+                      data.netProfitLoss >= 0
+                        ? "bg-green-100 border-green-600"
+                        : "bg-red-100 border-red-600"
+                    }`}
+                  >
                     <div className="flex justify-between items-center">
                       <span className="font-bold text-[10px]">
                         {data.netProfitLoss >= 0 ? "NET PROFIT:" : "NET LOSS:"}
                       </span>
-                      <span className={`font-bold text-[10px] ${
-                        data.netProfitLoss >= 0 ? "text-green-700" : "text-red-700"
-                      }`}>
+                      <span
+                        className={`font-bold text-[10px] ${
+                          data.netProfitLoss >= 0
+                            ? "text-green-700"
+                            : "text-red-700"
+                        }`}
+                      >
                         {renderAmount(Math.abs(data.netProfitLoss))}
                       </span>
                     </div>
@@ -3328,7 +3377,9 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               <div className="mt-12 text-right">
                 <div className="inline-block">
                   <div className="border-t-2 border-gray-800 pt-2 px-8">
-                    <p className="text-sm font-semibold">Authorized Signatory</p>
+                    <p className="text-sm font-semibold">
+                      Authorized Signatory
+                    </p>
                   </div>
                 </div>
               </div>

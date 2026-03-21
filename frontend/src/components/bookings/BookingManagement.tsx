@@ -3184,7 +3184,7 @@ const BookingManagement = () => {
                                         >
                                           <span className="text-gray-500">
                                             {selectedStaff.length === 0
-                                              ? "Select staff members..."
+                                              ? "Select crew members..."
                                               : `${selectedStaff.length} staff selected`}
                                           </span>
                                           <svg
@@ -4841,7 +4841,7 @@ const BookingManagement = () => {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="h-10 px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center justify-center w-full sm:w-auto"
+                      className="h-10 px-2 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 flex items-center justify-center w-full sm:w-auto"
                     >
                       {submitting && (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />

@@ -830,6 +830,8 @@ const SpecialReports = () => {
                       service: serviceName,
                       taskRate: paidTask.taskRate || 0,
                       taskCount: paidTask.taskCount || 1,
+                      transactionId: paidTask.transactionId || salary.transactionId || undefined,
+                      paymentMethod: paidTask.paymentMethod || salary.paymentMethod || undefined,
                     };
 
                     salaryMap.set(uniqueKey, salaryInfo);
@@ -954,6 +956,8 @@ const SpecialReports = () => {
                             0,
                           paymentDate: salaryInfo.paymentDate,
                           paymentStatus: salaryInfo.paymentStatus || "pending",
+                          transactionId: salaryInfo.transactionId,
+                          paymentMethod: salaryInfo.paymentMethod,
                           eventName:
                             service.event ||
                             service.eventName ||
@@ -1066,10 +1070,16 @@ const SpecialReports = () => {
               ? bookingsRes
               : bookingsRes?.data || bookingsRes?.bookings || [];
 
+            const shouldExcludeFromClientReport = (booking: any) => {
+              const bookingStatus = String(booking?.status || "").toLowerCase();
+              return bookingStatus === "enquiry" || bookingStatus === "cancelled";
+            };
+
             const ownBookings = allBookings.filter(
               (b: any) =>
                 String(b.client?._id || b.client || "") ===
-                String(selectedClientId),
+                  String(selectedClientId) &&
+                !shouldExcludeFromClientReport(b),
             );
 
             let invoiceDateByBooking: Record<string, string> = {};
@@ -1322,9 +1332,10 @@ const SpecialReports = () => {
                 startDate,
                 endDate,
               });
-              const allBookings = Array.isArray(bookingsRes)
+              const allBookings = (Array.isArray(bookingsRes)
                 ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || [];
+                : bookingsRes?.data || bookingsRes?.bookings || []
+              ).filter((b: any) => !shouldExcludeFromClientReport(b));
 
               let paymentsRes: any = [];
               try {
@@ -2753,7 +2764,7 @@ const SpecialReports = () => {
 
   const allReportTypes = [
     { id: "task", label: "Task Statement", icon: ClipboardList },
-    { id: "staff", label: "Staff Statement", icon: Users },
+    { id: "staff", label: "Crew Member Statement", icon: Users },
     { id: "loan", label: "Loan Statement", icon: IndianRupee },
     { id: "client", label: "Client Report", icon: Users },
     { id: "income", label: "Income Statement", icon: IndianRupee },
@@ -3063,7 +3074,7 @@ const SpecialReports = () => {
                                 ?.designation
                             }`
                           : selectedStaffId
-                        : "Select Staff"}
+                        : "Select crew"}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
@@ -3086,7 +3097,7 @@ const SpecialReports = () => {
                           }}
                           className="w-full text-left px-4 py-2 text-sm text-gray-500 hover:bg-gray-50 border-b border-gray-50 italic"
                         >
-                          Select Staff
+                          Select crew
                         </button>
                         {staffList.map((staff) => (
                           <button

@@ -97,6 +97,14 @@ const attendanceSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    paymentDate: Date,
+    paymentMethod: String,
+    transactionId: String,
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "paid"],
+      default: "pending",
+    },
     meta: {
       type: mongoose.Schema.Types.Mixed,
       required: false,

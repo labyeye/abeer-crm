@@ -144,7 +144,7 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
   trailPoints = []
 }) => {
   const [mapCenter, setMapCenter] = useState<[number, number]>([location.lat, location.lng]);
-  const [mapZoom, setMapZoom] = useState(15);
+  const mapZoom = 15;
   const markerRef = useRef<L.Marker>(null);
 
   useEffect(() => {
@@ -204,22 +204,22 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
       </MapContainer>
 
       {/* Live indicator */}
-      <div className="absolute top-4 right-4 z-[1000] bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
+      <div className="absolute top-2 right-2 sm:top-4 sm:right-4 z-[1000] bg-white rounded-lg shadow-lg px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center space-x-2">
         <div className="relative">
-          <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
-          <div className="absolute inset-0 w-3 h-3 bg-green-500 rounded-full animate-ping opacity-75"></div>
+          <div className="w-2.5 h-2.5 sm:w-3 sm:h-3 bg-green-500 rounded-full animate-pulse"></div>
+          <div className="absolute inset-0 w-2.5 h-2.5 sm:w-3 sm:h-3 bg-green-500 rounded-full animate-ping opacity-75"></div>
         </div>
-        <span className="text-sm font-semibold text-gray-700">LIVE</span>
+        <span className="text-xs sm:text-sm font-semibold text-gray-700">LIVE</span>
       </div>
 
       {/* Info card */}
-      <div className="absolute bottom-4 left-4 right-4 z-[1000] bg-white rounded-lg shadow-lg p-4">
-        <div className="flex items-center justify-between">
+      <div className="absolute bottom-2 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 z-[1000] bg-white rounded-lg shadow-lg p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <div className="font-bold text-lg">{location.staffName}</div>
-            <div className="text-sm text-gray-600">{location.staffEmail}</div>
+            <div className="font-bold text-base sm:text-lg">{location.staffName}</div>
+            <div className="text-xs sm:text-sm text-gray-600 truncate max-w-[14rem] sm:max-w-none">{location.staffEmail}</div>
           </div>
-          <div className="text-right">
+          <div className="text-left sm:text-right">
             <div className="text-xs text-gray-500">Last Update</div>
             <div className="font-medium text-sm">{getTimeAgo(location.timestamp)}</div>
           </div>

@@ -42,6 +42,19 @@ const LoanManagement: React.FC = () => {
     return "active";
   };
 
+  const getNormalizedMonthlyRate = (loan: any) => {
+    const rawRate = Number(loan?.interestRate || 0);
+    if (!rawRate || rawRate <= 0) return 0;
+
+    const unit = String(loan?.interestPeriodUnit || "yearly").toLowerCase();
+    const looksAnnualButMarkedMonthly = unit === "monthly" && rawRate > 3;
+
+    if (unit === "monthly" && !looksAnnualButMarkedMonthly) {
+      return rawRate / 100;
+    }
+    return rawRate / 100 / 12;
+  };
+
   const [branches, setBranches] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [loans, setLoans] = useState<any[]>([]);
@@ -61,7 +74,7 @@ const LoanManagement: React.FC = () => {
     amount: 0,
     dateReceived: new Date().toISOString().slice(0, 10),
     interestRate: 0,
-    interestPeriodUnit: "monthly",
+    interestPeriodUnit: "yearly",
     tenure: 0,
     tenureUnit: "months",
     purpose: "",
@@ -248,7 +261,7 @@ const LoanManagement: React.FC = () => {
       amount: loan.amount || 0,
       dateReceived: new Date(loan.dateReceived).toISOString().slice(0, 10),
       interestRate: loan.interestRate || 0,
-      interestPeriodUnit: loan.interestPeriodUnit || "monthly",
+      interestPeriodUnit: loan.interestPeriodUnit || "yearly",
       tenure: loan.tenure || 0,
       tenureUnit: loan.tenureUnit || "months",
       purpose: loan.purpose || "",
@@ -310,9 +323,9 @@ const LoanManagement: React.FC = () => {
     const principal = Number(loan.remainingAmount || loan.amount || 0);
     if (daysSince <= 5) appliedInterest = 0;
     else {
-      const rate = Number(loan.interestRate || 0) / 100;
+      const annualRate = getNormalizedMonthlyRate(loan) * 12;
       appliedInterest =
-        Math.round(principal * rate * (daysSince / 365) * 100) / 100;
+        Math.round(principal * annualRate * (daysSince / 365) * 100) / 100;
     }
     const total = Math.round((principal + appliedInterest) * 100) / 100;
     return { appliedInterest, total, daysSince };
@@ -374,21 +387,13 @@ const LoanManagement: React.FC = () => {
     }
   };
 
-  // EMI schedule generator (equal principal+interest installments)
+  // Repayment schedule generator (HDFC-style reducing balance EMI)
   const generateEMISchedule = (loan: any) => {
     const principal = Number(loan.amount || 0);
     let months = Number(loan.tenure || 0);
     if (loan.tenureUnit === "years") months = months * 12;
     if (!months || months <= 0) return [];
-    // Interpret interestRate depending on interestPeriodUnit
-    // If interestPeriodUnit === 'monthly' then interestRate is percent per month
-    // If 'yearly' then interestRate is percent per year and we convert to monthly
-    const rawRate = Number(loan.interestRate || 0);
-    const monthlyRate =
-      loan.interestPeriodUnit === "monthly"
-        ? rawRate / 100
-        : rawRate / 100 / 12;
-    // EMI formula
+    const monthlyRate = getNormalizedMonthlyRate(loan);
     const r = monthlyRate;
     const n = months;
     const emi =
@@ -400,9 +405,15 @@ const LoanManagement: React.FC = () => {
     let installmentDate = new Date(loan.dateReceived);
     for (let i = 1; i <= n; i++) {
       const interest = Math.round(outstanding * r * 100) / 100;
-      const principalPart = Math.round((emi - interest) * 100) / 100;
+      const principalPart =
+        i === n
+          ? Math.round(outstanding * 100) / 100
+          : Math.round((emi - interest) * 100) / 100;
       const amount = Math.round((principalPart + interest) * 100) / 100;
-      outstanding = Math.round((outstanding - principalPart) * 100) / 100;
+      outstanding = Math.max(
+        0,
+        Math.round((outstanding - principalPart) * 100) / 100,
+      );
       installmentDate = new Date(
         installmentDate.setMonth(installmentDate.getMonth() + 1),
       );
@@ -731,7 +742,7 @@ const LoanManagement: React.FC = () => {
                 setForm({ ...form, dateReceived: e.target.value })
               }
               className="w-full border px-2 py-1 rounded-md text-base"
-              style={{ WebkitAppearance: 'none', appearance: 'none' }}
+              style={{ WebkitAppearance: "none", appearance: "none" }}
             />
           </div>
 
@@ -884,7 +895,9 @@ const LoanManagement: React.FC = () => {
       {/* Loans Mobile Card View */}
       <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100 mt-3">
         {loans.length === 0 ? (
-          <div className="py-8 text-center text-gray-500 text-sm">No loans found</div>
+          <div className="py-8 text-center text-gray-500 text-sm">
+            No loans found
+          </div>
         ) : (
           loans.map((l) => {
             const status = getLoanStatus(l);
@@ -893,51 +906,63 @@ const LoanManagement: React.FC = () => {
                 {/* Header */}
                 <div className="bg-primary px-4 py-3 flex items-center justify-between">
                   <div>
-                    <p className="font-bold text-white text-sm capitalize">{l.type.replace("_", " ")} Loan</p>
-                    <p className="text-xs text-white/70">{l.type === "bank" ? l.bankName : l.client?.name}</p>
+                    <p className="font-bold text-white text-sm capitalize">
+                      {l.type.replace("_", " ")} Loan
+                    </p>
+                    <p className="text-xs text-white/70">
+                      {l.type === "bank" ? l.bankName : l.client?.name}
+                    </p>
                   </div>
-                  <span className={getStatusBadgeClasses(status)}>{status}</span>
+                  <span className={getStatusBadgeClasses(status)}>
+                    {status}
+                  </span>
                 </div>
                 {/* Body */}
                 <div className="p-4 hover:bg-gray-50 transition">
-                <div className="space-y-1 mb-3 text-xs text-gray-600">
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Date</span>
-                    <span>{new Date(l.dateReceived).toLocaleDateString()}</span>
+                  <div className="space-y-1 mb-3 text-xs text-gray-600">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Date</span>
+                      <span>
+                        {new Date(l.dateReceived).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Branch</span>
+                      <span>{getBranchName(l)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Amount</span>
+                      <span className="font-medium text-gray-900">
+                        ₹{(l.amount || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Remaining</span>
+                      <span className="font-medium text-gray-900">
+                        ₹{(l.remainingAmount || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Branch</span>
-                    <span>{getBranchName(l)}</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => openRepayModal(l)}
+                      className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary-dark text-white rounded-lg text-xs font-medium transition-colors"
+                    >
+                      Repay
+                    </button>
+                    <button
+                      onClick={() => openEditModal(l)}
+                      className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium transition-colors"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDelete(l)}
+                      className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors"
+                    >
+                      Delete
+                    </button>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Amount</span>
-                    <span className="font-medium text-gray-900">₹{(l.amount || 0).toLocaleString("en-IN")}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-500">Remaining</span>
-                    <span className="font-medium text-gray-900">₹{(l.remainingAmount || 0).toLocaleString("en-IN")}</span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => openRepayModal(l)}
-                    className="flex-1 px-3 py-1.5 bg-primary hover:bg-primary-dark text-white rounded-lg text-xs font-medium transition-colors"
-                  >
-                    Repay
-                  </button>
-                  <button
-                    onClick={() => openEditModal(l)}
-                    className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-medium transition-colors"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDelete(l)}
-                    className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition-colors"
-                  >
-                    Delete
-                  </button>
-                </div>
                 </div>
               </div>
             );
@@ -954,14 +979,30 @@ const LoanManagement: React.FC = () => {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Type</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Counterparty</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Remaining</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Action</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Date
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Branch
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Type
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Counterparty
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Amount
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Remaining
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Action
+                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
@@ -1017,7 +1058,10 @@ const LoanManagement: React.FC = () => {
               })}
               {loans.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-gray-500 text-sm">
+                  <td
+                    colSpan={8}
+                    className="py-8 text-center text-gray-500 text-sm"
+                  >
                     No loans found
                   </td>
                 </tr>
@@ -1277,7 +1321,7 @@ const LoanManagement: React.FC = () => {
                         setForm({ ...form, dateReceived: e.target.value })
                       }
                       className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      style={{ WebkitAppearance: "none", appearance: "none" }}
                     />
                   </div>
                   <div>
@@ -1533,7 +1577,10 @@ const LoanManagement: React.FC = () => {
                   {/* Mobile EMI cards */}
                   <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
                     {schedule.map((s) => (
-                      <div key={s.instalment} className="p-4 hover:bg-gray-50 transition">
+                      <div
+                        key={s.instalment}
+                        className="p-4 hover:bg-gray-50 transition"
+                      >
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-semibold text-gray-900 text-sm">
                             Installment #{s.instalment}
@@ -1575,19 +1622,38 @@ const LoanManagement: React.FC = () => {
                       const totals = computeScheduleTotals(schedule);
                       return (
                         <div className="p-4 bg-blue-50 font-semibold">
-                          <div className="text-sm font-bold text-gray-800 mb-2">Totals</div>
+                          <div className="text-sm font-bold text-gray-800 mb-2">
+                            Totals
+                          </div>
                           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                             <div className="flex justify-between">
                               <span className="text-gray-500">Principal:</span>
-                              <span>₹{(totals.totalPrincipal || 0).toLocaleString("en-IN")}</span>
+                              <span>
+                                ₹
+                                {(totals.totalPrincipal || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-gray-500">Interest:</span>
-                              <span>₹{(totals.totalInterest || 0).toLocaleString("en-IN")}</span>
+                              <span>
+                                ₹
+                                {(totals.totalInterest || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </span>
                             </div>
                             <div className="flex justify-between col-span-2">
-                              <span className="text-gray-500">Total Payable:</span>
-                              <span>₹{(totals.totalPayable || 0).toLocaleString("en-IN")}</span>
+                              <span className="text-gray-500">
+                                Total Payable:
+                              </span>
+                              <span>
+                                ₹
+                                {(totals.totalPayable || 0).toLocaleString(
+                                  "en-IN",
+                                )}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -1679,7 +1745,10 @@ const LoanManagement: React.FC = () => {
                     {/* Mobile repayment cards */}
                     <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
                       {modalLoan.repayments.map((r: any, idx: number) => (
-                        <div key={idx} className="p-4 hover:bg-gray-50 transition flex items-center justify-between">
+                        <div
+                          key={idx}
+                          className="p-4 hover:bg-gray-50 transition flex items-center justify-between"
+                        >
                           <div>
                             <div className="text-sm font-medium text-gray-900">
                               ₹{(r.amount || 0).toLocaleString("en-IN")}
@@ -1688,7 +1757,9 @@ const LoanManagement: React.FC = () => {
                               {new Date(r.date).toLocaleDateString()}
                             </div>
                           </div>
-                          <span className={getStatusBadgeClasses("paid")}>paid</span>
+                          <span className={getStatusBadgeClasses("paid")}>
+                            paid
+                          </span>
                         </div>
                       ))}
                     </div>

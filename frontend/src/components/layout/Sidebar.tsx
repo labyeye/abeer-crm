@@ -57,7 +57,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     // Staff Management - Chairman & Branch Admin
     {
       id: "staff",
-      name: "Staff Management",
+      name: "Crew Management",
       icon: Users,
       permission: "staff_manage",
       roles: ["chairman", "admin"],

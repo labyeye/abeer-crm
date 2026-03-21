@@ -8,6 +8,7 @@ interface User {
   name: string;
   email: string;
   role: "chairman" | "admin" | "staff" | "client";
+  category?: "individual" | "professional";
   companyId?: string;
   branchId?: string;
   avatar?: string;

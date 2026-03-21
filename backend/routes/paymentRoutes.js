@@ -7,6 +7,18 @@ const Booking = require("../models/Booking");
 const Counter = require("../models/Counter");
 const asyncHandler = require("../utils/asyncHandler");
 
+function computeFinancialYear(date) {
+  const value = date ? new Date(date) : new Date();
+  const year = value.getFullYear();
+  const month = value.getMonth() + 1;
+
+  if (month >= 4) {
+    return `${year}-${year + 1}`;
+  }
+
+  return `${year - 1}-${year}`;
+}
+
 // All routes require authentication
 router.use(protect);
 
@@ -55,10 +67,11 @@ router.post(
       }
     }
 
-    // Allocate a receipt number following pattern RCP-0001
+    // Allocate receipt number: RCP/AMP/{financialYear}/000X
     let receiptNumber;
     try {
-      const counterKey = `rcp_counter`;
+      const financialYear = computeFinancialYear(date || new Date());
+      const counterKey = `rcp_counter_${financialYear}`;
 
       // Check for deleted numbers to reuse
       let counter = await Counter.findOne({ _id: counterKey });
@@ -83,13 +96,14 @@ router.post(
         seq = counter.seq || 1;
       }
       const padded = String(seq).padStart(4, "0");
-      receiptNumber = `RCP/AMP-${padded}`;
+      receiptNumber = `RCP/AMP/${financialYear}/${padded}`;
     } catch (err) {
       console.warn(
         "Failed to allocate receipt sequence counter, falling back to timestamp id",
         err && err.message,
       );
-      receiptNumber = `RCP/AMP-${Date.now()}`;
+      const financialYear = computeFinancialYear(date || new Date());
+      receiptNumber = `RCP/AMP/${financialYear}/${Date.now()}`;
     }
 
     const payment = await Payment.create({
@@ -295,6 +309,17 @@ router.post(
       );
     }
 
+    await payment.populate([
+      { path: "client", select: "name displayName address phone email gstin" },
+      { path: "booking", select: "bookingNumber title functionDetails pricing" },
+      { path: "bookings", select: "bookingNumber title functionDetails pricing" },
+      {
+        path: "allocations.booking",
+        select: "bookingNumber title functionDetails pricing",
+      },
+      { path: "invoice" },
+    ]);
+
     res.json({ success: true, data: payment });
   }),
 );
@@ -368,7 +393,14 @@ router.get(
     const payments = await Payment.find(q)
       .sort({ date: -1 })
       .limit(Number(limit))
-      .populate("client booking invoice");
+      .populate("client", "name displayName address phone email gstin")
+      .populate("booking", "bookingNumber title functionDetails pricing")
+      .populate("bookings", "bookingNumber title functionDetails pricing")
+      .populate(
+        "allocations.booking",
+        "bookingNumber title functionDetails pricing",
+      )
+      .populate("invoice");
     res.json(payments);
   }),
 );
@@ -623,6 +655,17 @@ router.put(
         console.error("Failed to reconcile invoice after payment update", e);
       }
     }
+
+    await payment.populate([
+      { path: "client", select: "name displayName address phone email gstin" },
+      { path: "booking", select: "bookingNumber title functionDetails pricing" },
+      { path: "bookings", select: "bookingNumber title functionDetails pricing" },
+      {
+        path: "allocations.booking",
+        select: "bookingNumber title functionDetails pricing",
+      },
+      { path: "invoice" },
+    ]);
 
     res.json(payment);
   }),

@@ -1,7 +1,7 @@
 /**
  * Socket.IO Configuration for Real-Time Location Tracking
  * 
- * This module sets up WebSocket connections for live staff location tracking.
+ * This module sets up WebSocket connections for live Crew Location Tracking.
  * It handles:
  * - Client authentication
  * - Location updates from staff

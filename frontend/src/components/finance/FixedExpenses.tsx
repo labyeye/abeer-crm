@@ -203,8 +203,8 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   return (
     <div className="flex flex-col h-full">
       {/* Gradient Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-4 shrink-0 flex justify-between items-center">
-        <h3 className="text-xl font-bold">Fixed Expenses</h3>
+      <div className="bg-primary text-white p-4 shrink-0 flex justify-between items-center">
+        <h3 className="text-xl font-bold text-white">Fixed Expenses</h3>
         <div className="flex items-center space-x-3">
           <button
             onClick={() => setShowForm(true)}

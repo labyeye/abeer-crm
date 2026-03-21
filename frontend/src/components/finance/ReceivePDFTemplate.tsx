@@ -48,6 +48,64 @@ interface ReceivePDFTemplateProps {
 
 const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
   ({ data }, ref) => {
+    const isMongoObjectId = (value?: string): boolean => {
+      if (!value) return false;
+      return /^[a-f\d]{24}$/i.test(String(value).trim());
+    };
+
+    const getBookingLabelFromAny = (bookingLike: any): string => {
+      if (!bookingLike) return "";
+      if (typeof bookingLike === "string") {
+        const raw = bookingLike.trim();
+        return isMongoObjectId(raw) ? "" : raw;
+      }
+      const bookingNumber = String(bookingLike.bookingNumber || "").trim();
+      if (bookingNumber) return bookingNumber;
+
+      const title = String(bookingLike.title || "").trim();
+      if (title && !isMongoObjectId(title)) return title;
+
+      const invoiceNumber = String(bookingLike.invoiceNumber || "").trim();
+      if (invoiceNumber && !isMongoObjectId(invoiceNumber)) return invoiceNumber;
+
+      const id = String(bookingLike._id || bookingLike.booking || "").trim();
+      if (id && !isMongoObjectId(id)) return id;
+
+      return (
+        bookingLike.bookingNumber ||
+        bookingLike.title ||
+        bookingLike.invoiceNumber ||
+        (isMongoObjectId(bookingLike._id) ? "" : bookingLike._id) ||
+        ""
+      );
+    };
+
+    const resolveAllocationBookingLabel = (allocation: any): string => {
+      const direct = getBookingLabelFromAny(allocation?.booking);
+      if (direct) return direct;
+
+      const bookingId =
+        typeof allocation?.booking === "string"
+          ? allocation.booking
+          : allocation?.booking?._id;
+
+      const fromSingleBooking = getBookingLabelFromAny(data.booking);
+      if (fromSingleBooking) return fromSingleBooking;
+
+      if (bookingId && Array.isArray(data.bookings)) {
+        const match = data.bookings.find((b: any) => {
+          if (!b) return false;
+          if (typeof b === "string") return b === bookingId;
+          return b._id === bookingId || b.booking === bookingId;
+        });
+
+        const fromMatch = getBookingLabelFromAny(match);
+        if (fromMatch) return fromMatch;
+      }
+
+      return "-";
+    };
+
     // Helper function to convert number to words
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
@@ -311,9 +369,7 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
             {/* Multi-booking payments */}
             {data.allocations && data.allocations.length > 0 ? (
               data.allocations.map((allocation, index) => {
-                const booking = data.bookings?.find(
-                  (b) => b._id === allocation.booking
-                );
+                const bookingLabel = resolveAllocationBookingLabel(allocation);
                 return (
                   <div
                     key={index}
@@ -323,9 +379,7 @@ const ReceivePDFTemplate = forwardRef<HTMLDivElement, ReceivePDFTemplateProps>(
                       <div className="text-[8px] leading-relaxed">
                         <span className="font-semibold">
                           Payment for Invoice:{" "}
-                          {booking?.bookingNumber ||
-                            booking?.title ||
-                            `Booking ${index + 1}`}
+                          {bookingLabel}
                         </span>
                         {index === data.allocations!.length - 1 && data.notes && (
                           <div className="text-gray-600 mt-1 italic">
