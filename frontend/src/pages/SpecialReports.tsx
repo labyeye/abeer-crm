@@ -202,7 +202,9 @@ const SpecialReports = () => {
           const prevBoxSizing = pageEl.style.boxSizing;
           try {
             const isPortrait =
-              activeReport === "staff" || activeReport === "loan" || activeReport === "dues";
+              activeReport === "staff" ||
+              activeReport === "loan" ||
+              activeReport === "dues";
             pageEl.style.width = isPortrait ? "210mm" : "297mm";
             pageEl.style.height = isPortrait ? "297mm" : "210mm";
             pageEl.style.backgroundColor = "#ffffff";
@@ -389,7 +391,7 @@ const SpecialReports = () => {
           finalWidth,
           finalHeight,
           undefined,
-          "FAST", 
+          "FAST",
         );
       }
 
@@ -830,8 +832,14 @@ const SpecialReports = () => {
                       service: serviceName,
                       taskRate: paidTask.taskRate || 0,
                       taskCount: paidTask.taskCount || 1,
-                      transactionId: paidTask.transactionId || salary.transactionId || undefined,
-                      paymentMethod: paidTask.paymentMethod || salary.paymentMethod || undefined,
+                      transactionId:
+                        paidTask.transactionId ||
+                        salary.transactionId ||
+                        undefined,
+                      paymentMethod:
+                        paidTask.paymentMethod ||
+                        salary.paymentMethod ||
+                        undefined,
                     };
 
                     salaryMap.set(uniqueKey, salaryInfo);
@@ -1072,14 +1080,15 @@ const SpecialReports = () => {
 
             const shouldExcludeFromClientReport = (booking: any) => {
               const bookingStatus = String(booking?.status || "").toLowerCase();
-              return bookingStatus === "enquiry" || bookingStatus === "cancelled";
+              return (
+                bookingStatus === "enquiry" || bookingStatus === "cancelled"
+              );
             };
 
             const ownBookings = allBookings.filter(
               (b: any) =>
                 String(b.client?._id || b.client || "") ===
-                  String(selectedClientId) &&
-                !shouldExcludeFromClientReport(b),
+                  String(selectedClientId) && !shouldExcludeFromClientReport(b),
             );
 
             let invoiceDateByBooking: Record<string, string> = {};
@@ -1332,9 +1341,10 @@ const SpecialReports = () => {
                 startDate,
                 endDate,
               });
-              const allBookings = (Array.isArray(bookingsRes)
-                ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || []
+              const allBookings = (
+                Array.isArray(bookingsRes)
+                  ? bookingsRes
+                  : bookingsRes?.data || bookingsRes?.bookings || []
               ).filter((b: any) => !shouldExcludeFromClientReport(b));
 
               let paymentsRes: any = [];
@@ -2454,11 +2464,16 @@ const SpecialReports = () => {
                 );
 
                 if (amountInRange > 0) {
-                  const latestPayment = inRange.length > 0 ? inRange[inRange.length - 1] : null;
+                  const latestPayment =
+                    inRange.length > 0 ? inRange[inRange.length - 1] : null;
                   expenseCategories.fixed.push({
                     name: exp.title || exp.name,
                     amount: amountInRange,
-                    date: latestPayment?.date || exp.startDate || exp.createdAt || null,
+                    date:
+                      latestPayment?.date ||
+                      exp.startDate ||
+                      exp.createdAt ||
+                      null,
                   });
                 } else if (inRange.length === 0) {
                   const expDate = exp.startDate || exp.createdAt || null;
@@ -2943,7 +2958,7 @@ const SpecialReports = () => {
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-base"
-                style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                style={{ WebkitAppearance: "none", appearance: "none" }}
               />
             </div>
 
@@ -2957,7 +2972,7 @@ const SpecialReports = () => {
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-base"
-                style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                style={{ WebkitAppearance: "none", appearance: "none" }}
               />
             </div>
 
