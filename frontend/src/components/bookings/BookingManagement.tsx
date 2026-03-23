@@ -893,18 +893,41 @@ const BookingManagement = () => {
     });
 
     try {
-      const osStaffMap: { [key: number]: string[] } = {};
+      const osStaffMap: { [key: number]: any[] } = {};
       const osEquipMap: { [key: number]: any[] } = {};
       if (Array.isArray((booking as any).functionDetailsList)) {
         (booking as any).functionDetailsList.forEach((fd: any, i: number) => {
           if (Array.isArray(fd.outsourceStaff) && fd.outsourceStaff.length) {
-            osStaffMap[i] = fd.outsourceStaff;
+            osStaffMap[i] = fd.outsourceStaff.map((item: any) => ({
+              ...item,
+              personId:
+                (typeof item?.personId === "object" && item?.personId?._id
+                  ? item.personId._id
+                  : item?.personId) || "",
+              name: item?.name || item?.personId?.name || "",
+              phone: item?.phone || item?.personId?.phone || "",
+            }));
           }
           if (
             Array.isArray(fd.outsourceEquipment) &&
             fd.outsourceEquipment.length
           )
-            osEquipMap[i] = fd.outsourceEquipment;
+            osEquipMap[i] = fd.outsourceEquipment.map((item: any) => ({
+              ...item,
+              rentingFromPersonId:
+                (typeof item?.rentingFromPersonId === "object" &&
+                item?.rentingFromPersonId?._id
+                  ? item.rentingFromPersonId._id
+                  : item?.rentingFromPersonId) || "",
+              rentingFromPersonName:
+                item?.rentingFromPersonName ||
+                item?.rentingFromPersonId?.name ||
+                "",
+              rentingFromPersonPhone:
+                item?.rentingFromPersonPhone ||
+                item?.rentingFromPersonId?.phone ||
+                "",
+            }));
         });
       }
       setOutsourceStaff(osStaffMap);
@@ -3736,7 +3759,11 @@ const BookingManagement = () => {
                                                                   ? professionalClients.find(
                                                                       (c) =>
                                                                         c._id ===
-                                                                        equip.rentingFromPersonId,
+                                                                        (typeof equip.rentingFromPersonId ===
+                                                                        "object"
+                                                                          ? equip.rentingFromPersonId
+                                                                              ?._id
+                                                                          : equip.rentingFromPersonId),
                                                                     )?.name ||
                                                                     "Select professional..."
                                                                   : "Select professional..."}
@@ -3844,7 +3871,7 @@ const BookingManagement = () => {
                                                                             }),
                                                                           );
                                                                         }}
-                                                                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${equip.rentingFromPersonId === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                                                        className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${(typeof equip.rentingFromPersonId === "object" ? equip.rentingFromPersonId?._id : equip.rentingFromPersonId) === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                                                                       >
                                                                         <div className="font-medium">
                                                                           {
