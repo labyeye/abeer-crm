@@ -59,22 +59,41 @@ const AssignedBookings: React.FC = () => {
     }));
 
     const schedule = services.map((s: any, idx: number) => {
-      const func: any = functionEntries[idx] || functionEntries[0] || {};
+      const func: any = functionEntries[idx] || {};
+      const fallbackFunc: any =
+        services.length === 1
+          ? functionEntries[0] || b.functionDetails || {}
+          : {};
+      const serviceVenue: any =
+        s.venue && typeof s.venue === "object" ? s.venue : {};
       return {
         serviceGiven: s.service || b.serviceNeeded || "-",
         serviceType: Array.isArray(s.serviceType)
           ? s.serviceType.join(", ")
-          : s.serviceType || func.type || "-",
-        event: s.event || func.event || "-",
-        date: func.date || func.startDate || b.functionDetails?.date || "-",
-        startTime: func.time?.start || b.functionDetails?.time?.start || "-",
-        endTime: func.time?.end || b.functionDetails?.time?.end || "-",
+          : s.serviceType || func.type || fallbackFunc.type || "-",
+        event: s.event || func.event || fallbackFunc.event || "-",
+        date:
+          func.date ||
+          func.startDate ||
+          fallbackFunc.date ||
+          fallbackFunc.startDate ||
+          "-",
+        startTime:
+          func.time?.start || fallbackFunc.time?.start || b.functionDetails?.time?.start || "-",
+        endTime:
+          func.time?.end || fallbackFunc.time?.end || b.functionDetails?.time?.end || "-",
         quantity: s.quantity ?? 1,
         price: s.rate ?? 0,
         amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
         venue: {
-          name: func.venue?.name || b.functionDetails?.venue?.name,
-          address: func.venue?.address || b.functionDetails?.venue?.address,
+          name:
+            func.venue?.name ||
+            serviceVenue?.name ||
+            fallbackFunc.venue?.name,
+          address:
+            func.venue?.address ||
+            serviceVenue?.address ||
+            fallbackFunc.venue?.address,
         },
       };
     });
