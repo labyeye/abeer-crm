@@ -676,6 +676,7 @@ const BookingManagement = () => {
       Array.isArray(b.functionDetailsList) &&
       b.functionDetailsList.length > 0
     ) {
+      const hasSingleFunctionEntry = b.functionDetailsList.length === 1;
       scheduleEntries = b.functionDetailsList.map((fd: any, i: number) => {
         const svc = Array.isArray(b.services) ? b.services[i] : null;
         return {
@@ -693,14 +694,23 @@ const BookingManagement = () => {
               ? b.functionDetails.date.split("T")[0]
               : "",
           startTime:
-            (fd.time && fd.time.start) || b.functionDetails?.time?.start || "",
+            (fd.time && fd.time.start) ||
+            (hasSingleFunctionEntry
+              ? b.functionDetails?.time?.start || ""
+              : ""),
           endTime:
-            (fd.time && fd.time.end) || b.functionDetails?.time?.end || "",
+            (fd.time && fd.time.end) ||
+            (hasSingleFunctionEntry ? b.functionDetails?.time?.end || "" : ""),
           venueName:
-            (fd.venue && fd.venue.name) || b.functionDetails?.venue?.name || "",
+            (fd.venue && fd.venue.name) ||
+            (hasSingleFunctionEntry
+              ? b.functionDetails?.venue?.name || ""
+              : ""),
           venueAddress:
             (fd.venue && fd.venue.address) ||
-            b.functionDetails?.venue?.address ||
+            (hasSingleFunctionEntry
+              ? b.functionDetails?.venue?.address || ""
+              : "") ||
             "",
           assignedStaff:
             Array.isArray(fd.assignedStaff) && fd.assignedStaff.length
@@ -986,6 +996,9 @@ const BookingManagement = () => {
         servicesSchedule: scheduleList,
       } as any);
 
+      const allowTopLevelVenueFallback =
+        Array.isArray(scheduleList) && scheduleList.length === 1;
+
       const functionDetailsList = scheduleList.map((s: any, idx: number) => ({
         type:
           formData.functionType ||
@@ -1010,8 +1023,14 @@ const BookingManagement = () => {
           end: s.endTime || "",
         },
         venue: {
-          name: s.venueName || formData.venueName || "",
-          address: s.venueAddress || formData.venueAddress || "",
+          name:
+            s.venueName ||
+            (allowTopLevelVenueFallback ? formData.venueName || "" : ""),
+          address:
+            s.venueAddress ||
+            (allowTopLevelVenueFallback
+              ? formData.venueAddress || ""
+              : ""),
         },
 
         event: s.event || formData.event || "",
