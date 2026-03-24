@@ -495,6 +495,54 @@ const Dashboard = () => {
           const loansArr = Array.isArray(loansData)
             ? loansData
             : (loansData.data ?? []);
+
+          const getNormalizedMonthlyRate = (loan: any) => {
+            const rawRate = Number(loan?.interestRate || 0);
+            if (!rawRate || rawRate <= 0) return 0;
+
+            const unit = String(loan?.interestPeriodUnit || "yearly").toLowerCase();
+            const looksAnnualButMarkedMonthly = unit === "monthly" && rawRate > 3;
+
+            if (unit === "monthly" && !looksAnnualButMarkedMonthly) {
+              return rawRate / 100;
+            }
+            return rawRate / 100 / 12;
+          };
+
+          const getLoanMonthlyDueWithInterest = (loan: any) => {
+            const amount = Number(loan?.amount || 0);
+            const remaining = Number(loan?.remainingAmount || 0);
+            if (remaining <= 0) return 0;
+
+            const monthlyRate = getNormalizedMonthlyRate(loan);
+            let tenureMonths = Number(loan?.tenure || 0);
+            if (String(loan?.tenureUnit || "months") === "years") {
+              tenureMonths *= 12;
+            }
+
+            if (tenureMonths <= 0) {
+              return monthlyRate > 0
+                ? remaining * (1 + monthlyRate)
+                : remaining;
+            }
+
+            let emi = 0;
+            if (monthlyRate > 0) {
+              const factor = Math.pow(1 + monthlyRate, tenureMonths);
+              emi = factor > 1 ? (amount * monthlyRate * factor) / (factor - 1) : 0;
+            } else {
+              emi = amount / tenureMonths;
+            }
+
+            if (!Number.isFinite(emi) || emi <= 0) {
+              emi = monthlyRate > 0 ? remaining * (1 + monthlyRate) : remaining;
+            }
+
+            const remainingWithOneMonthInterest =
+              monthlyRate > 0 ? remaining * (1 + monthlyRate) : remaining;
+            return Math.min(emi, remainingWithOneMonthInterest);
+          };
+
           const now = new Date();
           const month = now.getMonth();
           const year = now.getFullYear();
@@ -503,20 +551,11 @@ const Dashboard = () => {
 
           (loansArr || []).forEach((ln: any) => {
             if (!ln) return;
-
-            const amount = Number(ln.amount || 0);
             const remaining = Number(ln.remainingAmount || 0);
-            const tenure = Number(ln.tenure || 0);
-            const tenureUnit = (ln.tenureUnit || "months").toString();
 
-            let monthly = 0;
-            if (tenure > 0) {
-              const months = tenureUnit === "years" ? tenure * 12 : tenure;
-              monthly = months > 0 ? amount / months : remaining;
-            } else {
-              monthly = remaining || amount;
+            if (remaining > 0) {
+              dueTotal += getLoanMonthlyDueWithInterest(ln);
             }
-            if (remaining > 0) dueTotal += monthly;
 
             const reps = Array.isArray(ln.repayments) ? ln.repayments : [];
 
