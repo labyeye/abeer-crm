@@ -122,7 +122,10 @@ export const authAPI = {
   },
 
   changePassword: async (currentPassword: string, newPassword: string) => {
-    const response = await api.put("/auth/change-password", { currentPassword, newPassword });
+    const response = await api.put("/auth/change-password", {
+      currentPassword,
+      newPassword,
+    });
     return response.data;
   },
 };

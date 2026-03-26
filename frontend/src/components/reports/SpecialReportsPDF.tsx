@@ -1097,8 +1097,6 @@ export const StaffStatementPDF = forwardRef<
   const salaryType =
     data?.staff?.staffType || data?.staff?.salaryType || "Per Day";
   const isPerTask = salaryType.toLowerCase().includes("task");
-  const isPerDay = salaryType.toLowerCase().includes("day");
-  const isMonthly = salaryType.toLowerCase().includes("month");
 
   const ledgerTransactions: any[] = [];
   let openingBalance = 0;
@@ -1154,111 +1152,111 @@ export const StaffStatementPDF = forwardRef<
   });
 
   if (isPerTask && Array.isArray(data?.tasks)) {
-    const staffSalaryPerTask =
-      data?.staff?.salary ||
-      data?.staff?.perTaskSalary ||
-      data?.staff?.salaryPerTask ||
-      0;
+  const staffSalaryPerTask =
+    data?.staff?.salary ||
+    data?.staff?.perTaskSalary ||
+    data?.staff?.salaryPerTask ||
+    0;
 
-    data.tasks.forEach((task: any) => {
-      const taskDate = task.scheduledDate || task.date;
-      const grossSalary =
-        task.grossSalary ||
-        task.taskRate ||
-        task.salaryPaid ||
-        staffSalaryPerTask;
-      const netPaid = task.salaryPaid || 0;
+  // Aggregate salary payment (credit) by payment date (YYYY-MM-DD)
+  const salaryPaidByDay: Map<
+    string,
+    {
+      dateRaw: string;
+      credit: number;
+      paymentMethods: Set<string>;
+      transactionIds: Set<string>;
+    }
+  > = new Map();
 
-      let deduction = 0;
-      if (task.paymentStatus === "paid") {
-        deduction = Math.max(0, grossSalary - netPaid);
-      }
-      ledgerTransactions.push({
-        date: taskDate,
-        particulars: `${task.title || task.bookingService || "Service"} - ${task.serviceType}`,
-        voucherType: "Salary",
-        voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
-        debit: grossSalary,
+  data.tasks.forEach((task: any) => {
+    const taskDate = task.scheduledDate || task.date;
+    const grossSalary =
+      task.grossSalary ||
+      task.taskRate ||
+      task.salaryPaid ||
+      staffSalaryPerTask;
+    const netPaid = Number(task.salaryPaid || 0);
+
+    // If gross salary is used for earned entry
+    let deduction = 0;
+    if (task.paymentStatus === "paid") {
+      deduction = Math.max(0, Number(grossSalary || 0) - netPaid);
+    }
+
+    // Salary Earned row (per task)
+    ledgerTransactions.push({
+      date: taskDate,
+      particulars: `${task.title || task.bookingService || "Service"} - ${
+        Array.isArray(task.serviceType) ? task.serviceType.join(", ") : task.serviceType || ""
+      }`,
+      voucherType: "Salary",
+      voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
+      debit: Number(grossSalary) || 0,
+      credit: 0,
+      type: "salary_earned",
+      paymentStatus: task.paymentStatus || "unpaid",
+      eventName: task.eventName || "-",
+      venueName: task.venueName || task.venue?.name || task.venue?.venueName,
+      venueAddress: task.venueAddress || (task.venue && (task.venue.address || "")),
+    });
+
+    // Collect payment rows by day (aggregate)
+    if (task.paymentStatus === "paid" && task.paymentDate) {
+      const raw = String(task.paymentDate);
+      const d = new Date(raw);
+      const dayKey = !isNaN(d.getTime()) ? d.toISOString().split("T")[0] : raw.split("T")[0];
+
+      const existing = salaryPaidByDay.get(dayKey) || {
+        dateRaw: raw,
         credit: 0,
-        type: "salary_earned",
-        eventName: task.eventName || "-",
-        venueName: task.venueName,
-        venueAddress: task.venueAddress,
-      });
+        paymentMethods: new Set<string>(),
+        transactionIds: new Set<string>(),
+      };
 
-      if (task.paymentStatus === "paid" && task.paymentDate) {
+      existing.credit += netPaid;
+
+      const method = task.paymentMethod || task.paymentMethodName || "-";
+      if (method) existing.paymentMethods.add(String(method));
+
+      const txId = task.transactionId || task.paymentId || task.paymentRef;
+      if (txId) existing.transactionIds.add(String(txId));
+
+      salaryPaidByDay.set(dayKey, existing);
+
+      // Keep deduction/adjustment rows (if any) as separate entries
+      if (deduction > 0) {
         ledgerTransactions.push({
           date: task.paymentDate,
-          particulars: `Salary Payment`,
-          voucherType: "Payment",
-          voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
+          particulars: `Advance Repayment (Salary Deduction)`,
+          voucherType: "Adjustment",
+          voucherNo: "-",
           debit: 0,
-          credit: netPaid,
-          type: "salary_paid",
-          transactionId: task.transactionId || task.paymentId || "-",
-          paymentMethod: task.paymentMethod || "-",
-        });
-
-        if (deduction > 0) {
-          ledgerTransactions.push({
-            date: task.paymentDate,
-            particulars: `Advance Repayment (Salary Deduction)`,
-            voucherType: "Adjustment",
-            voucherNo: "-",
-            debit: 0,
-            credit: 0,
-            deduction: deduction,
-            type: "repayment_auto",
-          });
-        }
-      }
-    });
-  } else if ((isPerDay || isMonthly) && Array.isArray(data?.attendance)) {
-    data.attendance.forEach((att: any) => {
-      const attDate = att.date;
-      const salaryAmount = att.salaryPaid || data?.staff?.salary || 0;
-
-      if (salaryAmount > 0) {
-        ledgerTransactions.push({
-          date: attDate,
-          particulars: `Attendance - ${
-            att.tasks
-              ?.map(
-                (t: any) => t.task?.booking?.bookingId || t.booking?.bookingId,
-              )
-              .filter(Boolean)
-              .join(", ") || "Present"
-          }`,
-          voucherType: "Salary",
-          voucherNo: attDate
-            ? new Date(attDate).toISOString().split("T")[0].replace(/-/g, "")
-            : "-",
-          debit: salaryAmount,
           credit: 0,
-          type: "salary_earned",
+          deduction: deduction,
+          type: "repayment_auto",
         });
-
-        if (att.paymentDate) {
-          ledgerTransactions.push({
-            date: att.paymentDate,
-            particulars: `Salary Payment for ${formatDate(attDate)}`,
-            voucherType: "Payment",
-            voucherNo: att.paymentDate
-              ? new Date(att.paymentDate)
-                  .toISOString()
-                  .split("T")[0]
-                  .replace(/-/g, "")
-              : "-",
-            debit: 0,
-            credit: salaryAmount,
-            type: "salary_paid",
-            transactionId: att.transactionId || att.paymentId || "-",
-            paymentMethod: att.paymentMethod || "-",
-          });
-        }
       }
+    }
+  });
+
+  // After processing all tasks, push aggregated salary payment rows
+  salaryPaidByDay.forEach((item) => {
+    ledgerTransactions.push({
+      date: item.dateRaw || undefined,
+      particulars: `Salary Payment`,
+      voucherType: "Payment",
+      voucherNo: "-", // booking number removed for salary paid rows
+      debit: 0,
+      credit: item.credit,
+      type: "salary_paid",
+      transactionId:
+        item.transactionIds.size > 0 ? Array.from(item.transactionIds).join(", ") : "-",
+      paymentMethod:
+        item.paymentMethods.size > 0 ? Array.from(item.paymentMethods).join(", ") : "-",
     });
-  }
+  });
+}
 
   ledgerTransactions.sort((a, b) => {
     const dateA = new Date(a.date || "1900-01-01").getTime();
@@ -1457,6 +1455,14 @@ export const StaffStatementPDF = forwardRef<
                     className={
                       txn.type === "advance"
                         ? "bg-red-50"
+                        : txn.type === "salary_paid" ||
+                            txn.type === "repayment" ||
+                            (txn.type === "salary_earned" &&
+                              String(txn.paymentStatus || "").toLowerCase() ===
+                                "paid")
+                          ? "bg-green-50"
+                          : txn.type === "salary_earned"
+                            ? "bg-yellow-50"
                         : txn.type === "repayment"
                           ? "bg-green-50"
                           : ""
@@ -1698,7 +1704,7 @@ export const StaffStatementPDF = forwardRef<
           )}
 
           {/* Footer / Signature repeated on every page */}
-          <div className="absolute bottom-[120px] left-0 right-0 px-4">
+          <div className="absolute bottom-[10px] left-0 right-0 px-4">
             <div className="flex justify-between items-end">
               <div
                 className="text-center flex-col flex"
