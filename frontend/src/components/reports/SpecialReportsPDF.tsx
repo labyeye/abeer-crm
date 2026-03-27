@@ -741,6 +741,20 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                         lineHeight: "1.4",
                       }}
                     >
+                      Event
+                    </div>
+                  </th>
+                  <th style={thStyle}>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        minHeight: "28px",
+                        padding: "4px",
+                        lineHeight: "1.4",
+                      }}
+                    >
                       Venuw & Address
                     </div>
                   </th>
@@ -820,7 +834,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                 {pageTasks.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={10}
+                      colSpan={11}
                       style={{
                         ...tdStyle,
                         textAlign: "center",
@@ -843,6 +857,11 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                     const serviceType = Array.isArray(task.serviceType)
                       ? task.serviceType.join(", ")
                       : "-";
+                    const eventName =
+                      task.event ||
+                      task.functionDetails?.event ||
+                      task.booking?.functionDetails?.event ||
+                      "-";
 
                     const internalStaff =
                       task.assignedStaff?.map((s: any) => s.name).join(", ") ||
@@ -908,6 +927,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                         >
                           {task.bookingService || "-"}
                         </Cell>
+                        <Cell>{eventName}</Cell>
                         <Cell bold sub={venue.address}>
                           {venue.name || "-"}
                         </Cell>
