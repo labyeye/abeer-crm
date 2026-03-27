@@ -12,11 +12,16 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { permissionGranted, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
-  const isStaffUser = user?.role === "staff";
+  const additionalRoles = Array.isArray(user?.additionalRoles)
+    ? user.additionalRoles.map((role) => String(role || "").toLowerCase())
+    : [];
+  const isStaffUser =
+    user?.role === "staff" || additionalRoles.includes("staff");
+  const isClientUser = user?.role === "client";
   const isProfessionalClient =
     user?.role === "client" && user?.category === "professional";
   const canShareLocation =
-    Boolean(user?.staffId) || user?.role === "staff" || isProfessionalClient;
+    Boolean(user?.staffId) || isStaffUser || isClientUser || isProfessionalClient;
 
   useEffect(() => {
     const checkPermission = async () => {
@@ -25,11 +30,11 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
         return;
       }
 
-      const forcePromptForStaff =
-        isStaffUser &&
+      const forcePromptForLoginUser =
+        (isStaffUser || isClientUser) &&
         localStorage.getItem("forceLocationPromptForStaff") === "true";
 
-      if (forcePromptForStaff) {
+      if (forcePromptForLoginUser) {
         setShowPermissionScreen(true);
         setChecking(false);
         return;
@@ -55,6 +60,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     checkPermission();
   }, [
     canShareLocation,
+    isClientUser,
     isStaffUser,
     requestLocationPermission,
     permissionGranted,

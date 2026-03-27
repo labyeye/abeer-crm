@@ -1,6 +1,5 @@
-
-import React, { useState } from "react";
-import { MapPin, Check, X, AlertCircle, TicketCheck } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, X, AlertCircle, TicketCheck } from "lucide-react";
 
 interface LocationPermissionProps {
   onPermissionGranted: () => void;
@@ -13,6 +12,75 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
 }) => {
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasScrolledToEnd, setHasScrolledToEnd] = useState(false);
+  const termsContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const termsList = [
+    "Booking will be confirmed only after a written agreement and advance payment.",
+    "At least 70-80% of the total project amount must be paid in advance.",
+    "The remaining balance must be cleared before the final delivery of work.",
+    "If the client cancels the order, the advance payment will not be refunded.",
+    "If the company cancels the order, the client's advance will be refunded in full.",
+    "Payments must be made only through Bank/UPI/authorized channels.",
+    "Cash payments will be accepted only within the legal government limit.",
+    "Delay in payments may result in late fees, penalties, or withholding of delivery.",
+    "The client shall bear all expenses related to travel, food, and accommodation during the work period.",
+    "The client must ensure proper electricity, backup power, and lighting arrangements at the venue.",
+    "Proper permissions (venue, music, drone, etc.) must be obtained by the client.",
+    "For long shoots, meals/meal allowance for the crew will be provided by the client.",
+    "Safe parking and equipment access must be arranged by the client.",
+    "The event location must be safe, secure, and accessible.",
+    "Crowd control, safety, and overall discipline will be the client's responsibility.",
+    "Any loss or damage to equipment/property caused by the client/guests shall be compensated by the client.",
+    "If the client provides false or incomplete information, the company will not be responsible for delays or losses.",
+    "All raw footage, photos, and project files will remain the exclusive property of the company.",
+    "The company may use selected photographs and videos for promotional/portfolio purposes.",
+    "Content quality depends on venue conditions, lighting, equipment, and environment.",
+    "Data will be stored for a maximum of 6 months; beyond that, the company may delete it without notice.",
+    "The company will not be liable for data theft, hacking, or other cyberattacks and technical issues.",
+    "All disputes shall be subject to the exclusive jurisdiction of Muzaffarpur Court, Bihar (India) only.",
+    "The contract shall be governed by Indian Law (Indian Contract Act, Arbitration Act, IT Act, Copyright Act, etc.).",
+    "The company reserves the right to terminate the contract in case of client misbehavior, breach of terms, or illegal activities.",
+    "In case of disputes, parties will first attempt mutual settlement. If unresolved, the matter will be referred to Arbitration.",
+    "The company may refuse service in case of unlawful, unsafe, or anti-social activities at the venue.",
+    "The contract is valid only upon signatures of both the client and the company. Witness signatures may also be required.",
+    "The client must provide valid identity proof at the time of agreement.",
+    "Once signed, all terms and conditions shall be deemed accepted by the client.",
+    "If the client delays in providing required materials, permissions, or approvals, delivery timelines will be extended accordingly.",
+    "Any extra services beyond the agreed scope will be charged separately.",
+    "The company is not responsible for event management, stage setup, or third-party arrangements unless explicitly agreed.",
+    "Natural calamities, strikes, government restrictions, or technical failures (force majeure) are beyond the company's control.",
+    "If unsafe working conditions arise, the company reserves the right to suspend or terminate services immediately.",
+    "Refunds will not be given after the final delivery of work.",
+    "Video/photos cannot be published, altered, or sold to third parties without company consent.",
+    "The client is responsible for the safety, health, and behavior of their guests and staff during the project.",
+    "Smoking, alcohol consumption, or inappropriate behavior during shoots can lead to cancellation of services.",
+    "Estimated costs and actual costs may differ based on additional work or unforeseen circumstances.",
+  ];
+
+  useEffect(() => {
+    const element = termsContainerRef.current;
+    if (!element) return;
+
+    const isScrollable = element.scrollHeight > element.clientHeight;
+    if (!isScrollable) {
+      setHasScrolledToEnd(true);
+    }
+  }, []);
+
+  const handleTermsScroll = () => {
+    const element = termsContainerRef.current;
+    if (!element || hasScrolledToEnd) return;
+
+    const bottomThreshold = 8;
+    const reachedEnd =
+      element.scrollTop + element.clientHeight >=
+      element.scrollHeight - bottomThreshold;
+
+    if (reachedEnd) {
+      setHasScrolledToEnd(true);
+    }
+  };
 
   const handleRequestPermission = async () => {
     setRequesting(true);
@@ -93,48 +161,29 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
 
         {/* Content */}
         <div className="p-6">
-          <div className="space-y-4 mb-6">
-            <div className="flex items-start space-x-3">
-              <div className="flex-shrink-0 w-6 h-6 bg-green-100 rounded-full flex items-center justify-center mt-0.5">
-                <Check className="w-4 h-4 text-green-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-800">Work App Access</h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  This app may request certain permissions to support day-to-day
-                  operations and assigned tasks.{" "}
-                </p>
-              </div>
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-semibold text-gray-800">Agreement Terms</h3>
+              <span className="text-xs text-gray-500">
+                {hasScrolledToEnd
+                  ? "Scroll completed"
+                  : "Scroll to end to enable Agree"}
+              </span>
             </div>
 
-            <div className="flex items-start space-x-3">
-              <div className="flex-shrink-0 w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center mt-0.5">
-                <Check className="w-4 h-4 text-blue-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-800">
-                  Usage During Login
-                </h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  Some features may function while you are logged in to ensure
-                  smooth coordination and workflow management.{" "}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start space-x-3">
-              <div className="flex-shrink-0 w-6 h-6 bg-purple-100 rounded-full flex items-center justify-center mt-0.5">
-                <Check className="w-4 h-4 text-purple-600" />
-              </div>
-              <div>
-                <h3 className="font-semibold text-gray-800">
-                  Privacy & Access
-                </h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  Any shared data is accessible only to authorized management
-                  and handled according to company usage policies.{" "}
-                </p>
-              </div>
+            <div
+              ref={termsContainerRef}
+              onScroll={handleTermsScroll}
+              className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-3"
+            >
+              <ul className="space-y-2 text-sm text-gray-700">
+                {termsList.map((term, index) => (
+                  <li key={index} className="flex items-start gap-2">
+                    <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                    <span>{term}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
 
@@ -164,13 +213,18 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
           <div className="space-y-3">
             <button
               onClick={handleRequestPermission}
-              disabled={requesting}
+              disabled={requesting || !hasScrolledToEnd}
               className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-lg font-semibold hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
             >
               {requesting ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Requesting Permission...</span>
+                </>
+              ) : !hasScrolledToEnd ? (
+                <>
+                  <TicketCheck className="w-5 h-5" />
+                  <span>Scroll to End to Agree</span>
                 </>
               ) : (
                 <>

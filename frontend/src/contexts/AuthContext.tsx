@@ -67,6 +67,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     initializeAuth();
   }, []);
 
+  const shouldForceLocationPrompt = (mappedUser: User) => {
+    const role = String(mappedUser.role || "").toLowerCase();
+    const additionalRoles = Array.isArray(mappedUser.additionalRoles)
+      ? mappedUser.additionalRoles.map((r) => String(r || "").toLowerCase())
+      : [];
+
+    return role === "staff" || role === "client" || additionalRoles.includes("staff");
+  };
+
   const login = async (email: string, password: string) => {
     setLoading(true);
 
@@ -80,7 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       localStorage.setItem("user", JSON.stringify(mappedUser));
 
-      if (mappedUser.role === "staff") {
+      if (shouldForceLocationPrompt(mappedUser as User)) {
         localStorage.setItem("forceLocationPromptForStaff", "true");
       } else {
         localStorage.removeItem("forceLocationPromptForStaff");
@@ -136,7 +145,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       localStorage.setItem("user", JSON.stringify(mappedUser));
 
-      if (mappedUser.role === "staff") {
+      if (shouldForceLocationPrompt(mappedUser as User)) {
         localStorage.setItem("forceLocationPromptForStaff", "true");
       } else {
         localStorage.removeItem("forceLocationPromptForStaff");
