@@ -1621,52 +1621,250 @@ const BookingManagement = () => {
     try {
       setGstExportLoading(true);
 
-      // Filter bookings with GST applied
-      const gstBookings = bookings.filter((booking) => {
-        const applyGST =
-          (booking.pricing as any)?.applyGST === true ||
-          ((booking.pricing as any)?.gstAmount || 0) > 0;
+      const round2 = (value: number) =>
+        Number((Number(value || 0) || 0).toFixed(2));
 
-        if (!applyGST) return false;
+      const cleanGstin = (value: any) =>
+        String(value || "")
+          .toUpperCase()
+          .trim();
 
-        // Filter by date range if specified
-        if (gstExportStartDate && gstExportEndDate) {
-          const bookingDate = new Date(booking.createdAt);
-          const startDate = new Date(gstExportStartDate);
-          const endDate = new Date(gstExportEndDate);
-          endDate.setHours(23, 59, 59, 999);
-          return bookingDate >= startDate && bookingDate <= endDate;
+      const getStateCodeFromGstin = (value: any) => {
+        const gstin = cleanGstin(value);
+        if (!/^\d{2}[A-Z0-9]{13}$/.test(gstin)) return "";
+        return gstin.slice(0, 2);
+      };
+
+      const formatDateDDMMYYYY = (value: any) => {
+        const date = value ? new Date(value) : new Date();
+        const day = String(date.getDate()).padStart(2, "0");
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const year = date.getFullYear();
+        return `${day}-${month}-${year}`;
+      };
+
+      const getReturnPeriod = () => {
+        const refDate = gstExportEndDate ? new Date(gstExportEndDate) : new Date();
+        const month = String(refDate.getMonth() + 1).padStart(2, "0");
+        const year = refDate.getFullYear();
+        return `${month}${year}`;
+      };
+
+      const sanitizeInvoiceNumber = (booking: any) =>
+        String(booking?.bookingNumber || booking?._id || "")
+          .replace(/\s+/g, "")
+          .trim();
+
+      const detectSellerGstin = () => {
+        const fromUser =
+          cleanGstin((user as any)?.gstin) ||
+          cleanGstin((user as any)?.companyGstin) ||
+          cleanGstin((user as any)?.company?.gstin);
+        if (fromUser) return fromUser;
+
+        const fromBranch = bookings
+          .map(
+            (b: any) =>
+              cleanGstin(b?.branch?.gstin) ||
+              cleanGstin(b?.bookingBranch?.gstin) ||
+              cleanGstin(b?.company?.gstin),
+          )
+          .find((g: string) => !!g);
+
+        return fromBranch || "10ABBCA2108A1ZX";
+      };
+
+      const sellerGstin = detectSellerGstin();
+      const sellerStateCode = getStateCodeFromGstin(sellerGstin) || "10";
+
+      const inDateRange = (bookingDateValue: any) => {
+        if (!gstExportStartDate || !gstExportEndDate) return true;
+        const bookingDate = new Date(bookingDateValue);
+        const startDate = new Date(gstExportStartDate);
+        const endDate = new Date(gstExportEndDate);
+        endDate.setHours(23, 59, 59, 999);
+        return bookingDate >= startDate && bookingDate <= endDate;
+      };
+
+      const getBuyerGstin = (booking: any) =>
+        cleanGstin(booking?.client?.gstin || booking?.clientGstin || booking?.gstin);
+
+      const getPosStateCode = (booking: any, buyerStateCode: string) => {
+        if (buyerStateCode) return buyerStateCode;
+
+        const rawPos =
+          booking?.client?.stateCode ||
+          booking?.client?.address?.stateCode ||
+          booking?.functionDetails?.venue?.stateCode ||
+          booking?.stateCode ||
+          "";
+
+        const posDigits = String(rawPos).replace(/\D/g, "").slice(0, 2);
+        return posDigits || sellerStateCode;
+      };
+
+      const computeTaxBreakup = (booking: any, buyerStateCode: string) => {
+        const pricing = booking?.pricing || {};
+        const totalInvoiceValue = round2(Number(pricing.totalAmount || 0));
+        const explicitGstAmount = round2(Number(pricing.gstAmount || 0));
+
+        let gstRate = round2(Number(pricing.gstRate || 0));
+        if (gstRate <= 0 && explicitGstAmount > 0 && totalInvoiceValue > explicitGstAmount) {
+          gstRate = round2((explicitGstAmount / (totalInvoiceValue - explicitGstAmount)) * 100);
         }
 
+        if (totalInvoiceValue <= 0) {
+          return null;
+        }
+
+        let taxableValue = 0;
+        let totalGst = 0;
+
+        if (gstRate > 0) {
+          const inferredTaxableFromTotal = round2(
+            totalInvoiceValue / (1 + gstRate / 100),
+          );
+          const inferredTaxFromTotal = round2(totalInvoiceValue - inferredTaxableFromTotal);
+
+          if (
+            explicitGstAmount > 0 &&
+            totalInvoiceValue > explicitGstAmount &&
+            Math.abs(explicitGstAmount - inferredTaxFromTotal) <= 1
+          ) {
+            taxableValue = round2(totalInvoiceValue - explicitGstAmount);
+            totalGst = explicitGstAmount;
+          } else {
+            taxableValue = inferredTaxableFromTotal;
+            totalGst = inferredTaxFromTotal;
+          }
+        } else {
+          taxableValue = totalInvoiceValue;
+          totalGst = 0;
+        }
+
+        taxableValue = Math.max(0, round2(taxableValue));
+        totalGst = Math.max(0, round2(totalGst));
+
+        const isInterState = buyerStateCode
+          ? buyerStateCode !== sellerStateCode
+          : false;
+
+        let igst = 0;
+        let cgst = 0;
+        let sgst = 0;
+
+        if (isInterState) {
+          igst = totalGst;
+        } else {
+          cgst = round2(totalGst / 2);
+          sgst = round2(totalGst - cgst);
+        }
+
+        const recomputedTotal = round2(taxableValue + igst + cgst + sgst);
+        if (Math.abs(recomputedTotal - totalInvoiceValue) > 0.01) {
+          const adjustedTaxable = round2(totalInvoiceValue - (igst + cgst + sgst));
+          taxableValue = Math.max(0, adjustedTaxable);
+        }
+
+        return {
+          val: totalInvoiceValue,
+          txval: taxableValue,
+          rt: gstRate,
+          igst: round2(igst),
+          cgst: round2(cgst),
+          sgst: round2(sgst),
+          sply_ty: isInterState ? "INTER" : "INTRA",
+        };
+      };
+
+      const validBookings = bookings.filter((booking: any) => {
+        const status = String(booking?.status || "").toLowerCase();
+        if (status === "enquiry") return false;
+
+        const applyGST =
+          (booking?.pricing as any)?.applyGST === true ||
+          Number((booking?.pricing as any)?.gstAmount || 0) > 0 ||
+          Number((booking?.pricing as any)?.gstRate || 0) > 0;
+        if (!applyGST) return false;
+
+        return inDateRange(booking?.createdAt);
+      });
+
+      const seenInvoiceNumbers = new Set<string>();
+      const dedupedBookings = validBookings.filter((booking: any) => {
+        const inum = sanitizeInvoiceNumber(booking);
+        if (!inum || seenInvoiceNumbers.has(inum)) return false;
+        seenInvoiceNumbers.add(inum);
         return true;
       });
 
-      // Map to GST JSON format
-      const gstData = gstBookings.map((booking) => ({
-        bookingNumber: booking.bookingNumber,
-        bookingDate: new Date(booking.createdAt).toLocaleDateString("en-IN"),
-        clientName: booking.client.name,
-        clientPhone: booking.client.phone,
-        branchName:
-          (booking as any).branch?.name ||
-          booking.bookingBranch?.name ||
-          "—",
-        services:
-          booking.services && booking.services.length > 0
-            ? booking.services.join(", ")
-            : (booking.functionDetails?.type || "—"),
-        totalAmount: (booking.pricing as any)?.totalAmount || 0,
-        gstRate: (booking.pricing as any)?.gstRate || 0,
-        gstAmount: (booking.pricing as any)?.gstAmount || 0,
-        totalWithGST:
-          ((booking.pricing as any)?.totalAmount || 0) +
-          ((booking.pricing as any)?.gstAmount || 0),
-        advanceReceived: (booking.pricing as any)?.advanceAmount || 0,
-        balanceDue: (booking.pricing as any)?.remainingAmount || 0,
-        status: booking.status,
-      }));
+      const b2bMap = new Map<string, any>();
+      const b2csMap = new Map<string, any>();
 
-      // Create JSON content
+      dedupedBookings.forEach((booking: any) => {
+        const buyerGstin = getBuyerGstin(booking);
+        const buyerStateCode = getStateCodeFromGstin(buyerGstin);
+        const pos = getPosStateCode(booking, buyerStateCode);
+        const tax = computeTaxBreakup(booking, pos);
+        if (!tax) return;
+
+        if (buyerGstin) {
+          const b2bEntry = b2bMap.get(buyerGstin) || {
+            ctin: buyerGstin,
+            inv: [],
+          };
+
+          b2bEntry.inv.push({
+            inum: sanitizeInvoiceNumber(booking),
+            idt: formatDateDDMMYYYY(booking?.createdAt),
+            val: tax.val,
+            pos,
+            rchrg: "N",
+            inv_typ: "R",
+            itms: [
+              {
+                num: 1,
+                itm_det: {
+                  txval: tax.txval,
+                  rt: tax.rt,
+                  igst: tax.igst,
+                  cgst: tax.cgst,
+                  sgst: tax.sgst,
+                  hsn_sc: "998386",
+                },
+              },
+            ],
+          });
+
+          b2bMap.set(buyerGstin, b2bEntry);
+          return;
+        }
+
+        const b2csKey = `${pos}|${tax.sply_ty}|${tax.rt}`;
+        const existing = b2csMap.get(b2csKey) || {
+          pos,
+          sply_ty: tax.sply_ty,
+          txval: 0,
+          rt: tax.rt,
+          igst: 0,
+          cgst: 0,
+          sgst: 0,
+        };
+
+        existing.txval = round2(existing.txval + tax.txval);
+        existing.igst = round2(existing.igst + tax.igst);
+        existing.cgst = round2(existing.cgst + tax.cgst);
+        existing.sgst = round2(existing.sgst + tax.sgst);
+        b2csMap.set(b2csKey, existing);
+      });
+
+      const gstData = {
+        gstin: sellerGstin,
+        fp: getReturnPeriod(),
+        b2b: Array.from(b2bMap.values()),
+        b2cs: Array.from(b2csMap.values()),
+      };
+
       const jsonContent = JSON.stringify(gstData, null, 2);
 
       // Create blob and download
@@ -1679,7 +1877,7 @@ const BookingManagement = () => {
         gstExportStartDate && gstExportEndDate
           ? `${gstExportStartDate}_to_${gstExportEndDate}`
           : "all";
-      link.download = `GST_Export_${dateRange}.json`;
+      link.download = `GSTR1_${dateRange}.json`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1688,7 +1886,7 @@ const BookingManagement = () => {
       addNotification({
         type: "success",
         title: "Success",
-        message: `GST data exported successfully (${gstData.length} bookings)`,
+        message: `GST data exported successfully (${seenInvoiceNumbers.size} invoices)`,
       });
 
       // Reset date filters
@@ -2045,7 +2243,7 @@ const BookingManagement = () => {
 
         {/* GST Export Section */}
         {user?.role !== "staff" && (
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 space-y-4">
+          <div className="hidden sm:block bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-blue-600" />
@@ -2382,12 +2580,10 @@ const BookingManagement = () => {
         <div className="lg:hidden space-y-4">
           {filteredBookings
             .sort((a, b) => {
-              const getSeq = (bookingNumber: string) => {
-                const parts = bookingNumber.split("/");
-                const seqStr = parts[parts.length - 1] || "0";
-                return parseInt(seqStr, 10) || 0;
-              };
-              return getSeq(b.bookingNumber) - getSeq(a.bookingNumber);
+              return (
+                new Date(b.createdAt).getTime() -
+                new Date(a.createdAt).getTime()
+              );
             })
             .map((booking) => (
               <div

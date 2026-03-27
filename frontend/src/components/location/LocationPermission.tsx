@@ -233,15 +233,6 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
                 </>
               )}
             </button>
-
-            <button
-              onClick={handleDenyPermission}
-              disabled={requesting}
-              className="w-full bg-gray-100 text-gray-700 py-3 px-4 rounded-lg font-semibold hover:bg-gray-200 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-2"
-            >
-              <X className="w-5 h-5" />
-              <span>Not Now</span>
-            </button>
           </div>
 
           {/* Help text */}

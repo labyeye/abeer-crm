@@ -2529,6 +2529,18 @@ const Dashboard = () => {
                 (a: any, b: any) => a.dateObj.getTime() - b.dateObj.getTime(),
               );
 
+            const formatMobileScheduleDate = (dateObj: Date) => {
+              const weekday = dateObj.toLocaleDateString("en-IN", {
+                weekday: "short",
+              });
+              const day = dateObj.getDate();
+              const month = dateObj.toLocaleDateString("en-IN", {
+                month: "long",
+              });
+              const year = dateObj.getFullYear();
+              return `${weekday} ${day} ${month} ${year}`;
+            };
+
             return cards.map((row: any, idx: number) => {
               return (
                 <div
@@ -2539,11 +2551,7 @@ const Dashboard = () => {
                   <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
                       {row.dateObj
-                        ? row.dateObj.toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                          })
+                        ? formatMobileScheduleDate(row.dateObj)
                         : "—"}
                     </span>
                     <span

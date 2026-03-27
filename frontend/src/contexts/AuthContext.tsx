@@ -68,12 +68,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const shouldForceLocationPrompt = (mappedUser: User) => {
+    // Always prompt for staff, or anyone with staff in additionalRoles (including chairman with staff role)
     const role = String(mappedUser.role || "").toLowerCase();
     const additionalRoles = Array.isArray(mappedUser.additionalRoles)
       ? mappedUser.additionalRoles.map((r) => String(r || "").toLowerCase())
       : [];
 
-    return role === "staff" || role === "client" || additionalRoles.includes("staff");
+    // Prompt for all staff, including chairman/admin with staff in additionalRoles
+    if (role === "staff" || additionalRoles.includes("staff")) {
+      return true;
+    }
+    // Prompt for clients as before
+    if (role === "client") {
+      return true;
+    }
+    return false;
   };
 
   const login = async (email: string, password: string) => {
