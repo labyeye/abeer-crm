@@ -1649,6 +1649,9 @@ const SpecialReports = () => {
               if (p.booking && p.booking.bookingNumber) {
                 bookingNumbers.push(p.booking.bookingNumber);
               }
+              const uniqueBookingNumbers = Array.from(
+                new Set(bookingNumbers.filter(Boolean)),
+              );
 
               return {
                 date: p.date
@@ -1661,7 +1664,7 @@ const SpecialReports = () => {
                 method: p.method || "",
                 reference: p.reference || "",
                 notes: p.notes || "",
-                bookings: bookingNumbers.filter(Boolean).join(", "),
+                bookings: uniqueBookingNumbers.join(", "),
               };
             });
 

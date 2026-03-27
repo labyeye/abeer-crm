@@ -1608,21 +1608,58 @@ const ReimbursementManagement: React.FC = () => {
 
                                 // Requester filter (Staff or Client)
                                 if (formData.staff) {
-                                  const isAssigned =
+                                  const selectedStaffId = String(formData.staff);
+                                  const getId = (value: any) =>
+                                    value && typeof value === "object"
+                                      ? String(
+                                          value._id ||
+                                            value.staff?._id ||
+                                            value.staff ||
+                                            "",
+                                        )
+                                      : String(value || "");
+
+                                  const isAssignedInTopLevel =
                                     (b.assignedStaff &&
                                       Array.isArray(b.assignedStaff) &&
                                       b.assignedStaff.some(
                                         (s: any) =>
-                                          (s._id || s) === formData.staff,
+                                          getId(s) === selectedStaffId,
                                       )) ||
                                     (b.staffAssignment &&
                                       Array.isArray(b.staffAssignment) &&
                                       b.staffAssignment.some(
                                         (sa: any) =>
-                                          (sa.staff?._id || sa.staff) ===
-                                          formData.staff,
+                                          getId(sa.staff) === selectedStaffId,
                                       ));
-                                  if (!isAssigned) return false;
+
+                                  const isAssignedInFunctionDetailsList =
+                                    Array.isArray(b.functionDetailsList) &&
+                                    b.functionDetailsList.some(
+                                      (fd: any) =>
+                                        Array.isArray(fd.assignedStaff) &&
+                                        fd.assignedStaff.some(
+                                          (s: any) =>
+                                            getId(s) === selectedStaffId,
+                                        ),
+                                    );
+
+                                  const isAssignedInFunctionDetails =
+                                    Array.isArray(
+                                      b.functionDetails?.assignedStaff,
+                                    ) &&
+                                    b.functionDetails.assignedStaff.some(
+                                      (s: any) =>
+                                        getId(s) === selectedStaffId,
+                                    );
+
+                                  if (
+                                    !isAssignedInTopLevel &&
+                                    !isAssignedInFunctionDetailsList &&
+                                    !isAssignedInFunctionDetails
+                                  ) {
+                                    return false;
+                                  }
                                 } else if (formData.client) {
                                   // Professional clients: check if assigned to any service in this booking
                                   const clientData = clients.find(

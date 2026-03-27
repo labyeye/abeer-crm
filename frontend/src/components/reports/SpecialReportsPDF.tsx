@@ -2779,6 +2779,60 @@ export const ExpenseStatementPDF = forwardRef<
     amount: number;
   };
 
+  const mergedSalaryRows = Array.from(
+    (data.salary || []).reduce((acc: Map<string, any>, item: any) => {
+      const rawDate = item.taskDate || item.paymentDate || "";
+      const parsedDate = rawDate ? new Date(rawDate) : null;
+      const groupDate =
+        parsedDate && !isNaN(parsedDate.getTime())
+          ? parsedDate.toISOString().split("T")[0]
+          : "";
+      const groupKey = `${item.staffName || "-"}__${groupDate}`;
+
+      if (!acc.has(groupKey)) {
+        acc.set(groupKey, {
+          staffName: item.staffName || "-",
+          staffType: item.staffType || "",
+          taskDate: rawDate,
+          amount: 0,
+          taskCount: 0,
+          bookingNumbers: new Set<string>(),
+          services: new Set<string>(),
+        });
+      }
+
+      const group = acc.get(groupKey);
+      group.amount += Number(item.amount) || 0;
+      group.taskCount += 1;
+
+      if (item.bookingNumber && item.bookingNumber !== "-") {
+        group.bookingNumbers.add(item.bookingNumber);
+      }
+      if (item.service && item.service !== "-") {
+        group.services.add(item.service);
+      }
+
+      return acc;
+    }, new Map<string, any>()).values(),
+  ).map((group: any) => ({
+    category: "SALARY",
+    date: group.taskDate ? formatDate(group.taskDate) : "-",
+    description: group.staffName || "-",
+    details: [
+      group.staffType || "",
+      `Tasks: ${group.taskCount || 0}`,
+      group.bookingNumbers.size > 0
+        ? `Bookings: ${Array.from(group.bookingNumbers).join(", ")}`
+        : "",
+      group.services.size > 0
+        ? `Services: ${Array.from(group.services).join(", ")}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+    amount: Number(group.amount) || 0,
+  }));
+
   const allExpenses: FlatExpense[] = [
     ...data.inventory.map((item: any) => ({
       category: "INVENTORY",
@@ -2787,18 +2841,12 @@ export const ExpenseStatementPDF = forwardRef<
       details: `${item.category || ""} | ${item.buyingMethod || ""} | ${(item.supplier && (item.supplier.name || item.supplierName)) || ""} | Qty: ${item.quantity || ""}`,
       amount: Number(item.total) || 0,
     })),
-    ...data.salary.map((item: any) => ({
-      category: "SALARY",
-      date: item.taskDate ? formatDate(item.taskDate) : "-",
-      description: item.staffName || "-",
-      details: `${item.staffType || ""} | ${item.bookingNumber || ""} | ${item.service || ""}`,
-      amount: Number(item.amount) || 0,
-    })),
+    ...mergedSalaryRows,
     ...data.daily.map((item: any) => ({
       category: "DAILY",
       date: item.date ? formatDate(item.date) : "-",
       description: item.purpose || "-",
-      details: `${item.category || ""} | ${typeof item.paidBy === "object" ? item.paidBy?.name || "" : item.paidBy || ""} | ${typeof item.branch === "object" ? item.branch?.name || "" : item.branch || ""}`,
+      details: item.notes || "-",
       amount: Number(item.amount) || 0,
     })),
     ...data.loan.map((item: any) => ({
