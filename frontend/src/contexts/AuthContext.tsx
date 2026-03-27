@@ -80,6 +80,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       };
       localStorage.setItem("user", JSON.stringify(mappedUser));
 
+      if (mappedUser.role === "staff") {
+        localStorage.setItem("forceLocationPromptForStaff", "true");
+      } else {
+        localStorage.removeItem("forceLocationPromptForStaff");
+      }
+
       setUser(mappedUser);
       return mappedUser;
     } catch (error: unknown) {
@@ -95,6 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setUser(null);
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("forceLocationPromptForStaff");
   };
 
   const hasPermission = (permission: string) => {
@@ -128,6 +135,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         role: mapBackendRoleToFrontend(response.user.role),
       };
       localStorage.setItem("user", JSON.stringify(mappedUser));
+
+      if (mappedUser.role === "staff") {
+        localStorage.setItem("forceLocationPromptForStaff", "true");
+      } else {
+        localStorage.removeItem("forceLocationPromptForStaff");
+      }
       
       setUser(mappedUser);
     } catch (error: unknown) {

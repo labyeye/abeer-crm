@@ -301,6 +301,7 @@ const SalaryManagement = () => {
     paymentDate: new Date().toISOString().slice(0, 10),
     paymentMethod: "bank_transfer",
     transactionId: "",
+    paymentReference: "",
     chequeNumber: "",
     distributeAdvance: false,
     distributeMonths: 1,
@@ -847,6 +848,12 @@ const SalaryManagement = () => {
         : new Date().toISOString().slice(0, 10),
       paymentMethod: salary.paymentMethod || "bank_transfer",
       transactionId: salary.transactionId || "",
+      paymentReference:
+        salary.paymentReference ||
+        salary.transactionId ||
+        salary?.paidTasks?.[0]?.paymentReference ||
+        salary?.paidTasks?.[0]?.transactionId ||
+        "",
       chequeNumber: salary.chequeNumber || "",
       distributeAdvance: false,
       distributeMonths: 1,
@@ -1228,17 +1235,22 @@ const SalaryManagement = () => {
     }
 
     // Validation for transaction details
-    if (paymentForm.paymentMethod === "upi" && !paymentForm.transactionId) {
+    if (
+      paymentForm.paymentMethod === "upi" &&
+      !paymentForm.transactionId &&
+      !paymentForm.paymentReference
+    ) {
       addNotification({
         type: "error",
         title: "Required",
-        message: "Transaction ID is required for UPI",
+        message: "Transaction ID / Reference is required for UPI",
       });
       return;
     }
     if (
       paymentForm.paymentMethod === "bank_transfer" &&
-      !paymentForm.transactionId
+      !paymentForm.transactionId &&
+      !paymentForm.paymentReference
     ) {
       addNotification({
         type: "error",
@@ -1278,6 +1290,8 @@ const SalaryManagement = () => {
         // Build paidTasks array with full task amounts (backend will handle advance deduction)
         const paidTasks = selectedTasks.map((task: any) => {
           return {
+            taskKey: task.taskKey,
+            taskId: task.taskId,
             bookingId: task.bookingId,
             bookingNumber: task.bookingNumber,
             service: task.service,
@@ -1286,6 +1300,11 @@ const SalaryManagement = () => {
             taskRate: task.taskRate,
             taskCount: 1,
             amount: task.amount || 0, // Send full task amount
+            paymentMethod: paymentForm.paymentMethod,
+            paymentReference:
+              paymentForm.paymentReference || paymentForm.transactionId,
+            transactionId:
+              paymentForm.transactionId || paymentForm.paymentReference,
           };
         });
 
@@ -1311,7 +1330,10 @@ const SalaryManagement = () => {
             ? new Date(paymentForm.paymentDate).toISOString()
             : undefined,
           paymentMethod: paymentForm.paymentMethod,
-          transactionId: paymentForm.transactionId,
+          paymentReference:
+            paymentForm.paymentReference || paymentForm.transactionId,
+          transactionId:
+            paymentForm.transactionId || paymentForm.paymentReference,
           chequeNumber: paymentForm.chequeNumber,
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
           paidTasks: paidTasks,
@@ -1345,7 +1367,10 @@ const SalaryManagement = () => {
             ? new Date(paymentForm.paymentDate).toISOString()
             : undefined,
           paymentMethod: paymentForm.paymentMethod,
-          transactionId: paymentForm.transactionId,
+          paymentReference:
+            paymentForm.paymentReference || paymentForm.transactionId,
+          transactionId:
+            paymentForm.transactionId || paymentForm.paymentReference,
           chequeNumber: paymentForm.chequeNumber,
           notes: paymentForm.notes,
         };
@@ -2514,10 +2539,10 @@ const SalaryManagement = () => {
                             const staffName = nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
                             if (s.paidTasks && Array.isArray(s.paidTasks) && s.paidTasks.length > 0) {
                               s.paidTasks.forEach((task: any) => {
-                                taskCards.push({ staffName, bookingNumber: task.bookingNumber || "-", service: task.service || "-", amount: task.amount || 0, paymentDate: s.paymentDate, paymentStatus: s.paymentStatus || "paid", originalRecord: s });
+                                taskCards.push({ staffName, bookingNumber: task.bookingNumber || "-", service: task.service || "-", amount: task.amount || 0, paymentDate: task.paymentDate || s.paymentDate, paymentStatus: s.paymentStatus || "paid", paymentMethod: task.paymentMethod || s.paymentMethod || "-", paymentReference: task.paymentReference || task.transactionId || s.paymentReference || s.transactionId || "-", originalRecord: s });
                               });
                             } else {
-                              taskCards.push({ staffName, bookingNumber: "-", service: "-", amount: s.netSalary || s.basicSalary || 0, paymentDate: s.paymentDate, paymentStatus: s.paymentStatus || "paid", originalRecord: s });
+                              taskCards.push({ staffName, bookingNumber: "-", service: "-", amount: s.netSalary || s.basicSalary || 0, paymentDate: s.paymentDate, paymentStatus: s.paymentStatus || "paid", paymentMethod: s.paymentMethod || "-", paymentReference: s.paymentReference || s.transactionId || "-", originalRecord: s });
                             }
                           });
                         if (taskCards.length === 0) return <div className="py-6 text-center text-sm text-gray-500">No per-task payment records found</div>;
@@ -2532,6 +2557,8 @@ const SalaryManagement = () => {
                               <div><span className="text-gray-400">Service:</span> {row.service}</div>
                               <div><span className="text-gray-400">Amount:</span> <span className="font-semibold text-gray-900">₹{row.amount.toLocaleString()}</span></div>
                               <div><span className="text-gray-400">Date:</span> {row.paymentDate ? new Date(row.paymentDate).toLocaleDateString() : "-"}</div>
+                              <div><span className="text-gray-400">Method:</span> {row.paymentMethod || "-"}</div>
+                              <div className="col-span-2"><span className="text-gray-400">Ref:</span> {row.paymentReference || "-"}</div>
                             </div>
                             {user?.role !== "staff" && (
                               <div className="flex gap-2 mt-2">
@@ -2552,6 +2579,7 @@ const SalaryManagement = () => {
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Booking ID</th>
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Service</th>
+                            <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Method</th>
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Task Amount</th>
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Payment Date</th>
                             <th className="px-4 py-3 text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
@@ -2613,7 +2641,15 @@ const SalaryManagement = () => {
                                       bookingNumber: task.bookingNumber || "-",
                                       service: task.service || "-",
                                       amount: task.amount || 0,
-                                      paymentDate: s.paymentDate,
+                                      paymentDate: task.paymentDate || s.paymentDate,
+                                      paymentMethod:
+                                        task.paymentMethod || s.paymentMethod || "-",
+                                      paymentReference:
+                                        task.paymentReference ||
+                                        task.transactionId ||
+                                        s.paymentReference ||
+                                        s.transactionId ||
+                                        "-",
                                       paymentStatus: s.paymentStatus || "paid",
                                       originalRecord: s,
                                     });
@@ -2626,6 +2662,9 @@ const SalaryManagement = () => {
                                     service: "-",
                                     amount: s.netSalary || s.basicSalary || 0,
                                     paymentDate: s.paymentDate,
+                                    paymentMethod: s.paymentMethod || "-",
+                                    paymentReference:
+                                      s.paymentReference || s.transactionId || "-",
                                     paymentStatus: s.paymentStatus || "paid",
                                     originalRecord: s,
                                   });
@@ -2639,8 +2678,14 @@ const SalaryManagement = () => {
                                   <td className="py-2">{row.staffName}</td>
                                   <td className="py-2">{row.bookingNumber}</td>
                                   <td className="py-2">{row.service}</td>
+                                  <td className="py-2 text-xs text-gray-600">
+                                    {row.paymentMethod || "-"}
+                                  </td>
                                   <td className="py-2 font-medium">
                                     ₹{row.amount.toLocaleString()}
+                                    <div className="text-[11px] text-gray-500 font-normal">
+                                      Ref: {row.paymentReference || "-"}
+                                    </div>
                                   </td>
                                   <td className="py-2">
                                     {row.paymentDate
@@ -3677,7 +3722,8 @@ const SalaryManagement = () => {
                 {/* Conditional Transaction Fields */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
                   {paymentForm.paymentMethod === "upi" && (
-                    <div className="col-span-2">
+                    <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         Transaction ID <span className="text-red-500">*</span>
                       </label>
@@ -3693,11 +3739,30 @@ const SalaryManagement = () => {
                         placeholder="Enter UPI Transaction ID"
                         className="w-full px-2 py-1 border rounded"
                       />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Reference No
+                        </label>
+                        <input
+                          type="text"
+                          value={paymentForm.paymentReference}
+                          onChange={(e) =>
+                            setPaymentForm({
+                              ...paymentForm,
+                              paymentReference: e.target.value,
+                            })
+                          }
+                          placeholder="Optional UPI Reference"
+                          className="w-full px-2 py-1 border rounded"
+                        />
+                      </div>
                     </div>
                   )}
 
                   {paymentForm.paymentMethod === "bank_transfer" && (
-                    <div className="col-span-2">
+                    <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
                       <label className="block text-sm font-semibold text-gray-700 mb-2">
                         Transaction ID / Ref{" "}
                         <span className="text-red-500">*</span>
@@ -3714,6 +3779,24 @@ const SalaryManagement = () => {
                         placeholder="Enter Transaction ID or Reference"
                         className="w-full px-2 py-1 border rounded"
                       />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-700 mb-2">
+                          Reference No
+                        </label>
+                        <input
+                          type="text"
+                          value={paymentForm.paymentReference}
+                          onChange={(e) =>
+                            setPaymentForm({
+                              ...paymentForm,
+                              paymentReference: e.target.value,
+                            })
+                          }
+                          placeholder="Optional bank reference"
+                          className="w-full px-2 py-1 border rounded"
+                        />
+                      </div>
                     </div>
                   )}
 

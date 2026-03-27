@@ -1,14 +1,7 @@
-/**
- * Location Guard Component
- * 
- * Wrapper component for staff members that handles location permission flow.
- * Shows permission request on first login, then allows access to the app.
- */
-
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { useLocation } from '../../contexts/LocationContext';
-import LocationPermission from './LocationPermission';
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { useLocation } from "../../contexts/LocationContext";
+import LocationPermission from "./LocationPermission";
 
 interface LocationGuardProps {
   children: React.ReactNode;
@@ -16,15 +9,15 @@ interface LocationGuardProps {
 
 const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { user } = useAuth();
-  const { permissionGranted, permissionDenied, requestLocationPermission } = useLocation();
+  const { permissionGranted, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
-  const isProfessionalClient = user?.role === 'client' && user?.category === 'professional';
-  const canShareLocation = Boolean(user?.staffId) || user?.role === 'staff' || isProfessionalClient;
+  const isStaffUser = user?.role === "staff";
+  const isProfessionalClient =
+    user?.role === "client" && user?.category === "professional";
+  const canShareLocation =
+    Boolean(user?.staffId) || user?.role === "staff" || isProfessionalClient;
 
-  /**
-   * Check permission status on mount
-   */
   useEffect(() => {
     const checkPermission = async () => {
       if (!canShareLocation) {
@@ -32,19 +25,27 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
         return;
       }
 
-      // Check localStorage for previous permission status
-      const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
-      const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
+      const forcePromptForStaff =
+        isStaffUser &&
+        localStorage.getItem("forceLocationPromptForStaff") === "true";
+
+      if (forcePromptForStaff) {
+        setShowPermissionScreen(true);
+        setChecking(false);
+        return;
+      }
+
+      const wasGranted =
+        localStorage.getItem("locationPermissionGranted") === "true";
+      const wasDenied =
+        localStorage.getItem("locationPermissionDenied") === "true";
 
       if (wasGranted) {
-        // Permission was previously granted, try to activate it
         await requestLocationPermission();
         setShowPermissionScreen(false);
       } else if (!wasDenied && !permissionGranted) {
-        // No previous decision, show permission screen
         setShowPermissionScreen(true);
       } else if (wasDenied) {
-        // User previously denied, don't show again
         setShowPermissionScreen(false);
       }
 
@@ -52,24 +53,22 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     };
 
     checkPermission();
-  }, [canShareLocation, requestLocationPermission, permissionGranted]);
+  }, [
+    canShareLocation,
+    isStaffUser,
+    requestLocationPermission,
+    permissionGranted,
+  ]);
 
-  /**
-   * Handle permission granted
-   */
   const handlePermissionGranted = () => {
     setShowPermissionScreen(false);
+    localStorage.removeItem("forceLocationPromptForStaff");
   };
 
-  /**
-   * Handle permission denied
-   */
   const handlePermissionDenied = () => {
-    // Allow user to continue using the app even if they deny permission
     setShowPermissionScreen(false);
+    localStorage.removeItem("forceLocationPromptForStaff");
   };
-
-  // Show loading while checking
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -80,8 +79,6 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
       </div>
     );
   }
-
-  // Show permission screen if needed
   if (showPermissionScreen && canShareLocation) {
     return (
       <LocationPermission
@@ -90,8 +87,6 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
       />
     );
   }
-
-  // Render children
   return <>{children}</>;
 };
 

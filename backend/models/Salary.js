@@ -37,6 +37,8 @@ const salarySchema = new mongoose.Schema({
   // For per_task staff: track which tasks/services are being paid
   paidTasks: [
     {
+      taskKey: String,
+      taskId: String,
       booking: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Booking",
@@ -54,6 +56,7 @@ const salarySchema = new mongoose.Schema({
       paymentDate: Date, // Payment date for this specific task
       transactionId: String,
       paymentMethod: String,
+      paymentReference: String,
     },
   ],
   basicSalary: {

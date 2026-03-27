@@ -21,6 +21,13 @@ const getExpectedSalaryForStaff = (staff) => {
   return Number(staff.salary?.basic || staff.salary || staff.rate || 0);
 };
 
+const buildPerTaskKey = ({ bookingId, service, taskDate, taskId }) => {
+  const normalizedDate = taskDate
+    ? new Date(taskDate).toISOString().split("T")[0]
+    : "";
+  return `${String(bookingId || "")}_${String(service || "")}_${normalizedDate}_${String(taskId || "")}`;
+};
+
 const getAllStaff = asyncHandler(async (req, res) => {
   const { branch, status, department, search } = req.query;
 
@@ -1183,7 +1190,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         existingSalary.paymentMethod ||
         "bank_transfer";
       existingSalary.paymentReference =
-        payload.paymentReference || existingSalary.paymentReference || "";
+        payload.paymentReference ||
+        payload.transactionId ||
+        existingSalary.paymentReference ||
+        existingSalary.transactionId ||
+        "";
       existingSalary.transactionId =
         payload.transactionId || existingSalary.transactionId;
       existingSalary.chequeNumber =
@@ -1194,6 +1205,20 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       if (isPerTask && payload.paidTasks && Array.isArray(payload.paidTasks)) {
         existingSalary.paidTasks = existingSalary.paidTasks || [];
 
+        const existingPaidTaskKeys = new Set(
+          existingSalary.paidTasks
+            .map((task) =>
+              task.taskKey ||
+              buildPerTaskKey({
+                bookingId: task.booking,
+                service: task.service,
+                taskDate: task.taskDate,
+                taskId: task.taskId,
+              }),
+            )
+            .filter(Boolean),
+        );
+
         // Calculate total task amount before deduction
         const totalTaskAmount = payload.paidTasks.reduce(
           (s, t) => s + (Number(t.amount || 0) || 0),
@@ -1202,6 +1227,19 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         const advanceDeducted = actuallyDeducted || 0;
 
         payload.paidTasks.forEach((task) => {
+          const taskKey =
+            task.taskKey ||
+            buildPerTaskKey({
+              bookingId: task.bookingId || task.booking,
+              service: task.service,
+              taskDate: task.taskDate,
+              taskId: task.taskId,
+            });
+
+          if (!taskKey || existingPaidTaskKeys.has(taskKey)) {
+            return;
+          }
+
           const taskAmount = Number(task.amount || 0);
           // Proportionally reduce each task amount by advance deduction
           let adjustedAmount = taskAmount;
@@ -1213,6 +1251,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           }
 
           existingSalary.paidTasks.push({
+            taskKey,
+            taskId: task.taskId,
             booking: task.bookingId,
             bookingNumber: task.bookingNumber,
             service: task.service,
@@ -1224,9 +1264,19 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             paymentDate: payload.paymentDate
               ? new Date(payload.paymentDate)
               : new Date(),
-            transactionId: payload.transactionId || undefined,
-            paymentMethod: payload.paymentMethod || undefined,
+            transactionId:
+              task.transactionId || payload.transactionId || undefined,
+            paymentMethod:
+              task.paymentMethod || payload.paymentMethod || undefined,
+            paymentReference:
+              task.paymentReference ||
+              payload.paymentReference ||
+              task.transactionId ||
+              payload.transactionId ||
+              undefined,
           });
+
+          existingPaidTaskKeys.add(taskKey);
         });
       }
 
@@ -1409,7 +1459,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         monthly: 0,
       },
       paymentMethod: payload.paymentMethod || "bank_transfer",
-      paymentReference: payload.paymentReference || "",
+      paymentReference: payload.paymentReference || payload.transactionId || "",
       transactionId: payload.transactionId,
       chequeNumber: payload.chequeNumber,
       notes: payload.notes || "",
@@ -1425,6 +1475,14 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       const advanceDeducted = actuallyDeducted || 0;
 
       salaryData.paidTasks = payload.paidTasks.map((task) => {
+        const taskKey =
+          task.taskKey ||
+          buildPerTaskKey({
+            bookingId: task.bookingId || task.booking,
+            service: task.service,
+            taskDate: task.taskDate,
+            taskId: task.taskId,
+          });
         const taskAmount = Number(task.amount || 0);
         // Proportionally reduce each task amount by advance deduction
         let adjustedAmount = taskAmount;
@@ -1436,6 +1494,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         }
 
         return {
+          taskKey,
+          taskId: task.taskId,
           booking: task.bookingId,
           bookingNumber: task.bookingNumber,
           service: task.service,
@@ -1445,9 +1505,23 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           taskCount: Number(task.taskCount || 1),
           amount: adjustedAmount, // Store adjusted amount after advance deduction
           paymentDate: paymentDateValue || new Date(),
-          transactionId: payload.transactionId || undefined,
-          paymentMethod: payload.paymentMethod || undefined,
+          transactionId: task.transactionId || payload.transactionId || undefined,
+          paymentMethod: task.paymentMethod || payload.paymentMethod || undefined,
+          paymentReference:
+            task.paymentReference ||
+            payload.paymentReference ||
+            task.transactionId ||
+            payload.transactionId ||
+            undefined,
         };
+      });
+
+      const seenTaskKeys = new Set();
+      salaryData.paidTasks = salaryData.paidTasks.filter((task) => {
+        if (!task.taskKey) return true;
+        if (seenTaskKeys.has(task.taskKey)) return false;
+        seenTaskKeys.add(task.taskKey);
+        return true;
       });
     }
 
@@ -2205,9 +2279,14 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
     if (sal.paidTasks && Array.isArray(sal.paidTasks)) {
       sal.paidTasks.forEach((task) => {
         if (task.booking) {
-          const key = `${task.booking.toString()}_${task.service}_${
-            task.taskDate ? task.taskDate.toISOString() : ""
-          }`;
+          const key =
+            task.taskKey ||
+            buildPerTaskKey({
+              bookingId: task.booking,
+              service: task.service,
+              taskDate: task.taskDate,
+              taskId: task.taskId,
+            });
           paidTaskIds.add(key);
         }
       });
@@ -2227,9 +2306,12 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
             (s) => s._id && s._id.toString() === staffId.toString(),
           );
           if (isAssigned) {
-            const taskKey = `${booking._id.toString()}_${fd.service}_${
-              fd.date ? fd.date.toISOString() : ""
-            }`;
+            const taskKey = buildPerTaskKey({
+              bookingId: booking._id,
+              service: fd.service,
+              taskDate: fd.date,
+              taskId: fd._id,
+            });
             const isPaid = paidTaskIds.has(taskKey);
 
             tasks.push({
@@ -2239,6 +2321,7 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
               service: fd.service || "Unknown Service",
               serviceType: fd.serviceType || [],
               taskDate: fd.date,
+              taskId: fd._id,
               venue: fd.venue?.name || "",
               taskRate: taskRate,
               amount: taskRate,
