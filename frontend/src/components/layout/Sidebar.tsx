@@ -207,7 +207,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     // Location Tracking - Chairman & Branch Admin
     {
       id: "location-tracking",
-      name: "Location Tracking",
+      name: "Observer",
       icon: MapPin,
       permission: "location_tracking",
       roles: ["chairman", "admin"],

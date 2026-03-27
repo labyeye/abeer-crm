@@ -209,6 +209,10 @@ const BookingManagement = () => {
   const [pdfBookingData, setPdfBookingData] = useState<any>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
+  const [gstExportStartDate, setGstExportStartDate] = useState("");
+  const [gstExportEndDate, setGstExportEndDate] = useState("");
+  const [gstExportLoading, setGstExportLoading] = useState(false);
+
   const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
     useState(false);
   const [isFilterClientDropdownOpen, setIsFilterClientDropdownOpen] =
@@ -1613,6 +1617,95 @@ const BookingManagement = () => {
     }-${pdfBookingData?.bookingNumber}`,
   });
 
+  const handleExportGST = async () => {
+    try {
+      setGstExportLoading(true);
+
+      // Filter bookings with GST applied
+      const gstBookings = bookings.filter((booking) => {
+        const applyGST =
+          (booking.pricing as any)?.applyGST === true ||
+          ((booking.pricing as any)?.gstAmount || 0) > 0;
+
+        if (!applyGST) return false;
+
+        // Filter by date range if specified
+        if (gstExportStartDate && gstExportEndDate) {
+          const bookingDate = new Date(booking.createdAt);
+          const startDate = new Date(gstExportStartDate);
+          const endDate = new Date(gstExportEndDate);
+          endDate.setHours(23, 59, 59, 999);
+          return bookingDate >= startDate && bookingDate <= endDate;
+        }
+
+        return true;
+      });
+
+      // Map to GST JSON format
+      const gstData = gstBookings.map((booking) => ({
+        bookingNumber: booking.bookingNumber,
+        bookingDate: new Date(booking.createdAt).toLocaleDateString("en-IN"),
+        clientName: booking.client.name,
+        clientPhone: booking.client.phone,
+        branchName:
+          (booking as any).branch?.name ||
+          booking.bookingBranch?.name ||
+          "—",
+        services:
+          booking.services && booking.services.length > 0
+            ? booking.services.join(", ")
+            : (booking.functionDetails?.type || "—"),
+        totalAmount: (booking.pricing as any)?.totalAmount || 0,
+        gstRate: (booking.pricing as any)?.gstRate || 0,
+        gstAmount: (booking.pricing as any)?.gstAmount || 0,
+        totalWithGST:
+          ((booking.pricing as any)?.totalAmount || 0) +
+          ((booking.pricing as any)?.gstAmount || 0),
+        advanceReceived: (booking.pricing as any)?.advanceAmount || 0,
+        balanceDue: (booking.pricing as any)?.remainingAmount || 0,
+        status: booking.status,
+      }));
+
+      // Create JSON content
+      const jsonContent = JSON.stringify(gstData, null, 2);
+
+      // Create blob and download
+      const blob = new Blob([jsonContent], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+
+      const dateRange =
+        gstExportStartDate && gstExportEndDate
+          ? `${gstExportStartDate}_to_${gstExportEndDate}`
+          : "all";
+      link.download = `GST_Export_${dateRange}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      addNotification({
+        type: "success",
+        title: "Success",
+        message: `GST data exported successfully (${gstData.length} bookings)`,
+      });
+
+      // Reset date filters
+      setGstExportStartDate("");
+      setGstExportEndDate("");
+    } catch (error) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message:
+          error instanceof Error ? error.message : "Failed to export GST data",
+      });
+    } finally {
+      setGstExportLoading(false);
+    }
+  };
+
   const filteredBookings = bookings.filter((booking) => {
     const bookingBranchId =
       (booking as any).branch?._id ||
@@ -1950,6 +2043,66 @@ const BookingManagement = () => {
           </div>
         </div>
 
+        {/* GST Export Section */}
+        {user?.role !== "staff" && (
+          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 space-y-4">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-blue-600" />
+                <h3 className="text-sm font-semibold text-gray-900">
+                  Export GST Data for Tax Filing
+                </h3>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-2">
+                  Start Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={gstExportStartDate}
+                  onChange={(e) => setGstExportStartDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-700 mb-2">
+                  End Date (Optional)
+                </label>
+                <input
+                  type="date"
+                  value={gstExportEndDate}
+                  onChange={(e) => setGstExportEndDate(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex items-end">
+                <button
+                  onClick={handleExportGST}
+                  disabled={gstExportLoading}
+                  className="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-95 gap-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {gstExportLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Exporting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Download className="w-4 h-4" />
+                      <span>Export as JSON</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {user?.role !== "staff" && (
           <div className="flex justify-end">
             <button
@@ -1998,12 +2151,10 @@ const BookingManagement = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredBookings
                 .sort((a, b) => {
-                  const getSeq = (bookingNumber: string) => {
-                    const parts = bookingNumber.split("/");
-                    const seqStr = parts[parts.length - 1] || "0";
-                    return parseInt(seqStr, 10) || 0;
-                  };
-                  return getSeq(b.bookingNumber) - getSeq(a.bookingNumber);
+                  return (
+                    new Date(b.createdAt).getTime() -
+                    new Date(a.createdAt).getTime()
+                  );
                 })
                 .map((booking) => (
                   <tr key={booking._id || booking.bookingNumber}>
