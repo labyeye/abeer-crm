@@ -12,11 +12,31 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { permissionGranted, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
-  const additionalRoles = Array.isArray(user?.additionalRoles)
-    ? user.additionalRoles.map((role) => String(role || "").toLowerCase())
-    : [];
+
+  const normalizeRoleValues = (roles: unknown): string[] => {
+    if (!Array.isArray(roles)) return [];
+    return roles
+      .map((role) => {
+        if (typeof role === "string") return role;
+        if (role && typeof role === "object") {
+          const maybeRole = (role as any).role || (role as any).name;
+          return typeof maybeRole === "string" ? maybeRole : "";
+        }
+        return "";
+      })
+      .map((role) => String(role || "").trim().toLowerCase())
+      .filter(Boolean);
+  };
+
+  const additionalRoles = normalizeRoleValues(user?.additionalRoles);
+  const availableRoles = normalizeRoleValues(user?.availableRoles);
+  const currentRole = String(user?.role || "").trim().toLowerCase();
+
   const isStaffUser =
-    user?.role === "staff" || additionalRoles.includes("staff");
+    currentRole === "staff" ||
+    additionalRoles.includes("staff") ||
+    availableRoles.includes("staff") ||
+    Boolean(user?.staffId);
   const isClientUser = user?.role === "client";
   const isProfessionalClient =
     user?.role === "client" && user?.category === "professional";
@@ -31,7 +51,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
       }
 
       const forcePromptForLoginUser =
-        (isStaffUser || isClientUser) &&
+        canShareLocation &&
         localStorage.getItem("forceLocationPromptForStaff") === "true";
 
       if (forcePromptForLoginUser) {

@@ -67,21 +67,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     initializeAuth();
   }, []);
 
-  const shouldForceLocationPrompt = (mappedUser: User) => {
-    // Always prompt for staff, or anyone with staff in additionalRoles (including chairman with staff role)
-    const role = String(mappedUser.role || "").toLowerCase();
-    const additionalRoles = Array.isArray(mappedUser.additionalRoles)
-      ? mappedUser.additionalRoles.map((r) => String(r || "").toLowerCase())
-      : [];
+  const normalizeRoleValues = (roles: unknown): string[] => {
+    if (!Array.isArray(roles)) return [];
+    return roles
+      .map((role) => {
+        if (typeof role === "string") return role;
+        if (role && typeof role === "object") {
+          const maybeRole = (role as any).role || (role as any).name;
+          return typeof maybeRole === "string" ? maybeRole : "";
+        }
+        return "";
+      })
+      .map((role) => String(role || "").trim().toLowerCase())
+      .filter(Boolean);
+  };
 
-    // Prompt for all staff, including chairman/admin with staff in additionalRoles
-    if (role === "staff" || additionalRoles.includes("staff")) {
+  const shouldForceLocationPrompt = (mappedUser: User) => {
+    const role = String(mappedUser.role || "").trim().toLowerCase();
+    const additionalRoles = normalizeRoleValues(mappedUser.additionalRoles);
+    const availableRoles = normalizeRoleValues(mappedUser.availableRoles);
+    const hasStaffRole =
+      role === "staff" ||
+      additionalRoles.includes("staff") ||
+      availableRoles.includes("staff") ||
+      Boolean(mappedUser.staffId);
+
+    if (hasStaffRole) {
       return true;
     }
-    // Prompt for clients as before
+
     if (role === "client") {
       return true;
     }
+
     return false;
   };
 
