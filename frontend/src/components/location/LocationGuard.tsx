@@ -45,17 +45,16 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
 
   useEffect(() => {
     const checkPermission = async () => {
-      if (!canShareLocation) {
-        setChecking(false);
-        return;
-      }
-
       const forcePromptForLoginUser =
-        canShareLocation &&
         localStorage.getItem("forceLocationPromptForStaff") === "true";
 
       if (forcePromptForLoginUser) {
         setShowPermissionScreen(true);
+        setChecking(false);
+        return;
+      }
+
+      if (!canShareLocation) {
         setChecking(false);
         return;
       }

@@ -49,11 +49,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       if (token && savedUser) {
         try {
+          let parsedSavedUser: Partial<User> | null = null;
+          try {
+            parsedSavedUser = JSON.parse(savedUser) as Partial<User>;
+          } catch {
+            parsedSavedUser = null;
+          }
+
           const response = await authAPI.getMe();
-          const mappedUser = {
-            ...response.user,
-            role: mapBackendRoleToFrontend(response.user.role),
+          const backendUser = response.user || {};
+          const mergedUser = {
+            ...(parsedSavedUser || {}),
+            ...backendUser,
+            role: mapBackendRoleToFrontend(backendUser.role),
           } as User;
+          const mappedUser = {
+            ...mergedUser,
+            availableRoles:
+              (Array.isArray(backendUser.availableRoles) &&
+                backendUser.availableRoles.length > 0 &&
+                backendUser.availableRoles) ||
+              (Array.isArray(parsedSavedUser?.availableRoles) &&
+                parsedSavedUser?.availableRoles) ||
+              [],
+            additionalRoles:
+              (Array.isArray(backendUser.additionalRoles) &&
+                backendUser.additionalRoles.length > 0 &&
+                backendUser.additionalRoles) ||
+              (Array.isArray(parsedSavedUser?.additionalRoles) &&
+                parsedSavedUser?.additionalRoles) ||
+              [],
+            staffId: backendUser.staffId || parsedSavedUser?.staffId,
+          } as User;
+
+          localStorage.setItem("user", JSON.stringify(mappedUser));
           setUser(mappedUser);
         } catch (error) {
           console.error("Token verification failed:", error);
