@@ -2691,7 +2691,7 @@ const SalaryManagement = () => {
                               const dateKey = row.paymentDate
                                 ? new Date(row.paymentDate).toLocaleDateString()
                                 : "-";
-                              const key = `${row.staffName}||${dateKey}||${row.bookingNumber || '-'} `;
+                              const key = `${row.staffName}||${dateKey}||${row.paymentMethod}||${row.paymentReference}`;
                               if (!grouped[key]) {
                                 grouped[key] = {
                                   staffName: row.staffName,
@@ -2714,13 +2714,13 @@ const SalaryManagement = () => {
                                 };
                               } else {
                                 const g = grouped[key];
-                                if (row.bookingNumber && !g.bookingNumbers.includes(row.bookingNumber))
+                                if (row.bookingNumber && row.bookingNumber !== "-" && !g.bookingNumbers.includes(row.bookingNumber))
                                   g.bookingNumbers.push(row.bookingNumber);
-                                if (row.service && !g.services.includes(row.service))
+                                if (row.service && row.service !== "-" && !g.services.includes(row.service))
                                   g.services.push(row.service);
-                                if (row.paymentMethod && !g.paymentMethods.includes(row.paymentMethod))
+                                if (row.paymentMethod && row.paymentMethod !== "-" && !g.paymentMethods.includes(row.paymentMethod))
                                   g.paymentMethods.push(row.paymentMethod);
-                                if (row.paymentReference && !g.paymentReferences.includes(row.paymentReference))
+                                if (row.paymentReference && row.paymentReference !== "-" && !g.paymentReferences.includes(row.paymentReference))
                                   g.paymentReferences.push(row.paymentReference);
                                 g.amount += Number(row.amount || 0);
                                 g.paymentStatuses.add((row.paymentStatus || "paid").toString());
@@ -2749,12 +2749,22 @@ const SalaryManagement = () => {
                               return (
                                 <tr key={idx} className="hover:bg-gray-50">
                                   <td className="py-2">{g.staffName}</td>
-                                  <td className="py-2">{g.bookingNumbers.join(", ") || "-"}</td>
-                                  <td className="py-2">{g.services.join(", ") || "-"}</td>
-                                  <td className="py-2 text-xs text-gray-600">{g.paymentMethods[0] || "-"}</td>
+                                  <td className="py-2">
+                                    <div className="max-w-[150px] truncate" title={g.bookingNumbers.join(", ")}>
+                                      {g.bookingNumbers.length > 0 ? g.bookingNumbers.join(", ") : "-"}
+                                    </div>
+                                  </td>
+                                  <td className="py-2">
+                                    <div className="max-w-[200px] truncate" title={g.services.join(", ")}>
+                                      {g.services.length > 0 ? g.services.join(", ") : "-"}
+                                    </div>
+                                  </td>
+                                  <td className="py-2 text-xs text-gray-600">{g.paymentMethods.join(", ") || "-"}</td>
                                   <td className="py-2 font-medium">
                                     ₹{Number(g.amount || 0).toLocaleString()}
-                                    <div className="text-[11px] text-gray-500 font-normal">Ref: {g.paymentReferences[0] || "-"}</div>
+                                    <div className="text-[11px] text-gray-500 font-normal truncate max-w-[200px]" title={g.paymentReferences.join(", ")}>
+                                      Ref: {g.paymentReferences.join(", ") || "-"}
+                                    </div>
                                   </td>
                                   <td className="py-2">{g.paymentDate ? new Date(g.paymentDate).toLocaleDateString() : "-"}</td>
                                   <td className="py-2">
@@ -3522,7 +3532,7 @@ const SalaryManagement = () => {
                                         checked={
                                           !!selectedTaskRows[task.taskKey]
                                         }
-                                        disabled={task.isPaid}
+                                        disabled={task.isPaid && !selectedTaskRows[task.taskKey]}
                                         onChange={(e) =>
                                           setSelectedTaskRows((prev) => ({
                                             ...prev,
