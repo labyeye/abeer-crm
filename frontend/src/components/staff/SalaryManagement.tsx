@@ -2671,68 +2671,106 @@ const SalaryManagement = () => {
                                 }
                               });
 
-                            return taskRows
-                              .slice(0, 10)
-                              .map((row: any, idx: number) => (
+                            // Group task rows by staffName + paymentDate + bookingNumber
+                            const grouped: Record<
+                              string,
+                              {
+                                staffName: string;
+                                bookingNumbers: string[];
+                                services: string[];
+                                paymentMethods: string[];
+                                paymentReferences: string[];
+                                amount: number;
+                                paymentDate: string | null;
+                                paymentStatuses: Set<string>;
+                                originalRecords: any[];
+                              }
+                            > = {};
+
+                            taskRows.forEach((row) => {
+                              const dateKey = row.paymentDate
+                                ? new Date(row.paymentDate).toLocaleDateString()
+                                : "-";
+                              const key = `${row.staffName}||${dateKey}||${row.bookingNumber || '-'} `;
+                              if (!grouped[key]) {
+                                grouped[key] = {
+                                  staffName: row.staffName,
+                                  bookingNumbers: row.bookingNumber
+                                    ? [row.bookingNumber]
+                                    : [],
+                                  services: row.service ? [row.service] : [],
+                                  paymentMethods: row.paymentMethod
+                                    ? [row.paymentMethod]
+                                    : [],
+                                  paymentReferences: row.paymentReference
+                                    ? [row.paymentReference]
+                                    : [],
+                                  amount: Number(row.amount || 0),
+                                  paymentDate: row.paymentDate || null,
+                                  paymentStatuses: new Set([
+                                    (row.paymentStatus || "paid").toString(),
+                                  ]),
+                                  originalRecords: [row.originalRecord],
+                                };
+                              } else {
+                                const g = grouped[key];
+                                if (row.bookingNumber && !g.bookingNumbers.includes(row.bookingNumber))
+                                  g.bookingNumbers.push(row.bookingNumber);
+                                if (row.service && !g.services.includes(row.service))
+                                  g.services.push(row.service);
+                                if (row.paymentMethod && !g.paymentMethods.includes(row.paymentMethod))
+                                  g.paymentMethods.push(row.paymentMethod);
+                                if (row.paymentReference && !g.paymentReferences.includes(row.paymentReference))
+                                  g.paymentReferences.push(row.paymentReference);
+                                g.amount += Number(row.amount || 0);
+                                g.paymentStatuses.add((row.paymentStatus || "paid").toString());
+                                g.originalRecords.push(row.originalRecord);
+                              }
+                            });
+
+                            const groupedRows = Object.values(grouped)
+                              .sort((a, b) => {
+                                const da = a.paymentDate ? new Date(a.paymentDate).getTime() : 0;
+                                const db = b.paymentDate ? new Date(b.paymentDate).getTime() : 0;
+                                return db - da;
+                              })
+                              .slice(0, 10);
+
+                            return groupedRows.map((g, idx) => {
+                              // derive a single status: if any pending/partial present, show that, else paid
+                              const statusPriorities = ["pending", "partial", "paid"];
+                              let status = "paid";
+                              for (const p of statusPriorities) {
+                                if (Array.from(g.paymentStatuses).some((s) => s.toLowerCase() === p)) {
+                                  status = p;
+                                  break;
+                                }
+                              }
+                              return (
                                 <tr key={idx} className="hover:bg-gray-50">
-                                  <td className="py-2">{row.staffName}</td>
-                                  <td className="py-2">{row.bookingNumber}</td>
-                                  <td className="py-2">{row.service}</td>
-                                  <td className="py-2 text-xs text-gray-600">
-                                    {row.paymentMethod || "-"}
-                                  </td>
+                                  <td className="py-2">{g.staffName}</td>
+                                  <td className="py-2">{g.bookingNumbers.join(", ") || "-"}</td>
+                                  <td className="py-2">{g.services.join(", ") || "-"}</td>
+                                  <td className="py-2 text-xs text-gray-600">{g.paymentMethods[0] || "-"}</td>
                                   <td className="py-2 font-medium">
-                                    ₹{row.amount.toLocaleString()}
-                                    <div className="text-[11px] text-gray-500 font-normal">
-                                      Ref: {row.paymentReference || "-"}
-                                    </div>
+                                    ₹{Number(g.amount || 0).toLocaleString()}
+                                    <div className="text-[11px] text-gray-500 font-normal">Ref: {g.paymentReferences[0] || "-"}</div>
                                   </td>
+                                  <td className="py-2">{g.paymentDate ? new Date(g.paymentDate).toLocaleDateString() : "-"}</td>
                                   <td className="py-2">
-                                    {row.paymentDate
-                                      ? new Date(
-                                          row.paymentDate,
-                                        ).toLocaleDateString()
-                                      : "-"}
-                                  </td>
-                                  <td className="py-2">
-                                    <span
-                                      className={getStatusBadgeClasses(
-                                        row.paymentStatus,
-                                      )}
-                                    >
-                                      {row.paymentStatus}
-                                    </span>
+                                    <span className={getStatusBadgeClasses(status)}>{status}</span>
                                   </td>
                                   {user?.role !== "staff" && (
                                     <td className="py-2 text-right">
                                       <div className="flex justify-end gap-2">
-                                        <button
-                                          onClick={() =>
-                                            openEditSalaryModal(
-                                              row.originalRecord,
-                                            )
-                                          }
-                                          className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-                                          title="Edit"
-                                        >
-                                          <Pencil className="w-4 h-4" />
-                                        </button>
-                                        <button
-                                          onClick={() =>
-                                            handleDeleteSalary(
-                                              row.originalRecord?._id,
-                                            )
-                                          }
-                                          className="p-1 text-red-600 hover:bg-red-50 rounded"
-                                          title="Delete"
-                                        >
-                                          <Trash2 className="w-4 h-4" />
-                                        </button>
+                                        <button onClick={() => openEditSalaryModal(g.originalRecords[0])} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><Pencil className="w-4 h-4" /></button>
+                                        <button onClick={() => handleDeleteSalary(g.originalRecords[0]?._id)} className="p-1 text-red-600 hover:bg-red-50 rounded" title="Delete"><Trash2 className="w-4 h-4" /></button>
                                       </div>
                                     </td>
                                   )}
                                 </tr>
-                              ));
+                              );
+                            });
                           })()}
                           {salaryRecords.filter((s: any) => {
                             const st = s.staff;
