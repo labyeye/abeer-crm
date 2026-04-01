@@ -2830,10 +2830,7 @@ export const ExpenseStatementPDF = forwardRef<
       0,
     ),
   };
-
   const grandTotal = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
-
-  // Flatten all expenses into a single array for pagination
   type FlatExpense = {
     category: string;
     date: string;
@@ -2941,8 +2938,14 @@ export const ExpenseStatementPDF = forwardRef<
       amount: Number(item.amount) || 0,
     })),
   ];
-
-  // Paginate flattened expenses
+  allExpenses.sort((a, b) => {
+    const parseDate = (d: string) => {
+      if (!d || d === "-") return 0;
+      const parsed = new Date(d);
+      return isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+    };
+    return parseDate(b.date) - parseDate(a.date);
+  });
   const pages: FlatExpense[][] = [];
   for (let i = 0; i < allExpenses.length; i += rowsPerPage) {
     pages.push(allExpenses.slice(i, i + rowsPerPage));
@@ -3237,13 +3240,36 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         amount: Number(item.total) || 0,
         date: item.purchaseDate || item.date || item.createdAt,
       })),
-      ...data.expense.categories.salary.map((item: any) => ({
-        type: "expense" as const,
-        category: "Salary",
-        description: item.staffName || "Staff",
-        amount: Number(item.amount) || 0,
-        date: item.taskDate || item.paidDate || item.date || item.createdAt,
-      })),
+      ...(() => {
+        const items = data.expense.categories.salary || [];
+        const map = new Map<string, { dateRaw?: string; amount: number; staffNames: Set<string> }>();
+        items.forEach((item: any) => {
+          const raw = item.taskDate || item.paidDate || item.date || item.createdAt || "";
+          let dayKey = "";
+          try {
+            const d = new Date(raw);
+            if (!isNaN(d.getTime())) dayKey = d.toISOString().split("T")[0];
+            else dayKey = String(raw).split("T")[0] || String(raw);
+          } catch (e) {
+            dayKey = String(raw || "");
+          }
+          const existing = map.get(dayKey) || { dateRaw: raw, amount: 0, staffNames: new Set<string>() };
+          existing.amount += Number(item.amount) || 0;
+          if (item.staffName) existing.staffNames.add(String(item.staffName));
+          map.set(dayKey, existing);
+        });
+
+        return Array.from(map.entries()).map(([dayKey, value]) => ({
+          type: "expense" as const,
+          category: "Salary",
+          description:
+            value.staffNames.size > 0
+              ? Array.from(value.staffNames).slice(0, 3).join(", ") + (value.staffNames.size > 3 ? ", ..." : "")
+              : "Salary",
+          amount: Number(value.amount) || 0,
+          date: value.dateRaw || dayKey || undefined,
+        }));
+      })(),
       ...data.expense.categories.daily.map((item: any) => ({
         type: "expense" as const,
         category: "Daily",
@@ -3292,8 +3318,12 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         date: item.date || item.receiptDate || item.createdAt,
       })),
     ];
+    allTransactions.sort((a, b) => {
+      const da = a.date ? new Date(a.date).getTime() : 0;
+      const db = b.date ? new Date(b.date).getTime() : 0;
+      return db - da;
+    });
 
-    // Paginate transactions
     const pages: FlatTransaction[][] = [];
     for (let i = 0; i < allTransactions.length; i += rowsPerPage) {
       pages.push(allTransactions.slice(i, i + rowsPerPage));
