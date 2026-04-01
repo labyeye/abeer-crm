@@ -270,7 +270,8 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
               boxSizing: "border-box",
               position: "relative",
               padding: "10mm",
-              paddingBottom: "72px",
+              // Reserve extra bottom space for a signature block
+              paddingBottom: "120px",
               backgroundColor: "white", // ✅ FIX 3: Explicit background
               overflow: "hidden", // ✅ FIX 4: Prevent overflow
               marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
@@ -317,35 +318,78 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                     key={loan._id}
                     className="avoid-break border border-gray-300 mb-4 p-2"
                   >
-                    <table className="w-full mb-3">
+                    <table className="w-full mb-3" style={{ tableLayout: "fixed" }}>
                       <tbody>
                         <tr>
-                          <td className="text-xs font-semibold">Name:</td>
-                          <td className="text-xs">{loanName}</td>
-                          <td className="text-xs font-semibold">Amount:</td>
-                          <td className="text-xs text-right">
-                            {(loan.amount || 0).toLocaleString("en-IN")}/-
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ width: "13%", whiteSpace: "nowrap" }}
+                          >
+                            Name:
                           </td>
-                          <td className="text-xs font-semibold">
+                          <td
+                            className="text-xs"
+                            style={{ width: "27%", whiteSpace: "normal", wordBreak: "break-word" }}
+                          >
+                            {loanName}
+                          </td>
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ width: "12%", whiteSpace: "nowrap" }}
+                          >
+                            Amount:
+                          </td>
+                          <td
+                            className="text-xs"
+                            style={{ width: "10%", whiteSpace: "nowrap" }}
+                          >
+                            {(loan.amount || 0).toLocaleString("en-IN") + "\u00A0/-"}
+                          </td>
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ width: "12%", whiteSpace: "nowrap" }}
+                          >
                             Date Received:
                           </td>
-                          <td className="text-xs text-right">
+                          <td
+                            className="text-xs"
+                            style={{ width: "10%", whiteSpace: "nowrap" }}
+                          >
                             {formatDate(loan.dateReceived)}
                           </td>
                         </tr>
                         <tr>
-                          <td className="text-xs font-semibold">
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
                             Interest Rate:
                           </td>
-                          <td className="text-xs">{loan.interestRate || 0}%</td>
-                          <td className="text-xs font-semibold">Tenure:</td>
-                          <td className="text-xs">{totalMonths} months</td>
-                          <td className="text-xs font-semibold">EMI:</td>
-                          <td className="text-xs text-right">
+                          <td className="text-xs" style={{ whiteSpace: "nowrap" }}>
+                            {loan.interestRate || 0}%
+                          </td>
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            Tenure:
+                          </td>
+                          <td className="text-xs" style={{ whiteSpace: "nowrap" }}>
+                            {totalMonths} months
+                          </td>
+                          <td
+                            className="text-xs font-semibold"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
+                            EMI:
+                          </td>
+                          <td
+                            className="text-xs"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
                             {emi.toLocaleString("en-IN", {
                               maximumFractionDigits: 2,
-                            })}
-                            /-
+                            }) + "\u00A0/-"}
                           </td>
                         </tr>
                       </tbody>
@@ -469,14 +513,14 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                     <tr className="font-bold bg-gray-50">
                       <td
                         colSpan={2}
-                        className="border border-gray-400 p-2 text-sm"
+                        className="border border-gray-400 p-2 text-xs"
                       >
                         Total Loan Amount{" "}
                         {totalLoanAmount.toLocaleString("en-IN")}/-
                       </td>
                       <td
                         colSpan={3}
-                        className="border border-gray-400 p-2 text-sm"
+                        className="border border-gray-400 p-2 text-xs"
                       >
                         Total Interest Amount:{" "}
                         {totalInterest.toLocaleString("en-IN", {
@@ -486,7 +530,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                       </td>
                       <td
                         colSpan={2}
-                        className="border border-gray-400 p-2 text-sm"
+                        className="border border-gray-400 p-2 text-xs"
                       >
                         Total Paid Amount:{" "}
                         {loans
@@ -503,7 +547,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                       </td>
                       <td
                         colSpan={2}
-                        className="border border-gray-400 p-2 text-sm"
+                        className="border border-gray-400 p-2 text-xs"
                       >
                         Total Outstanding Amount:{" "}
                         {totalOutstanding.toLocaleString("en-IN")}/-
@@ -514,9 +558,28 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
               </>
             )}
 
-            {/* Authorized signature on every page (fixed at bottom) */}
-            <div className="absolute bottom-28 right-8 text-right border-t border-gray-300 pt-2">
-              <p className="text-sm italic">Authorized Signature</p>
+            {/* Signature block: larger area with visible signing line */}
+            <div
+              style={{
+                position: "absolute",
+                bottom: "28px",
+                right: "40px",
+                textAlign: "right",
+                width: "260px",
+              }}
+            >
+              <div
+                style={{
+                  borderTop: "1px solid #9ca3af",
+                  paddingTop: "12px",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                }}
+              >
+                <p style={{ margin: 0, fontSize: "12px", fontStyle: "italic" }}>
+                  Authorized Signature
+                </p>
+              </div>
             </div>
           </div>
         ))}

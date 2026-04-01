@@ -691,10 +691,11 @@ const SpecialReports = () => {
             }
           });
 
+          // Sort tasks by date descending (new → old)
           tasks.sort((a: any, b: any) => {
             const dateA = new Date(a.date).getTime();
             const dateB = new Date(b.date).getTime();
-            return dateA - dateB;
+            return dateB - dateA;
           });
 
           setTaskData(tasks);
