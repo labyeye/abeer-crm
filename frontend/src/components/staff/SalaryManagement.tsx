@@ -2680,6 +2680,7 @@ const SalaryManagement = () => {
                                 services: string[];
                                 paymentMethods: string[];
                                 paymentReferences: string[];
+                                taskDates: string[];
                                 amount: number;
                                 paymentDate: string | null;
                                 paymentStatuses: Set<string>;
@@ -2705,6 +2706,7 @@ const SalaryManagement = () => {
                                   paymentReferences: row.paymentReference
                                     ? [row.paymentReference]
                                     : [],
+                                  taskDates: row.taskDate ? [new Date(row.taskDate).toLocaleDateString()] : [],
                                   amount: Number(row.amount || 0),
                                   paymentDate: row.paymentDate || null,
                                   paymentStatuses: new Set([
@@ -2722,6 +2724,10 @@ const SalaryManagement = () => {
                                   g.paymentMethods.push(row.paymentMethod);
                                 if (row.paymentReference && row.paymentReference !== "-" && !g.paymentReferences.includes(row.paymentReference))
                                   g.paymentReferences.push(row.paymentReference);
+                                if (row.taskDate) {
+                                  const tdKey = new Date(row.taskDate).toLocaleDateString();
+                                  if (!g.taskDates.includes(tdKey)) g.taskDates.push(tdKey);
+                                }
                                 g.amount += Number(row.amount || 0);
                                 g.paymentStatuses.add((row.paymentStatus || "paid").toString());
                                 g.originalRecords.push(row.originalRecord);
@@ -2766,7 +2772,10 @@ const SalaryManagement = () => {
                                       Ref: {g.paymentReferences.join(", ") || "-"}
                                     </div>
                                   </td>
-                                  <td className="py-2">{g.paymentDate ? new Date(g.paymentDate).toLocaleDateString() : "-"}</td>
+                                  <td className="py-2 text-xs">
+                                    <div className="text-gray-500">Pmt: {g.paymentDate ? new Date(g.paymentDate).toLocaleDateString() : "-"}</div>
+                                    <div className="text-blue-600 font-medium">Task: {g.taskDates.join(", ") || "-"}</div>
+                                  </td>
                                   <td className="py-2">
                                     <span className={getStatusBadgeClasses(status)}>{status}</span>
                                   </td>
@@ -3444,17 +3453,19 @@ const SalaryManagement = () => {
                   ) {
                     // Sort tasks: unpaid first, then by date (newest first)
                     const sortedTasks = [...unpaidTasks].sort((a, b) => {
-                      // Priority 1: Unpaid tasks first
+                      // Priority 1: Currently selected tasks for this edit record first
+                      const aSelected = !!selectedTaskRows[a.taskKey];
+                      const bSelected = !!selectedTaskRows[b.taskKey];
+                      if (aSelected && !bSelected) return -1;
+                      if (!aSelected && bSelected) return 1;
+
+                      // Priority 2: Unpaid tasks first
                       if (!a.isPaid && b.isPaid) return -1;
                       if (a.isPaid && !b.isPaid) return 1;
 
-                      // Priority 2: Sort by date (newest first)
-                      const dateA = a.taskDate
-                        ? new Date(a.taskDate).getTime()
-                        : 0;
-                      const dateB = b.taskDate
-                        ? new Date(b.taskDate).getTime()
-                        : 0;
+                      // Priority 3: Sort by task date (newest first)
+                      const dateA = a.taskDate ? new Date(a.taskDate).getTime() : 0;
+                      const dateB = b.taskDate ? new Date(b.taskDate).getTime() : 0;
                       return dateB - dateA;
                     });
 
@@ -3532,7 +3543,7 @@ const SalaryManagement = () => {
                                         checked={
                                           !!selectedTaskRows[task.taskKey]
                                         }
-                                        disabled={task.isPaid && !selectedTaskRows[task.taskKey]}
+                                        disabled={editSalaryId ? !selectedTaskRows[task.taskKey] : task.isPaid}
                                         onChange={(e) =>
                                           setSelectedTaskRows((prev) => ({
                                             ...prev,
