@@ -154,18 +154,6 @@ const BookingManagement = () => {
   const [equipDropdownStates, setEquipDropdownStates] = useState<{
     [key: number]: boolean;
   }>({});
-  const [staffOutsourceStates, setStaffOutsourceStates] = useState<{
-    [key: number]: boolean;
-  }>({});
-  const [equipOutsourceStates, setEquipOutsourceStates] = useState<{
-    [key: number]: boolean;
-  }>({});
-  const [outsourceStaff, setOutsourceStaff] = useState<{
-    [key: number]: any[];
-  }>({});
-  const [outsourceEquipment, setOutsourceEquipment] = useState<{
-    [key: number]: any[];
-  }>({});
 
   const [showStaffOutsourceModal, setShowStaffOutsourceModal] = useState(false);
   const [staffModalIndex, setStaffModalIndex] = useState<number | null>(null);
@@ -185,7 +173,6 @@ const BookingManagement = () => {
   >({});
 
   const setOutsourceStaffAndForm = (index: number, nextList: any[]) => {
-    setOutsourceStaff((prev) => ({ ...prev, [index]: nextList }));
     setFormData((prev: any) => {
       const ss = [...(prev.servicesSchedule || [])];
       ss[index] = { ...(ss[index] || {}), outsourceStaff: nextList };
@@ -194,7 +181,6 @@ const BookingManagement = () => {
   };
 
   const setOutsourceEquipmentAndForm = (index: number, nextList: any[]) => {
-    setOutsourceEquipment((prev) => ({ ...prev, [index]: nextList }));
     setFormData((prev: any) => {
       const ss = [...(prev.servicesSchedule || [])];
       ss[index] = { ...(ss[index] || {}), outsourceEquipment: nextList };
@@ -253,6 +239,10 @@ const BookingManagement = () => {
         venueAddress: "",
         assignedStaff: [] as string[],
         inventorySelection: [] as string[],
+        staffOutsource: false,
+        equipOutsource: false,
+        outsourceStaff: [] as any[],
+        outsourceEquipment: [] as any[],
         quantity: 1,
         price: undefined,
         amount: undefined,
@@ -269,6 +259,10 @@ const BookingManagement = () => {
       venueAddress?: string;
       assignedStaff: string[];
       inventorySelection: string[];
+      staffOutsource: boolean;
+      equipOutsource: boolean;
+      outsourceStaff: any[];
+      outsourceEquipment: any[];
       quantity?: number;
       price?: number;
       amount?: number;
@@ -558,6 +552,10 @@ const BookingManagement = () => {
           venueAddress: "",
           assignedStaff: [],
           inventorySelection: [],
+          staffOutsource: false,
+          equipOutsource: false,
+          outsourceStaff: [],
+          outsourceEquipment: [],
           quantity: 1,
           price: undefined,
           amount: undefined,
@@ -862,11 +860,54 @@ const BookingManagement = () => {
 
     setFormData({
       clientId: booking.client._id,
-      servicesSchedule: scheduleEntries.map((s) => ({
-        ...s,
-        serviceCategoryId: s.serviceCategoryId || s.serviceCategory || "",
-        serviceType: s.serviceType || s.type || "",
-      })),
+      servicesSchedule: scheduleEntries.map((s, i) => {
+        const fd = Array.isArray((booking as any).functionDetailsList)
+          ? (booking as any).functionDetailsList[i]
+          : null;
+
+        const entryOutsourceStaff =
+          fd && Array.isArray(fd.outsourceStaff)
+            ? fd.outsourceStaff.map((item: any) => ({
+                ...item,
+                personId:
+                  (typeof item?.personId === "object" && item?.personId?._id
+                    ? item.personId._id
+                    : item?.personId) || "",
+                name: item?.name || item?.personId?.name || "",
+                phone: item?.phone || item?.personId?.phone || "",
+              }))
+            : [];
+
+        const entryOutsourceEquip =
+          fd && Array.isArray(fd.outsourceEquipment)
+            ? fd.outsourceEquipment.map((item: any) => ({
+                ...item,
+                rentingFromPersonId:
+                  (typeof item?.rentingFromPersonId === "object" &&
+                  item?.rentingFromPersonId?._id
+                    ? item.rentingFromPersonId._id
+                    : item?.rentingFromPersonId) || "",
+                rentingFromPersonName:
+                  item?.rentingFromPersonName ||
+                  item?.rentingFromPersonId?.name ||
+                  "",
+                rentingFromPersonPhone:
+                  item?.rentingFromPersonPhone ||
+                  item?.rentingFromPersonId?.phone ||
+                  "",
+              }))
+            : [];
+
+        return {
+          ...s,
+          serviceCategoryId: s.serviceCategoryId || s.serviceCategory || "",
+          serviceType: s.serviceType || s.type || "",
+          staffOutsource: entryOutsourceStaff.length > 0,
+          equipOutsource: entryOutsourceEquip.length > 0,
+          outsourceStaff: entryOutsourceStaff,
+          outsourceEquipment: entryOutsourceEquip,
+        };
+      }),
       functionType: booking.functionDetails.type || "",
       venueName: booking.functionDetails.venue?.name || "",
       venueAddress: booking.functionDetails.venue?.address || "",
@@ -906,68 +947,6 @@ const BookingManagement = () => {
         (booking as any).audioOutputEnabled ?? !!(booking as any).audioOutput,
     });
 
-    try {
-      const osStaffMap: { [key: number]: any[] } = {};
-      const osEquipMap: { [key: number]: any[] } = {};
-      if (Array.isArray((booking as any).functionDetailsList)) {
-        (booking as any).functionDetailsList.forEach((fd: any, i: number) => {
-          if (Array.isArray(fd.outsourceStaff) && fd.outsourceStaff.length) {
-            osStaffMap[i] = fd.outsourceStaff.map((item: any) => ({
-              ...item,
-              personId:
-                (typeof item?.personId === "object" && item?.personId?._id
-                  ? item.personId._id
-                  : item?.personId) || "",
-              name: item?.name || item?.personId?.name || "",
-              phone: item?.phone || item?.personId?.phone || "",
-            }));
-          }
-          if (
-            Array.isArray(fd.outsourceEquipment) &&
-            fd.outsourceEquipment.length
-          )
-            osEquipMap[i] = fd.outsourceEquipment.map((item: any) => ({
-              ...item,
-              rentingFromPersonId:
-                (typeof item?.rentingFromPersonId === "object" &&
-                item?.rentingFromPersonId?._id
-                  ? item.rentingFromPersonId._id
-                  : item?.rentingFromPersonId) || "",
-              rentingFromPersonName:
-                item?.rentingFromPersonName ||
-                item?.rentingFromPersonId?.name ||
-                "",
-              rentingFromPersonPhone:
-                item?.rentingFromPersonPhone ||
-                item?.rentingFromPersonId?.phone ||
-                "",
-            }));
-        });
-      }
-      setOutsourceStaff(osStaffMap);
-      setOutsourceEquipment(osEquipMap);
-
-      try {
-        const staffStateMap: { [key: number]: boolean } = {};
-        const equipStateMap: { [key: number]: boolean } = {};
-        Object.keys(osStaffMap).forEach((k) => {
-          const idx = Number(k);
-          staffStateMap[idx] =
-            Array.isArray(osStaffMap[idx]) && osStaffMap[idx].length > 0;
-        });
-        Object.keys(osEquipMap).forEach((k) => {
-          const idx = Number(k);
-          equipStateMap[idx] =
-            Array.isArray(osEquipMap[idx]) && osEquipMap[idx].length > 0;
-        });
-        setStaffOutsourceStates((prev) => ({ ...prev, ...staffStateMap }));
-        setEquipOutsourceStates((prev) => ({ ...prev, ...equipStateMap }));
-      } catch (e) {
-        console.debug("Failed to set outsource toggle states", e);
-      }
-    } catch (e) {
-      console.debug("Failed to prefill outsource maps", e);
-    }
     setShowEditModal(true);
   };
 
@@ -1003,7 +982,7 @@ const BookingManagement = () => {
       const allowTopLevelVenueFallback =
         Array.isArray(scheduleList) && scheduleList.length === 1;
 
-      const functionDetailsList = scheduleList.map((s: any, idx: number) => ({
+      const functionDetailsList = scheduleList.map((s: any) => ({
         type:
           formData.functionType ||
           categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
@@ -1040,7 +1019,7 @@ const BookingManagement = () => {
         event: s.event || formData.event || "",
 
         service:
-          s.serviceName ||
+          (s as any).serviceName ||
           categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
           formData.serviceNeeded ||
           "",
@@ -1055,24 +1034,24 @@ const BookingManagement = () => {
         rate: s.price ?? s.rate ?? 0,
         amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
 
-        outsourceStaff: staffOutsourceStates[idx]
-          ? (outsourceStaff[idx] || []).map((o: any) => ({
+        outsourceStaff: s.staffOutsource
+          ? (s.outsourceStaff || []).map((o: any) => ({
               personId: o.clientId || o.personId || o._id || o.client || null,
               name: o.name || o.displayName || "",
               phone: o.phone || "",
               rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
             }))
           : [],
-        outsourceEquipment: equipOutsourceStates[idx]
-          ? outsourceEquipment[idx] || []
+        outsourceEquipment: s.equipOutsource
+          ? s.outsourceEquipment || []
           : [],
 
-        assignedStaff: !staffOutsourceStates[idx]
+        assignedStaff: !s.staffOutsource
           ? Array.isArray(s.assignedStaff)
             ? s.assignedStaff
             : []
           : [],
-        inventorySelection: !equipOutsourceStates[idx]
+        inventorySelection: !s.equipOutsource
           ? Array.isArray(s.inventorySelection)
             ? s.inventorySelection
             : []
@@ -1096,11 +1075,9 @@ const BookingManagement = () => {
       }
 
       const servicesFromSchedule = scheduleList.map((s: any) => {
-        const cat = (categories || []).find(
-          (c: any) => c._id === s.serviceCategoryId,
-        );
         return {
-          service: cat?.name || "General Service",
+          service:
+            (s as any).serviceName || "General Service",
           serviceType:
             Array.isArray(s.serviceType) && s.serviceType.length > 0
               ? s.serviceType
@@ -1166,7 +1143,7 @@ const BookingManagement = () => {
             )?.name ||
               (Array.isArray(scheduleList[0].serviceType)
                 ? scheduleList[0].serviceType.join(", ")
-                : (scheduleList[0].serviceName as string) || ""))) ||
+                : (scheduleList[0] as any).serviceName || ""))) ||
           "",
 
         bookingBranch: formData.bookingBranch,
@@ -1266,6 +1243,10 @@ const BookingManagement = () => {
         quantity: 1,
         price: undefined,
         amount: undefined,
+        staffOutsource: false,
+        equipOutsource: false,
+        outsourceStaff: [],
+        outsourceEquipment: [],
       };
       ss.splice(index + 1, 0, newEntry);
       return { ...prev, servicesSchedule: ss };
@@ -1330,20 +1311,22 @@ const BookingManagement = () => {
       setStaffModalAmount(undefined);
       setShowStaffOutsourceModal(true);
     } else {
-      const curr = outsourceStaff[index] || [];
+      const entry = (formData.servicesSchedule || [])[index];
+      if (!entry) return;
+      const curr = entry.outsourceStaff || [];
       const next = curr.filter((o: any) => {
         let oId;
         if (o.personId) {
-          if (typeof o.personId === "object" && o.personId._id) {
-            oId = o.personId._id;
+          if (typeof o.personId === "object" && (o.personId as any)._id) {
+            oId = (o.personId as any)._id;
           } else if (typeof o.personId === "string") {
             oId = o.personId;
           }
         }
         if (!oId) {
-          oId = o.clientId || o._id || o.client;
+          oId = o.clientId || (o as any)._id || o.client;
         }
-        return oId !== client._id;
+        return String(oId) !== String(client._id);
       });
       setOutsourceStaffAndForm(index, next);
     }
@@ -1355,7 +1338,8 @@ const BookingManagement = () => {
       return;
     }
     const idx = staffModalIndex;
-    const curr = outsourceStaff[idx] || [];
+    const entry = (formData.servicesSchedule || [])[idx];
+    const curr = (entry && entry.outsourceStaff) || [];
     const newEntry = {
       clientId:
         staffModalClient._id || staffModalClient.clientId || staffModalClient,
@@ -1403,7 +1387,8 @@ const BookingManagement = () => {
       return;
     }
     const idx = equipModalIndex;
-    const curr = outsourceEquipment[idx] || [];
+    const entry = (formData.servicesSchedule || [])[idx];
+    const curr = (entry && entry.outsourceEquipment) || [];
     setOutsourceEquipmentAndForm(idx, [...curr, equipModalData]);
     setShowEquipOutsourceModal(false);
     setEquipModalData(null);
@@ -3383,20 +3368,21 @@ const BookingManagement = () => {
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setStaffOutsourceStates((prev) => ({
-                                          ...prev,
-                                          [idx]: !staffOutsourceStates[idx],
-                                        }))
+                                        updateScheduleEntry(
+                                          idx,
+                                          "staffOutsource",
+                                          !entry.staffOutsource,
+                                        )
                                       }
                                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                        staffOutsourceStates[idx]
+                                        entry.staffOutsource
                                           ? "bg-primary"
                                           : "bg-gray-200"
                                       }`}
                                     >
                                       <span
                                         className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                          staffOutsourceStates[idx]
+                                          entry.staffOutsource
                                             ? "translate-x-6"
                                             : "translate-x-1"
                                         }`}
@@ -3468,9 +3454,9 @@ const BookingManagement = () => {
                                     const staffDropdownOpen =
                                       staffDropdownStates[idx] || false;
                                     const isOutsourceMode =
-                                      staffOutsourceStates[idx] || false;
+                                      entry.staffOutsource || false;
                                     const selectedOutsourceStaff =
-                                      outsourceStaff[idx] || [];
+                                      entry.outsourceStaff || [];
 
                                     if (isOutsourceMode) {
                                       return (
@@ -3692,20 +3678,21 @@ const BookingManagement = () => {
                                     <button
                                       type="button"
                                       onClick={() =>
-                                        setEquipOutsourceStates((prev) => ({
-                                          ...prev,
-                                          [idx]: !equipOutsourceStates[idx],
-                                        }))
+                                        updateScheduleEntry(
+                                          idx,
+                                          "equipOutsource",
+                                          !entry.equipOutsource,
+                                        )
                                       }
                                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                                        equipOutsourceStates[idx]
+                                        entry.equipOutsource
                                           ? "bg-primary"
                                           : "bg-gray-200"
                                       }`}
                                     >
                                       <span
                                         className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                          equipOutsourceStates[idx]
+                                          entry.equipOutsource
                                             ? "translate-x-6"
                                             : "translate-x-1"
                                         }`}
@@ -3807,9 +3794,9 @@ const BookingManagement = () => {
                                     const equipDropdownOpen =
                                       equipDropdownStates[idx] || false;
                                     const isEquipOutsourceMode =
-                                      equipOutsourceStates[idx] || false;
+                                      entry.equipOutsource || false;
                                     const selectedOutsourceEquipment =
-                                      outsourceEquipment[idx] || [];
+                                      entry.outsourceEquipment || [];
 
                                     if (isEquipOutsourceMode) {
                                       return (
@@ -3885,9 +3872,7 @@ const BookingManagement = () => {
                                                       type="button"
                                                       onClick={() => {
                                                         const next = (
-                                                          outsourceEquipment[
-                                                            idx
-                                                          ] || []
+                                                          entry.outsourceEquipment || []
                                                         ).filter(
                                                           (_: any, i: number) =>
                                                             i !== equipIdx,
@@ -4311,12 +4296,9 @@ const BookingManagement = () => {
                                                                   e.target
                                                                     .value,
                                                               };
-                                                              setOutsourceEquipment(
-                                                                (prev) => ({
-                                                                  ...prev,
-                                                                  [idx]:
-                                                                    updated,
-                                                                }),
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
                                                               );
                                                             }}
                                                             className="w-full px-2 py-1 border rounded text-sm"
@@ -4345,12 +4327,9 @@ const BookingManagement = () => {
                                                                   e.target
                                                                     .value,
                                                               };
-                                                              setOutsourceEquipment(
-                                                                (prev) => ({
-                                                                  ...prev,
-                                                                  [idx]:
-                                                                    updated,
-                                                                }),
+                                                              setOutsourceEquipmentAndForm(
+                                                                idx,
+                                                                updated,
                                                               );
                                                             }}
                                                             rows={2}
