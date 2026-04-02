@@ -982,81 +982,89 @@ const BookingManagement = () => {
       const allowTopLevelVenueFallback =
         Array.isArray(scheduleList) && scheduleList.length === 1;
 
-      const functionDetailsList = scheduleList.map((s: any) => ({
-        type:
-          formData.functionType ||
-          categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
-          s.serviceName ||
-          formData.serviceNeeded ||
-          "General Service",
-        date: s.date
-          ? new Date(s.date).toISOString()
-          : new Date().toISOString(),
+      const functionDetailsList = scheduleList.map((s: any) => {
+        // ✅ FIX: Invalid date guard - agar date empty ya invalid ho toh aaj ki date use karo
+        const rawDate =
+          s.date && String(s.date).trim() !== ""
+            ? new Date(s.date)
+            : new Date();
+        const validDate = isNaN(rawDate.getTime()) ? new Date() : rawDate;
+        const dateISO = validDate.toISOString();
 
-        startDate:
-          s.date && s.startTime
+        const startDateISO =
+          s.date &&
+          s.startTime &&
+          !isNaN(new Date(`${s.date}T${s.startTime}`).getTime())
             ? new Date(`${s.date}T${s.startTime}`).toISOString()
-            : null,
-        endDate:
-          s.date && s.endTime
+            : null;
+
+        const endDateISO =
+          s.date &&
+          s.endTime &&
+          !isNaN(new Date(`${s.date}T${s.endTime}`).getTime())
             ? new Date(`${s.date}T${s.endTime}`).toISOString()
-            : null,
-        time: {
-          start: s.startTime || "",
-          end: s.endTime || "",
-        },
-        venue: {
-          name:
-            s.venueName ||
-            (allowTopLevelVenueFallback ? formData.venueName || "" : ""),
-          address:
-            s.venueAddress ||
-            (allowTopLevelVenueFallback
-              ? formData.venueAddress || ""
-              : ""),
-        },
+            : null;
 
-        event: s.event || formData.event || "",
-
-        service:
-          (s as any).serviceName ||
-          categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
-          formData.serviceNeeded ||
-          "",
-        serviceType: Array.isArray(s.serviceType)
-          ? s.serviceType
-          : s.serviceType
-            ? [s.serviceType]
+        return {
+          type:
+            formData.functionType ||
+            categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
+            s.serviceName ||
+            formData.serviceNeeded ||
+            "General Service",
+          date: dateISO,
+          startDate: startDateISO,
+          endDate: endDateISO,
+          time: {
+            start: s.startTime || "",
+            end: s.endTime || "",
+          },
+          venue: {
+            name:
+              s.venueName ||
+              (allowTopLevelVenueFallback ? formData.venueName || "" : ""),
+            address:
+              s.venueAddress ||
+              (allowTopLevelVenueFallback ? formData.venueAddress || "" : ""),
+          },
+          event: s.event || formData.event || "",
+          service:
+            (s as any).serviceName ||
+            categories.find((c: any) => c._id === s.serviceCategoryId)?.name ||
+            formData.serviceNeeded ||
+            "",
+          serviceType: Array.isArray(s.serviceType)
+            ? s.serviceType
+            : s.serviceType
+              ? [s.serviceType]
+              : [],
+          serviceCategory: s.serviceCategoryId || s.serviceCategory || "",
+          quantity: s.quantity ?? 1,
+          rate: s.price ?? s.rate ?? 0,
+          amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
+          outsourceStaff: s.staffOutsource
+            ? (s.outsourceStaff || []).map((o: any) => ({
+                personId: o.clientId || o.personId || o._id || o.client || null,
+                name: o.name || o.displayName || "",
+                phone: o.phone || "",
+                rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
+              }))
             : [],
-        serviceCategory: s.serviceCategoryId || s.serviceCategory || "",
-
-        quantity: s.quantity ?? 1,
-        rate: s.price ?? s.rate ?? 0,
-        amount: s.amount ?? (s.quantity ?? 1) * (s.price ?? s.rate ?? 0),
-
-        outsourceStaff: s.staffOutsource
-          ? (s.outsourceStaff || []).map((o: any) => ({
-              personId: o.clientId || o.personId || o._id || o.client || null,
-              name: o.name || o.displayName || "",
-              phone: o.phone || "",
-              rentingAmount: Number(o.rentingAmount || o.amount || 0) || 0,
-            }))
-          : [],
-        outsourceEquipment: s.equipOutsource
-          ? s.outsourceEquipment || []
-          : [],
-
-        assignedStaff: !s.staffOutsource
-          ? Array.isArray(s.assignedStaff)
-            ? s.assignedStaff
-            : []
-          : [],
-        inventorySelection: !s.equipOutsource
-          ? Array.isArray(s.inventorySelection)
-            ? s.inventorySelection
-            : []
-          : [],
-      }));
+          outsourceEquipment: s.equipOutsource
+            ? s.outsourceEquipment || []
+            : [],
+          assignedStaff: !s.staffOutsource
+            ? Array.isArray(s.assignedStaff)
+              ? s.assignedStaff
+              : []
+            : [],
+          inventorySelection: !s.equipOutsource
+            ? Array.isArray(s.inventorySelection)
+              ? s.inventorySelection
+              : []
+            : [],
+        };
+      });
 
       const invalidEntry = (scheduleList || []).find(
         (s: any) =>
@@ -1076,14 +1084,12 @@ const BookingManagement = () => {
 
       const servicesFromSchedule = scheduleList.map((s: any) => {
         return {
-          service:
-            (s as any).serviceName || "General Service",
+          service: (s as any).serviceName || "General Service",
           serviceType:
             Array.isArray(s.serviceType) && s.serviceType.length > 0
               ? s.serviceType
               : [],
           serviceCategory: s.serviceCategoryId || "",
-
           event: s.event || formData.event || "",
           quantity: s.quantity ?? 1,
           rate: s.price ?? 0,
@@ -1125,9 +1131,7 @@ const BookingManagement = () => {
         functionDetails: primaryFunction
           ? {
               ...primaryFunction,
-
               event: primaryFunction.event || formData.event || "",
-
               date: primaryFunction.date,
               time: primaryFunction.time,
               startDate: primaryFunction.startDate,
@@ -1145,7 +1149,6 @@ const BookingManagement = () => {
                 ? scheduleList[0].serviceType.join(", ")
                 : (scheduleList[0] as any).serviceName || ""))) ||
           "",
-
         bookingBranch: formData.bookingBranch,
         status: formData.status,
         services: servicesFromSchedule,
@@ -1497,17 +1500,21 @@ const BookingManagement = () => {
           fallbackFunc.startDate ||
           "-",
         startTime:
-          func.time?.start || fallbackFunc.time?.start || b.functionDetails?.time?.start || "-",
+          func.time?.start ||
+          fallbackFunc.time?.start ||
+          b.functionDetails?.time?.start ||
+          "-",
         endTime:
-          func.time?.end || fallbackFunc.time?.end || b.functionDetails?.time?.end || "-",
+          func.time?.end ||
+          fallbackFunc.time?.end ||
+          b.functionDetails?.time?.end ||
+          "-",
         quantity: s.quantity ?? 1,
         price: s.rate ?? 0,
         amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
         venue: {
           name:
-            func.venue?.name ||
-            serviceVenue?.name ||
-            fallbackFunc.venue?.name,
+            func.venue?.name || serviceVenue?.name || fallbackFunc.venue?.name,
           address:
             func.venue?.address ||
             serviceVenue?.address ||
@@ -1629,7 +1636,9 @@ const BookingManagement = () => {
       };
 
       const getReturnPeriod = () => {
-        const refDate = gstExportEndDate ? new Date(gstExportEndDate) : new Date();
+        const refDate = gstExportEndDate
+          ? new Date(gstExportEndDate)
+          : new Date();
         const month = String(refDate.getMonth() + 1).padStart(2, "0");
         const year = refDate.getFullYear();
         return `${month}${year}`;
@@ -1672,7 +1681,9 @@ const BookingManagement = () => {
       };
 
       const getBuyerGstin = (booking: any) =>
-        cleanGstin(booking?.client?.gstin || booking?.clientGstin || booking?.gstin);
+        cleanGstin(
+          booking?.client?.gstin || booking?.clientGstin || booking?.gstin,
+        );
 
       const getPosStateCode = (booking: any, buyerStateCode: string) => {
         if (buyerStateCode) return buyerStateCode;
@@ -1694,8 +1705,14 @@ const BookingManagement = () => {
         const explicitGstAmount = round2(Number(pricing.gstAmount || 0));
 
         let gstRate = round2(Number(pricing.gstRate || 0));
-        if (gstRate <= 0 && explicitGstAmount > 0 && totalInvoiceValue > explicitGstAmount) {
-          gstRate = round2((explicitGstAmount / (totalInvoiceValue - explicitGstAmount)) * 100);
+        if (
+          gstRate <= 0 &&
+          explicitGstAmount > 0 &&
+          totalInvoiceValue > explicitGstAmount
+        ) {
+          gstRate = round2(
+            (explicitGstAmount / (totalInvoiceValue - explicitGstAmount)) * 100,
+          );
         }
 
         if (totalInvoiceValue <= 0) {
@@ -1709,7 +1726,9 @@ const BookingManagement = () => {
           const inferredTaxableFromTotal = round2(
             totalInvoiceValue / (1 + gstRate / 100),
           );
-          const inferredTaxFromTotal = round2(totalInvoiceValue - inferredTaxableFromTotal);
+          const inferredTaxFromTotal = round2(
+            totalInvoiceValue - inferredTaxableFromTotal,
+          );
 
           if (
             explicitGstAmount > 0 &&
@@ -1747,7 +1766,9 @@ const BookingManagement = () => {
 
         const recomputedTotal = round2(taxableValue + igst + cgst + sgst);
         if (Math.abs(recomputedTotal - totalInvoiceValue) > 0.01) {
-          const adjustedTaxable = round2(totalInvoiceValue - (igst + cgst + sgst));
+          const adjustedTaxable = round2(
+            totalInvoiceValue - (igst + cgst + sgst),
+          );
           taxableValue = Math.max(0, adjustedTaxable);
         }
 
@@ -2376,7 +2397,6 @@ const BookingManagement = () => {
                               booking.bookingBranch?.name ||
                               "—"}
                           </div>
-                          
                         </div>
                       </td>
                     )}
@@ -2614,156 +2634,159 @@ const BookingManagement = () => {
 
                 {/* Body */}
                 <div className="p-4">
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-gray-900">
-                      {booking.client.name}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      {booking.client.phone}
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold text-gray-900">
+                        {booking.client.name}
+                      </div>
+                      <div className="text-xs text-gray-500">
+                        {booking.client.phone}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {}
-                {user?.role === "chairman" && (
-                  <div className="mb-3 pb-3 border-b border-gray-100">
-                    <div className="text-xs text-gray-500">Branch</div>
-                    <div className="text-sm font-medium text-gray-900">
-                      {(booking as any).branch?.name ||
-                        booking.bookingBranch?.name ||
-                        "—"}
+                  {}
+                  {user?.role === "chairman" && (
+                    <div className="mb-3 pb-3 border-b border-gray-100">
+                      <div className="text-xs text-gray-500">Branch</div>
+                      <div className="text-sm font-medium text-gray-900">
+                        {(booking as any).branch?.name ||
+                          booking.bookingBranch?.name ||
+                          "—"}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {}
-                <div className="grid grid-cols-3 gap-3 mb-3 pb-3 border-b border-gray-100">
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">Total</div>
-                    <div className="text-sm font-semibold text-gray-900">
-                      {typeof booking.pricing?.totalAmount === "number" &&
-                      booking.pricing.totalAmount > 0
-                        ? `₹${booking.pricing.totalAmount.toLocaleString("en-IN")}`
-                        : "-"}
+                  {}
+                  <div className="grid grid-cols-3 gap-3 mb-3 pb-3 border-b border-gray-100">
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">Total</div>
+                      <div className="text-sm font-semibold text-gray-900">
+                        {typeof booking.pricing?.totalAmount === "number" &&
+                        booking.pricing.totalAmount > 0
+                          ? `₹${booking.pricing.totalAmount.toLocaleString("en-IN")}`
+                          : "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">Received</div>
+                      <div className="text-sm font-semibold text-green-600">
+                        {typeof booking.pricing?.advanceAmount === "number" &&
+                        booking.pricing.advanceAmount > 0
+                          ? `₹${booking.pricing.advanceAmount.toLocaleString("en-IN")}`
+                          : "-"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">Balance</div>
+                      <div className="text-sm font-semibold text-orange-600">
+                        {booking.status !== "enquiry" &&
+                        booking.status !== "cancelled" &&
+                        typeof booking.pricing?.remainingAmount === "number" &&
+                        booking.pricing.remainingAmount > 0
+                          ? `₹${booking.pricing.remainingAmount.toLocaleString("en-IN")}`
+                          : "-"}
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">Received</div>
-                    <div className="text-sm font-semibold text-green-600">
-                      {typeof booking.pricing?.advanceAmount === "number" &&
-                      booking.pricing.advanceAmount > 0
-                        ? `₹${booking.pricing.advanceAmount.toLocaleString("en-IN")}`
-                        : "-"}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-gray-500 mb-1">Balance</div>
-                    <div className="text-sm font-semibold text-orange-600">
-                      {booking.status !== "enquiry" &&
-                      booking.status !== "cancelled" &&
-                      typeof booking.pricing?.remainingAmount === "number" &&
-                      booking.pricing.remainingAmount > 0
-                        ? `₹${booking.pricing.remainingAmount.toLocaleString("en-IN")}`
-                        : "-"}
-                    </div>
-                  </div>
-                </div>
 
-                {}
-                {(booking.pricing as any)?.gstAmount ? (
-                  <div className="mb-3 text-xs text-gray-500">
-                    GST ({(booking.pricing as any).gstRate}%): ₹
-                    {((booking.pricing as any).gstAmount || 0).toLocaleString(
-                      "en-IN",
+                  {}
+                  {(booking.pricing as any)?.gstAmount ? (
+                    <div className="mb-3 text-xs text-gray-500">
+                      GST ({(booking.pricing as any).gstRate}%): ₹
+                      {((booking.pricing as any).gstAmount || 0).toLocaleString(
+                        "en-IN",
+                      )}
+                    </div>
+                  ) : null}
+
+                  {}
+                  <div className="flex flex-wrap gap-2">
+                    {user?.role === "staff" ? (
+                      <div className="flex flex-wrap gap-2 w-full">
+                        {(() => {
+                          const status = booking.status;
+                          if (
+                            status === "completed" ||
+                            status === "cancelled"
+                          ) {
+                            return (
+                              <button
+                                disabled
+                                className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
+                              >
+                                No actions
+                              </button>
+                            );
+                          }
+                          const transitions: {
+                            [key: string]: { key: string; label: string }[];
+                          } = {
+                            pending: [{ key: "confirmed", label: "Confirm" }],
+                            confirmed: [{ key: "in_progress", label: "Start" }],
+                            in_progress: [
+                              { key: "completed", label: "Complete" },
+                            ],
+                          };
+                          const allowed = transitions[status] || [];
+                          if (allowed.length === 0)
+                            return (
+                              <button
+                                disabled
+                                className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
+                              >
+                                No actions
+                              </button>
+                            );
+                          return allowed.map((t) => (
+                            <button
+                              key={t.key}
+                              onClick={() => {
+                                if (
+                                  !window.confirm(
+                                    `Are you sure you want to ${t.label.toLowerCase()} this booking?`,
+                                  )
+                                )
+                                  return;
+                                handleStatusUpdate(booking._id, t.key);
+                              }}
+                              className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
+                            >
+                              {t.label}
+                            </button>
+                          ));
+                        })()}
+                      </div>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => handleEditBooking(booking)}
+                          className="flex-1 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 text-sm font-medium flex items-center justify-center gap-2"
+                        >
+                          <Edit className="w-4 h-4" />
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => generatePDF(booking)}
+                          className="flex-1 px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 text-sm font-medium flex items-center justify-center gap-2"
+                        >
+                          <FileText className="w-4 h-4" />
+                          PDF
+                        </button>
+                        <button
+                          onClick={() =>
+                            handleDeleteBooking(
+                              booking._id,
+                              booking.bookingNumber,
+                            )
+                          }
+                          className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 text-sm font-medium flex items-center justify-center"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </>
                     )}
                   </div>
-                ) : null}
-
-                {}
-                <div className="flex flex-wrap gap-2">
-                  {user?.role === "staff" ? (
-                    <div className="flex flex-wrap gap-2 w-full">
-                      {(() => {
-                        const status = booking.status;
-                        if (status === "completed" || status === "cancelled") {
-                          return (
-                            <button
-                              disabled
-                              className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
-                            >
-                              No actions
-                            </button>
-                          );
-                        }
-                        const transitions: {
-                          [key: string]: { key: string; label: string }[];
-                        } = {
-                          pending: [{ key: "confirmed", label: "Confirm" }],
-                          confirmed: [{ key: "in_progress", label: "Start" }],
-                          in_progress: [
-                            { key: "completed", label: "Complete" },
-                          ],
-                        };
-                        const allowed = transitions[status] || [];
-                        if (allowed.length === 0)
-                          return (
-                            <button
-                              disabled
-                              className="flex-1 px-3 py-2 bg-gray-200 text-gray-600 rounded-lg text-sm"
-                            >
-                              No actions
-                            </button>
-                          );
-                        return allowed.map((t) => (
-                          <button
-                            key={t.key}
-                            onClick={() => {
-                              if (
-                                !window.confirm(
-                                  `Are you sure you want to ${t.label.toLowerCase()} this booking?`,
-                                )
-                              )
-                                return;
-                              handleStatusUpdate(booking._id, t.key);
-                            }}
-                            className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 text-sm font-medium"
-                          >
-                            {t.label}
-                          </button>
-                        ));
-                      })()}
-                    </div>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => handleEditBooking(booking)}
-                        className="flex-1 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 text-sm font-medium flex items-center justify-center gap-2"
-                      >
-                        <Edit className="w-4 h-4" />
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => generatePDF(booking)}
-                        className="flex-1 px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 text-sm font-medium flex items-center justify-center gap-2"
-                      >
-                        <FileText className="w-4 h-4" />
-                        PDF
-                      </button>
-                      <button
-                        onClick={() =>
-                          handleDeleteBooking(
-                            booking._id,
-                            booking.bookingNumber,
-                          )
-                        }
-                        className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 text-sm font-medium flex items-center justify-center"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </>
-                  )}
-                </div>
                 </div>
               </div>
             ))}
@@ -3872,7 +3895,8 @@ const BookingManagement = () => {
                                                       type="button"
                                                       onClick={() => {
                                                         const next = (
-                                                          entry.outsourceEquipment || []
+                                                          entry.outsourceEquipment ||
+                                                          []
                                                         ).filter(
                                                           (_: any, i: number) =>
                                                             i !== equipIdx,
@@ -4112,7 +4136,8 @@ const BookingManagement = () => {
                                                                         c._id ===
                                                                         (typeof equip.rentingFromPersonId ===
                                                                         "object"
-                                                                          ? equip.rentingFromPersonId
+                                                                          ? equip
+                                                                              .rentingFromPersonId
                                                                               ?._id
                                                                           : equip.rentingFromPersonId),
                                                                     )?.name ||

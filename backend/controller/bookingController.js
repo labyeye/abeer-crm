@@ -6,9 +6,7 @@ const Branch = require("../models/Branch");
 const automatedMessaging = require("../services/automatedMessaging");
 const taskAutoAssignment = require("../services/taskAutoAssignment");
 const asyncHandler = require("../utils/asyncHandler");
-const {
-  updateBranchStats,
-} = require("../utils/branchUtils");
+const { updateBranchStats } = require("../utils/branchUtils");
 
 const getBookings = asyncHandler(async (req, res) => {
   const { company, branch, client, status, search, startDate, endDate } =
@@ -315,8 +313,10 @@ const NON_INVOICE_PREFIX = "QUT/AMP";
 
 function computeFinancialYear(date) {
   const d = date ? new Date(date) : new Date();
+  // Invalid date hone par aaj ki date use karo
+  if (isNaN(d.getTime())) return computeFinancialYear(null);
   const year = d.getFullYear();
-  const month = d.getMonth() + 1; // 1-12
+  const month = d.getMonth() + 1;
   if (month >= 4) {
     return `${year}-${year + 1}`;
   }
@@ -533,7 +533,8 @@ const createBooking = asyncHandler(async (req, res) => {
     );
     const bookingStatus = (req.body.status || "").toLowerCase();
     const isGstBooking = !!req.body.pricing?.applyGST;
-    const prefix = bookingStatus === "enquiry" ? "QT" : isGstBooking ? "AMP" : "INV";
+    const prefix =
+      bookingStatus === "enquiry" ? "QT" : isGstBooking ? "AMP" : "INV";
     req.body.bookingNumber = `${prefix}-${Date.now()}`;
   }
 
@@ -541,7 +542,10 @@ const createBooking = asyncHandler(async (req, res) => {
   try {
     booking = await Booking.create(req.body);
   } catch (err) {
-    if (allocatedBookingNumber && req.body.bookingNumber === allocatedBookingNumber) {
+    if (
+      allocatedBookingNumber &&
+      req.body.bookingNumber === allocatedBookingNumber
+    ) {
       try {
         await releaseBookingNumber(allocatedBookingNumber);
       } catch (releaseErr) {
