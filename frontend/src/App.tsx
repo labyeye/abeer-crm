@@ -3,6 +3,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { LocationProvider } from './contexts/LocationContext';
 import LoginPage from './pages/LoginPage';
+import PublicBookingPdfPage from './pages/PublicBookingPdfPage';
 import DashboardLayout from './components/layout/DashboardLayout';
 import LoadingSpinner from './components/ui/LoadingSpinner';
 import LocationGuard from './components/location/LocationGuard';
@@ -23,6 +24,15 @@ function AppContent() {
 }
 
 function App() {
+  if (typeof window !== "undefined") {
+    const isPublicBookingPdf = window.location.pathname.startsWith(
+      "/public/booking-pdf/",
+    );
+    if (isPublicBookingPdf) {
+      return <PublicBookingPdfPage />;
+    }
+  }
+
   return (
     <AuthProvider>
       <ThemeProvider>

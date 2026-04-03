@@ -7,7 +7,18 @@ const {
   createBooking,
   updateBooking,
   deleteBooking,
+  getBookingPdfShareLink,
+  getPublicBookingPdfData,
 } = require("../controller/bookingController");
+
+router.get("/public/:id/pdf-data", getPublicBookingPdfData);
+
+router.get(
+  "/:id/pdf-share-link",
+  protect,
+  authorize("chairman", "admin", "staff", "client"),
+  getBookingPdfShareLink,
+);
 
 router
   .route("/")

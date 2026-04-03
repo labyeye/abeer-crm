@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useReactToPrint } from "react-to-print";
+import BookingPDFTemplate from "../components/bookings/BookingPDFTemplate";
+import { buildBookingPdfData } from "../components/bookings/bookingPdfUtils";
+import QRCode from "qrcode";
+
+const API_BASE = (
+  import.meta as unknown as { env?: { VITE_API_URL?: string } }
+)?.env?.VITE_API_URL || "https://abeer-crm-44fd.vercel.app/api";
+
+const PublicBookingPdfPage = () => {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string>("");
+  const [pdfData, setPdfData] = useState<any>(null);
+  const pdfRef = useRef<HTMLDivElement>(null);
+
+  const bookingId = useMemo(() => {
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    return parts[parts.length - 1] || "";
+  }, []);
+
+  const token = useMemo(() => {
+    return new URLSearchParams(window.location.search).get("token") || "";
+  }, []);
+
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        if (!bookingId || !token) {
+          throw new Error("Missing booking id or token");
+        }
+
+        const res = await fetch(
+          `${API_BASE}/bookings/public/${bookingId}/pdf-data?token=${encodeURIComponent(token)}`,
+        );
+        const payload = await res.json();
+
+        if (!res.ok || !payload?.success || !payload?.data) {
+          throw new Error(payload?.message || "Failed to load booking PDF");
+        }
+
+        const qrCodeDataUrl = await QRCode.toDataURL(window.location.href, {
+          width: 120,
+          margin: 1,
+        });
+
+        setPdfData({
+          ...buildBookingPdfData(payload.data),
+          pdfPublicUrl: window.location.href,
+          qrCodeDataUrl,
+        });
+      } catch (e: any) {
+        setError(e?.message || "Unable to open booking PDF");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, [bookingId, token]);
+
+  const handlePrint = useReactToPrint({
+    contentRef: pdfRef,
+    documentTitle: `Booking-${pdfData?.bookingNumber || bookingId}`,
+  });
+
+  if (loading) {
+    return <div className="p-8 text-sm">Loading booking PDF...</div>;
+  }
+
+  if (error || !pdfData) {
+    return <div className="p-8 text-sm text-red-600">{error || "Invalid link"}</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-100 p-4">
+      <div className="max-w-5xl mx-auto mb-3 flex justify-end">
+        <button
+          onClick={() => handlePrint()}
+          className="px-4 py-2 rounded-md bg-black text-white text-sm"
+        >
+          Download / Print PDF
+        </button>
+      </div>
+      <div className="max-w-5xl mx-auto bg-white shadow">
+        <BookingPDFTemplate ref={pdfRef} data={pdfData} />
+      </div>
+    </div>
+  );
+};
+
+export default PublicBookingPdfPage;

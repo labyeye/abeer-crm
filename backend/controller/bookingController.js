@@ -3,6 +3,7 @@ const Client = require("../models/Client");
 const Staff = require("../models/Staff");
 const Inventory = require("../models/Inventory");
 const Branch = require("../models/Branch");
+const jwt = require("jsonwebtoken");
 const automatedMessaging = require("../services/automatedMessaging");
 const taskAutoAssignment = require("../services/taskAutoAssignment");
 const asyncHandler = require("../utils/asyncHandler");
@@ -303,6 +304,178 @@ const getBooking = asyncHandler(async (req, res) => {
   }
 
   res.status(200).json({ success: true, data: booking });
+});
+
+const ensureBookingReadAccess = async (user, booking) => {
+  const userRole = String(user?.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (userRole === "staff") {
+    const staffRecord = await Staff.findOne({ user: user._id });
+    if (!staffRecord) {
+      return { ok: false, message: "Staff record not found" };
+    }
+
+    const isAssigned =
+      booking.functionDetailsList?.some((fd) =>
+        fd.assignedStaff?.some(
+          (s) => String(s._id || s) === String(staffRecord._id),
+        ),
+      ) ||
+      booking.staffAssignment?.some(
+        (sa) => String(sa.staff?._id || sa.staff) === String(staffRecord._id),
+      );
+
+    if (!isAssigned) {
+      return {
+        ok: false,
+        message: "Access denied: You can only view bookings assigned to you",
+      };
+    }
+  }
+
+  if (userRole === "client") {
+    const clientRecord = await Client.findOne({ email: user.email });
+    if (!clientRecord) {
+      return { ok: false, message: "Client record not found" };
+    }
+
+    const isOwner = String(booking.client?._id || booking.client) === String(clientRecord._id);
+    const isAssigned = booking.functionDetailsList?.some(
+      (fd) =>
+        (fd.outsourceStaff &&
+          fd.outsourceStaff.some(
+            (os) =>
+              os.personId && String(os.personId._id || os.personId) === String(clientRecord._id),
+          )) ||
+        (fd.outsourceEquipment &&
+          fd.outsourceEquipment.some(
+            (oe) =>
+              oe.rentingFromPersonId &&
+              String(oe.rentingFromPersonId._id || oe.rentingFromPersonId) ===
+                String(clientRecord._id),
+          )),
+    );
+
+    if (!isOwner && !isAssigned) {
+      return {
+        ok: false,
+        message: "Access denied: You are not authorized to view this booking",
+      };
+    }
+  }
+
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
+    const userBranch = await Branch.findOne({ admin: user._id });
+    if (
+      !userBranch ||
+      String(booking.branch?._id || booking.branch) !== String(userBranch._id)
+    ) {
+      return {
+        ok: false,
+        message: "Access denied: You can only view bookings in your branch",
+      };
+    }
+  }
+
+  return { ok: true };
+};
+
+const getBookingPdfShareLink = asyncHandler(async (req, res) => {
+  const booking = await Booking.findById(req.params.id)
+    .select("_id bookingNumber client branch functionDetailsList staffAssignment")
+    .populate("client", "_id name email")
+    .populate("branch", "_id name code");
+
+  if (!booking || booking.isDeleted) {
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
+  }
+
+  const access = await ensureBookingReadAccess(req.user, booking);
+  if (!access.ok) {
+    return res.status(403).json({ success: false, message: access.message });
+  }
+
+  const token = jwt.sign(
+    {
+      purpose: "booking_pdf",
+      bookingId: String(booking._id),
+    },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.BOOKING_PDF_TOKEN_EXPIRES_IN || "30d" },
+  );
+
+  const frontendBase = "https://abeerobserver.in";
+
+  const publicUrl = `${frontendBase}/public/booking-pdf/${booking._id}?token=${token}`;
+
+  res.status(200).json({
+    success: true,
+    data: {
+      bookingId: booking._id,
+      bookingNumber: booking.bookingNumber,
+      publicUrl,
+      token,
+      expiresIn: process.env.BOOKING_PDF_TOKEN_EXPIRES_IN || "30d",
+    },
+  });
+});
+
+const getPublicBookingPdfData = asyncHandler(async (req, res) => {
+  const { token } = req.query;
+
+  if (!token) {
+    return res.status(400).json({
+      success: false,
+      message: "Token is required",
+    });
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired token",
+    });
+  }
+
+  if (
+    !decoded ||
+    decoded.purpose !== "booking_pdf" ||
+    String(decoded.bookingId) !== String(req.params.id)
+  ) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid token payload",
+    });
+  }
+
+  const booking = await Booking.findById(req.params.id)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone email address gstin")
+    .lean();
+
+  if (!booking || booking.isDeleted) {
+    return res.status(404).json({
+      success: false,
+      message: "Booking not found",
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    data: booking,
+  });
 });
 
 const Counter = require("../models/Counter");
@@ -1232,4 +1405,6 @@ module.exports = {
   getMyBookings,
   getBookingsForInventory,
   getBookingOutputs,
+  getBookingPdfShareLink,
+  getPublicBookingPdfData,
 };

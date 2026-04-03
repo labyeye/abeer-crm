@@ -22,6 +22,8 @@ import { useNotification } from "../../contexts/NotificationContext";
 import BookingPDFTemplate from "./BookingPDFTemplate";
 import { useReactToPrint } from "react-to-print";
 import { useAuth } from "../../contexts/AuthContext";
+import QRCode from "qrcode";
+import { buildBookingPdfData } from "./bookingPdfUtils";
 
 import {
   bookingAPI,
@@ -1462,144 +1464,34 @@ const BookingManagement = () => {
     }
   };
 
-  const generatePDF = (booking: Booking) => {
-    const b: any = booking as any;
-    const functionEntries =
-      b.functionDetailsList && b.functionDetailsList.length > 0
-        ? b.functionDetailsList
-        : b.functionDetails
-          ? [b.functionDetails]
-          : [];
+  const generatePDF = async (booking: Booking) => {
+    try {
+      const shareRes = await bookingAPI.getBookingPdfShareLink(booking._id);
+      const publicUrl =
+        shareRes?.data?.publicUrl ||
+        `${window.location.origin}/public/booking-pdf/${booking._id}`;
 
-    const services = b.services || [];
-    const items = services.map((s: any) => ({
-      description: s.description || s.service || b.serviceNeeded || "Service",
-      rate: s.rate ?? 0,
-      amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
-      quantity: s.quantity ?? 1,
-    }));
+      const qrCodeDataUrl = await QRCode.toDataURL(publicUrl, {
+        width: 120,
+        margin: 1,
+      });
 
-    const schedule = services.map((s: any, idx: number) => {
-      const func: any = functionEntries[idx] || {};
-      const fallbackFunc: any =
-        services.length === 1
-          ? functionEntries[0] || b.functionDetails || {}
-          : {};
-      const serviceVenue: any =
-        s.venue && typeof s.venue === "object" ? s.venue : {};
-      return {
-        serviceGiven: s.service || b.serviceNeeded || "-",
-        serviceType: Array.isArray(s.serviceType)
-          ? s.serviceType.join(", ")
-          : s.serviceType || func.type || fallbackFunc.type || "-",
-        event: s.event || func.event || fallbackFunc.event || "-",
-        date:
-          func.date ||
-          func.startDate ||
-          fallbackFunc.date ||
-          fallbackFunc.startDate ||
-          "-",
-        startTime:
-          func.time?.start ||
-          fallbackFunc.time?.start ||
-          b.functionDetails?.time?.start ||
-          "-",
-        endTime:
-          func.time?.end ||
-          fallbackFunc.time?.end ||
-          b.functionDetails?.time?.end ||
-          "-",
-        quantity: s.quantity ?? 1,
-        price: s.rate ?? 0,
-        amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
-        venue: {
-          name:
-            func.venue?.name || serviceVenue?.name || fallbackFunc.venue?.name,
-          address:
-            func.venue?.address ||
-            serviceVenue?.address ||
-            fallbackFunc.venue?.address,
-        },
+      const pdfData = {
+        ...buildBookingPdfData(booking),
+        pdfPublicUrl: publicUrl,
+        qrCodeDataUrl,
       };
-    });
 
-    const totalAmount =
-      b.pricing?.totalAmount ??
-      items.reduce((sum: number, it: any) => sum + (it.amount || 0), 0);
-
-    const formatClientAddress = (addr: any) => {
-      if (!addr) return "N/A";
-      if (typeof addr === "string") return addr;
-      const parts = [addr.street, addr.city, addr.state, addr.pincode].filter(
-        Boolean,
-      );
-      return parts.length > 0 ? parts.join(", ") : "N/A";
-    };
-
-    const pdfData = {
-      bookingNumber: booking.bookingNumber,
-      date: booking.createdAt || new Date().toISOString(),
-      status: booking.status,
-      client: {
-        name: b.client?.name || "N/A",
-        address: formatClientAddress(b.client?.address),
-        phone: b.client?.phone || undefined,
-        email: b.client?.email || undefined,
-        contact: b.client?.phone || b.client?.email || "N/A",
-        gstin: b.client?.gstin || "",
-      },
-      branch: {
-        name: (b.bookingBranch as any)?.name || (b.branch as any)?.name,
-        code: (b.bookingBranch as any)?.code || (b.branch as any)?.code,
-      },
-      company: {
-        name: "Abeer Motion Picture Pvt. Ltd.",
-        address: "Your Company Address Here",
-      },
-      items,
-      total: totalAmount,
-      totalFormatted: `₹${Number(totalAmount || 0).toLocaleString("en-IN")}`,
-      advanceAmount: Number(b.pricing?.advanceAmount || 0),
-      advanceAmountFormatted: `₹${Number(b.pricing?.advanceAmount || 0).toLocaleString("en-IN")}`,
-      balanceAmount: totalAmount - (b.pricing?.advanceAmount || 0),
-      balanceAmountFormatted: `₹${Number(totalAmount - (b.pricing?.advanceAmount || 0)).toLocaleString("en-IN")}`,
-
-      applyGST: b.pricing?.applyGST || false,
-      gstRate: b.pricing?.gstRate || 0,
-      gstAmount: b.pricing?.gstAmount || 0,
-      discountAmount: b.pricing?.discountAmount || 0,
-      event: b.event,
-      videoOutput: b.videoOutput,
-      photoOutput: b.photoOutput,
-      rawOutput: b.rawOutput,
-      audioOutput: b.audioOutput || b.audio || undefined,
-      videoOutputEnabled:
-        typeof b.videoOutputEnabled !== "undefined"
-          ? b.videoOutputEnabled
-          : undefined,
-      photoOutputEnabled:
-        typeof b.photoOutputEnabled !== "undefined"
-          ? b.photoOutputEnabled
-          : undefined,
-      rawOutputEnabled:
-        typeof b.rawOutputEnabled !== "undefined"
-          ? b.rawOutputEnabled
-          : undefined,
-      audioOutputEnabled:
-        typeof b.audioOutputEnabled !== "undefined"
-          ? b.audioOutputEnabled
-          : undefined,
-      schedule,
-      termsAndConditions: [
-        "Payment terms as agreed upon booking confirmation.",
-        "Cancellation charges apply as per company policy.",
-        "All services subject to availability and weather conditions.",
-        "Client is responsible for proper permissions and clearances.",
-      ],
-    };
-
-    setPdfBookingData(pdfData);
-    setShowPDFModal(true);
+      setPdfBookingData(pdfData);
+      setShowPDFModal(true);
+    } catch (error) {
+      console.error("Failed to prepare booking PDF QR", error);
+      addNotification({
+        type: "error",
+        title: "QR Error",
+        message: "Unable to generate shareable QR for this booking PDF.",
+      });
+    }
   };
 
   const handlePrint = useReactToPrint({

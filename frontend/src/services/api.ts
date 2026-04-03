@@ -442,6 +442,10 @@ export const bookingAPI = {
     const response = await api.get(`/bookings/${id}`);
     return response.data;
   },
+  getBookingPdfShareLink: async (id: string) => {
+    const response = await api.get(`/bookings/${id}/pdf-share-link`);
+    return response.data;
+  },
   createBooking: async (bookingData: APIData) => {
     const response = await api.post("/bookings", bookingData);
     return response.data;
