@@ -57,35 +57,10 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
 
   useEffect(() => {
     const checkPermission = async () => {
-      const forcePromptForLoginUserLocal =
-        localStorage.getItem("forceLocationPromptForStaff") === "true";
-
-      // Compute whether the currently logged-in user should be forced to accept
-      // location T&C based on their account shape. This covers users who are
-      // staff but have an effective role of `chairman` (they still have a
-      // `staffId` or available/additional roles containing 'staff' or 'chairman').
-      const role = String(user?.role || "")
-        .trim()
-        .toLowerCase();
-      const additionalRolesNorm = normalizeRoleValues(user?.additionalRoles);
-      const availableRolesNorm = normalizeRoleValues(user?.availableRoles);
-      const hasStaffId = Boolean(user?.staffId);
-
-      const isStaffAccount =
-        hasStaffId ||
-        role === "staff" ||
-        additionalRolesNorm.includes("staff") ||
-        availableRolesNorm.includes("staff");
-
-      const hasChairmanAsAdditional =
-        additionalRolesNorm.includes("chairman") ||
-        availableRolesNorm.includes("chairman");
-
-      const shouldForceForThisUser =
-        isStaffAccount || hasChairmanAsAdditional || role === "client";
-
+      // Sirf localStorage ka flag check karein. 
+      // AuthContext already login/switchRole ke time isko set kar raha hai!
       const forcePromptForLoginUser =
-        forcePromptForLoginUserLocal || shouldForceForThisUser;
+        localStorage.getItem("forceLocationPromptForStaff") === "true";
 
       if (forcePromptForLoginUser) {
         setShowPermissionScreen(true);

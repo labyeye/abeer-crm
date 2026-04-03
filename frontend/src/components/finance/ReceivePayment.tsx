@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
 import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
@@ -8,6 +8,7 @@ import {
   Calendar,
   Clock,
   AlertCircle,
+  Eye,
   Pencil,
   Trash,
   Download,
@@ -16,8 +17,10 @@ import {
   Loader2,
   ChevronDown,
 } from "lucide-react";
-import { useReactToPrint } from "react-to-print";
-import ReceivePDFTemplate from "./ReceivePDFTemplate";
+import {
+  downloadReceivePaymentPdf,
+  previewReceivePaymentPdf,
+} from "./receivePaymentPdf";
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
@@ -60,16 +63,25 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
-  const [selectedPaymentForPDF, setSelectedPaymentForPDF] = useState<
-    any | null
-  >(null);
-  const pdfRef = useRef<HTMLDivElement>(null);
   const [showModal, setShowModal] = useState(false);
 
-  const handlePrint = useReactToPrint({
-    contentRef: pdfRef,
-    documentTitle: `Receipt_${selectedPaymentForPDF?._id || "Payment"}`,
-  });
+  const handleDownloadReceipt = async (payment: any) => {
+    try {
+      await downloadReceivePaymentPdf(payment);
+    } catch (err) {
+      console.error("Failed to download receipt", err);
+      alert("Failed to download receipt");
+    }
+  };
+
+  const handlePreviewReceipt = async (payment: any) => {
+    try {
+      await previewReceivePaymentPdf(payment);
+    } catch (err) {
+      console.error("Failed to preview receipt", err);
+      alert("Failed to preview receipt");
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -786,10 +798,15 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setSelectedPaymentForPDF(p);
-                                    setTimeout(() => handlePrint(), 100);
-                                  }}
+                                  onClick={() => handlePreviewReceipt(p)}
+                                  className="p-2 bg-sky-50 text-sky-700 rounded-lg translate hover:bg-sky-100"
+                                  title="Preview Receipt"
+                                >
+                                  <Eye className="w-4.5 h-4.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadReceipt(p)}
                                   className="p-2 bg-primary-50 text-primary-600 rounded-lg translate hover:bg-primary-100"
                                   title="Download Receipt"
                                 >
@@ -934,13 +951,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               </div>
             )}
           </div>
-
-          {/* Hidden PDF Template for Printing */}
-          {selectedPaymentForPDF && (
-            <div style={{ display: "none" }}>
-              <ReceivePDFTemplate ref={pdfRef} data={selectedPaymentForPDF} />
-            </div>
-          )}
         </div>
       </div>
 
