@@ -9,6 +9,8 @@
  * - Real-time updates for chairman/admin
  */
 
+/* eslint-disable react-refresh/only-export-components */
+
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext';
@@ -165,7 +167,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => {
       newSocket.close();
     };
-  }, [user]);
+  }, [user, canShareLocation, acceptedLocationTerms]);
 
   // When the user accepts location T&C for this session, register socket if connected
   useEffect(() => {
@@ -186,7 +188,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch (err) {
       console.error('Error emitting register after acceptance:', err);
     }
-  }, [acceptedLocationTerms, socket, connected, user]);
+  }, [acceptedLocationTerms, socket, connected, user, canShareLocation]);
 
   /**
    * Request location permission from user
