@@ -24,13 +24,19 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
         }
         return "";
       })
-      .map((role) => String(role || "").trim().toLowerCase())
+      .map((role) =>
+        String(role || "")
+          .trim()
+          .toLowerCase(),
+      )
       .filter(Boolean);
   };
 
   const additionalRoles = normalizeRoleValues(user?.additionalRoles);
   const availableRoles = normalizeRoleValues(user?.availableRoles);
-  const currentRole = String(user?.role || "").trim().toLowerCase();
+  const currentRole = String(user?.role || "")
+    .trim()
+    .toLowerCase();
 
   const isStaffUser =
     currentRole === "staff" ||
@@ -41,12 +47,42 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const isProfessionalClient =
     user?.role === "client" && user?.category === "professional";
   const canShareLocation =
-    Boolean(user?.staffId) || isStaffUser || isClientUser || isProfessionalClient;
+    Boolean(user?.staffId) ||
+    isStaffUser ||
+    isClientUser ||
+    isProfessionalClient;
 
   useEffect(() => {
     const checkPermission = async () => {
-      const forcePromptForLoginUser =
+      const forcePromptForLoginUserLocal =
         localStorage.getItem("forceLocationPromptForStaff") === "true";
+
+      // Compute whether the currently logged-in user should be forced to accept
+      // location T&C based on their account shape. This covers users who are
+      // staff but have an effective role of `chairman` (they still have a
+      // `staffId` or available/additional roles containing 'staff' or 'chairman').
+      const role = String(user?.role || "")
+        .trim()
+        .toLowerCase();
+      const additionalRolesNorm = normalizeRoleValues(user?.additionalRoles);
+      const availableRolesNorm = normalizeRoleValues(user?.availableRoles);
+      const hasStaffId = Boolean(user?.staffId);
+
+      const isStaffAccount =
+        hasStaffId ||
+        role === "staff" ||
+        additionalRolesNorm.includes("staff") ||
+        availableRolesNorm.includes("staff");
+
+      const hasChairmanAsAdditional =
+        additionalRolesNorm.includes("chairman") ||
+        availableRolesNorm.includes("chairman");
+
+      const shouldForceForThisUser =
+        isStaffAccount || hasChairmanAsAdditional || role === "client";
+
+      const forcePromptForLoginUser =
+        forcePromptForLoginUserLocal || shouldForceForThisUser;
 
       if (forcePromptForLoginUser) {
         setShowPermissionScreen(true);

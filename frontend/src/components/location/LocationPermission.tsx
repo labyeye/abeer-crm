@@ -105,7 +105,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
           try {
             acceptLocationTerms();
           } catch (err) {
-            console.warn('acceptLocationTerms not available', err);
+            console.warn("acceptLocationTerms not available", err);
           }
 
           onPermissionGranted();
@@ -163,7 +163,6 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
       <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="bg-primary p-6 text-white">
-          
           <h2 className="text-2xl font-bold text-center">Terms & Conditions</h2>
           <p className="text-blue-100 text-center mt-2 text-sm">
             Please review and accept to continue
