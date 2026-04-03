@@ -20,12 +20,13 @@ interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<any>;
   logout: () => void;
   acceptedLocationTerms: boolean;
   acceptLocationTerms: () => void;
   hasPermission: (permission: string) => boolean;
   switchRole: (newRole: string) => Promise<void>;
+  shouldForceLocationPrompt: (user: User) => boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -43,7 +44,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const [acceptedLocationTerms, setAcceptedLocationTerms] = useState<boolean>(false);
+  const [acceptedLocationTerms, setAcceptedLocationTerms] =
+    useState<boolean>(false);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -112,12 +114,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         return "";
       })
-      .map((role) => String(role || "").trim().toLowerCase())
+      .map((role) =>
+        String(role || "")
+          .trim()
+          .toLowerCase(),
+      )
       .filter(Boolean);
   };
 
   const shouldForceLocationPrompt = (mappedUser: User) => {
-    const role = String(mappedUser.role || "").trim().toLowerCase();
+    const role = String(mappedUser.role || "")
+      .trim()
+      .toLowerCase();
     const additionalRoles = normalizeRoleValues(mappedUser.additionalRoles);
     const availableRoles = normalizeRoleValues(mappedUser.availableRoles);
     const hasStaffId = Boolean(mappedUser.staffId);
@@ -133,7 +141,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     // Also include users who have 'chairman' listed in their additional/available roles
     // when they are effectively staff members (covers staff who have chairman privileges).
     const hasChairmanAsAdditional =
-      additionalRoles.includes("chairman") || availableRoles.includes("chairman");
+      additionalRoles.includes("chairman") ||
+      availableRoles.includes("chairman");
 
     if (isStaffAccount || hasChairmanAsAdditional) {
       return true;
@@ -210,7 +219,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       setLoading(true);
       const response = await authAPI.switchRole(newRole);
-      
+
       localStorage.setItem("token", response.token);
       const mappedUser = {
         ...response.user,
@@ -250,6 +259,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         switchRole,
         acceptedLocationTerms,
         acceptLocationTerms,
+        shouldForceLocationPrompt,
       }}
     >
       {children}

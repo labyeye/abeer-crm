@@ -46,9 +46,12 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const isClientUser = user?.role === "client";
   const isProfessionalClient =
     user?.role === "client" && user?.category === "professional";
+  const hasChairmanAsAdditional =
+    additionalRoles.includes("chairman") || availableRoles.includes("chairman");
   const canShareLocation =
     Boolean(user?.staffId) ||
     isStaffUser ||
+    hasChairmanAsAdditional ||
     isClientUser ||
     isProfessionalClient;
 
