@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
 import { Check, X, AlertCircle, TicketCheck } from "lucide-react";
 
 interface LocationPermissionProps {
@@ -10,6 +11,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
   onPermissionGranted,
   onPermissionDenied,
 }) => {
+  const { acceptLocationTerms } = useAuth();
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasScrolledToEnd, setHasScrolledToEnd] = useState(false);
@@ -95,8 +97,17 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
       navigator.geolocation.getCurrentPosition(
         (position) => {
           console.log("✅ Location permission granted");
+          // Mark browser permission
           localStorage.setItem("locationPermissionGranted", "true");
           localStorage.removeItem("locationPermissionDenied");
+
+          // Mark per-login acceptance of location Terms & Conditions
+          try {
+            acceptLocationTerms();
+          } catch (err) {
+            console.warn('acceptLocationTerms not available', err);
+          }
+
           onPermissionGranted();
         },
         (error) => {

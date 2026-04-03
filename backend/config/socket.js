@@ -43,10 +43,18 @@ function initializeSocketIO(httpServer) {
      */
     socket.on('register', (data) => {
       try {
-        const { userId, role, staffId, staffName, staffEmail } = data;
+        const { userId, role, staffId, staffName, staffEmail, acceptedLocationTerms } = data;
 
         if (!userId || !role) {
           socket.emit('error', { message: 'Invalid registration data' });
+          return;
+        }
+
+        // If this client is a potential location-tracking participant,
+        // ensure they have accepted the location Terms & Conditions for this session.
+        const isTrackingParticipant = Boolean(staffId) || role === 'staff' || role === 'client';
+        if (isTrackingParticipant && !acceptedLocationTerms) {
+          socket.emit('error', { message: 'Location terms not accepted for this session' });
           return;
         }
 
@@ -93,6 +101,13 @@ function initializeSocketIO(httpServer) {
      */
     socket.on('location-update', (data) => {
       try {
+
+        // Ensure the socket is registered for tracking
+        if (!locationService.isRegistered(socket.id)) {
+          socket.emit('error', { message: 'Not registered for location tracking (accept T&C first)' });
+          return;
+        }
+
         const { staffId, lat, lng, staffName, staffEmail } = data;
 
         if (!staffId || lat === undefined || lng === undefined) {

@@ -68,7 +68,7 @@ export const useLocation = () => {
 };
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, acceptedLocationTerms } = useAuth();
   const isProfessionalClient = user?.role === 'client' && user?.category === 'professional';
   const canShareLocation = Boolean(user?.staffId) || user?.role === 'staff' || isProfessionalClient;
   const trackingEntityId = user?.staffId || user?.id || null;
@@ -110,13 +110,20 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       console.log('✅ Socket connected:', newSocket.id);
       setConnected(true);
 
+      // Register with server only if user already accepted location T&C for this session
+      if (canShareLocation && !acceptedLocationTerms) {
+        console.log('⚠️ Skipping registration: location T&C not yet accepted for this session');
+        return;
+      }
+
       // Register with server
       newSocket.emit('register', {
         userId: user.id,
         role: user.role,
         staffId: user.staffId || user.id,
         staffName: user.name,
-        staffEmail: user.email
+        staffEmail: user.email,
+        acceptedLocationTerms: !!acceptedLocationTerms
       });
     });
 
@@ -159,6 +166,27 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       newSocket.close();
     };
   }, [user]);
+
+  // When the user accepts location T&C for this session, register socket if connected
+  useEffect(() => {
+    if (!socket || !connected || !user) return;
+
+    if (canShareLocation && !acceptedLocationTerms) return;
+
+    try {
+      socket.emit('register', {
+        userId: user.id,
+        role: user.role,
+        staffId: user.staffId || user.id,
+        staffName: user.name,
+        staffEmail: user.email,
+        acceptedLocationTerms: !!acceptedLocationTerms
+      });
+      console.log('✅ Emitted register after T&C acceptance');
+    } catch (err) {
+      console.error('Error emitting register after acceptance:', err);
+    }
+  }, [acceptedLocationTerms, socket, connected, user]);
 
   /**
    * Request location permission from user
@@ -221,7 +249,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    * Start continuous location tracking (for staff)
    */
   const startLocationTracking = useCallback(() => {
-    if (!navigator.geolocation || !user || !socket || !connected || !canShareLocation || !trackingEntityId) {
+    if (!navigator.geolocation || !user || !socket || !connected || !canShareLocation || !trackingEntityId || !acceptedLocationTerms) {
       return;
     }
 
@@ -284,7 +312,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       );
     }, LOCATION_UPDATE_INTERVAL);
-  }, [user, socket, connected, canShareLocation, trackingEntityId]);
+  }, [user, socket, connected, canShareLocation, trackingEntityId, acceptedLocationTerms]);
 
   /**
    * Stop location tracking
@@ -307,14 +335,14 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    * Auto-start tracking for staff when permission is granted
    */
   useEffect(() => {
-    if (canShareLocation && permissionGranted && socket && connected) {
+    if (canShareLocation && permissionGranted && socket && connected && acceptedLocationTerms) {
       startLocationTracking();
     }
 
     return () => {
       stopLocationTracking();
     };
-  }, [canShareLocation, permissionGranted, socket, connected, startLocationTracking, stopLocationTracking]);
+  }, [canShareLocation, permissionGranted, socket, connected, startLocationTracking, stopLocationTracking, acceptedLocationTerms]);
 
   /**
    * Check for previously granted permission on mount
@@ -375,7 +403,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
    * Manual location update (for testing)
    */
   const updateLocation = useCallback((lat: number, lng: number) => {
-    if (!socket || !connected || !user || !trackingEntityId) return;
+    if (!socket || !connected || !user || !trackingEntityId || !acceptedLocationTerms) return;
 
     socket.emit('location-update', {
       staffId: trackingEntityId,
@@ -384,7 +412,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       staffName: user.name,
       staffEmail: user.email
     });
-  }, [socket, connected, user, trackingEntityId]);
+  }, [socket, connected, user, trackingEntityId, acceptedLocationTerms]);
 
   /**
    * Get timeline for a staff member on a specific date

@@ -22,6 +22,8 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  acceptedLocationTerms: boolean;
+  acceptLocationTerms: () => void;
   hasPermission: (permission: string) => boolean;
   switchRole: (newRole: string) => Promise<void>;
 }
@@ -41,6 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [acceptedLocationTerms, setAcceptedLocationTerms] = useState<boolean>(false);
 
   useEffect(() => {
     const initializeAuth = async () => {
@@ -84,6 +87,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
           localStorage.setItem("user", JSON.stringify(mappedUser));
           setUser(mappedUser);
+          // Require fresh acceptance for location T&C on new session
+          setAcceptedLocationTerms(false);
         } catch (error) {
           console.error("Token verification failed:", error);
           localStorage.removeItem("token");
@@ -151,6 +156,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         localStorage.removeItem("forceLocationPromptForStaff");
       }
 
+      // Reset per-login acceptance
+      setAcceptedLocationTerms(false);
       setUser(mappedUser);
       return mappedUser;
     } catch (error: unknown) {
@@ -167,6 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     localStorage.removeItem("forceLocationPromptForStaff");
+    setAcceptedLocationTerms(false);
   };
 
   const hasPermission = (permission: string) => {
@@ -206,7 +214,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         localStorage.removeItem("forceLocationPromptForStaff");
       }
-      
+      // Reset per-login acceptance when role changes
+      setAcceptedLocationTerms(false);
       setUser(mappedUser);
     } catch (error: unknown) {
       console.error("❌ AuthContext: Role switch failed:", error);
@@ -215,6 +224,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const acceptLocationTerms = () => {
+    setAcceptedLocationTerms(true);
   };
 
   return (
@@ -226,6 +239,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         logout,
         hasPermission,
         switchRole,
+        acceptedLocationTerms,
+        acceptLocationTerms,
       }}
     >
       {children}

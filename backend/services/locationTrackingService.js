@@ -52,6 +52,15 @@ class LocationTrackingService {
   }
 
   /**
+   * Check if a socket is registered
+   * @param {string} socketId
+   * @returns {boolean}
+   */
+  isRegistered(socketId) {
+    return this.connectedClients.has(socketId);
+  }
+
+  /**
    * Update staff location
    */
   updateLocation(staffId, location, staffName, staffEmail) {
