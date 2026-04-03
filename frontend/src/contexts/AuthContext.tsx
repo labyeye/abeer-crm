@@ -120,13 +120,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const role = String(mappedUser.role || "").trim().toLowerCase();
     const additionalRoles = normalizeRoleValues(mappedUser.additionalRoles);
     const availableRoles = normalizeRoleValues(mappedUser.availableRoles);
-    const hasStaffRole =
+    const hasStaffId = Boolean(mappedUser.staffId);
+
+    // Treat any account that is backed by a staff record as a staff account
+    // (covers cases where effective role is 'chairman' but the user is still a staff member).
+    const isStaffAccount =
+      hasStaffId ||
       role === "staff" ||
       additionalRoles.includes("staff") ||
-      availableRoles.includes("staff") ||
-      Boolean(mappedUser.staffId);
+      availableRoles.includes("staff");
 
-    if (hasStaffRole) {
+    // Also include users who have 'chairman' listed in their additional/available roles
+    // when they are effectively staff members (covers staff who have chairman privileges).
+    const hasChairmanAsAdditional =
+      additionalRoles.includes("chairman") || availableRoles.includes("chairman");
+
+    if (isStaffAccount || hasChairmanAsAdditional) {
       return true;
     }
 
