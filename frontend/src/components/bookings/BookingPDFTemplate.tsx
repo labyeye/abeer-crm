@@ -245,21 +245,18 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
     );
     const PageFooter = () => (
       <>
-        <div className="flex justify-between mt-8 mb-4 px-4">
-          <div className="flex items-center gap-2 min-w-[160px]">
+        <div className="flex justify-between mt-4 mb-18 px-4">
+          <div className="flex flex-col items-center gap-2 min-w-[160px]">
             {data.qrCodeDataUrl ? (
               <img
                 src={data.qrCodeDataUrl}
                 alt="Booking PDF QR"
-                className="w-16 h-16 border border-black p-1"
+                className="w-24 h-24 border border-black p-1"
               />
             ) : (
-              <div className="w-16 h-16 border border-black" />
+              <div className="w-24 h-24 border border-black" />
             )}
-            <div className="text-[8px] leading-tight">
-              <div className="font-semibold">Scan To Open PDF</div>
-              <div>Same document online</div>
-            </div>
+            
           </div>
           <div className="text-center flex-1">
             Terms & Conditions printed on the reverse are legally binding

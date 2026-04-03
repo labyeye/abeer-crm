@@ -505,6 +505,10 @@ export const paymentAPI = {
     const response = await api.get("/payments", { params });
     return response.data;
   },
+  getPaymentPdfShareLink: async (id: string) => {
+    const response = await api.get(`/payments/${id}/pdf-share-link`);
+    return response.data;
+  },
   getClientBookings: async (clientId: string) => {
     const response = await api.get(`/payments/client/${clientId}/bookings`);
     return response.data;

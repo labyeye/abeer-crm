@@ -1,5 +1,6 @@
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import QRCode from "qrcode";
 import moneyReceiptTemplateUrl from "../../images/moneyreciept.pdf?url";
 import customFont from "../../assets/fonts/ShareTechMono-Regular.ttf";
 
@@ -43,6 +44,24 @@ interface PaymentData {
   }>;
 }
 
+interface QrPositionMm {
+  x: number;
+  y: number;
+  size?: number;
+}
+
+interface ReceiptPdfOptions {
+  qrPublicUrl?: string;
+  qrPositionMm?: QrPositionMm;
+}
+
+// Edit these coordinates to reposition QR in all receive-payment PDFs.
+export const DEFAULT_RECEIPT_QR_POSITION_MM: QrPositionMm = {
+  x: 100,
+  y: 67,
+  size: 13,
+};
+
 // POSITIONS kept exactly as per your request
 const POSITIONS = {
   receiptNo: { x: 86, y: 88 },
@@ -57,6 +76,7 @@ const POSITIONS = {
   extraRow: { x: 12, y: 55 },
   amountWords: { x: 40, y: 39.5 },
   notes: { x: 21, y: 63 },
+  qrCode: DEFAULT_RECEIPT_QR_POSITION_MM,
 };
 
 // --- Helper Functions ---
@@ -188,7 +208,10 @@ const toArrayBuffer = (bytes: Uint8Array) => {
 
 // --- Main Builder ---
 
-const buildReceiptPdfBytes = async (payment: PaymentData): Promise<Uint8Array> => {
+const buildReceiptPdfBytes = async (
+  payment: PaymentData,
+  options?: ReceiptPdfOptions,
+): Promise<Uint8Array> => {
   try {
     const [templateBytes, fontBytes] = await Promise.all([
       fetch(moneyReceiptTemplateUrl).then((r) => r.arrayBuffer()),
@@ -255,6 +278,35 @@ const buildReceiptPdfBytes = async (payment: PaymentData): Promise<Uint8Array> =
     // 7. Notes
     drawText(page, fontRegular, pageHeight, `${payment.notes || ""}`, POSITIONS.notes, { size: 9, maxWidthMm: 120 });
 
+    // 8. QR (scan opens public URL for same receipt template)
+    if (options?.qrPublicUrl) {
+      try {
+        const qrDataUrl = await QRCode.toDataURL(options.qrPublicUrl, {
+          width: 500,
+          margin: 1,
+        });
+        const qrBytes = await fetch(qrDataUrl).then((r) => r.arrayBuffer());
+        const qrImage = await doc.embedPng(qrBytes);
+
+        const qrPos = options.qrPositionMm || {
+          x: POSITIONS.qrCode.x,
+          y: POSITIONS.qrCode.y,
+          size: POSITIONS.qrCode.size,
+        };
+        const sizeMm = Number(qrPos.size || POSITIONS.qrCode.size || 20);
+        const sizePt = mmToPt(sizeMm);
+
+        page.drawImage(qrImage, {
+          x: mmToPt(qrPos.x),
+          y: yTopToBottom(pageHeight, qrPos.y) - sizePt,
+          width: sizePt,
+          height: sizePt,
+        });
+      } catch (qrError) {
+        console.error("Failed to embed QR in receipt PDF", qrError);
+      }
+    }
+
     return await doc.save();
   } catch (error) {
     console.error("PDF Error:", error);
@@ -262,8 +314,18 @@ const buildReceiptPdfBytes = async (payment: PaymentData): Promise<Uint8Array> =
   }
 };
 
-export const downloadReceivePaymentPdf = async (payment: PaymentData) => {
-  const bytes = await buildReceiptPdfBytes(payment);
+export const buildReceivePaymentPdfBytes = async (
+  payment: PaymentData,
+  options?: ReceiptPdfOptions,
+) => {
+  return buildReceiptPdfBytes(payment, options);
+};
+
+export const downloadReceivePaymentPdf = async (
+  payment: PaymentData,
+  options?: ReceiptPdfOptions,
+) => {
+  const bytes = await buildReceiptPdfBytes(payment, options);
   const blob = new Blob([toArrayBuffer(bytes)], { type: "application/pdf" });
   const link = document.body.appendChild(document.createElement("a"));
   link.href = URL.createObjectURL(blob);
@@ -272,8 +334,11 @@ export const downloadReceivePaymentPdf = async (payment: PaymentData) => {
   document.body.removeChild(link);
 };
 
-export const previewReceivePaymentPdf = async (payment: PaymentData) => {
-  const bytes = await buildReceiptPdfBytes(payment);
+export const previewReceivePaymentPdf = async (
+  payment: PaymentData,
+  options?: ReceiptPdfOptions,
+) => {
+  const bytes = await buildReceiptPdfBytes(payment, options);
   const blob = new Blob([toArrayBuffer(bytes)], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank");

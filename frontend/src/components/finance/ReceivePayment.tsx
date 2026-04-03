@@ -18,6 +18,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import {
+  DEFAULT_RECEIPT_QR_POSITION_MM,
   downloadReceivePaymentPdf,
   previewReceivePaymentPdf,
 } from "./receivePaymentPdf";
@@ -65,9 +66,21 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
 
+  const getReceiptPublicUrl = async (payment: any) => {
+    const shareRes = await paymentAPI.getPaymentPdfShareLink(payment._id);
+    return (
+      shareRes?.data?.publicUrl ||
+      `${window.location.origin}/public/receive-payment-pdf/${payment._id}`
+    );
+  };
+
   const handleDownloadReceipt = async (payment: any) => {
     try {
-      await downloadReceivePaymentPdf(payment);
+      const publicUrl = await getReceiptPublicUrl(payment);
+      await downloadReceivePaymentPdf(payment, {
+        qrPublicUrl: publicUrl,
+        qrPositionMm: DEFAULT_RECEIPT_QR_POSITION_MM,
+      });
     } catch (err) {
       console.error("Failed to download receipt", err);
       alert("Failed to download receipt");
@@ -76,7 +89,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
   const handlePreviewReceipt = async (payment: any) => {
     try {
-      await previewReceivePaymentPdf(payment);
+      const publicUrl = await getReceiptPublicUrl(payment);
+      await previewReceivePaymentPdf(payment, {
+        qrPublicUrl: publicUrl,
+        qrPositionMm: DEFAULT_RECEIPT_QR_POSITION_MM,
+      });
     } catch (err) {
       console.error("Failed to preview receipt", err);
       alert("Failed to preview receipt");

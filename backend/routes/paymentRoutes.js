@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const { protect, authorize } = require("../middleware/auth");
+const jwt = require("jsonwebtoken");
 
 const Payment = require("../models/Payment");
 const Booking = require("../models/Booking");
@@ -19,8 +20,151 @@ function computeFinancialYear(date) {
   return `${year - 1}-${year}`;
 }
 
+const ensurePaymentReadAccess = async (user, payment) => {
+  const userRole = String(user?.role || "")
+    .trim()
+    .toLowerCase();
+
+  if (userRole === "chairman") {
+    return { ok: true };
+  }
+
+  if (userRole === "client") {
+    const paymentClientId = String(payment.client?._id || payment.client || "");
+    const userClientId = String(user?._id || "");
+    if (paymentClientId !== userClientId) {
+      return {
+        ok: false,
+        message: "Access denied: You can only view your own receipts",
+      };
+    }
+    return { ok: true };
+  }
+
+  if (
+    userRole === "admin" ||
+    userRole === "branch_admin" ||
+    userRole === "manager"
+  ) {
+    const Branch = require("../models/Branch");
+    const userBranch = await Branch.findOne({ admin: user._id });
+    const paymentClientBranch = String(payment.client?.branch || "");
+    if (!userBranch || !paymentClientBranch || paymentClientBranch !== String(userBranch._id)) {
+      return {
+        ok: false,
+        message: "Access denied: You can only view branch receipts",
+      };
+    }
+    return { ok: true };
+  }
+
+  return { ok: false, message: "Access denied" };
+};
+
+router.get(
+  "/public/:id/pdf-data",
+  asyncHandler(async (req, res) => {
+    const { token } = req.query;
+
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Token is required",
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+    } catch (error) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid or expired token",
+      });
+    }
+
+    if (
+      !decoded ||
+      decoded.purpose !== "receive_payment_pdf" ||
+      String(decoded.paymentId) !== String(req.params.id)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token payload",
+      });
+    }
+
+    const payment = await Payment.findById(req.params.id)
+      .populate("client", "name displayName address phone email gstin")
+      .populate("booking", "bookingNumber title functionDetails pricing")
+      .populate("bookings", "bookingNumber title functionDetails pricing")
+      .populate(
+        "allocations.booking",
+        "bookingNumber title functionDetails pricing",
+      )
+      .populate("invoice")
+      .lean();
+
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        message: "Payment not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: payment,
+    });
+  }),
+);
+
 // All routes require authentication
 router.use(protect);
+
+router.get(
+  "/:id/pdf-share-link",
+  authorize("chairman", "admin", "manager", "client"),
+  asyncHandler(async (req, res) => {
+    const payment = await Payment.findById(req.params.id)
+      .select("_id receiptNumber client date amount")
+      .populate("client", "_id name displayName branch");
+
+    if (!payment) {
+      return res
+        .status(404)
+        .json({ success: false, message: "Payment not found" });
+    }
+
+    const access = await ensurePaymentReadAccess(req.user, payment);
+    if (!access.ok) {
+      return res.status(403).json({ success: false, message: access.message });
+    }
+
+    const token = jwt.sign(
+      {
+        purpose: "receive_payment_pdf",
+        paymentId: String(payment._id),
+      },
+      process.env.JWT_SECRET,
+      { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || "30d" },
+    );
+
+    const frontendBase = process.env.FRONTEND_PUBLIC_URL || "https://abeerobserver.in";
+    const publicUrl = `${frontendBase}/public/receive-payment-pdf/${payment._id}?token=${token}`;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        paymentId: payment._id,
+        receiptNumber: payment.receiptNumber,
+        publicUrl,
+        token,
+        expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || "30d",
+      },
+    });
+  }),
+);
 
 // Create a payment
 router.post(
