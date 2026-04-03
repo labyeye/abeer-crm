@@ -114,6 +114,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
 
     checkPermission();
   }, [
+    user,
     canShareLocation,
     isClientUser,
     isStaffUser,
