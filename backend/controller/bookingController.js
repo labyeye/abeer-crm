@@ -541,24 +541,14 @@ async function allocateBookingNumber({ status, functionDate, applyGST }) {
   const prefix = getBookingPrefix({ status, applyGST });
   const counterKey = getCounterKey(prefix, financialYear);
 
-  let counter = await Counter.findOne({ _id: counterKey });
-  let seq;
-
-  if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
-    counter.deletedNumbers.sort((a, b) => a - b);
-    seq = counter.deletedNumbers[0];
-    await Counter.findOneAndUpdate(
-      { _id: counterKey },
-      { $pull: { deletedNumbers: seq } },
-    );
-  } else {
-    counter = await Counter.findOneAndUpdate(
-      { _id: counterKey },
-      { $inc: { seq: 1 } },
-      { new: true, upsert: true },
-    );
-    seq = counter.seq || 1;
-  }
+  // Always increment the sequence without reusing deleted numbers
+  // This ensures continuous serial numbers without gaps
+  const counter = await Counter.findOneAndUpdate(
+    { _id: counterKey },
+    { $inc: { seq: 1 } },
+    { new: true, upsert: true },
+  );
+  const seq = counter.seq || 1;
 
   return {
     prefix,
@@ -684,17 +674,13 @@ const createBooking = asyncHandler(async (req, res) => {
   } catch (err) {}
   let allocatedBookingNumber = null;
   try {
-    const functionDate =
-      (req.body.functionDetails && req.body.functionDetails.date) ||
-      (req.body.functionDetailsList &&
-        req.body.functionDetailsList[0] &&
-        req.body.functionDetailsList[0].date) ||
-      new Date().toISOString();
+    // Use booking creation date (today) for financial year, not function date
+    const bookingCreationDate = new Date().toISOString();
     const statusForNumber = req.body.status || "enquiry";
     const applyGSTForNumber = !!req.body.pricing?.applyGST;
     const allocated = await allocateBookingNumber({
       status: statusForNumber,
-      functionDate,
+      functionDate: bookingCreationDate,
       applyGST: applyGSTForNumber,
     });
     req.body.bookingNumber = allocated.bookingNumber;

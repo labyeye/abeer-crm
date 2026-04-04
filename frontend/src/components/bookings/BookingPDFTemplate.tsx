@@ -245,7 +245,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
     );
     const PageFooter = () => (
       <>
-        <div className="flex justify-between mt-4 px-4">
+        <div className="flex justify-between mt-14 px-4">
           <div className="flex flex-col items-center gap-2">
             {data.qrCodeDataUrl ? (
               <img
