@@ -24,6 +24,7 @@ import { useReactToPrint } from "react-to-print";
 import { useAuth } from "../../contexts/AuthContext";
 import QRCode from "qrcode";
 import { buildBookingPdfData } from "./bookingPdfUtils";
+import { CLEAN_QR_OPTIONS } from "../../utils/cleanQr";
 
 import {
   bookingAPI,
@@ -1471,10 +1472,7 @@ const BookingManagement = () => {
         shareRes?.data?.publicUrl ||
         `${window.location.origin}/public/booking-pdf/${booking._id}`;
 
-      const qrCodeDataUrl = await QRCode.toDataURL(publicUrl, {
-        width: 120,
-        margin: 1,
-      });
+      const qrCodeDataUrl = await QRCode.toDataURL(publicUrl, CLEAN_QR_OPTIONS);
 
       const pdfData = {
         ...buildBookingPdfData(booking),

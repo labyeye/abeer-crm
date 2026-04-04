@@ -3,6 +3,7 @@ import { useReactToPrint } from "react-to-print";
 import BookingPDFTemplate from "../components/bookings/BookingPDFTemplate";
 import { buildBookingPdfData } from "../components/bookings/bookingPdfUtils";
 import QRCode from "qrcode";
+import { CLEAN_QR_OPTIONS } from "../utils/cleanQr";
 
 const API_BASE = (
   import.meta as unknown as { env?: { VITE_API_URL?: string } }
@@ -39,10 +40,7 @@ const PublicBookingPdfPage = () => {
           throw new Error(payload?.message || "Failed to load booking PDF");
         }
 
-        const qrCodeDataUrl = await QRCode.toDataURL(window.location.href, {
-          width: 120,
-          margin: 1,
-        });
+        const qrCodeDataUrl = await QRCode.toDataURL(window.location.href, CLEAN_QR_OPTIONS);
 
         setPdfData({
           ...buildBookingPdfData(payload.data),

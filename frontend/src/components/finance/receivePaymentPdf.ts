@@ -55,11 +55,21 @@ interface ReceiptPdfOptions {
   qrPositionMm?: QrPositionMm;
 }
 
+const CLEAN_QR_OPTIONS = {
+  width: 800,
+  margin: 4,
+  errorCorrectionLevel: "L" as const,
+  color: {
+    dark: "#000000",
+    light: "#FFFFFF",
+  },
+};
+
 // Edit these coordinates to reposition QR in all receive-payment PDFs.
 export const DEFAULT_RECEIPT_QR_POSITION_MM: QrPositionMm = {
-  x: 100,
+  x: 10,
   y: 67,
-  size: 13,
+  size: 23,
 };
 
 // POSITIONS kept exactly as per your request
@@ -200,6 +210,60 @@ const resolveAllocationBookingLabel = (allocation: any): string => {
   return String(bookingLike.bookingNumber || bookingLike.title || "").trim();
 };
 
+const convertAmountToWords = (amount: number): string => {
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  
+  if (amount === 0) return "Zero";
+  if (amount < 0) return "Minus " + convertAmountToWords(-amount);
+  
+  const convertHundreds = (num: number): string => {
+    let result = "";
+    const hundreds = Math.floor(num / 100);
+    const remainder = num % 100;
+    
+    if (hundreds > 0) {
+      result += ones[hundreds] + " Hundred";
+      if (remainder > 0) result += " ";
+    }
+    
+    if (remainder >= 20) {
+      result += tens[Math.floor(remainder / 10)];
+      if (remainder % 10 > 0) {
+        result += " " + ones[remainder % 10];
+      }
+    } else if (remainder >= 10) {
+      result += teens[remainder - 10];
+    } else if (remainder > 0) {
+      result += ones[remainder];
+    }
+    
+    return result;
+  };
+  
+  let crores = Math.floor(amount / 10000000);
+  let lakhs = Math.floor((amount % 10000000) / 100000);
+  let thousands = Math.floor((amount % 100000) / 1000);
+  let hundreds = Math.floor(amount % 1000);
+  let result = "";
+  
+  if (crores > 0) {
+    result += convertHundreds(crores) + " Crore ";
+  }
+  if (lakhs > 0) {
+    result += convertHundreds(lakhs) + " Lakh ";
+  }
+  if (thousands > 0) {
+    result += convertHundreds(thousands) + " Thousand ";
+  }
+  if (hundreds > 0) {
+    result += convertHundreds(hundreds);
+  }
+  
+  return result.trim() + " Rupees only";
+};
+
 const toArrayBuffer = (bytes: Uint8Array) => {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
@@ -246,9 +310,13 @@ const buildReceiptPdfBytes = async (
     drawText(page, fontRegular, pageHeight, ` ${clientAddress}`, POSITIONS.clientAddress, { size: 8, maxWidthMm: 115 });
     drawText(page, fontRegular, pageHeight, ` ${clientPhone}`, POSITIONS.clientPhone, { size: 9 });
 
+    const amountInWords = convertAmountToWords(amount);
+    drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
+
     // 4. Amount (Share Tech Mono + Indian Format)
     const formattedAmount = `${formatIndianCurrency(amount)}/-`;
     drawText(page, shareTechFont, pageHeight, formattedAmount, POSITIONS.amount, { size: 12 });
+    drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
 
     // 5. Payment Method & Reference
     drawText(page, fontRegular, pageHeight, getPaymentMethodDisplay(payment.method), POSITIONS.method, { size: 9 });
@@ -281,10 +349,7 @@ const buildReceiptPdfBytes = async (
     // 8. QR (scan opens public URL for same receipt template)
     if (options?.qrPublicUrl) {
       try {
-        const qrDataUrl = await QRCode.toDataURL(options.qrPublicUrl, {
-          width: 500,
-          margin: 1,
-        });
+        const qrDataUrl = await QRCode.toDataURL(options.qrPublicUrl, CLEAN_QR_OPTIONS);
         const qrBytes = await fetch(qrDataUrl).then((r) => r.arrayBuffer());
         const qrImage = await doc.embedPng(qrBytes);
 
