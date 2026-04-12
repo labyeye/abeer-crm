@@ -25,7 +25,7 @@ function initializeSocketIO(httpServer) {
         'https://abeer-crm.vercel.app',
         'http://abeerobserver.in',
         'https://www.abeerobserver.in',
-        'https://abeer-crm-44fd.vercel.app'
+        'https://backend.abeerobserver.in'
       ],
       methods: ['GET', 'POST'],
       credentials: true

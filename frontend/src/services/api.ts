@@ -61,7 +61,7 @@ const VITE_API_URL = (
 type APIData = Record<string, unknown>;
 
 const api = axios.create({
-  baseURL: VITE_API_URL || "https://abeer-crm-44fd.vercel.app/api",
+  baseURL: VITE_API_URL || "https://backend.abeerobserver.in/api",
   headers: {
     "Content-Type": "application/json",
   },

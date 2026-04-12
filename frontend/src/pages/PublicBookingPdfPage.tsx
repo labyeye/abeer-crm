@@ -7,7 +7,7 @@ import { CLEAN_QR_OPTIONS } from "../utils/cleanQr";
 
 const API_BASE = (
   import.meta as unknown as { env?: { VITE_API_URL?: string } }
-)?.env?.VITE_API_URL || "https://abeer-crm-44fd.vercel.app/api";
+)?.env?.VITE_API_URL || "https://backend.abeerobserver.in/api";
 
 const PublicBookingPdfPage = () => {
   const [loading, setLoading] = useState(true);
