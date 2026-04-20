@@ -42,9 +42,27 @@ const PublicReceivePaymentPdfPage = () => {
             },
           }
         );
-        const payload = await res.json();
 
-        if (!res.ok || !payload?.success || !payload?.data) {
+        // Check if response is ok first
+        if (!res.ok) {
+          const contentType = res.headers.get('content-type');
+          if (contentType?.includes('application/json')) {
+            const errorPayload = await res.json();
+            throw new Error(errorPayload?.message || `Server error: ${res.status}`);
+          } else {
+            throw new Error(`Server error: ${res.status} - ${res.statusText}`);
+          }
+        }
+
+        // Safely parse JSON response
+        let payload;
+        try {
+          payload = await res.json();
+        } catch (jsonError) {
+          throw new Error("Invalid server response - expected JSON");
+        }
+
+        if (!payload?.success || !payload?.data) {
           throw new Error(payload?.message || "Failed to load receipt PDF");
         }
 
