@@ -43,21 +43,14 @@ function initializeSocketIO(httpServer) {
      */
     socket.on('register', (data) => {
       try {
-        const { userId, role, staffId, staffName, staffEmail, acceptedLocationTerms } = data;
+        const { userId, role, staffId, staffName, staffEmail } = data;
 
         if (!userId || !role) {
           socket.emit('error', { message: 'Invalid registration data' });
           return;
         }
 
-        // If this client is a potential location-tracking participant,
-        // they must have accepted location T&C. If they haven't, log it and exit gracefully.
-        const isTrackingParticipant = Boolean(staffId) || role === 'staff' || role === 'client';
-        if (isTrackingParticipant && !acceptedLocationTerms) {
-          console.log(`⚠️  Registration request from ${role} (${staffEmail}) - location terms not yet accepted. Waiting for user acceptance.`);
-          socket.emit('error', { message: 'Location terms not accepted for this session' });
-          return;
-        }
+        // Location tracking enabled by default - no T&C requirement
 
         // Register client in location service
         locationService.registerClient(

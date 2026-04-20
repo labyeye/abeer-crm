@@ -34,6 +34,13 @@ const PublicReceivePaymentPdfPage = () => {
 
         const res = await fetch(
           `${API_BASE}/payments/public/${paymentId}/pdf-data?token=${encodeURIComponent(token)}`,
+          {
+            method: 'GET',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+          }
         );
         const payload = await res.json();
 
