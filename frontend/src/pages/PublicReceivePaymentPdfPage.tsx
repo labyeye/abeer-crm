@@ -4,9 +4,9 @@ import {
   DEFAULT_RECEIPT_QR_POSITION_MM,
 } from "../components/finance/receivePaymentPdf";
 
-const API_BASE = (
-  import.meta as unknown as { env?: { VITE_API_URL?: string } }
-)?.env?.VITE_API_URL || "https://abeerobserver.in/api";
+const API_BASE =
+  (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env
+    ?.VITE_API_URL || "https://abeerobserver.in/api";
 
 const PublicReceivePaymentPdfPage = () => {
   const [loading, setLoading] = useState(true);
@@ -35,36 +35,47 @@ const PublicReceivePaymentPdfPage = () => {
         const res = await fetch(
           `${API_BASE}/payments/public/${paymentId}/pdf-data?token=${encodeURIComponent(token)}`,
           {
-            method: 'GET',
-            credentials: 'include',
+            method: "GET",
+            credentials: "include",
             headers: {
-              'Content-Type': 'application/json',
+              "Content-Type": "application/json",
             },
-          }
+          },
         );
+
+        // Read body once and store it
+        const responseText = await res.text();
+        console.log("Response status:", res.status);
+        console.log("Response text:", responseText.substring(0, 300));
 
         // Check if response is ok first
         if (!res.ok) {
-          const contentType = res.headers.get('content-type');
-          if (contentType?.includes('application/json')) {
-            const errorPayload = await res.json();
-            throw new Error(errorPayload?.message || `Server error: ${res.status}`);
+          const contentType = res.headers.get("content-type");
+          if (contentType?.includes("application/json")) {
+            try {
+              const errorPayload = JSON.parse(responseText);
+              throw new Error(
+                errorPayload?.message || `Server error: ${res.status}`,
+              );
+            } catch (e) {
+              throw new Error(
+                `Server error: ${res.status} - ${res.statusText}`,
+              );
+            }
           } else {
-            const text = await res.text();
-            console.error('Non-JSON error response:', text);
-            throw new Error(`Server error: ${res.status} - ${res.statusText}. Check console for details.`);
+            console.error("Non-JSON error response:", responseText);
+            throw new Error(`Server error: ${res.status} - ${res.statusText}`);
           }
         }
 
         // Safely parse JSON response
         let payload;
         try {
-          const text = await res.text();
-          console.log('Response text:', text.substring(0, 200));
-          payload = JSON.parse(text);
+          payload = JSON.parse(responseText);
         } catch (jsonError) {
-          console.error('JSON parse error:', jsonError);
-          throw new Error("Invalid server response - expected JSON. Check console for details.");
+          console.error("JSON parse error:", jsonError);
+          console.error("Response was:", responseText);
+          throw new Error("Invalid server response - expected JSON");
         }
 
         if (!payload?.success || !payload?.data) {
