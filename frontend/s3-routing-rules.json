@@ -1,0 +1,14 @@
+{
+  "RoutingRules": [
+    {
+      "Condition": {
+        "HttpErrorCodeReturnedEquals": "404"
+      },
+      "Redirect": {
+        "HostName": null,
+        "ReplaceKeyWith": "index.html",
+        "HttpRedirectCode": "200"
+      }
+    }
+  ]
+}

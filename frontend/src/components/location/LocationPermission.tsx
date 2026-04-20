@@ -9,7 +9,7 @@
  */
 
 import React, { useState } from "react";
-import { MapPin, X, AlertCircle } from "lucide-react";
+import { MapPin, X, AlertCircle, Notebook } from "lucide-react";
 
 interface LocationPermissionProps {
   onPermissionGranted: () => void;
@@ -88,7 +88,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
         <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
           <div className="flex items-center justify-center mb-4">
             <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
-              <MapPin className="w-10 h-10" />
+              <Notebook className="w-10 h-10" />
             </div>
           </div>
           <h2 className="text-2xl font-bold text-center">
