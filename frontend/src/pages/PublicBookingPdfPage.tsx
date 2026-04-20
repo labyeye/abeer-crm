@@ -5,7 +5,9 @@ import { buildBookingPdfData } from "../components/bookings/bookingPdfUtils";
 import QRCode from "qrcode";
 import { CLEAN_QR_OPTIONS } from "../utils/cleanQr";
 
-const API_BASE = "https://abeerobserver.in/api";
+const API_BASE = (
+  import.meta as unknown as { env?: { VITE_API_URL?: string } }
+)?.env?.VITE_API_URL || "https://abeerobserver.in/api";
 
 const PublicBookingPdfPage = () => {
   const [loading, setLoading] = useState(true);
@@ -47,16 +49,22 @@ const PublicBookingPdfPage = () => {
             const errorPayload = await res.json();
             throw new Error(errorPayload?.message || `Server error: ${res.status}`);
           } else {
-            throw new Error(`Server error: ${res.status} - ${res.statusText}`);
+            const text = await res.text();
+            console.error('Non-JSON error response:', text);
+            throw new Error(`Server error: ${res.status} - ${res.statusText}. Check console for details.`);
           }
         }
 
         // Safely parse JSON response
         let payload;
         try {
-          payload = await res.json();
+          const text = await res.text();
+          console.log('Response text:', text.substring(0, 200));
+          payload = JSON.parse(text);
         } catch (jsonError) {
-          throw new Error("Invalid server response - expected JSON");
+          console.error('JSON parse error:', jsonError);
+          console.error('Response was:', await res.text());
+          throw new Error("Invalid server response - expected JSON. Check console for details.");
         }
 
         if (!payload?.success || !payload?.data) {

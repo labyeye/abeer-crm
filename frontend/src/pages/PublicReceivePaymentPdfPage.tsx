@@ -50,16 +50,21 @@ const PublicReceivePaymentPdfPage = () => {
             const errorPayload = await res.json();
             throw new Error(errorPayload?.message || `Server error: ${res.status}`);
           } else {
-            throw new Error(`Server error: ${res.status} - ${res.statusText}`);
+            const text = await res.text();
+            console.error('Non-JSON error response:', text);
+            throw new Error(`Server error: ${res.status} - ${res.statusText}. Check console for details.`);
           }
         }
 
         // Safely parse JSON response
         let payload;
         try {
-          payload = await res.json();
+          const text = await res.text();
+          console.log('Response text:', text.substring(0, 200));
+          payload = JSON.parse(text);
         } catch (jsonError) {
-          throw new Error("Invalid server response - expected JSON");
+          console.error('JSON parse error:', jsonError);
+          throw new Error("Invalid server response - expected JSON. Check console for details.");
         }
 
         if (!payload?.success || !payload?.data) {
