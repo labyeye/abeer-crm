@@ -51,9 +51,10 @@ function initializeSocketIO(httpServer) {
         }
 
         // If this client is a potential location-tracking participant,
-        // ensure they have accepted the location Terms & Conditions for this session.
+        // they must have accepted location T&C. If they haven't, log it and exit gracefully.
         const isTrackingParticipant = Boolean(staffId) || role === 'staff' || role === 'client';
         if (isTrackingParticipant && !acceptedLocationTerms) {
+          console.log(`⚠️  Registration request from ${role} (${staffEmail}) - location terms not yet accepted. Waiting for user acceptance.`);
           socket.emit('error', { message: 'Location terms not accepted for this session' });
           return;
         }

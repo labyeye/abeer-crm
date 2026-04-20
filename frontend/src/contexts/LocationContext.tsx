@@ -112,13 +112,14 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       console.log('✅ Socket connected:', newSocket.id);
       setConnected(true);
 
-      // Register with server only if user already accepted location T&C for this session
+      // If user can share location but hasn't accepted T&C yet, don't register immediately
+      // Wait for the second useEffect to handle registration once acceptedLocationTerms changes
       if (canShareLocation && !acceptedLocationTerms) {
-        console.log('⚠️ Skipping registration: location T&C not yet accepted for this session');
+        console.log('⏳ Socket connected but waiting for T&C acceptance before registration...');
         return;
       }
 
-      // Register with server
+      // If no tracking needed or terms already accepted, register immediately
       newSocket.emit('register', {
         userId: user.id,
         role: user.role,
@@ -173,9 +174,15 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     if (!socket || !connected || !user) return;
 
-    if (canShareLocation && !acceptedLocationTerms) return;
+    // If this user can share location but hasn't accepted terms yet, don't register
+    if (canShareLocation && !acceptedLocationTerms) {
+      console.log('⏳ Waiting for T&C acceptance before registering socket...');
+      return;
+    }
 
+    // Register whenever accepted status changes to true OR on reconnection
     try {
+      console.log(`📤 Emitting register with acceptedLocationTerms=${acceptedLocationTerms}`);
       socket.emit('register', {
         userId: user.id,
         role: user.role,
