@@ -1,3 +1,13 @@
+/**
+ * Timeline Location Map Component
+ * 
+ * Displays historical location data as a timeline with route visualization.
+ * Features:
+ * - Date-wise timeline display
+ * - Route path visualization
+ * - Timestamped markers
+ * - Start/End point indicators
+ */
 
 import React, { useEffect, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
@@ -259,8 +269,8 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
       </MapContainer>
 
       {/* Stats card */}
-      <div className="absolute bottom-2 left-2 right-2 sm:bottom-4 sm:left-4 sm:right-4 z-[1000] bg-white rounded-lg shadow-lg p-3 sm:p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
+      <div className="absolute bottom-4 left-4 right-4 z-[1000] bg-white rounded-lg shadow-lg p-4">
+        <div className="grid grid-cols-3 gap-4">
           <div>
             <div className="text-xs text-gray-500 mb-1">Staff Member</div>
             <div className="font-bold text-sm">{staffName}</div>
@@ -279,15 +289,15 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
           </div>
         </div>
         <div className="mt-3 pt-3 border-t">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+          <div className="flex items-center justify-between text-xs text-gray-600">
             <span>
               Start: {formatTime(startPoint.timestamp)}
             </span>
-            <span className="hidden sm:inline">•</span>
+            <span>•</span>
             <span>
               End: {formatTime(endPoint.timestamp)}
             </span>
-            <span className="hidden sm:inline">•</span>
+            <span>•</span>
             <span>
               {timeline.length} points
             </span>
@@ -296,8 +306,8 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
       </div>
 
       {/* Date indicator */}
-      <div className="absolute top-2 right-2 sm:top-4 sm:right-4 z-[1000] bg-white rounded-lg shadow-lg px-3 sm:px-4 py-1.5 sm:py-2">
-        <div className="text-xs sm:text-sm font-semibold text-gray-700">
+      <div className="absolute top-4 right-4 z-[1000] bg-white rounded-lg shadow-lg px-4 py-2">
+        <div className="text-sm font-semibold text-gray-700">
           {formatDate(selectedDate)}
         </div>
       </div>

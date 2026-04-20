@@ -5,9 +5,7 @@ import { buildBookingPdfData } from "../components/bookings/bookingPdfUtils";
 import QRCode from "qrcode";
 import { CLEAN_QR_OPTIONS } from "../utils/cleanQr";
 
-const API_BASE = (
-  import.meta as unknown as { env?: { VITE_API_URL?: string } }
-)?.env?.VITE_API_URL || "https://backend.abeerobserver.in/api";
+const API_BASE = "https://abeeroberver.in/api";
 
 const PublicBookingPdfPage = () => {
   const [loading, setLoading] = useState(true);

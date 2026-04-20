@@ -1,5 +1,5 @@
 /**
- * Crew Location Tracking Page
+ * Staff Location Tracking Page
  * 
  * Main page for Chairman/Admin to track staff locations in real-time.
  * Features:
@@ -15,6 +15,7 @@ import {
   MapPin,
   Clock,
   Users,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Radio,
@@ -22,7 +23,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { useLocation } from '../contexts/LocationContext';
-import { staffAPI, clientAPI } from '../services/api';
+import { staffAPI } from '../services/api';
 import LiveLocationMap from '../components/location/LiveLocationMap';
 import TimelineMap from '../components/location/TimelineMap';
 import { format, subDays } from 'date-fns';
@@ -32,33 +33,6 @@ interface Staff {
   name: string;
   email: string;
   designation?: string;
-  phone?: string;
-  trackingType?: 'staff' | 'professional-client';
-}
-
-interface TimelinePoint {
-  lat: number;
-  lng: number;
-  timestamp: string;
-}
-
-interface RawStaffMember {
-  _id?: string;
-  name?: string;
-  email?: string;
-  designation?: string;
-  phone?: string;
-  user?: {
-    name?: string;
-    email?: string;
-    phone?: string;
-  };
-}
-
-interface RawClientMember {
-  _id?: string;
-  name?: string;
-  email?: string;
   phone?: string;
 }
 
@@ -71,7 +45,7 @@ const StaffLocationTracking: React.FC = () => {
   const [selectedStaffId, setSelectedStaffId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('live');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
+  const [timeline, setTimeline] = useState<any[]>([]);
   const [availableDates, setAvailableDates] = useState<string[]>([]);
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [loadingTimeline, setLoadingTimeline] = useState(false);
@@ -84,48 +58,17 @@ const StaffLocationTracking: React.FC = () => {
     const fetchStaff = async () => {
       try {
         setLoadingStaff(true);
-        const [staffResponse, clientsResponse] = await Promise.all([
-          staffAPI.getStaff(),
-          clientAPI.getClients({ category: 'professional' })
-        ]);
-
-        const rawStaff = Array.isArray(staffResponse)
-          ? staffResponse
-          : staffResponse?.data || staffResponse?.staff || [];
-
-        const rawProfessionalClients = Array.isArray(clientsResponse)
-          ? clientsResponse
-          : clientsResponse?.data || clientsResponse?.clients || [];
-
-        const normalizedStaff: Staff[] = (rawStaff as RawStaffMember[]).map((staff) => ({
-          _id: staff?._id,
-          name: staff?.name || staff?.user?.name || 'Staff Member',
-          email: staff?.email || staff?.user?.email || '',
-          designation: staff?.designation,
-          phone: staff?.phone || staff?.user?.phone,
-          trackingType: 'staff'
-        }));
-
-        const professionalClients: Staff[] = (rawProfessionalClients as RawClientMember[]).map((client) => ({
-          _id: client?._id,
-          name: client?.name || 'Professional Client',
-          email: client?.email || '',
-          designation: 'Professional Client',
-          phone: client?.phone,
-          trackingType: 'professional-client'
-        }));
-
-        const combined = [...normalizedStaff, ...professionalClients].filter((item) => item?._id);
-        const uniqueById = Array.from(new Map(combined.map((item) => [item._id, item])).values());
-        setStaffList(uniqueById);
+        const response = await staffAPI.getStaff();
+        const staffData = Array.isArray(response) ? response : response?.data || response?.staff || [];
+        setStaffList(staffData);
         
         // Auto-select first staff if available
-        if (uniqueById.length > 0 && !selectedStaffId) {
-          setSelectedStaffId(uniqueById[0]._id);
+        if (staffData.length > 0 && !selectedStaffId) {
+          setSelectedStaffId(staffData[0]._id);
         }
       } catch (err) {
         console.error('Failed to fetch staff:', err);
-        setError('Failed to load tracking members');
+        setError('Failed to load staff list');
       } finally {
         setLoadingStaff(false);
       }
@@ -211,22 +154,22 @@ const StaffLocationTracking: React.FC = () => {
   const isFutureDate = selectedDate > new Date();
 
   return (
-    <div className="h-full min-h-[70vh] flex flex-col bg-gray-50 rounded-xl overflow-hidden">
+    <div className="h-screen flex flex-col bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 sm:py-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
-              <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-white" />
+            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
+              <MapPin className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-2xl font-bold text-gray-800">Crew Location Tracking</h1>
-              <p className="text-xs sm:text-sm text-gray-500">Monitor staff and professional clients in real-time</p>
+              <h1 className="text-2xl font-bold text-gray-800">Staff Location Tracking</h1>
+              <p className="text-sm text-gray-500">Monitor staff movements in real-time</p>
             </div>
           </div>
 
           {/* Connection Status */}
-          <div className="flex items-center space-x-2 self-start sm:self-auto">
+          <div className="flex items-center space-x-2">
             {connected ? (
               <>
                 <div className="relative">
@@ -245,15 +188,9 @@ const StaffLocationTracking: React.FC = () => {
         </div>
       </div>
 
-      {error && (
-        <div className="mx-4 sm:mx-6 mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+      <div className="flex-1 flex overflow-hidden">
         {/* Sidebar */}
-        <div className="w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-gray-200 flex flex-col max-h-[55vh] lg:max-h-none">
+        <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
           {/* View Mode Selector */}
           <div className="p-4 border-b border-gray-200">
             <div className="bg-gray-100 rounded-lg p-1 flex">
@@ -326,7 +263,7 @@ const StaffLocationTracking: React.FC = () => {
             <div className="p-4">
               <div className="flex items-center justify-between mb-3">
                 <label className="text-xs font-semibold text-gray-600 uppercase">
-                  Select Crew Member
+                  Select Staff Member
                 </label>
                 <div className="flex items-center space-x-1 text-xs text-gray-500">
                   <Users className="w-3 h-3" />
@@ -341,7 +278,7 @@ const StaffLocationTracking: React.FC = () => {
               ) : staffList.length === 0 ? (
                 <div className="text-center py-8 text-gray-500">
                   <Users className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                  <p className="text-sm">No tracking members found</p>
+                  <p className="text-sm">No staff members found</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -367,11 +304,6 @@ const StaffLocationTracking: React.FC = () => {
                             {staff.designation && (
                               <div className="text-xs text-gray-500 truncate mt-0.5">
                                 {staff.designation}
-                              </div>
-                            )}
-                            {staff.trackingType === 'professional-client' && (
-                              <div className="text-[10px] mt-1 inline-flex px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium">
-                                Client
                               </div>
                             )}
                             <div className="text-xs text-gray-400 truncate mt-0.5">
@@ -401,7 +333,7 @@ const StaffLocationTracking: React.FC = () => {
                   <span className="font-semibold text-green-600">{allLocations.length}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Total Members:</span>
+                  <span>Total Staff:</span>
                   <span className="font-semibold">{staffList.length}</span>
                 </div>
               </div>
@@ -410,7 +342,7 @@ const StaffLocationTracking: React.FC = () => {
         </div>
 
         {/* Map Area */}
-        <div className="flex-1 p-3 sm:p-4 lg:p-6 min-h-[50vh] lg:min-h-0">
+        <div className="flex-1 p-6">
           {!connected ? (
             <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
               <div className="text-center">

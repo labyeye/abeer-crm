@@ -6,7 +6,7 @@ import {
 
 const API_BASE = (
   import.meta as unknown as { env?: { VITE_API_URL?: string } }
-)?.env?.VITE_API_URL || "https://backend.abeerobserver.in/api";
+)?.env?.VITE_API_URL || "https://abeeroberver.in/api";
 
 const PublicReceivePaymentPdfPage = () => {
   const [loading, setLoading] = useState(true);

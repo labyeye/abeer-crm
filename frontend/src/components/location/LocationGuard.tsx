@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from "react";
-import { useAuth } from "../../contexts/AuthContext";
-import { useLocation } from "../../contexts/LocationContext";
-import LocationPermission from "./LocationPermission";
+/**
+ * Location Guard Component
+ * 
+ * Wrapper component for staff members that handles location permission flow.
+ * Shows permission request on first login, then allows access to the app.
+ */
+
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
+import { useLocation } from '../../contexts/LocationContext';
+import LocationPermission from './LocationPermission';
 
 interface LocationGuardProps {
   children: React.ReactNode;
@@ -9,81 +16,34 @@ interface LocationGuardProps {
 
 const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { user } = useAuth();
-  const { permissionGranted, requestLocationPermission } = useLocation();
+  const { permissionGranted, permissionDenied, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
 
-  const normalizeRoleValues = (roles: unknown): string[] => {
-    if (!Array.isArray(roles)) return [];
-    return roles
-      .map((role) => {
-        if (typeof role === "string") return role;
-        if (role && typeof role === "object") {
-          const maybeRole = (role as any).role || (role as any).name;
-          return typeof maybeRole === "string" ? maybeRole : "";
-        }
-        return "";
-      })
-      .map((role) =>
-        String(role || "")
-          .trim()
-          .toLowerCase(),
-      )
-      .filter(Boolean);
-  };
-
-  const additionalRoles = normalizeRoleValues(user?.additionalRoles);
-  const availableRoles = normalizeRoleValues(user?.availableRoles);
-  const currentRole = String(user?.role || "")
-    .trim()
-    .toLowerCase();
-
-  const isStaffUser =
-    currentRole === "staff" ||
-    additionalRoles.includes("staff") ||
-    availableRoles.includes("staff") ||
-    Boolean(user?.staffId);
-  const isClientUser = user?.role === "client";
-  const isProfessionalClient =
-    user?.role === "client" && user?.category === "professional";
-  const hasChairmanAsAdditional =
-    additionalRoles.includes("chairman") || availableRoles.includes("chairman");
-  const canShareLocation =
-    Boolean(user?.staffId) ||
-    isStaffUser ||
-    hasChairmanAsAdditional ||
-    isClientUser ||
-    isProfessionalClient;
-
+  /**
+   * Check permission status on mount
+   */
   useEffect(() => {
     const checkPermission = async () => {
-      // Sirf localStorage ka flag check karein. 
-      // AuthContext already login/switchRole ke time isko set kar raha hai!
-      const forcePromptForLoginUser =
-        localStorage.getItem("forceLocationPromptForStaff") === "true";
-
-      if (forcePromptForLoginUser) {
-        setShowPermissionScreen(true);
+      // Only check for staff members
+      if (user?.role !== 'staff') {
         setChecking(false);
         return;
       }
 
-      if (!canShareLocation) {
-        setChecking(false);
-        return;
-      }
-
-      const wasGranted =
-        localStorage.getItem("locationPermissionGranted") === "true";
-      const wasDenied =
-        localStorage.getItem("locationPermissionDenied") === "true";
+      // Check localStorage for previous permission status
+      const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
+      const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
 
       if (wasGranted) {
+        // Permission was previously granted, try to activate it
         await requestLocationPermission();
         setShowPermissionScreen(false);
       } else if (!wasDenied && !permissionGranted) {
+        // No previous decision, show permission screen
         setShowPermissionScreen(true);
       } else if (wasDenied) {
+        // User previously denied, don't show again
         setShowPermissionScreen(false);
       }
 
@@ -91,24 +51,24 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     };
 
     checkPermission();
-  }, [
-    user,
-    canShareLocation,
-    isClientUser,
-    isStaffUser,
-    requestLocationPermission,
-    permissionGranted,
-  ]);
+  }, [user, requestLocationPermission]);
 
+  /**
+   * Handle permission granted
+   */
   const handlePermissionGranted = () => {
     setShowPermissionScreen(false);
-    localStorage.removeItem("forceLocationPromptForStaff");
   };
 
+  /**
+   * Handle permission denied
+   */
   const handlePermissionDenied = () => {
+    // Allow user to continue using the app even if they deny permission
     setShowPermissionScreen(false);
-    localStorage.removeItem("forceLocationPromptForStaff");
   };
+
+  // Show loading while checking
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -119,7 +79,9 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
       </div>
     );
   }
-  if (showPermissionScreen && canShareLocation) {
+
+  // Show permission screen if needed
+  if (showPermissionScreen && user?.role === 'staff') {
     return (
       <LocationPermission
         onPermissionGranted={handlePermissionGranted}
@@ -127,6 +89,8 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
       />
     );
   }
+
+  // Render children
   return <>{children}</>;
 };
 

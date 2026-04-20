@@ -1,7 +1,7 @@
 /**
  * Socket.IO Configuration for Real-Time Location Tracking
  * 
- * This module sets up WebSocket connections for live Crew Location Tracking.
+ * This module sets up WebSocket connections for live staff location tracking.
  * It handles:
  * - Client authentication
  * - Location updates from staff
@@ -25,7 +25,7 @@ function initializeSocketIO(httpServer) {
         'https://abeer-crm.vercel.app',
         'http://abeerobserver.in',
         'https://www.abeerobserver.in',
-        'https://backend.abeerobserver.in'
+        'https://abeer-crm-44fd.vercel.app'
       ],
       methods: ['GET', 'POST'],
       credentials: true
@@ -49,8 +49,6 @@ function initializeSocketIO(httpServer) {
           socket.emit('error', { message: 'Invalid registration data' });
           return;
         }
-
-        // Location tracking enabled by default - no T&C requirement
 
         // Register client in location service
         locationService.registerClient(
@@ -95,13 +93,6 @@ function initializeSocketIO(httpServer) {
      */
     socket.on('location-update', (data) => {
       try {
-
-        // Ensure the socket is registered for tracking
-        if (!locationService.isRegistered(socket.id)) {
-          socket.emit('error', { message: 'Not registered for location tracking (accept T&C first)' });
-          return;
-        }
-
         const { staffId, lat, lng, staffName, staffEmail } = data;
 
         if (!staffId || lat === undefined || lng === undefined) {

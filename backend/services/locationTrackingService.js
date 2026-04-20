@@ -1,7 +1,7 @@
 /**
  * Location Tracking Service
- * Manages real-time Crew Location Tracking using Socket.IO
- * 
+ * Manages real-time staff location tracking using Socket.IO
+ *
  * Features:
  * - Real-time location updates from staff members
  * - Live location broadcasting to chairman/admin
@@ -13,13 +13,13 @@ class LocationTrackingService {
   constructor() {
     // Store current locations: { staffId: { lat, lng, timestamp, staffName, staffEmail } }
     this.currentLocations = new Map();
-    
+
     // Store daily timelines: { staffId: { date: [{ lat, lng, timestamp }] } }
     this.locationTimelines = new Map();
-    
+
     // Store connected clients: { socketId: { userId, role, staffId } }
     this.connectedClients = new Map();
-    
+
     // Auto-cleanup old timeline data (older than 30 days)
     this.startCleanupScheduler();
   }
@@ -34,10 +34,12 @@ class LocationTrackingService {
       staffId,
       staffName,
       staffEmail,
-      connectedAt: new Date()
+      connectedAt: new Date(),
     });
-    
-    console.log(`✅ Client registered: ${role} (${staffEmail}) - Socket: ${socketId}`);
+
+    console.log(
+      `✅ Client registered: ${role} (${staffEmail}) - Socket: ${socketId}`,
+    );
   }
 
   /**
@@ -46,18 +48,11 @@ class LocationTrackingService {
   unregisterClient(socketId) {
     const client = this.connectedClients.get(socketId);
     if (client) {
-      console.log(`❌ Client disconnected: ${client.role} (${client.staffEmail})`);
+      console.log(
+        `❌ Client disconnected: ${client.role} (${client.staffEmail})`,
+      );
       this.connectedClients.delete(socketId);
     }
-  }
-
-  /**
-   * Check if a socket is registered
-   * @param {string} socketId
-   * @returns {boolean}
-   */
-  isRegistered(socketId) {
-    return this.connectedClients.has(socketId);
   }
 
   /**
@@ -71,7 +66,7 @@ class LocationTrackingService {
       timestamp: timestamp.toISOString(),
       staffId,
       staffName,
-      staffEmail
+      staffEmail,
     };
 
     // Update current location
@@ -80,7 +75,9 @@ class LocationTrackingService {
     // Add to daily timeline
     this.addToTimeline(staffId, locationData);
 
-    console.log(`📍 Location updated for ${staffName} (${staffId}): ${location.lat}, ${location.lng}`);
+    console.log(
+      `📍 Location updated for ${staffName} (${staffId}): ${location.lat}, ${location.lng}`,
+    );
 
     return locationData;
   }
@@ -90,13 +87,13 @@ class LocationTrackingService {
    */
   addToTimeline(staffId, locationData) {
     const today = this.getDateKey(new Date());
-    
+
     if (!this.locationTimelines.has(staffId)) {
       this.locationTimelines.set(staffId, {});
     }
 
     const staffTimelines = this.locationTimelines.get(staffId);
-    
+
     if (!staffTimelines[today]) {
       staffTimelines[today] = [];
     }
@@ -105,7 +102,7 @@ class LocationTrackingService {
     staffTimelines[today].push({
       lat: locationData.lat,
       lng: locationData.lng,
-      timestamp: locationData.timestamp
+      timestamp: locationData.timestamp,
     });
 
     // Keep only last 1000 points per day to prevent memory overflow
@@ -134,7 +131,7 @@ class LocationTrackingService {
   getTimeline(staffId, date) {
     const dateKey = this.getDateKey(date);
     const staffTimelines = this.locationTimelines.get(staffId);
-    
+
     if (!staffTimelines || !staffTimelines[dateKey]) {
       return [];
     }
@@ -147,7 +144,7 @@ class LocationTrackingService {
    */
   getAvailableDates(staffId) {
     const staffTimelines = this.locationTimelines.get(staffId);
-    
+
     if (!staffTimelines) {
       return [];
     }
@@ -160,9 +157,9 @@ class LocationTrackingService {
    */
   getAdminSockets() {
     const adminSockets = [];
-    
+
     for (const [socketId, client] of this.connectedClients.entries()) {
-      if (client.role === 'chairman' || client.role === 'admin') {
+      if (client.role === "chairman" || client.role === "admin") {
         adminSockets.push(socketId);
       }
     }
@@ -175,9 +172,9 @@ class LocationTrackingService {
    */
   getStaffSockets() {
     const staffSockets = [];
-    
+
     for (const [socketId, client] of this.connectedClients.entries()) {
-      if (client.role === 'staff') {
+      if (client.role === "staff") {
         staffSockets.push(socketId);
       }
     }
@@ -198,7 +195,7 @@ class LocationTrackingService {
    */
   getDateKey(date) {
     const d = new Date(date);
-    return d.toISOString().split('T')[0];
+    return d.toISOString().split("T")[0];
   }
 
   /**
@@ -206,9 +203,12 @@ class LocationTrackingService {
    */
   startCleanupScheduler() {
     // Run cleanup every 24 hours
-    setInterval(() => {
-      this.cleanupOldTimelines();
-    }, 24 * 60 * 60 * 1000);
+    setInterval(
+      () => {
+        this.cleanupOldTimelines();
+      },
+      24 * 60 * 60 * 1000,
+    );
   }
 
   /**
@@ -223,8 +223,8 @@ class LocationTrackingService {
 
     for (const [staffId, timelines] of this.locationTimelines.entries()) {
       const dates = Object.keys(timelines);
-      
-      dates.forEach(date => {
+
+      dates.forEach((date) => {
         if (date < cutoffDate) {
           delete timelines[date];
           console.log(`   Removed timeline for ${staffId} on ${date}`);
@@ -245,7 +245,7 @@ class LocationTrackingService {
     return {
       connectedClients: this.connectedClients.size,
       activeStaffLocations: this.currentLocations.size,
-      totalTimelines: this.locationTimelines.size
+      totalTimelines: this.locationTimelines.size,
     };
   }
 }

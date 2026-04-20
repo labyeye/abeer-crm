@@ -1,6 +1,6 @@
 /**
  * Location Tracking Context
- *
+ * 
  * Provides real-time location tracking functionality throughout the app.
  * Handles:
  * - Socket.IO connection management
@@ -9,18 +9,9 @@
  * - Real-time updates for chairman/admin
  */
 
-/* eslint-disable react-refresh/only-export-components */
-
-import React, {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useCallback,
-  useRef,
-} from "react";
-import { io, Socket } from "socket.io-client";
-import { useAuth } from "./AuthContext";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { io, Socket } from 'socket.io-client';
+import { useAuth } from './AuthContext';
 
 interface LocationData {
   lat: number;
@@ -37,17 +28,6 @@ interface TimelinePoint {
   timestamp: string;
 }
 
-interface TimelineResponse {
-  staffId: string;
-  timeline?: TimelinePoint[];
-  availableDates?: string[];
-}
-
-interface CurrentLocationResponse {
-  staffId: string;
-  location: LocationData | null;
-}
-
 interface LocationContextType {
   socket: Socket | null;
   connected: boolean;
@@ -57,49 +37,32 @@ interface LocationContextType {
   permissionDenied: boolean;
   requestLocationPermission: () => Promise<boolean>;
   updateLocation: (lat: number, lng: number) => void;
-  getTimeline: (
-    staffId: string,
-    date: Date,
-  ) => Promise<{ timeline: TimelinePoint[]; availableDates: string[] }>;
+  getTimeline: (staffId: string, date: Date) => Promise<{ timeline: TimelinePoint[], availableDates: string[] }>;
   getCurrentLocation: (staffId: string) => Promise<LocationData | null>;
 }
 
-const LocationContext = createContext<LocationContextType | undefined>(
-  undefined,
-);
+const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
-const SOCKET_URL = "https://backend.abeerobserver.in";
-const LOCATION_UPDATE_INTERVAL = 10000;
-
-const SOCKET_DISABLED = !SOCKET_URL || SOCKET_URL.includes("vercel.app");
+const SOCKET_URL = 'https://backend.abeerobserver.in'; // Change to your server URL in production
+const LOCATION_UPDATE_INTERVAL = 10000; // Update every 10 seconds
 
 export const useLocation = () => {
   const context = useContext(LocationContext);
   if (!context) {
-    throw new Error("useLocation must be used within LocationProvider");
+    throw new Error('useLocation must be used within LocationProvider');
   }
   return context;
 };
 
-export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
-  const isProfessionalClient =
-    user?.role === "client" && user?.category === "professional";
-  const canShareLocation =
-    Boolean(user?.staffId) || user?.role === "staff" || isProfessionalClient;
-  const trackingEntityId = user?.staffId || user?.id || null;
-
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
-  const [currentLocation, setCurrentLocation] = useState<LocationData | null>(
-    null,
-  );
+  const [currentLocation, setCurrentLocation] = useState<LocationData | null>(null);
   const [allLocations, setAllLocations] = useState<LocationData[]>([]);
   const [permissionGranted, setPermissionGranted] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
-
+  
   const watchIdRef = useRef<number | null>(null);
   const locationIntervalRef = useRef<number | null>(null);
 
@@ -109,70 +72,60 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     if (!user) return;
 
-    // Skip socket connection when no dedicated WebSocket backend is available.
-    // Vercel serverless functions do not support persistent WebSocket connections.
-    if (SOCKET_DISABLED) {
-      console.log(
-        "⚠️ Socket.IO skipped: no WebSocket-capable backend configured (set VITE_SOCKET_URL to a Railway/Render/etc. URL to enable).",
-      );
-      setConnected(false);
-      return;
-    }
-
-    console.log("🔌 Initializing socket connection to", SOCKET_URL);
+    console.log('🔌 Initializing socket connection...');
 
     const newSocket = io(SOCKET_URL, {
-      transports: ["websocket", "polling"],
+      transports: ['websocket', 'polling'],
       reconnection: true,
-      reconnectionDelay: 2000,
-      reconnectionAttempts: 3,
+      reconnectionDelay: 1000,
+      reconnectionAttempts: 5
     });
 
-    newSocket.on("connect", () => {
-      console.log("✅ Socket connected:", newSocket.id);
+    newSocket.on('connect', () => {
+      console.log('✅ Socket connected:', newSocket.id);
       setConnected(true);
 
-      // Register immediately upon connection
-      newSocket.emit("register", {
+      // Register with server
+      newSocket.emit('register', {
         userId: user.id,
         role: user.role,
         staffId: user.staffId || user.id,
         staffName: user.name,
-        staffEmail: user.email,
+        staffEmail: user.email
       });
     });
 
-    newSocket.on("disconnect", () => {
-      console.log("❌ Socket disconnected");
+    newSocket.on('disconnect', () => {
+      console.log('❌ Socket disconnected');
       setConnected(false);
     });
 
-    newSocket.on("registered", (data) => {
-      console.log("✅ Registered for location tracking:", data);
+    newSocket.on('registered', (data) => {
+      console.log('✅ Registered for location tracking:', data);
     });
 
     // For chairman/admin: receive all current locations
-    newSocket.on("all-locations", (locations: LocationData[]) => {
-      console.log("📍 Received all locations:", locations.length);
+    newSocket.on('all-locations', (locations: LocationData[]) => {
+      console.log('📍 Received all locations:', locations.length);
       setAllLocations(locations);
     });
 
     // For chairman/admin: receive real-time staff location updates
-    newSocket.on("staff-location-update", (location: LocationData) => {
-      console.log("📍 Staff location updated:", location.staffName);
-      setAllLocations((prev) => {
-        const filtered = prev.filter((loc) => loc.staffId !== location.staffId);
+    newSocket.on('staff-location-update', (location: LocationData) => {
+      console.log('📍 Staff location updated:', location.staffName);
+      setAllLocations(prev => {
+        const filtered = prev.filter(loc => loc.staffId !== location.staffId);
         return [...filtered, location];
       });
     });
 
     // For staff: confirmation of location update
-    newSocket.on("location-updated", (data) => {
-      console.log("✅ Location updated:", data.timestamp);
+    newSocket.on('location-updated', (data) => {
+      console.log('✅ Location updated:', data.timestamp);
     });
 
-    newSocket.on("error", (error) => {
-      console.error("❌ Socket error:", error);
+    newSocket.on('error', (error) => {
+      console.error('❌ Socket error:', error);
     });
 
     setSocket(newSocket);
@@ -180,26 +133,24 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       newSocket.close();
     };
-  }, [user, canShareLocation]);
+  }, [user]);
 
   /**
    * Request location permission from user
    */
   const requestLocationPermission = useCallback(async (): Promise<boolean> => {
     if (!navigator.geolocation) {
-      console.error("Geolocation not supported");
+      console.error('Geolocation not supported');
       setPermissionDenied(true);
       return false;
     }
 
     try {
       // Check if permission was already granted
-      const permissionStatus = await navigator.permissions.query({
-        name: "geolocation",
-      });
-
-      if (permissionStatus.state === "granted") {
-        console.log("✅ Location permission already granted");
+      const permissionStatus = await navigator.permissions.query({ name: 'geolocation' });
+      
+      if (permissionStatus.state === 'granted') {
+        console.log('✅ Location permission already granted');
         setPermissionGranted(true);
         return true;
       }
@@ -207,35 +158,35 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
       // Request permission
       return new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
-          () => {
-            console.log("✅ Location permission granted");
+          (position) => {
+            console.log('✅ Location permission granted');
             setPermissionGranted(true);
             setPermissionDenied(false);
-
+            
             // Save permission state to localStorage
-            localStorage.setItem("locationPermissionGranted", "true");
-
+            localStorage.setItem('locationPermissionGranted', 'true');
+            
             resolve(true);
           },
           (error) => {
-            console.error("❌ Location permission denied:", error);
+            console.error('❌ Location permission denied:', error);
             setPermissionDenied(true);
             setPermissionGranted(false);
-
+            
             // Save denial state
-            localStorage.setItem("locationPermissionDenied", "true");
-
+            localStorage.setItem('locationPermissionDenied', 'true');
+            
             resolve(false);
           },
           {
             enableHighAccuracy: true,
             timeout: 10000,
-            maximumAge: 0,
-          },
+            maximumAge: 0
+          }
         );
       });
     } catch (error) {
-      console.error("Error requesting location permission:", error);
+      console.error('Error requesting location permission:', error);
       setPermissionDenied(true);
       return false;
     }
@@ -245,50 +196,43 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
    * Start continuous location tracking (for staff)
    */
   const startLocationTracking = useCallback(() => {
-    if (
-      !navigator.geolocation ||
-      !user ||
-      !socket ||
-      !connected ||
-      !canShareLocation ||
-      !trackingEntityId
-    ) {
+    if (!navigator.geolocation || !user || !socket || !connected) {
       return;
     }
 
-    console.log("📍 Starting continuous location tracking...");
+    console.log('📍 Starting continuous location tracking...');
 
     // Use watchPosition for continuous tracking
     watchIdRef.current = navigator.geolocation.watchPosition(
       (position) => {
         const { latitude, longitude } = position.coords;
-
+        
         setCurrentLocation({
           lat: latitude,
           lng: longitude,
           timestamp: new Date().toISOString(),
-          staffId: trackingEntityId,
+          staffId: user.staffId || user.id,
           staffName: user.name,
-          staffEmail: user.email,
+          staffEmail: user.email
         });
 
         // Send to server
-        socket.emit("location-update", {
-          staffId: trackingEntityId,
+        socket.emit('location-update', {
+          staffId: user.staffId || user.id,
           lat: latitude,
           lng: longitude,
           staffName: user.name,
-          staffEmail: user.email,
+          staffEmail: user.email
         });
       },
       (error) => {
-        console.error("Location tracking error:", error);
+        console.error('Location tracking error:', error);
       },
       {
         enableHighAccuracy: true,
         timeout: 10000,
-        maximumAge: 5000,
-      },
+        maximumAge: 5000
+      }
     );
 
     // Fallback: Also poll location every 10 seconds
@@ -296,26 +240,26 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords;
-
-          socket.emit("location-update", {
-            staffId: trackingEntityId,
+          
+          socket.emit('location-update', {
+            staffId: user.staffId || user.id,
             lat: latitude,
             lng: longitude,
             staffName: user.name,
-            staffEmail: user.email,
+            staffEmail: user.email
           });
         },
         (error) => {
-          console.error("Location update error:", error);
+          console.error('Location update error:', error);
         },
         {
           enableHighAccuracy: true,
           timeout: 5000,
-          maximumAge: 0,
-        },
+          maximumAge: 0
+        }
       );
     }, LOCATION_UPDATE_INTERVAL);
-  }, [user, socket, connected, canShareLocation, trackingEntityId]);
+  }, [user, socket, connected]);
 
   /**
    * Stop location tracking
@@ -331,40 +275,31 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
       locationIntervalRef.current = null;
     }
 
-    console.log("🛑 Location tracking stopped");
+    console.log('🛑 Location tracking stopped');
   }, []);
 
   /**
    * Auto-start tracking for staff when permission is granted
    */
   useEffect(() => {
-    if (canShareLocation && permissionGranted && socket && connected) {
+    if (user?.role === 'staff' && permissionGranted && socket && connected) {
       startLocationTracking();
     }
 
     return () => {
       stopLocationTracking();
     };
-  }, [
-    canShareLocation,
-    permissionGranted,
-    socket,
-    connected,
-    startLocationTracking,
-    stopLocationTracking,
-  ]);
+  }, [user, permissionGranted, socket, connected, startLocationTracking, stopLocationTracking]);
 
   /**
    * Check for previously granted permission on mount
    */
   useEffect(() => {
     const checkAndRequestPermission = async () => {
-      if (!canShareLocation) return;
+      if (user?.role !== 'staff') return;
 
-      const wasGranted =
-        localStorage.getItem("locationPermissionGranted") === "true";
-      const wasDenied =
-        localStorage.getItem("locationPermissionDenied") === "true";
+      const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
+      const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
 
       // If previously denied, don't auto-request
       if (wasDenied) {
@@ -374,35 +309,33 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
 
       // Check browser's permission state
       try {
-        const permissionStatus = await navigator.permissions.query({
-          name: "geolocation",
-        });
-
-        if (permissionStatus.state === "granted") {
-          console.log("✅ Permission already granted by browser");
+        const permissionStatus = await navigator.permissions.query({ name: 'geolocation' });
+        
+        if (permissionStatus.state === 'granted') {
+          console.log('✅ Permission already granted by browser');
           setPermissionGranted(true);
-          localStorage.setItem("locationPermissionGranted", "true");
-          localStorage.removeItem("locationPermissionDenied");
-        } else if (permissionStatus.state === "prompt" && wasGranted) {
+          localStorage.setItem('locationPermissionGranted', 'true');
+          localStorage.removeItem('locationPermissionDenied');
+        } else if (permissionStatus.state === 'prompt' && wasGranted) {
           // Was granted before but browser reset, request again
           await requestLocationPermission();
         }
 
         // Listen for permission changes
         permissionStatus.onchange = () => {
-          if (permissionStatus.state === "granted") {
+          if (permissionStatus.state === 'granted') {
             setPermissionGranted(true);
-            localStorage.setItem("locationPermissionGranted", "true");
-            localStorage.removeItem("locationPermissionDenied");
-          } else if (permissionStatus.state === "denied") {
+            localStorage.setItem('locationPermissionGranted', 'true');
+            localStorage.removeItem('locationPermissionDenied');
+          } else if (permissionStatus.state === 'denied') {
             setPermissionDenied(true);
             setPermissionGranted(false);
-            localStorage.setItem("locationPermissionDenied", "true");
-            localStorage.removeItem("locationPermissionGranted");
+            localStorage.setItem('locationPermissionDenied', 'true');
+            localStorage.removeItem('locationPermissionGranted');
           }
         };
       } catch (error) {
-        console.error("Error checking permission:", error);
+        console.error('Error checking permission:', error);
         // Fallback to requestLocationPermission if permissions API not available
         if (wasGranted) {
           await requestLocationPermission();
@@ -411,96 +344,84 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
     };
 
     checkAndRequestPermission();
-  }, [canShareLocation, requestLocationPermission]);
+  }, [user, requestLocationPermission]);
 
   /**
    * Manual location update (for testing)
    */
-  const updateLocation = useCallback(
-    (lat: number, lng: number) => {
-      if (!socket || !connected || !user || !trackingEntityId) return;
+  const updateLocation = useCallback((lat: number, lng: number) => {
+    if (!socket || !connected || !user) return;
 
-      socket.emit("location-update", {
-        staffId: trackingEntityId,
-        lat,
-        lng,
-        staffName: user.name,
-        staffEmail: user.email,
-      });
-    },
-    [socket, connected, user, trackingEntityId],
-  );
+    socket.emit('location-update', {
+      staffId: user.staffId || user.id,
+      lat,
+      lng,
+      staffName: user.name,
+      staffEmail: user.email
+    });
+  }, [socket, connected, user]);
 
   /**
    * Get timeline for a staff member on a specific date
    */
-  const getTimeline = useCallback(
-    (
-      staffId: string,
-      date: Date,
-    ): Promise<{ timeline: TimelinePoint[]; availableDates: string[] }> => {
-      return new Promise((resolve, reject) => {
-        if (!socket || !connected) {
-          reject(new Error("Socket not connected"));
-          return;
+  const getTimeline = useCallback((staffId: string, date: Date): Promise<{ timeline: TimelinePoint[], availableDates: string[] }> => {
+    return new Promise((resolve, reject) => {
+      if (!socket || !connected) {
+        reject(new Error('Socket not connected'));
+        return;
+      }
+
+      // Listen for response
+      const handleTimelineData = (data: any) => {
+        if (data.staffId === staffId) {
+          socket.off('timeline-data', handleTimelineData);
+          resolve({
+            timeline: data.timeline || [],
+            availableDates: data.availableDates || []
+          });
         }
+      };
 
-        // Listen for response
-        const handleTimelineData = (data: TimelineResponse) => {
-          if (data.staffId === staffId) {
-            socket.off("timeline-data", handleTimelineData);
-            resolve({
-              timeline: data.timeline || [],
-              availableDates: data.availableDates || [],
-            });
-          }
-        };
+      socket.on('timeline-data', handleTimelineData);
 
-        socket.on("timeline-data", handleTimelineData);
+      // Request timeline
+      socket.emit('request-timeline', { staffId, date: date.toISOString() });
 
-        // Request timeline
-        socket.emit("request-timeline", { staffId, date: date.toISOString() });
-
-        // Timeout after 10 seconds
-        setTimeout(() => {
-          socket.off("timeline-data", handleTimelineData);
-          reject(new Error("Timeline request timeout"));
-        }, 10000);
-      });
-    },
-    [socket, connected],
-  );
+      // Timeout after 10 seconds
+      setTimeout(() => {
+        socket.off('timeline-data', handleTimelineData);
+        reject(new Error('Timeline request timeout'));
+      }, 10000);
+    });
+  }, [socket, connected]);
 
   /**
    * Get current location for a specific staff member
    */
-  const getCurrentLocation = useCallback(
-    (staffId: string): Promise<LocationData | null> => {
-      return new Promise((resolve, reject) => {
-        if (!socket || !connected) {
-          reject(new Error("Socket not connected"));
-          return;
+  const getCurrentLocation = useCallback((staffId: string): Promise<LocationData | null> => {
+    return new Promise((resolve, reject) => {
+      if (!socket || !connected) {
+        reject(new Error('Socket not connected'));
+        return;
+      }
+
+      const handleCurrentLocation = (data: any) => {
+        if (data.staffId === staffId) {
+          socket.off('current-location', handleCurrentLocation);
+          resolve(data.location);
         }
+      };
 
-        const handleCurrentLocation = (data: CurrentLocationResponse) => {
-          if (data.staffId === staffId) {
-            socket.off("current-location", handleCurrentLocation);
-            resolve(data.location);
-          }
-        };
+      socket.on('current-location', handleCurrentLocation);
 
-        socket.on("current-location", handleCurrentLocation);
+      socket.emit('request-current-location', { staffId });
 
-        socket.emit("request-current-location", { staffId });
-
-        setTimeout(() => {
-          socket.off("current-location", handleCurrentLocation);
-          reject(new Error("Current location request timeout"));
-        }, 5000);
-      });
-    },
-    [socket, connected],
-  );
+      setTimeout(() => {
+        socket.off('current-location', handleCurrentLocation);
+        reject(new Error('Current location request timeout'));
+      }, 5000);
+    });
+  }, [socket, connected]);
 
   return (
     <LocationContext.Provider
@@ -514,7 +435,7 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({
         requestLocationPermission,
         updateLocation,
         getTimeline,
-        getCurrentLocation,
+        getCurrentLocation
       }}
     >
       {children}
