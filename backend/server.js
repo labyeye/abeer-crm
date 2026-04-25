@@ -71,6 +71,7 @@ const corsOptions = {
     "http://localhost:5173",
     "https://abeer-crm.vercel.app",
     "http://abeerobserver.in",
+    "https://abeerobserver.in",
     "https://www.abeerobserver.in",
     "https://backend.abeerobserver.in",
   ],
@@ -125,6 +126,18 @@ app.use("/api/automation", automation);
 app.use("/api/integrations", integrations);
 
 app.use(errorHandler);
+
+// Serve frontend static files in production so the backend can act as the
+// single origin for both API and SPA — this prevents CloudFront/S3 from
+// returning index.html in response to /api/* requests.
+if (process.env.NODE_ENV === "production") {
+  const path = require("path");
+  const frontendDist = path.join(__dirname, "../frontend/dist");
+  app.use(express.static(frontendDist));
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(frontendDist, "index.html"));
+  });
+}
 
 const PORT = process.env.PORT || 5000;
 
