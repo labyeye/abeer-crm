@@ -61,7 +61,7 @@ interface StaffStat {
 const Dashboard = () => {
   const { user } = useAuth();
   const [inventoryStats, setInventoryStats] = useState<any>(null);
-  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); // Initialize bookingStats
+  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); 
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -140,7 +140,7 @@ const Dashboard = () => {
     const staffEarnings: Record<string, number> = {};
     const staffPaidTaskCount: Record<string, number> = {};
 
-    // build per-staff per-task rate lookup from staff model
+    
     const staffRateMap: Record<string, number> = {};
     (staffStats || []).forEach((st: any) => {
       const rate =
@@ -192,7 +192,7 @@ const Dashboard = () => {
               0,
           ) || 0;
 
-        // consider task completed/paid if marked or has amount
+        
         const isCompleted = !!(
           svc.status === "completed" ||
           svc.completed === true ||
@@ -678,7 +678,7 @@ const Dashboard = () => {
       bookingStats.forEach((b: any) => {
         if (b.functionDetailsList) {
           b.functionDetailsList.forEach((fd: any) => {
-            // Outsource Staff rent
+            
             if (fd.outsourceStaff) {
               fd.outsourceStaff.forEach((os: any) => {
                 const personId = os.personId?._id || os.personId;
@@ -687,7 +687,7 @@ const Dashboard = () => {
                 }
               });
             }
-            // Outsource Equipment rent
+            
             if (fd.outsourceEquipment) {
               fd.outsourceEquipment.forEach((oe: any) => {
                 const vendorId =
@@ -1293,7 +1293,7 @@ const Dashboard = () => {
             </p>
           </div>
 
-          {/* Desktop table */}
+          {}
           <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm hidden sm:block">
             <table className="min-w-[1000px] w-full">
               <thead>
@@ -1316,7 +1316,7 @@ const Dashboard = () => {
                 {bookingStats && bookingStats.length > 0 ? (
                   bookingStats
                     .flatMap((b: any) => {
-                      // Hide bookings that are enquiries or cancelled from the schedule
+                      
                       const bStatus = String(b.status || "").toLowerCase();
                       if (bStatus === "enquiry" || bStatus === "cancelled") {
                         return [];
@@ -1339,7 +1339,7 @@ const Dashboard = () => {
                       ).filter((svc: any) => {
                         if (!svc) return false;
 
-                        // Common deletion flags used across the app
+                        
                         if (
                           svc.deleted ||
                           svc._deleted ||
@@ -1361,7 +1361,7 @@ const Dashboard = () => {
                         )
                           return false;
 
-                        // Consider the entry meaningful if it has a name/service label, time/venue/event or any staff/inventory assignment
+                        
                         const qtyVal =
                           Number(svc.quantity || svc.qty || svc.count || 1) ||
                           0;
@@ -1395,7 +1395,7 @@ const Dashboard = () => {
                           svc.serviceRate ||
                           svc.totalAmount;
 
-                        // Require at least one meaningful attribute other than just a name
+                        
                         return hasStaff || hasInv || hasTiming || !!hasPrice;
                       });
 
@@ -1538,7 +1538,7 @@ const Dashboard = () => {
             </table>
           </div>
 
-          {/* Mobile cards for Incomplete Assignments */}
+          {}
           <div className="block sm:hidden space-y-3 mt-2">
             {(() => {
               const incompleteRows = (bookingStats || []).flatMap((b: any) => {
@@ -1613,7 +1613,7 @@ const Dashboard = () => {
                   key={`inc-mob-${row.booking._id}-${idx}`}
                   className="rounded-xl border border-gray-200 overflow-hidden shadow-sm"
                 >
-                  {/* Card Header */}
+                  {}
                   <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
                       {row.dateObj.toLocaleDateString("en-IN", {
@@ -1627,7 +1627,7 @@ const Dashboard = () => {
                       Incomplete
                     </span>
                   </div>
-                  {/* Card Body */}
+                  {}
                   <div className="bg-white px-4 py-3 space-y-2">
                     {row.dateObj && (
                       <p className="text-xs text-gray-400">
@@ -1852,7 +1852,7 @@ const Dashboard = () => {
                               const userPhone = userAny.phone || userAny.mobile;
                               const userId = String(user.id || "");
 
-                              // Check Outsource Staff
+                              
                               const outsourceStaffList =
                                 svc.outsourceStaff || [];
                               const isStaffMatch =
@@ -1886,7 +1886,7 @@ const Dashboard = () => {
 
                               if (isStaffMatch) return true;
 
-                              // Check Outsource Equipment
+                              
                               const outsourceEquipmentList =
                                 svc.outsourceEquipment || [];
                               const isEquipmentMatch =
@@ -2275,7 +2275,7 @@ const Dashboard = () => {
           </table>
         </div>
 
-        {/* Mobile: show cards instead of table */}
+        {}
         <div className="block sm:hidden">
           {(() => {
             let scheduleData =
@@ -2454,7 +2454,7 @@ const Dashboard = () => {
                       }
                     });
                   }
-                  // ✅ ADD: outsource staff (this is what was missing)
+                  
                   if (
                     Array.isArray(serviceEntry.outsourceStaff) &&
                     serviceEntry.outsourceStaff.length > 0
@@ -2485,7 +2485,7 @@ const Dashboard = () => {
                       }
                     });
                   }
-                  // ✅ ADD: outsource equipment (this is what was missing)
+                  
                   if (
                     Array.isArray(serviceEntry.outsourceEquipment) &&
                     serviceEntry.outsourceEquipment.length > 0
@@ -2547,7 +2547,7 @@ const Dashboard = () => {
                   key={`${row.booking._id}-${idx}`}
                   className="rounded-xl border border-gray-200 overflow-hidden shadow-sm mb-3"
                 >
-                  {/* Card Header */}
+                  {}
                   <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
                       {row.dateObj
@@ -2571,7 +2571,7 @@ const Dashboard = () => {
                     </span>
                   </div>
 
-                  {/* Card Body */}
+                  {}
                   <div className="bg-white px-4 py-3 space-y-2">
                     <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">
                       {row.booking.bookingNumber || row.booking._id}

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 interface AnimatedNumberProps {
   value: number;
-  duration?: number; // ms
+  duration?: number; 
   prefix?: string;
   suffix?: string;
   locale?: string;
@@ -30,7 +30,7 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
         if (!startRef.current) startRef.current = now;
         const elapsed = now - startRef.current;
         const t = Math.min(1, elapsed / Math.max(1, duration));
-        const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // easeInOut
+        const eased = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; 
         const current = fromRef.current + (value - fromRef.current) * eased;
         setDisplay(current);
         if (t < 1) {
@@ -40,7 +40,7 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
       rafRef.current = requestAnimationFrame(step);
     };
 
-    // cancel any running frame
+    
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     startRef.current = null;
     rafRef.current = requestAnimationFrame(start);
@@ -49,7 +49,7 @@ const AnimatedNumber: React.FC<AnimatedNumberProps> = ({
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [value, duration]);
 
   const rendered = format

@@ -132,7 +132,7 @@ const ReimbursementSchema = new mongoose.Schema(
   },
 );
 
-// Pre-save middleware to calculate totals
+
 ReimbursementSchema.pre("save", function (next) {
   if (this.items && this.items.length > 0) {
     this.totalQty = this.items.reduce((sum, item) => sum + (item.qty || 0), 0);
@@ -147,7 +147,7 @@ ReimbursementSchema.pre("save", function (next) {
   next();
 });
 
-// Indexes for efficient queries
+
 ReimbursementSchema.index({ createdAt: -1 });
 ReimbursementSchema.index({ "items.status": 1 });
 ReimbursementSchema.index({ staff: 1, createdAt: -1 });

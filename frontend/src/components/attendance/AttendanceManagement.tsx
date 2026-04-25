@@ -162,7 +162,7 @@ const AttendanceManagement = () => {
       if (params?.startDate) p.startDate = params.startDate;
       if (params?.endDate) p.endDate = params.endDate;
       const res = await attendanceAPI.getAttendance(p);
-      // API returns data in res.data or res.data.data depending on response style
+      
       const data = res.data?.data || res.data || res;
       setEmergencyLeaves(data || []);
     } catch (err) {
@@ -170,11 +170,11 @@ const AttendanceManagement = () => {
     }
   };
 
-  // Group raw per-day leave records into ranges: { staffId, staffName, notes, branch, from: Date, to: Date }
+  
   const groupEmergencyLeaves = (leaves: any[]) => {
     if (!leaves || leaves.length === 0) return [];
 
-    // Normalize items
+    
     const items = leaves.map((l) => ({
       _id: l._id,
       staffId:
@@ -189,7 +189,7 @@ const AttendanceManagement = () => {
       dateObj: new Date(l.date),
     }));
 
-    // sort by staff then date
+    
     items.sort((a, b) => {
       if (a.staffId !== b.staffId)
         return (a.staffName || "").localeCompare(b.staffName || "");
@@ -217,7 +217,7 @@ const AttendanceManagement = () => {
           ids: [it._id],
         });
       } else {
-        // check contiguous day
+        
         const prevTo = new Date(last.to);
         prevTo.setDate(prevTo.getDate() + 1);
         const curDate = it.dateObj;
@@ -285,12 +285,12 @@ const AttendanceManagement = () => {
         title: "Check In",
         message: "Check-in marked successfully.",
       });
-      // Immediately refresh attendance data
+      
       await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
       }
-      // Don't close the panel so user can see check-out button
+      
     } catch (error: unknown) {
       addNotification({
         type: "error",
@@ -314,7 +314,7 @@ const AttendanceManagement = () => {
         title: "Check Out",
         message: "Check-out marked successfully.",
       });
-      // Immediately refresh attendance data
+      
       await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
@@ -332,7 +332,7 @@ const AttendanceManagement = () => {
     }
   };
 
-  // Helper to get browser geolocation (wrapped in a promise)
+  
   const getCurrentLocation = (): Promise<{
     latitude: number;
     longitude: number;
@@ -353,7 +353,7 @@ const AttendanceManagement = () => {
           resolve({ latitude: coords.latitude, longitude: coords.longitude });
         },
         (err) => {
-          // Permission denied or other error
+          
           if (err.code === err.PERMISSION_DENIED) {
             addNotification({
               type: "error",
@@ -375,13 +375,13 @@ const AttendanceManagement = () => {
     });
   };
 
-  // Emergency Leave helpers (inside component scope)
+  
   const datesBetween = (start: string, end: string) => {
     const s = new Date(start);
     const e = new Date(end);
     const dates: string[] = [];
     for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-      // push a yyyy-mm-dd string so backend creates correct day
+      
       const copy = new Date(d);
       copy.setHours(0, 0, 0, 0);
       dates.push(copy.toISOString());
@@ -441,7 +441,7 @@ const AttendanceManagement = () => {
           message: "Emergency leave saved.",
         });
       }
-      // refresh
+      
       fetchEmergencyLeaves();
     } catch (err) {
       addNotification({
@@ -460,7 +460,7 @@ const AttendanceManagement = () => {
     }
   };
 
-  // Edit existing grouped leave: allow changing 'to' date (trim future days) and update notes
+  
   const handleSaveEdit = async () => {
     if (!editingGroup) return;
     if (!editToDate) {
@@ -477,9 +477,9 @@ const AttendanceManagement = () => {
       const newTo = new Date(editToDate);
       newTo.setHours(0, 0, 0, 0);
 
-      // editingGroup.ids contains attendance IDs for the original grouped days
+      
       const ids: string[] = editingGroup.ids || [];
-      // fetch each attendance record to know its date (we assume ids are valid)
+      
       const records: any[] = [];
       for (const id of ids) {
         try {
@@ -487,11 +487,11 @@ const AttendanceManagement = () => {
           const rec = res.data?.data || res.data || res;
           records.push(rec);
         } catch (err) {
-          // ignore missing
+          
         }
       }
 
-      // For records whose date > newTo, delete them. For records <= newTo, update notes if changed.
+      
       const prefix =
         editingGroup.notes &&
         typeof editingGroup.notes === "string" &&
@@ -510,7 +510,7 @@ const AttendanceManagement = () => {
         if (rDate.getTime() > newTo.getTime()) {
           ops.push(attendanceAPI.deleteAttendance(r._id));
         } else {
-          // update notes if different
+          
           if ((r.notes || "") !== newNotes) {
             ops.push(
               attendanceAPI.updateAttendance(r._id, { notes: newNotes }),
@@ -535,7 +535,7 @@ const AttendanceManagement = () => {
         });
       }
 
-      // refresh list
+      
       fetchEmergencyLeaves();
     } catch (err) {
       addNotification({
@@ -739,7 +739,7 @@ const AttendanceManagement = () => {
                         )}
                       </div>
                       <div className="text-right mt-2">
-                        {/* Show check-in location if available */}
+                        {}
                         {record.checkIn?.location ? (
                           record.checkIn.location.address ? (
                             <p className="text-sm text-gray-600">
@@ -893,7 +893,7 @@ const AttendanceManagement = () => {
 
   return (
     <div className="space-y-6 page-animate w-full">
-      {/* Header */}
+      {}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
           <div>
@@ -918,7 +918,7 @@ const AttendanceManagement = () => {
         </div>
       </div>
 
-      {/* Today's attendance summary */}
+      {}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
           title="Present Today"
@@ -949,7 +949,7 @@ const AttendanceManagement = () => {
         />
       </div>
 
-      {/* Search */}
+      {}
       <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
         <input
           type="text"
@@ -960,7 +960,7 @@ const AttendanceManagement = () => {
         />
       </div>
 
-      {/* Staff Table */}
+      {}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden card-animate">
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm border">
@@ -980,7 +980,7 @@ const AttendanceManagement = () => {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                         {staff.avatarUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
+                          
                           <img
                             src={staff.avatarUrl}
                             alt={staff.name}
@@ -1056,7 +1056,7 @@ const AttendanceManagement = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                             {staff.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
+                              
                               <img
                                 src={staff.avatarUrl}
                                 alt={staff.name}
@@ -1108,7 +1108,7 @@ const AttendanceManagement = () => {
           </div>
         )}
 
-        {/* Edit Leave modal */}
+        {}
         {editingGroup && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
             <div className="bg-white rounded-none sm:rounded-xl w-full sm:max-w-md h-full sm:h-auto p-4 sm:p-6 overflow-y-auto">
@@ -1206,7 +1206,7 @@ const AttendanceManagement = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                             {staff.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
+                              
                               <img
                                 src={staff.avatarUrl}
                                 alt={staff.name}
@@ -1506,7 +1506,7 @@ const AttendanceManagement = () => {
           </div>
         )}
 
-        {/* Emergency Leave modal */}
+        {}
         {showEmergencyModal && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-start sm:items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full sm:max-w-lg h-full sm:h-auto p-4 sm:p-6 overflow-y-auto">
@@ -1673,7 +1673,7 @@ const AttendanceManagement = () => {
           </div>
         )}
 
-        {/* Emergency Leaves list */}
+        {}
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mt-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold">Leaves</h2>
@@ -1737,7 +1737,7 @@ const AttendanceManagement = () => {
                             <button
                               className="px-2 py-1 bg-blue-600 text-white rounded text-sm"
                               onClick={() => {
-                                // open edit modal
+                                
                                 setEditingGroup(g);
                                 setEditToDate(
                                   g.to
@@ -1759,7 +1759,7 @@ const AttendanceManagement = () => {
                                 )
                                   return;
                                 try {
-                                  // cancel each attendance record in the group
+                                  
                                   const ops = (g.ids || []).map((id: string) =>
                                     attendanceAPI.cancelLeave(id),
                                   );
@@ -1793,16 +1793,16 @@ const AttendanceManagement = () => {
         </div>
       </div>
 
-      {/* Unified Record Side Panel */}
+      {}
       {showRecordPanel && (
         <>
-          {/* Backdrop */}
+          {}
           <div
             className="fixed inset-0 bg-black bg-opacity-50 z-40 transition-opacity"
             onClick={() => setShowRecordPanel(false)}
           />
           <div className="fixed right-0 top-0 h-screen w-full sm:w-[640px] lg:w-[780px] bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-out animate-slide-in-right overflow-hidden flex flex-col">
-            {/* Panel Header */}
+            {}
             <div className="bg-primary text-white p-6 shadow-md flex-shrink-0">
               <div className="flex justify-between items-center">
                 <h2 className="text-2xl font-bold text-white">
@@ -1817,9 +1817,9 @@ const AttendanceManagement = () => {
               </div>
             </div>
 
-            {/* Panel Content */}
+            {}
             <div className="flex-1 px-8 py-4 overflow-y-auto">
-              {/* Leave Toggle */}
+              {}
               <div className="flex items-center justify-between p-4 bg-gray-50 border-b border-gray-200">
                 <div>
                   <p className="font-semibold text-gray-900">Leave Mode</p>
@@ -1841,16 +1841,16 @@ const AttendanceManagement = () => {
                 </button>
               </div>
 
-              {/* Conditional Content */}
+              {}
               {!isLeaveMode ? (
-                /* Check In/Check Out Interface */
+                
                 <div className="p-4">
                   <div className="flex items-center gap-2 text-primary font-semibold mb-4">
                     <Clock className="w-5 h-5" />
                     <span>Attendance Recording</span>
                   </div>
 
-                  {/* Staff List for Check In/Out */}
+                  {}
                   <div className="space-y-3">
                     {staffList.map((staff: Staff) => {
                       const hasCheckedIn = todayAttendance.some((att) => {
@@ -1927,7 +1927,7 @@ const AttendanceManagement = () => {
                   </div>
                 </div>
               ) : (
-                /* Leave Interface */
+                
                 <div className="p-4">
                   <div className="flex items-center gap-2 text-amber-600 font-semibold mb-4">
                     <AlertTriangle className="w-5 h-5" />
@@ -1935,7 +1935,7 @@ const AttendanceManagement = () => {
                   </div>
 
                   <div className="space-y-4">
-                    {/* Leave Type */}
+                    {}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Leave Type
@@ -1966,7 +1966,7 @@ const AttendanceManagement = () => {
                       </div>
                     </div>
 
-                    {/* Staff Selection */}
+                    {}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Select crew
@@ -2045,7 +2045,7 @@ const AttendanceManagement = () => {
                       </div>
                     </div>
 
-                    {/* Purpose */}
+                    {}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Purpose / Reason
@@ -2059,7 +2059,7 @@ const AttendanceManagement = () => {
                       />
                     </div>
 
-                    {/* Date Range */}
+                    {}
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -2087,7 +2087,7 @@ const AttendanceManagement = () => {
                       </div>
                     </div>
 
-                    {/* Submit Button */}
+                    {}
                     <button
                       onClick={handleSaveEmergencyLeave}
                       disabled={emergencyLoading}

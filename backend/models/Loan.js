@@ -4,11 +4,11 @@ const loanSchema = new mongoose.Schema({
   company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company' },
   branch: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch' },
   type: { type: String, enum: ['bank', 'third_party'], required: true },
-  // bank fields
+  
   bankName: String,
   bankAccountNumber: String,
   bankBranch: String,
-  // third party (client) reference
+  
   client: { type: mongoose.Schema.Types.ObjectId, ref: 'Client' },
 
   amount: { type: Number, required: true },

@@ -57,7 +57,7 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
         } else if (user.role === "client") {
           const res = await clientAPI.getClient(user.id);
           const client = res.data || res;
-          // Check various possible image fields
+          
           if (client?.avatar || client?.logo || client?.image) {
             setProfileImage(client.avatar || client.logo || client.image);
           }
@@ -81,7 +81,7 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
   return (
     <header className="header">
       <div className="flex items-center justify-between px-6 py-4">
-        {/* Left side */}
+        {}
         <div className="flex items-center">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -91,13 +91,13 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
           </button>
         </div>
 
-        {/* Right side */}
+        {}
         <div className="flex items-center space-x-4">
           <div className="flex items-center space-x-2 lg:hidden">
             <img src={logo} alt="Logo" className="w-auto h-10" />
           </div>
 
-          {/* User Menu */}
+          {}
           <div className="relative">
             <button
               onClick={() => setShowUserMenu(!showUserMenu)}

@@ -35,7 +35,7 @@ router.get(
         .trim()
         .toLowerCase();
 
-      // branch scoping: non-chairman/non-client users see only their branch; chairman can pass branch in query
+      
       if (userRole === "client") {
         query.client = req.user._id;
       } else if (userRole !== "chairman") {
@@ -66,7 +66,7 @@ router.get(
   },
 );
 
-// Purposes list endpoints
+
 router.get(
   "/purposes",
   protect,
@@ -191,7 +191,7 @@ router.post(
         expenseBranch = req.user.branchId || null;
       }
 
-      // Generate voucher number: PV/AMP/{financialYear}/000X
+      
       let voucherNumber;
       try {
         const financialYear = computeFinancialYear(date || new Date());
@@ -249,7 +249,7 @@ router.post(
         .populate("client", "name email phone")
         .populate("branch", "name code");
 
-      // Update branch stats (revenue/employeeCount) after expense is recorded
+      
       try {
         if (expenseBranch) await updateBranchStats(expenseBranch);
       } catch (err) {
@@ -283,7 +283,7 @@ router.put(
         .populate("client", "name email phone")
         .populate("branch", "name code");
 
-      // Update branch stats after expense update
+      
       try {
         if (updated && updated.branch)
           await updateBranchStats(updated.branch._id || updated.branch);
@@ -314,7 +314,7 @@ router.delete(
       const branchId = expense ? expense.branch : null;
       await DailyExpense.findByIdAndDelete(id);
 
-      // Update branch stats after expense deletion
+      
       try {
         if (branchId) await updateBranchStats(branchId);
       } catch (err) {

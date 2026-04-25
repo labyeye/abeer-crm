@@ -280,7 +280,7 @@ const convertToBooking = asyncHandler(async (req, res, next) => {
   
   
   const Booking = require('../models/Booking');
-  // Generate booking number with INV-0001 format
+  
   const Counter = require('../models/Counter');
   const counterKey = `inv_counter`;
   const counter = await Counter.findOneAndUpdate(

@@ -44,7 +44,7 @@ const getBookings = asyncHandler(async (req, res) => {
         .status(403)
         .json({ success: false, message: "Client record not found" });
     }
-    // Professional clients should see both their own bookings (sales) and assignments
+    
     query.$or = [
       { client: clientRecord._id },
       { "functionDetailsList.outsourceStaff.personId": clientRecord._id },
@@ -116,22 +116,22 @@ const getBookings = asyncHandler(async (req, res) => {
     ];
 
     if (query.$or) {
-      // If we already have an $or (e.g. from role filters or date filters that didn't use $and yet),
-      // we must merge it using $and to avoid overwriting.
-      // However, if strict role filters like 'staff' set $or, we absolutely must preserve them.
+      
+      
+      
       const existingOr = query.$or;
       delete query.$or;
 
-      // Initialize $and if it doesn't exist
+      
       query.$and = query.$and || [];
       query.$and.push({ $or: existingOr });
       query.$and.push({ $or: searchConditions });
     } else {
-      // If $and exists (e.g. from date filters), just append to it
+      
       if (query.$and) {
         query.$and.push({ $or: searchConditions });
       } else {
-        // No existing complex filters, just set $or
+        
         query.$or = searchConditions;
       }
     }
@@ -277,7 +277,7 @@ const getBooking = asyncHandler(async (req, res) => {
           )),
     );
 
-    // Allow access if they are the owner OR they are assigned as outsource staff/equipment
+    
     if (!isOwner && !isAssigned) {
       return res.status(403).json({
         success: false,
@@ -486,7 +486,7 @@ const NON_INVOICE_PREFIX = "QUT/AMP";
 
 function computeFinancialYear(date) {
   const d = date ? new Date(date) : new Date();
-  // Invalid date hone par aaj ki date use karo
+  
   if (isNaN(d.getTime())) return computeFinancialYear(null);
   const year = d.getFullYear();
   const month = d.getMonth() + 1;
@@ -541,8 +541,8 @@ async function allocateBookingNumber({ status, functionDate, applyGST }) {
   const prefix = getBookingPrefix({ status, applyGST });
   const counterKey = getCounterKey(prefix, financialYear);
 
-  // Always increment the sequence without reusing deleted numbers
-  // This ensures continuous serial numbers without gaps
+  
+  
   const counter = await Counter.findOneAndUpdate(
     { _id: counterKey },
     { $inc: { seq: 1 } },
@@ -674,7 +674,7 @@ const createBooking = asyncHandler(async (req, res) => {
   } catch (err) {}
   let allocatedBookingNumber = null;
   try {
-    // Use booking creation date (today) for financial year, not function date
+    
     const bookingCreationDate = new Date().toISOString();
     const statusForNumber = req.body.status || "enquiry";
     const applyGSTForNumber = !!req.body.pricing?.applyGST;

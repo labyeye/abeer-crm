@@ -11,12 +11,12 @@ exports.getExpenses = asyncHandler(async (req, res) => {
   const { company, branch, startDate, endDate } = req.query;
   let query = { isDeleted: false };
 
-  // RBAC: Role-based filtering
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  // Branch Admin: Only expenses in their branch
+  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -28,7 +28,7 @@ exports.getExpenses = asyncHandler(async (req, res) => {
       query.branch = userBranch._id;
     }
   } else if (userRole === "chairman") {
-    // Chairman can filter
+    
     if (company) query.company = company;
     if (branch) query.branch = branch;
   }
@@ -58,21 +58,21 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     { $group: { _id: "$branch", totalExpenses: { $sum: "$amount" } } },
   ]);
 
-  // also aggregate DailyExpense (small daily expenses) by branch for the same date window
-  // Note: DailyExpense schema does not use isDeleted/company fields like Expense, so avoid those filters.
+  
+  
   const dailyMatch = {};
-  // If a date window is provided, filter by DailyExpense.date
+  
   if (startDate && endDate)
     dailyMatch.date = { $gte: new Date(startDate), $lte: new Date(endDate) };
-  // If a company-level filter was provided, we don't map it directly for DailyExpense (no company field).
-  // Branch scoping is handled later when merging (Expense._id and DailyExpense._id correspond to branch ids).
+  
+  
 
   const dailyAgg = await DailyExpense.aggregate([
     { $match: dailyMatch },
     { $group: { _id: "$branch", totalDailyExpenses: { $sum: "$amount" } } },
   ]);
 
-  // Aggregate approved reimbursements (only approved items count as expenses)
+  
   const reimbursementMatch = {};
   if (startDate && endDate) {
     reimbursementMatch.createdAt = {
@@ -93,7 +93,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     },
   ]);
 
-  // Merge expensesAgg, dailyAgg, and reimbursementAgg into a single per-branch total
+  
   const mergedMap = new Map();
   (expensesAgg || []).forEach((e) => {
     const key = e._id ? String(e._id) : "null";
@@ -173,9 +173,9 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
 
   const bookingsAgg = await Booking.aggregate(pipeline);
 
-  // Build per-category detailed lists for expense statement (frontend expects these keys)
+  
 
-  // 1) Inventory purchases within date window
+  
   let inventoryList = [];
   try {
     const invQuery = {};
@@ -189,7 +189,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     inventoryList = [];
   }
 
-  // 2) Fixed expenses payments within date window
+  
   let fixedList = [];
   try {
     const fixedQuery = {};
@@ -223,7 +223,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     fixedList = [];
   }
 
-  // 3) Loan repayments within date window
+  
   let loanList = [];
   try {
     const loanQuery = { isDeleted: false };
@@ -254,7 +254,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     loanList = [];
   }
 
-  // 4) Outsource (from bookings) within date window: collect outsourceStaff and outsourceEquipment renting amounts
+  
   let outsourceList = [];
   try {
     const bookingQuery = { isDeleted: false };
@@ -272,7 +272,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
         ? b.functionDetailsList
         : [];
       fdl.forEach((svc) => {
-        // check date filter explicitly if not matched via query
+        
         const svcDate = svc && svc.date ? new Date(svc.date) : null;
         if (
           dateFilter &&
@@ -308,14 +308,14 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     outsourceList = [];
   }
 
-  // 5) Daily expenses list (detailed)
+  
   let dailyList = [];
   try {
     const dailyQuery = {};
     if (req.query.branch) dailyQuery.branch = req.query.branch;
     if (dateFilter)
       dailyQuery.date = { $gte: dateFilter.start, $lte: dateFilter.end };
-    // Include notes and paidBy; populate references so frontend can display names
+    
     dailyList = await DailyExpense.find(dailyQuery)
       .select("date purpose amount notes paidBy branch")
       .populate("paidBy", "name")
@@ -325,10 +325,10 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     dailyList = [];
   }
 
-  // 6) Salary: placeholder - staff salaries are managed by staff service; include empty placeholder if nothing found here.
+  
   let salaryList = [];
 
-  // Ensure each category is present. If empty, include a placeholder entry so front-end can render "--" values.
+  
   const ensurePlaceholder = (arr) =>
     Array.isArray(arr) && arr.length ? arr : [{ _placeholder: true }];
 

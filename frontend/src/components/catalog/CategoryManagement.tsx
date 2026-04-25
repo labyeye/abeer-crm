@@ -41,7 +41,7 @@ const CategoryManagement: React.FC = () => {
         message: "Name required",
       });
     try {
-      // Normalize types: trim and dedupe
+      
       const normalized = types.map((t) => t.trim()).filter(Boolean);
       const deduped = Array.from(new Set(normalized));
       const payload = { name: name.trim(), types: deduped };
@@ -68,7 +68,7 @@ const CategoryManagement: React.FC = () => {
       try {
         window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
       } catch (e) {
-        /* ignore */
+        
       }
     } catch (err: any) {
       addNotification({
@@ -92,7 +92,7 @@ const CategoryManagement: React.FC = () => {
       try {
         window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
       } catch (e) {
-        /* ignore */
+        
       }
     } catch (err: any) {
       addNotification({
@@ -105,7 +105,7 @@ const CategoryManagement: React.FC = () => {
 
   return (
     <div className="space-y-6 page-animate">
-      {/* Header */}
+      {}
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-6 shadow-lg text-white">
         <h1 className="text-2xl font-bold">Category Management</h1>
         <p className="text-primary-900 mt-1 text-sm">
@@ -264,7 +264,7 @@ const CategoryManagement: React.FC = () => {
         )}
       </div>
 
-      {/* Categories List */}
+      {}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-4 bg-gray-50 border-b border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900">

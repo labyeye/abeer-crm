@@ -4,7 +4,7 @@ const asyncHandler = require("../utils/asyncHandler");
 
 exports.createFixedExpense = asyncHandler(async (req, res) => {
   const payload = req.body || {};
-  // attach company/branch from user if present
+  
   if (req.user) {
     if (!payload.branch && req.user.branch) payload.branch = req.user.branch;
     if (!payload.company && req.user.company)
@@ -45,7 +45,7 @@ exports.deleteFixedExpense = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: "Deleted" });
 });
 
-// Helper: create fixed expense automatically when an inventory item bought on EMI exists
+
 exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
   if (!inventoryId) return null;
   const inv = await Inventory.findById(inventoryId);
@@ -55,7 +55,7 @@ exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
     inv.emiDetails &&
     inv.emiDetails.monthlyAmount
   ) {
-    // check if a fixed expense already exists for this inventory
+    
     const exists = await FixedExpense.findOne({
       inventory: inv._id,
       source: "inventory",
@@ -80,7 +80,7 @@ exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
   return null;
 });
 
-// HTTP endpoint wrapper: create fixed expense from an inventory id (if EMI)
+
 exports.createFromInventory = asyncHandler(async (req, res) => {
   const { inventoryId } = req.params;
   if (!inventoryId)
@@ -88,14 +88,14 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "inventoryId required" });
   const { startDate, months, monthlyAmount } = req.body || {};
-  // Try to create using helper; if startDate or overrides provided, handle explicitly
+  
   const inv = await Inventory.findById(inventoryId);
   if (!inv)
     return res
       .status(404)
       .json({ success: false, message: "Inventory not found" });
 
-  // If not EMI and overrides are not provided, bail
+  
   const isEMI = (inv.buyingMethod || "").toString().toLowerCase() === "emi";
   if (!isEMI && !months && !monthlyAmount) {
     return res.status(200).json({
@@ -104,7 +104,7 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
     });
   }
 
-  // If a fixed expense already exists for this inventory, return it
+  
   const exists = await FixedExpense.findOne({
     inventory: inv._id,
     source: "inventory",
@@ -130,7 +130,7 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
     },
   };
 
-  // create or update existing
+  
   let fx;
   if (exists) {
     Object.assign(exists, payload);
@@ -142,7 +142,7 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: fx });
 });
 
-// Endpoint: compute this month's fixed expense total (for dashboard card)
+
 exports.getMonthlyFixedExpensesTotal = asyncHandler(async (req, res) => {
   const { branch } = req.query;
   const now = new Date();
@@ -189,15 +189,15 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
       .status(404)
       .json({ success: false, message: "Fixed expense not found" });
 
-  // Normalize incoming month to the UTC month-start to avoid timezone shifts
-  // Accept flexible inputs (ISO string or Date). Use UTC year/month so
-  // stored month is consistent across clients/servers in different zones.
+  
+  
+  
   const parsed = new Date(month);
   const y = parsed.getUTCFullYear();
   const m = parsed.getUTCMonth();
   const monthStart = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
 
-  // find existing payment entry
+  
   let p = (fx.payments || []).find((pp) => {
     if (!pp || !pp.month) return false;
     return new Date(pp.month).getTime() === monthStart.getTime();
@@ -220,7 +220,7 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: fx });
 });
 
-// Return this month's fixed expense totals split by paid/unpaid
+
 exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   const { branch } = req.query;
   const now = new Date();
@@ -256,7 +256,7 @@ exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   let unpaidTotal = 0;
 
   list.forEach((f) => {
-    // compare using UTC month/year to avoid timezone-related month shifts
+    
     const currentMonth = now.getUTCMonth();
     const currentYear = now.getUTCFullYear();
     const payment = (f.payments || []).find((pp) => {

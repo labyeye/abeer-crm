@@ -8,7 +8,7 @@ const RoleSwitcher: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   if (!user || !user.availableRoles || user.availableRoles.length <= 1) {
-    return null; // Don't show if user doesn't have multiple roles
+    return null; 
   }
 
   const handleRoleSwitch = async (newRole: string) => {
@@ -21,7 +21,7 @@ const RoleSwitcher: React.FC = () => {
       setLoading(true);
       await switchRole(newRole);
       setIsOpen(false);
-      // Reload page to refresh UI with new role
+      
       window.location.reload();
     } catch (error) {
       console.error('Failed to switch role:', error);
@@ -75,13 +75,13 @@ const RoleSwitcher: React.FC = () => {
 
       {isOpen && (
         <>
-          {/* Backdrop */}
+          {}
           <div
             className="fixed inset-0 z-40"
             onClick={() => setIsOpen(false)}
           />
 
-          {/* Dropdown */}
+          {}
           <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-xl border border-gray-200 py-2 z-50">
             <div className="px-4 py-2 border-b border-gray-100">
               <p className="text-xs text-gray-500 font-medium uppercase">

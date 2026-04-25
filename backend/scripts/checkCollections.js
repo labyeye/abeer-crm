@@ -17,7 +17,7 @@ const checkCollections = async () => {
       console.log(`  - ${col.name}`);
     });
 
-    // Try to query staffs collection directly
+    
     console.log('\n👥 Querying staffs collection directly:');
     const staffsCollection = mongoose.connection.db.collection('staffs');
     const staffCount = await staffsCollection.countDocuments();

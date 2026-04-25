@@ -46,7 +46,7 @@ const createAdvance = asyncHandler(async (req, res) => {
     }
   }
 
-  /* MODIFIED: Capture target month/year and set status */
+  
   const targetMonth = req.body.targetMonth
     ? Number(req.body.targetMonth)
     : new Date().getMonth() + 1;
@@ -70,7 +70,7 @@ const createAdvance = asyncHandler(async (req, res) => {
     date: req.body.date ? new Date(req.body.date) : undefined,
     createdBy: req.user.id,
 
-    // New fields
+    
     status,
     targetMonth,
     targetYear,
@@ -114,8 +114,8 @@ const createAdvance = asyncHandler(async (req, res) => {
         appliedSalary = salary;
       } catch (err) {
         console.error("Failed to apply advance to existing salary:", err);
-        // We created the advance but failed to update salary.
-        // Should we rollback advance? For now just log.
+        
+        
       }
     } else {
       const basic = Number(req.body.basicSalary ?? staff.salary ?? 0);
@@ -240,12 +240,12 @@ const updateAdvance = asyncHandler(async (req, res) => {
   else if (adv.remaining < adv.amount) adv.repaymentStatus = "partial";
   else adv.repaymentStatus = adv.repaymentStatus || "not_repaid";
 
-  // Handle Status Change
+  
   if (req.body.status && req.body.status !== adv.status) {
     const oldStatus = adv.status;
     const newStatus = req.body.status;
 
-    // Add to history
+    
     if (!adv.history) adv.history = [];
     adv.history.push({
       status: newStatus,
@@ -257,14 +257,14 @@ const updateAdvance = asyncHandler(async (req, res) => {
 
     adv.status = newStatus;
 
-    // Logic for Returned Back
+    
     if (newStatus === "returned") {
-      // Clear remaining balance
+      
       adv.remaining = 0;
       adv.repaymentStatus = "paid";
 
-      // Update Salary Report (Reverse Deduction)
-      // Attempt to find linked salary
+      
+      
       const Salary = require("../models/Salary");
       let salaryRecord = null;
 
@@ -272,7 +272,7 @@ const updateAdvance = asyncHandler(async (req, res) => {
         salaryRecord = await Salary.findById(adv.salary);
       }
 
-      // Fallback search
+      
       if (!salaryRecord && (adv.targetMonth || adv.date)) {
         const m = adv.targetMonth || new Date(adv.date).getMonth() + 1;
         const y = adv.targetYear || new Date(adv.date).getFullYear();
@@ -286,8 +286,8 @@ const updateAdvance = asyncHandler(async (req, res) => {
       }
 
       if (salaryRecord) {
-        // Reverse the deduction. detailed logic:
-        // We assume the amount in 'adv.amount' was the intended deduction.
+        
+        
         const amountToReverse = adv.amount;
         const currentDeduction = Number(salaryRecord.deductions?.advance || 0);
         const finalDeduction = Math.max(0, currentDeduction - amountToReverse);

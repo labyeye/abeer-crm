@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components */
+
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authAPI } from "../services/api";
 import { mapBackendRoleToFrontend, extractErrorMessage } from "./authUtils";
@@ -124,21 +124,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const availableRoles = normalizeRoleValues(mappedUser.availableRoles);
     const hasStaffId = Boolean(mappedUser.staffId);
 
-    // Treat any account that is backed by a staff record as a staff account
-    // (covers cases where effective role is 'chairman' but the user is still a staff member).
+    
+    
     const isStaffAccount =
       hasStaffId ||
       role === "staff" ||
       additionalRoles.includes("staff") ||
       availableRoles.includes("staff");
 
-    // Also include users who have 'chairman' listed in their additional/available roles
-    // when they are effectively staff members (covers staff who have chairman privileges).
+    
+    
     const hasChairmanAsAdditional =
       additionalRoles.includes("chairman") ||
       availableRoles.includes("chairman");
 
-    if (isStaffAccount || hasChairmanAsAdditional) {
+    if (isStaffAccount || hasChairmanAsAdditional || role === "chairman" || role === "admin") {
       return true;
     }
 
@@ -168,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         localStorage.removeItem("forceLocationPromptForStaff");
       }
 
-      // Reset per-login acceptance
+      
       setUser(mappedUser);
       return mappedUser;
     } catch (error: unknown) {
@@ -224,7 +224,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       } else {
         localStorage.removeItem("forceLocationPromptForStaff");
       }
-      // Reset per-login acceptance when role changes
+      
       setUser(mappedUser);
     } catch (error: unknown) {
       console.error("❌ AuthContext: Role switch failed:", error);

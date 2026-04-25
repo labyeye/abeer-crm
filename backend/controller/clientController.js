@@ -13,13 +13,13 @@ const getAllClients = asyncHandler(async (req, res) => {
 
   let query = { isDeleted: false };
 
-  // RBAC: Role-based filtering
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
   const Branch = require("../models/Branch");
 
-  // Staff: Can only see clients in their branch
+  
   if (userRole === "staff") {
     const Staff = require("../models/Staff");
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -31,7 +31,7 @@ const getAllClients = asyncHandler(async (req, res) => {
     query.branch = staffRecord.branch;
   }
 
-  // Client: Only their own record
+  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({
       email: req.user.email,
@@ -49,7 +49,7 @@ const getAllClients = asyncHandler(async (req, res) => {
     });
   }
 
-  // Branch Admin: Only clients in their branch
+  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -64,7 +64,7 @@ const getAllClients = asyncHandler(async (req, res) => {
     query.branch = userBranch._id;
   }
 
-  // Chairman: Can filter by branch or see all
+  
   if (userRole === "chairman") {
     if (branch) query.branch = branch;
   }
@@ -102,13 +102,13 @@ const getClient = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Client not found", 404));
   }
 
-  // RBAC: Role-based access control
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
   const Branch = require("../models/Branch");
 
-  // Staff: Can view if in same branch
+  
   if (userRole === "staff") {
     const Staff = require("../models/Staff");
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -127,7 +127,7 @@ const getClient = asyncHandler(async (req, res, next) => {
     }
   }
 
-  // Client: Only their own record
+  
   if (userRole === "client") {
     if (client.email !== req.user.email) {
       return next(
@@ -139,7 +139,7 @@ const getClient = asyncHandler(async (req, res, next) => {
     }
   }
 
-  // Branch Admin: Only clients in their branch
+  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -183,7 +183,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     password,
   } = req.body;
 
-  // RBAC: Only Chairman and Branch Admin can create clients
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
@@ -206,7 +206,7 @@ const createClient = asyncHandler(async (req, res, next) => {
   let branchToUse = req.body.branch;
   const Branch = require("../models/Branch");
 
-  // Branch Admin: Can only add clients to their own branch
+  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -218,7 +218,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     }
     branchToUse = userBranch._id;
   } else if (userRole === "chairman") {
-    // Chairman can specify branch id or branch code
+    
     if (branchToUse && !mongoose.Types.ObjectId.isValid(branchToUse)) {
       const branchDoc = await Branch.findOne({ code: branchToUse });
       if (!branchDoc)
@@ -262,7 +262,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     aadharNumber,
     panNumber,
     userId,
-    // we'll store hashed password for clients
+    
     password: password ? await bcrypt.hash(String(password), 12) : undefined,
     branch: branchToUse,
   };
@@ -282,7 +282,7 @@ const updateClient = asyncHandler(async (req, res) => {
     return next(new ErrorResponse("Client not found", 404));
   }
 
-  // Validate unique phone if changing
+  
   if (req.body.phone && req.body.phone !== client.phone) {
     const existingClient = await Client.findOne({
       phone: req.body.phone,
@@ -296,18 +296,18 @@ const updateClient = asyncHandler(async (req, res) => {
     }
   }
 
-  // Build sanitized payload: remove empty strings and undefined
+  
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === "" || v === undefined) return; // skip empty values
+    if (v === "" || v === undefined) return; 
     payload[k] = v;
   });
 
-  // Prevent non-chairman from changing branch
+  
   if (req.user.role !== "chairman" && payload.branch) delete payload.branch;
 
-  // If chairman provided branch as code, resolve it
+  
   if (
     payload.branch &&
     !mongoose.Types.ObjectId.isValid(String(payload.branch))
@@ -319,12 +319,12 @@ const updateClient = asyncHandler(async (req, res) => {
     payload.branch = branchDoc._id;
   }
 
-  // If password is being updated, hash it before saving
+  
   if (payload.password) {
     payload.password = await bcrypt.hash(String(payload.password), 12);
   }
 
-  // Apply updates on the document and save (runs validators)
+  
   Object.assign(client, payload);
   const saved = await client.save();
 
@@ -365,7 +365,7 @@ const getClientBookings = asyncHandler(async (req, res) => {
     isDeleted: false,
   };
 
-  // Ensure client belongs to the requester's branch (unless chairman)
+  
   const userBranchForBookingCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)
@@ -388,7 +388,7 @@ const getClientBookings = asyncHandler(async (req, res) => {
   }
 
   if (status) {
-    // Apply status globally to all $or branches
+    
     query = {
       $and: [{ $or: query.$or }, { status, isDeleted: false }],
     };
@@ -427,7 +427,7 @@ const getClientQuotations = asyncHandler(async (req, res) => {
 
   let query = { client: req.params.id, isDeleted: false };
 
-  // Ensure client belongs to the requester's branch (unless chairman)
+  
   const userBranchForQuotationCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)
@@ -468,7 +468,7 @@ const getClientInvoices = asyncHandler(async (req, res) => {
 
   let query = { client: req.params.id, isDeleted: false };
 
-  // Ensure client belongs to the requester's branch (unless chairman)
+  
   const userBranchForInvoiceCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)

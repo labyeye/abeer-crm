@@ -61,7 +61,7 @@ const ReimbursementPDFTemplate = forwardRef<
   HTMLDivElement,
   ReimbursementPDFTemplateProps
 >(({ data }, ref) => {
-  // Helper function to convert number to words
+  
   const numberToWords = (num: number): string => {
     if (num === 0) return "Zero";
 
@@ -148,7 +148,7 @@ const ReimbursementPDFTemplate = forwardRef<
 
   const amountInWords = numberToWords(Math.floor(data.totalAmount)) + " Only";
 
-  // Format date
+  
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return "-";
     const date = new Date(dateStr);
@@ -169,7 +169,7 @@ const ReimbursementPDFTemplate = forwardRef<
     return `${day}.${month}.${year} ${hours}:${minutes}`;
   };
 
-  // Get payment method display
+  
   const getPaymentMethodDisplay = (method: string) => {
     const methods: Record<string, string> = {
       cash: "💵 Cash",
@@ -188,7 +188,7 @@ const ReimbursementPDFTemplate = forwardRef<
     return statuses[status] || status;
   };
 
-  // Calculate approved amount
+  
   const approvedAmount = data.items
     .filter((item) => item.status === "approved")
     .reduce((sum, item) => sum + item.amount, 0);
@@ -203,14 +203,14 @@ const ReimbursementPDFTemplate = forwardRef<
       className="bg-white p-8 font-sans text-black"
       style={{ width: "210mm", minHeight: "297mm", fontSize: "10px" }}
     >
-      {/* Header Section */}
+      {}
       <div className="mb-3">
         <div className="text-center">
           <h1 className="text-xl font-bold">REIMBURSEMENT VOUCHER</h1>
         </div>
 
         <div className="flex">
-          {/* Company Info */}
+          {}
           <div className="flex items-start w-1/2 pr-3">
             <img
               src={logo}
@@ -235,7 +235,7 @@ const ReimbursementPDFTemplate = forwardRef<
             </div>
           </div>
 
-          {/* Voucher Details */}
+          {}
           <div className="w-1/2 pl-3 border-l-2 border-black text-[9px]">
             <div className="grid grid-cols-2 gap-y-0.5 gap-x-2">
               <div className="font-semibold">
@@ -294,7 +294,7 @@ const ReimbursementPDFTemplate = forwardRef<
               <div>{formatDate(data.createdAt)}</div>
             </div>
 
-            {/* Summary */}
+            {}
             <div className="mt-2 pt-2 border-t border-gray-300">
               <div className="grid grid-cols-2 gap-y-0.5 text-[8px]">
                 <div>Total Items:</div>
@@ -331,7 +331,7 @@ const ReimbursementPDFTemplate = forwardRef<
         </div>
       </div>
 
-      {/* Reimbursement Items Table */}
+      {}
       <div className="border-2 border-black mb-3">
         <div className="bg-gray-100 border-b-2 border-black">
           <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
@@ -380,7 +380,7 @@ const ReimbursementPDFTemplate = forwardRef<
                 </div>
               </div>
 
-              {/* Bank Transfer Details */}
+              {}
               {item.reimbursementType === "bank transfer" &&
                 item.bankAccountDetails && (
                   <div className="grid grid-cols-12 text-[8px] py-1 px-2 bg-blue-50 border-b border-gray-200">
@@ -397,7 +397,7 @@ const ReimbursementPDFTemplate = forwardRef<
                   </div>
                 )}
 
-              {/* UPI Details */}
+              {}
               {item.reimbursementType === "upi" && item.upiId && (
                 <div className="grid grid-cols-12 text-[8px] py-1 px-2 bg-purple-50 border-b border-gray-200">
                   <div className="col-span-1"></div>
@@ -413,9 +413,9 @@ const ReimbursementPDFTemplate = forwardRef<
           ))}
         </div>
 
-        {/* Totals Section */}
+        {}
         <div className="border-t-2 border-black">
-          {/* Total Row */}
+          {}
           <div className="grid grid-cols-12 text-[10px] py-1 px-2 bg-gray-100 font-bold">
             <div className="col-span-5 border-r border-black px-2">
               Total (in words): {amountInWords}
@@ -435,7 +435,7 @@ const ReimbursementPDFTemplate = forwardRef<
         </div>
       </div>
 
-      {/* Notes Section */}
+      {}
       {data.notes && (
         <div className="mb-3 p-3 border border-gray-300 rounded">
           <div className="text-[10px] font-bold mb-2">Notes:</div>
@@ -443,7 +443,7 @@ const ReimbursementPDFTemplate = forwardRef<
         </div>
       )}
 
-      {/* Status Summary */}
+      {}
       <div className="mb-3 p-3 border border-gray-300 rounded bg-gray-50">
         <div className="text-[10px] font-bold mb-2">Status Summary:</div>
         <div className="grid grid-cols-3 gap-2 text-[9px]">
@@ -475,7 +475,7 @@ const ReimbursementPDFTemplate = forwardRef<
         </div>
       </div>
 
-      {/* Signatory Section */}
+      {}
       <div className="flex justify-between mt-16 mb-8 px-4">
         <div className="text-center">
           <div className="border-t border-black w-48 mb-1"></div>

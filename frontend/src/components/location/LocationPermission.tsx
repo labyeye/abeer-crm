@@ -1,12 +1,12 @@
-/**
- * Location Permission Request Component
- *
- * Displays a one-time permission request for staff members.
- * Features:
- * - Clear explanation of why location is needed
- * - One-time request (remembered via localStorage)
- * - Graceful handling of permission denial
- */
+
+
+
+
+
+
+
+
+
 
 import React, { useState } from "react";
 import { MapPin, X, AlertCircle, Notebook } from "lucide-react";
@@ -32,7 +32,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
         throw new Error("Geolocation is not supported by your browser");
       }
 
-      // Request permission
+      
       navigator.geolocation.getCurrentPosition(
         (position) => {
           console.log("✅ Location permission granted");
@@ -84,7 +84,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl overflow-hidden">
-        {/* Header */}
+        {}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white">
           <div className="flex items-center justify-center mb-4">
             <div className="w-20 h-20 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
@@ -96,10 +96,10 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
           </h2>
         </div>
 
-        {/* Content */}
+        {}
         <div className="p-6">
           <div className="space-y-3 mb-6 max-h-96 overflow-y-auto">
-            {/* Payment Terms */}
+            {}
             <div className="border-l-4 border-green-500 pl-4">
               <h4 className="font-bold text-gray-800 mb-2">
                 Payment & Booking Terms
@@ -128,7 +128,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
               </ul>
             </div>
 
-            {/* Client Responsibilities */}
+            {}
             <div className="border-l-4 border-blue-500 pl-4">
               <h4 className="font-bold text-gray-800 mb-2">
                 Client Responsibilities
@@ -162,7 +162,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
               </ul>
             </div>
 
-            {/* Intellectual Property & Data */}
+            {}
             <div className="border-l-4 border-purple-500 pl-4">
               <h4 className="font-bold text-gray-800 mb-2">
                 Intellectual Property & Data Rights

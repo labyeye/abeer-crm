@@ -38,13 +38,13 @@ const bookings = require("./routes/bookingRoutes");
 const cookieParser = require("cookie-parser");
 const app = express();
 
-// Increase JSON/body parser size to allow base64 image payloads from the frontend
+
 app.use(express.json({ limit: "10mb" }));
-// Support URL-encoded bodies with the same size limit (forms, fallback)
+
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(cookieParser());
 
-// lightweight debug logger for staff creation requests to aid in diagnosing auth issues
+
 app.post("/api/staff", (req, res, next) => {
   try {
     console.log(
@@ -86,13 +86,13 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-// Ensure preflight (OPTIONS) requests are handled early and won't be redirected.
-// Some hosting platforms or proxies may issue redirects for unknown paths —
-// responding to OPTIONS here prevents the browser CORS preflight from failing.
+
+
+
 app.options("*", cors(corsOptions));
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") {
-    // short-circuit OPTIONS requests with 200 OK
+    
     return res.sendStatus(200);
   }
   next();
@@ -107,7 +107,7 @@ app.use("/api/bookings", bookings);
 app.use("/api/clients", clients);
 app.use("/api/rentals", rentals);
 app.use("/api/notifications", notifications);
-// quotations route removed - functionality merged into bookings
+
 app.use("/api/production", production);
 app.use("/api/daily-expenses", dailyExpenses);
 app.use("/api/vendors", vendors);
@@ -127,9 +127,9 @@ app.use("/api/integrations", integrations);
 
 app.use(errorHandler);
 
-// Serve frontend static files in production so the backend can act as the
-// single origin for both API and SPA — this prevents CloudFront/S3 from
-// returning index.html in response to /api/* requests.
+
+
+
 if (process.env.NODE_ENV === "production") {
   const path = require("path");
   const frontendDist = path.join(__dirname, "../frontend/dist");
@@ -150,7 +150,7 @@ const server = app.listen(
   ),
 );
 
-// Initialize Socket.IO for real-time location tracking
+
 const { initializeSocketIO } = require('./config/socket');
 initializeSocketIO(server);
 

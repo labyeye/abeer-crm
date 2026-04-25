@@ -21,7 +21,7 @@ class AutomationScheduler {
     this.isRunning = true;
 
     
-    // Quotation follow-ups removed - functionality handled via bookings
+    
 
     
     cron.schedule('0 11 * * *', () => {
@@ -63,7 +63,7 @@ class AutomationScheduler {
   
 
 
-  // Quotation follow-ups removed
+  
 
   
 
@@ -138,7 +138,7 @@ class AutomationScheduler {
       tomorrow.setDate(tomorrow.getDate() + 1);
       
       
-      // Appointment reminders for quotations removed
+      
     } catch (error) {
       console.error('Error checking appointment reminders:', error);
     }
@@ -209,7 +209,7 @@ class AutomationScheduler {
 
   async runManualCheck(type) {
     switch (type) {
-      // quotation follow-ups removed
+      
       case 'payment_reminders':
         await this.checkPaymentReminders();
         break;
@@ -234,7 +234,7 @@ class AutomationScheduler {
     return {
       isRunning: this.isRunning,
       nextSchedule: {
-  // quotationFollowUps removed
+  
         paymentReminders: '11:00 AM daily',
         photoReminders: '2:00 PM daily',
         appointmentReminders: '9:00 AM daily',

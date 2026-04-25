@@ -4,7 +4,7 @@ const Client = require("../models/Client");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
 
-// Create a loan record
+
 const createLoan = asyncHandler(async (req, res) => {
   const payload = req.body || {};
   let { type, branch, amount, dateReceived } = payload;
@@ -19,12 +19,12 @@ const createLoan = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "dateReceived required" });
 
-  // RBAC: Role-based access control
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  // Staff cannot create loans
+  
   if (userRole === "staff") {
     return res.status(403).json({
       success: false,
@@ -32,7 +32,7 @@ const createLoan = asyncHandler(async (req, res) => {
     });
   }
 
-  // Client with professional type can request loan
+  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord || clientRecord.category !== "professional") {
@@ -47,7 +47,7 @@ const createLoan = asyncHandler(async (req, res) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    // Branch Admin: Can only create loans for their branch
+    
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return res
@@ -56,7 +56,7 @@ const createLoan = asyncHandler(async (req, res) => {
     }
     branch = userBranch._id;
   } else {
-    // Chairman: requires branch parameter
+    
     if (!branch)
       return res
         .status(400)
@@ -83,7 +83,7 @@ const createLoan = asyncHandler(async (req, res) => {
     loanData.bankAccountNumber = payload.bankAccountNumber || "";
     loanData.bankBranch = payload.bankBranch || "";
   } else {
-    // third_party
+    
     if (!payload.client)
       return res.status(400).json({
         success: false,
@@ -96,16 +96,16 @@ const createLoan = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: loan });
 });
 
-// List loans (optionally by branch)
+
 const listLoans = asyncHandler(async (req, res) => {
-  // Helper to parse date supporting DD/MM/YYYY and ISO
+  
   const parseDate = (dateStr) => {
     if (!dateStr) return null;
-    // Check for DD/MM/YYYY format (e.g., 01/12/2025)
+    
     if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
       const parts = dateStr.split("/");
-      // Create UTC date from parts: year, month (0-based), day
-      // parts[2] = year, parts[1] = month, parts[0] = day
+      
+      
       return new Date(parts[2], parts[1] - 1, parts[0]);
     }
     return new Date(dateStr);
@@ -113,19 +113,19 @@ const listLoans = asyncHandler(async (req, res) => {
 
   const query = { isDeleted: false };
 
-  // RBAC: Role-based filtering
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  // Staff cannot view loans
+  
   if (userRole === "staff") {
     return res
       .status(403)
       .json({ success: false, message: "Staff cannot view loan data" });
   }
 
-  // Client can view only their own loan requests
+  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord) {
@@ -140,7 +140,7 @@ const listLoans = asyncHandler(async (req, res) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    // Branch Admin: Only loans for their branch
+    
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return res
@@ -149,24 +149,24 @@ const listLoans = asyncHandler(async (req, res) => {
     }
     query.branch = userBranch._id;
   } else {
-    // Chairman: can filter
+    
     if (req.query.branch) query.branch = req.query.branch;
   }
 
   if (req.query.type) query.type = req.query.type;
 
-  // Add date range filtering
+  
   if (req.query.startDate && req.query.endDate) {
     const startDate = parseDate(req.query.startDate);
     const endDate = parseDate(req.query.endDate);
 
-    // Set dates to local time boundaries to handle timezones correctly
-    // Start date at 00:00:00.000 Local Time
+    
+    
     startDate.setHours(0, 0, 0, 0);
-    // End date at 23:59:59.999 Local Time
+    
     endDate.setHours(23, 59, 59, 999);
 
-    // Filter by dateReceived OR repayment date
+    
     query.$or = [
       {
         dateReceived: {
@@ -218,7 +218,7 @@ const listLoans = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, count: loans.length, data: loans });
 });
 
-// Repay a loan (record repayment)
+
 const repayLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   let { amount, date, note, full } = req.body;
@@ -228,38 +228,38 @@ const repayLoan = asyncHandler(async (req, res) => {
 
   const paidAt = date ? new Date(date) : new Date();
 
-  // compute early payment: if paid within 5 days of receipt, no interest
+  
   const msDiff = paidAt.getTime() - new Date(loan.dateReceived).getTime();
   const daysSince = Math.floor(msDiff / (1000 * 60 * 60 * 24));
 
   let appliedInterest = 0;
   let paidAmount = Number(amount || 0);
 
-  // if caller requested full payment, compute remaining + interest unless early
+  
   if (full === true || full === "true") {
     const principal = Number(loan.remainingAmount || loan.amount || 0);
     if (daysSince <= 5) {
       appliedInterest = 0;
     } else {
-      // calculate interest depending on interestPeriodUnit
-      const rate = Number(loan.interestRate || 0) / 100; // as decimal
+      
+      const rate = Number(loan.interestRate || 0) / 100; 
       if (loan.interestPeriodUnit === "yearly") {
-        // approximate days/365
+        
         appliedInterest = principal * rate * (daysSince / 365);
       } else {
-        // monthly: convert to annual then prorate by days
+        
         appliedInterest = principal * rate * (daysSince / 365);
       }
       appliedInterest = Math.round(appliedInterest * 100) / 100;
     }
     paidAmount = Math.round((principal + appliedInterest) * 100) / 100;
   } else {
-    // custom partial amount provided by user
+    
     if (!amount || Number(amount) <= 0)
       return res
         .status(400)
         .json({ success: false, message: "amount required" });
-    // for partial payments we do not auto-calculate interest here; interest accrues until full repayment
+    
     paidAmount = Number(amount);
     appliedInterest = 0;
   }
@@ -275,7 +275,7 @@ const repayLoan = asyncHandler(async (req, res) => {
     0,
     Number(loan.remainingAmount || 0) - paidAmount + appliedInterest,
   );
-  // if fully paid or overpaid, clamp
+  
   if (loan.remainingAmount <= 0) loan.remainingAmount = 0;
   await loan.save();
 
@@ -284,7 +284,7 @@ const repayLoan = asyncHandler(async (req, res) => {
     .json({ success: true, data: loan, appliedInterest, paidAmount });
 });
 
-// Update a loan (edit details)
+
 const updateLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   const payload = req.body || {};
@@ -292,7 +292,7 @@ const updateLoan = asyncHandler(async (req, res) => {
   if (!loan)
     return res.status(404).json({ success: false, message: "Loan not found" });
 
-  // allowed fields to update
+  
   const updatable = [
     "type",
     "branch",
@@ -312,7 +312,7 @@ const updateLoan = asyncHandler(async (req, res) => {
     if (payload[f] !== undefined) loan[f] = payload[f];
   });
 
-  // if amount changed, recompute remainingAmount = max(0, newAmount - sum(repayments))
+  
   if (payload.amount !== undefined) {
     const newAmount = Number(payload.amount || 0);
     const paidSoFar = (loan.repayments || []).reduce(
@@ -326,7 +326,7 @@ const updateLoan = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: loan });
 });
 
-// Delete (soft) a loan
+
 const deleteLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   const loan = await Loan.findById(loanId);
@@ -337,7 +337,7 @@ const deleteLoan = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: "Loan deleted" });
 });
 
-// Get loan summary (total taken, total remaining, by branch)
+
 const getLoanSummary = asyncHandler(async (req, res) => {
   const branch = req.query.branch;
   const match = { isDeleted: false };

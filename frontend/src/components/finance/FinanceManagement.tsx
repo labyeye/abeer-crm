@@ -75,7 +75,7 @@ const FinanceManagement = () => {
   >({});
   const [showFixedExpenses, setShowFixedExpenses] = useState(false);
 
-  // New state for salary and staff tracking
+  
   const [salaries, setSalaries] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<any[]>([]);
@@ -136,7 +136,7 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch daily expenses for finance view", err);
         }
 
-        // Fetch approved reimbursements and add to expense data
+        
         const reimbursementsByBranch: Record<string, number> = {};
         try {
           const reimbursementsRes = await reimbursementAPI.getReimbursements();
@@ -162,7 +162,7 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch reimbursements for finance view", err);
         }
 
-        // Fetch salaries data
+        
         try {
           const salariesRes = await staffAPI.getAllSalaries();
           const salariesData = salariesRes.data || salariesRes || [];
@@ -171,7 +171,7 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch salaries", err);
         }
 
-        // Fetch staff data
+        
         try {
           const staffRes = await staffAPI.getStaff();
           const staffData = staffRes.data || staffRes || [];
@@ -180,7 +180,7 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch staff", err);
         }
 
-        // Fetch fixed expenses
+        
         try {
           const fixedExpRes = await fixedExpenseAPI.getFixedExpenses();
           const fixedExpData = fixedExpRes.data || fixedExpRes || [];
@@ -249,7 +249,7 @@ const FinanceManagement = () => {
         }
         const md = months.map((m) => {
           const income = bookingsData.reduce((sum: number, b: any) => {
-            // Only count income for bookings that are completed
+            
             if (b.status !== "completed") return sum;
             const bd = b.functionDetails?.date
               ? new Date(b.functionDetails.date)
@@ -342,7 +342,7 @@ const FinanceManagement = () => {
         );
         setMergedTransactions(txs);
 
-        // Fetch inventory once and compute totals per-branch and overall inventory value
+        
         let inventoryValue = 0;
         const invByBranch: Record<string, number> = {};
         try {
@@ -427,7 +427,7 @@ const FinanceManagement = () => {
         );
       }
 
-      // Fetch approved reimbursements for the selected branch
+      
       const reimbursementsByBranchFiltered: Record<string, number> = {};
       try {
         const reimbursementsRes =
@@ -484,7 +484,7 @@ const FinanceManagement = () => {
       }
       const md = months.map((m) => {
         const income = bookingsData.reduce((sum: number, b: any) => {
-          // Only include completed bookings in income calculation
+          
           if (b.status !== "completed") return sum;
           const bd = b.functionDetails?.date
             ? new Date(b.functionDetails.date)
@@ -604,7 +604,7 @@ const FinanceManagement = () => {
   });
   const branchKeys = Array.from(branchKeysSet);
 
-  // Prepare data for charts
+  
   const COLORS = [
     "#2C599D",
     "#5B84C4",
@@ -614,13 +614,13 @@ const FinanceManagement = () => {
     "#1E224D",
   ];
 
-  // Filter data based on selected period with actual date filtering
+  
   const getFilteredData = () => {
     const now = new Date();
 
     switch (filterPeriod) {
       case "week": {
-        // Last 7 days
+        
         const weekData: Array<{
           month: string;
           income: number;
@@ -660,7 +660,7 @@ const FinanceManagement = () => {
       }
 
       case "month": {
-        // Current month - show weekly breakdown or just the current month
+        
         const currentMonth = now.getMonth();
         const currentYear = now.getFullYear();
         const currentMonthData = monthlyData.filter((d) => {
@@ -679,7 +679,7 @@ const FinanceManagement = () => {
             "Dec",
           ];
           const monthIndex = monthNames.indexOf(d.month);
-          // Check if this month's data matches current month
+          
           const dataDate = new Date(currentYear, monthIndex, 1);
           return (
             dataDate.getMonth() === currentMonth &&
@@ -687,7 +687,7 @@ const FinanceManagement = () => {
           );
         });
 
-        // If no data for current month, calculate it from transactions
+        
         if (currentMonthData.length === 0) {
           const monthStart = new Date(currentYear, currentMonth, 1);
           const monthEnd = new Date(currentYear, currentMonth + 1, 0);
@@ -740,22 +740,22 @@ const FinanceManagement = () => {
       }
 
       case "quarter":
-        // Last 3 months
+        
         return monthlyData.slice(-3);
 
       case "year":
-        // Last 12 months
+        
         return monthlyData.slice(-12);
 
       default:
-        // Default 6 months
+        
         return monthlyData.slice(-6);
     }
   };
 
   const filteredMonthlyData = getFilteredData();
 
-  // Expense categories data for pie chart
+  
   const expensePieData = expenseCategories.map((cat, idx) => ({
     name: cat.category,
     value: cat.amount,
@@ -763,13 +763,13 @@ const FinanceManagement = () => {
     color: COLORS[idx % COLORS.length],
   }));
 
-  // Income vs Expense pie data
+  
   const incomeExpensePieData = [
     { name: "Revenue", value: totals.revenue, color: "#5B84C4" },
     { name: "Expenses", value: totals.expenses, color: "#fb923c" },
   ];
 
-  // Branch performance data for bar chart
+  
   const branchPerformanceData = branchKeys.map((key: any) => {
     const rb =
       (revenueByBranch || []).find((r: any) => (r._id || r.branch) === key) ||
@@ -799,7 +799,7 @@ const FinanceManagement = () => {
 
   return (
     <div className="space-y-6 page-animate">
-      {/* Header */}
+      {}
       <div className="bg-gradient-to-r from-primary-dark to-primary p-6 rounded-xl shadow-sm">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
           <div>
@@ -863,7 +863,7 @@ const FinanceManagement = () => {
           </div>
         </div>
       </div>
-      {/* Stats Cards */}
+      {}
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Revenue"
@@ -974,7 +974,7 @@ const FinanceManagement = () => {
 
       {!loadingFinance && (
         <>
-          {/* Financial Trends Chart */}
+          {}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <div className="flex justify-between items-center mb-6">

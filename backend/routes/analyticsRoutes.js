@@ -11,7 +11,7 @@ router.get(
       const { startDate, endDate } = req.query;
       const userRole = String(req.user.role || "").toLowerCase();
 
-      // Base mock data
+      
       let analyticsData = {
         overview: {
           totalRevenue: 2850000,
@@ -157,9 +157,9 @@ router.get(
         },
       };
 
-      // Filter for Staff
+      
       if (userRole === "staff") {
-        // Only show personal stats (mocked)
+        
         analyticsData = {
           overview: {
             tasksCompleted: 15,
@@ -174,7 +174,7 @@ router.get(
         };
       }
 
-      // Filter for Client
+      
       if (userRole === "client") {
         analyticsData = {
           overview: {

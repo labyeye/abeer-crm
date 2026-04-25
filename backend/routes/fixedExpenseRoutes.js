@@ -28,11 +28,11 @@ router.route('/from-inventory/:inventoryId')
 router.route('/monthly/total')
   .get(authorize('chairman','admin','manager','staff'), getMonthlyFixedExpensesTotal);
 
-// mark payment for a fixed expense month
+
 router.route('/:id/payment')
   .post(authorize('chairman','admin','manager'), markPaymentStatus);
 
-// get paid / unpaid totals for current month
+
 router.route('/monthly/status')
   .get(authorize('chairman','admin','manager','staff'), getMonthlyFixedExpensesStatus);
 

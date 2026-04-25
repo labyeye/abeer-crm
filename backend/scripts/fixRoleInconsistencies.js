@@ -1,24 +1,24 @@
-/**
- * Migration script to fix role inconsistencies between User and Staff documents
- * 
- * Issue: When staff members are promoted to administrative roles (chairman, admin, etc.),
- * the User document's role field may not be updated, causing the fixed expenses
- * data to be filtered inconsistently.
- * 
- * This script:
- * 1. Finds all Staff documents with additionalRoles containing administrative roles
- * 2. Checks if their linked User document has the matching role
- * 3. Updates User documents to have the correct role
- * 4. Clears branch field for company-wide roles (chairman, company_admin)
- * 5. Validates data consistency before and after
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Staff = require('../models/Staff');
 const FixedExpense = require('../models/FixedExpense');
 
-// Color output for better readability
+
 const colors = {
   reset: '\x1b[0m',
   red: '\x1b[31m',
@@ -39,7 +39,7 @@ async function fixRoleInconsistencies() {
     await mongoose.connect(dbUri);
     log(colors.green, '✅ Connected to MongoDB');
 
-    // Find all staff with administrative roles
+    
     const staffWithAdminRoles = await Staff.find({
       additionalRoles: { $exists: true, $ne: [] }
     }).populate('user').exec();
@@ -63,11 +63,11 @@ async function fixRoleInconsistencies() {
 
       if (additionalRoles.length === 0) continue;
 
-      // Determine what the user's role should be
+      
       let targetRole = user.role;
       let requiresUpdate = false;
 
-      // Priority: if chairman is in additional roles, promote to chairman
+      
       if (additionalRoles.includes('chairman')) {
         if (user.role !== 'chairman') {
           targetRole = 'chairman';
@@ -92,7 +92,7 @@ async function fixRoleInconsistencies() {
         
         user.role = targetRole;
 
-        // Clear branch for company-wide roles
+        
         if (['chairman', 'company_admin'].includes(targetRole)) {
           if (user.branch) {
             log(colors.yellow, `   Clearing branch for ${targetRole} (was: ${user.branch})`);
@@ -104,7 +104,7 @@ async function fixRoleInconsistencies() {
         log(colors.green, `✅ User ${user._id} updated successfully`);
         updateCount++;
 
-        // Show before/after fixed expense data
+        
         const staffBranch = staff.branch;
         if (staffBranch) {
           const staffBranchExpenses = await FixedExpense.countDocuments({
@@ -122,7 +122,7 @@ async function fixRoleInconsistencies() {
       }
     }
 
-    // Summary
+    
     log(colors.cyan, '\n' + '='.repeat(60));
     log(colors.cyan, '📋 MIGRATION SUMMARY');
     log(colors.cyan, '='.repeat(60));
@@ -130,7 +130,7 @@ async function fixRoleInconsistencies() {
     log(colors.yellow, `⚠️  Issues: ${issueCount}`);
     log(colors.green, `✓ Staff with admin roles: ${staffWithAdminRoles.length}`);
 
-    // Validation
+    
     log(colors.cyan, '\n🔍 Running validation...');
     const inconsistencies = await Staff.aggregate([
       {
@@ -181,7 +181,7 @@ async function fixRoleInconsistencies() {
   }
 }
 
-// Run migration
+
 if (require.main === module) {
   fixRoleInconsistencies();
 }

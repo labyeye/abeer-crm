@@ -50,7 +50,7 @@ router.route('/:id/salary')
   .get(authorize('chairman', 'admin', 'manager', 'staff'), getStaffSalary)
   .post(authorize('chairman', 'admin', 'manager'), createStaffSalary);
 
-// Salary management by id (edit / delete)
+
 router.route('/salary/:salaryId')
   .put(authorize('chairman', 'admin', 'manager'), updateSalary)
   .delete(authorize('chairman', 'admin'), deleteSalary);

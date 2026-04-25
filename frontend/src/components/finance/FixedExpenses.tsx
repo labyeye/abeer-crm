@@ -80,7 +80,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
       setInventoryList(filtered);
     } catch (err) {
       console.warn("Failed to fetch inventory for FixedExpenses", err);
-      // non-fatal, but show subtle notification so user knows
+      
       addNotification({
         type: "warning",
         title: "Inventory",
@@ -95,7 +95,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
       const list = (res && (res.data || res)) || [];
       setStaffList(Array.isArray(list) ? list : []);
     } catch (err) {
-      // non-fatal
+      
     }
   };
 
@@ -151,7 +151,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
     selectedDate?: string,
   ) => {
     try {
-      // use current month start in UTC to avoid timezone shifts between client/server
+      
       const baseDate = selectedDate ? new Date(selectedDate) : new Date();
 
       const monthStart = new Date(
@@ -202,7 +202,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
 
   return (
     <div className="flex flex-col h-full">
-      {/* Gradient Header */}
+      {}
       <div className="bg-primary text-white p-4 shrink-0 flex justify-between items-center">
         <h3 className="text-xl font-bold text-white">Fixed Expenses</h3>
         <div className="flex items-center space-x-3">
@@ -221,9 +221,9 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
         </div>
       </div>
 
-      {/* Main Content Area - Scrollable */}
+      {}
       <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
-        {/* Inventory EMI Section */}
+        {}
         {inventoryList.length > 0 && (
           <div className="mb-6">
             <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
@@ -275,7 +275,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
           </div>
         )}
 
-        {/* Active Expenses List */}
+        {}
         <div>
           <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
             Active Fixed Expenses
@@ -320,7 +320,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                       </div>
 
                       <div className="flex items-center space-x-4">
-                        {/* Date Picker */}
+                        {}
                         <div className="flex flex-col items-end">
                           <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
                             Payment Date
@@ -342,7 +342,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                           />
                         </div>
 
-                        {/* Status Select */}
+                        {}
                         <div className="flex flex-col items-end">
                           <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
                             Status

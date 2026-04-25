@@ -2,11 +2,11 @@ const ServiceCategory = require('../models/ServiceCategory');
 
 exports.getCategories = async (req, res, next) => {
   try {
-    // RBAC: Role-based filtering
+    
     const userRole = String(req.user?.role || "").trim().toLowerCase();
     let query = {};
     
-    // Branch Admin: Only categories for their branch (company field references branch)
+    
     if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
       const Branch = require('../models/Branch');
       const userBranch = await Branch.findOne({ admin: req.user._id });
@@ -14,7 +14,7 @@ exports.getCategories = async (req, res, next) => {
         query.company = userBranch._id;
       }
     }
-    // Chairman and others can see all categories
+    
     
     const categories = await ServiceCategory.find(query).sort({ name: 1 });
     res.json(categories);
@@ -28,22 +28,22 @@ exports.createCategory = async (req, res, next) => {
     const { name, types, type } = req.body;
     if (!name) return res.status(400).json({ message: 'Name is required' });
     
-    // RBAC: Role-based access control
+    
     const userRole = String(req.user?.role || "").trim().toLowerCase();
     
-    // Staff cannot create categories
+    
     if (userRole === "staff") {
       return res.status(403).json({ message: 'Access denied: Staff cannot create categories' });
     }
     
-    // Client cannot create categories
+    
     if (userRole === "client") {
       return res.status(403).json({ message: 'Access denied: Clients cannot create categories' });
     }
     
     let companyId = req.body.company;
     
-    // Branch Admin: Can only create categories for their branch
+    
     if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
       const Branch = require('../models/Branch');
       const userBranch = await Branch.findOne({ admin: req.user._id });
@@ -74,15 +74,15 @@ exports.updateCategory = async (req, res, next) => {
     if (!id) return res.status(400).json({ message: 'Category id is required' });
     if (!name) return res.status(400).json({ message: 'Name is required' });
     
-    // RBAC: Role-based access control
+    
     const userRole = String(req.user?.role || "").trim().toLowerCase();
     
-    // Staff cannot update categories
+    
     if (userRole === "staff") {
       return res.status(403).json({ message: 'Access denied: Staff cannot update categories' });
     }
     
-    // Client cannot update categories
+    
     if (userRole === "client") {
       return res.status(403).json({ message: 'Access denied: Clients cannot update categories' });
     }
@@ -92,7 +92,7 @@ exports.updateCategory = async (req, res, next) => {
       return res.status(404).json({ message: 'Category not found' });
     }
     
-    // Branch Admin: Can only update categories in their branch
+    
     if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
       const Branch = require('../models/Branch');
       const userBranch = await Branch.findOne({ admin: req.user._id });
@@ -113,15 +113,15 @@ exports.deleteCategory = async (req, res, next) => {
   try {
     const { id } = req.params;
     
-    // RBAC: Role-based access control
+    
     const userRole = String(req.user?.role || "").trim().toLowerCase();
     
-    // Staff cannot delete categories
+    
     if (userRole === "staff") {
       return res.status(403).json({ message: 'Access denied: Staff cannot delete categories' });
     }
     
-    // Client cannot delete categories
+    
     if (userRole === "client") {
       return res.status(403).json({ message: 'Access denied: Clients cannot delete categories' });
     }
@@ -131,7 +131,7 @@ exports.deleteCategory = async (req, res, next) => {
       return res.status(404).json({ message: 'Category not found' });
     }
     
-    // Branch Admin: Can only delete categories in their branch
+    
     if (userRole === "admin" || userRole === "branch_admin" || userRole === "manager") {
       const Branch = require('../models/Branch');
       const userBranch = await Branch.findOne({ admin: req.user._id });

@@ -1,21 +1,21 @@
-/**
- * Socket.IO Configuration for Real-Time Location Tracking
- * 
- * This module sets up WebSocket connections for live staff location tracking.
- * It handles:
- * - Client authentication
- * - Location updates from staff
- * - Real-time broadcasting to chairman/admin
- * - Timeline data retrieval
- */
+
+
+
+
+
+
+
+
+
+
 
 const { Server } = require('socket.io');
 const locationService = require('../services/locationTrackingService');
 
-/**
- * Initialize Socket.IO server
- * @param {http.Server} httpServer - HTTP server instance
- */
+
+
+
+
 function initializeSocketIO(httpServer) {
   const io = new Server(httpServer, {
     cors: {
@@ -37,10 +37,10 @@ function initializeSocketIO(httpServer) {
   io.on('connection', (socket) => {
     console.log('🔌 New socket connection:', socket.id);
 
-    /**
-     * Client registration with authentication
-     * Expected data: { userId, role, staffId, staffName, staffEmail }
-     */
+    
+
+
+
     socket.on('register', (data) => {
       try {
         const { userId, role, staffId, staffName, staffEmail } = data;
@@ -50,7 +50,7 @@ function initializeSocketIO(httpServer) {
           return;
         }
 
-        // Register client in location service
+        
         locationService.registerClient(
           socket.id,
           userId,
@@ -60,19 +60,19 @@ function initializeSocketIO(httpServer) {
           staffEmail
         );
 
-        // Send confirmation
+        
         socket.emit('registered', {
           success: true,
           message: 'Successfully registered for location tracking'
         });
 
-        // If chairman/admin, send all current locations
+        
         if (role === 'chairman' || role === 'admin') {
           const allLocations = locationService.getAllCurrentLocations();
           socket.emit('all-locations', allLocations);
         }
 
-        // If staff, send their current location if exists
+        
         if (role === 'staff' && staffId) {
           const currentLocation = locationService.getCurrentLocation(staffId);
           if (currentLocation) {
@@ -87,10 +87,10 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Location update from staff
-     * Expected data: { staffId, lat, lng, staffName, staffEmail }
-     */
+    
+
+
+
     socket.on('location-update', (data) => {
       try {
         const { staffId, lat, lng, staffName, staffEmail } = data;
@@ -100,7 +100,7 @@ function initializeSocketIO(httpServer) {
           return;
         }
 
-        // Update location in service
+        
         const locationData = locationService.updateLocation(
           staffId,
           { lat, lng },
@@ -108,13 +108,13 @@ function initializeSocketIO(httpServer) {
           staffEmail
         );
 
-        // Broadcast to all chairman/admin clients
+        
         const adminSockets = locationService.getAdminSockets();
         adminSockets.forEach(adminSocketId => {
           io.to(adminSocketId).emit('staff-location-update', locationData);
         });
 
-        // Confirm to the staff member
+        
         socket.emit('location-updated', {
           success: true,
           timestamp: locationData.timestamp
@@ -126,10 +126,10 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Request timeline for a specific staff and date
-     * Expected data: { staffId, date }
-     */
+    
+
+
+
     socket.on('request-timeline', (data) => {
       try {
         const { staffId, date } = data;
@@ -155,10 +155,10 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Request current location for a specific staff
-     * Expected data: { staffId }
-     */
+    
+
+
+
     socket.on('request-current-location', (data) => {
       try {
         const { staffId } = data;
@@ -181,10 +181,10 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Request all available dates for a staff member
-     * Expected data: { staffId }
-     */
+    
+
+
+
     socket.on('request-available-dates', (data) => {
       try {
         const { staffId } = data;
@@ -207,9 +207,9 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Get service statistics (for debugging)
-     */
+    
+
+
     socket.on('request-stats', () => {
       try {
         const stats = locationService.getStats();
@@ -219,17 +219,17 @@ function initializeSocketIO(httpServer) {
       }
     });
 
-    /**
-     * Handle disconnection
-     */
+    
+
+
     socket.on('disconnect', () => {
       locationService.unregisterClient(socket.id);
       console.log('🔌 Socket disconnected:', socket.id);
     });
 
-    /**
-     * Handle errors
-     */
+    
+
+
     socket.on('error', (error) => {
       console.error('Socket error:', error);
     });

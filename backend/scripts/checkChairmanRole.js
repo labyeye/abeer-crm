@@ -1,4 +1,4 @@
-// Script to check chairman user role in database
+
 require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../models/User');
@@ -8,7 +8,7 @@ const checkChairmanRole = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✅ Connected to MongoDB');
 
-    // Find all users with chairman role
+    
     const chairmen = await User.find({ role: 'chairman' });
     console.log('\n📊 Users with chairman role:', chairmen.length);
     

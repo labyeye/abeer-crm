@@ -31,14 +31,14 @@ router
   .put(protect, authorize("chairman", "admin"), updateBooking)
   .delete(protect, authorize("chairman", "admin"), deleteBooking);
 
-// Route to get only the output specifications
+
 router.get(
   "/:id/outputs",
   protect,
   require("../controller/bookingController").getBookingOutputs,
 );
 
-// Route to update output specifications
+
 router.put(
   "/:id/outputs",
   protect,
@@ -47,7 +47,7 @@ router.put(
     try {
       const { videoOutput, photoOutput, rawOutput, notes } = req.body;
 
-      // Validate that at least one output field is provided
+      
       if (!videoOutput && !photoOutput && !rawOutput && !notes) {
         return res.status(400).json({
           success: false,
@@ -65,7 +65,7 @@ router.put(
           .json({ success: false, message: "Booking not found" });
       }
 
-      // Update only the output fields
+      
       const updateFields = {};
       if (videoOutput !== undefined) updateFields.videoOutput = videoOutput;
       if (photoOutput !== undefined) updateFields.photoOutput = photoOutput;
@@ -174,7 +174,7 @@ router.get(
   require("../controller/bookingController").getBookingsForStaff,
 );
 
-// 'me' route for staff to fetch their own assigned bookings
+
 router.get(
   "/me",
   protect,

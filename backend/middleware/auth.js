@@ -4,17 +4,17 @@ const ErrorResponse = require("../utils/ErrorResponse");
 
 exports.protect = async (req, res, next) => {
   let token;
-  // Accept token from multiple common locations to support different clients
+  
   try {
     if (req.headers.authorization) {
-      // Support case-insensitive 'Bearer' prefix and flexible spacing
+      
       const parts = req.headers.authorization.split(/\s+/);
       if (parts.length === 2 && /^bearer$/i.test(parts[0])) {
         token = parts[1];
       }
     }
 
-    // Fallbacks: x-access-token header, query param, or cookie (if cookie-parser is used)
+    
     if (!token && req.headers["x-access-token"])
       token = req.headers["x-access-token"];
     if (!token && req.query && req.query.token) token = req.query.token;
@@ -40,24 +40,24 @@ exports.protect = async (req, res, next) => {
     req.user = await User.findById(decoded.id);
 
     if (!req.user) {
-      // Try finding in Client collection if not found in User
+      
       const Client = require("../models/Client");
       const client = await Client.findById(decoded.id);
       if (client) {
         req.user = client;
-        // Ensure role is set to client for consistency
+        
         if (!req.user.role) req.user.role = "client";
       }
     }
 
-    // If the token carried an elevated/derived role (e.g., 'chairman'), prefer
-    // the role from the token for the current request so runtime RBAC honors it.
-    // Do NOT persist this change to the database here.
+    
+    
+    
     if (decoded.role && String(decoded.role).trim() !== "") {
       try {
         req.user.role = String(decoded.role).trim();
       } catch (e) {
-        // ignore
+        
       }
     }
 
@@ -91,9 +91,9 @@ exports.authorize = (...roles) => {
       return next(new ErrorResponse("User not found", 401));
     }
 
-    // When a role is encoded into the JWT (and copied to req.user.role in protect),
-    // prefer that role as the authoritative runtime role for authorization checks.
-    // Fall back to the role stored in the DB (freshUser.role) when JWT role is absent.
+    
+    
+    
     const runtimeRoleSource =
       req.user && req.user.role ? req.user.role : freshUser.role;
 
@@ -113,7 +113,7 @@ exports.authorize = (...roles) => {
 
     const allowedInput = flattenRoles(roles.length === 1 ? roles[0] : roles);
 
-    // Normalize allowed roles provided to the middleware
+    
     let normalizedRoles = Array.from(
       new Set(
         allowedInput.map((role) =>
@@ -124,7 +124,7 @@ exports.authorize = (...roles) => {
       ),
     );
 
-    // Normalize user roles: prefer runtimeRoleSource (from token) then freshUser.role
+    
     let userRoles = [];
     if (Array.isArray(runtimeRoleSource)) {
       userRoles = runtimeRoleSource
@@ -145,10 +145,10 @@ exports.authorize = (...roles) => {
             .filter(Boolean)
         : [];
     }
-    // Map legacy or alternative role names to canonical roles used in the system
+    
     const aliasMap = {
       company_admin: "admin",
-      companny_admin: "admin", // handle typo
+      companny_admin: "admin", 
       branch_head: "admin",
       branch_admin: "admin",
       manager: "admin",
@@ -168,7 +168,7 @@ exports.authorize = (...roles) => {
       return acc;
     }, new Set());
 
-    // Build set of user roles + their equivalents so we can check intersection with allowed set
+    
     const userEquivalents = new Set();
     userRoles.forEach((ur) => {
       userEquivalents.add(ur);
@@ -203,7 +203,7 @@ exports.authorize = (...roles) => {
   };
 };
 
-// RBAC Helper: Check if user is Branch Admin (admin role)
+
 exports.isBranchAdmin = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -216,7 +216,7 @@ exports.isBranchAdmin = (req) => {
   );
 };
 
-// RBAC Helper: Check if user is Staff
+
 exports.isStaff = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -224,7 +224,7 @@ exports.isStaff = (req) => {
   return role === "staff" || role === "branch_staff";
 };
 
-// RBAC Helper: Check if user is Client
+
 exports.isClient = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -232,7 +232,7 @@ exports.isClient = (req) => {
   return role === "client";
 };
 
-// RBAC Helper: Check if user is Chairman
+
 exports.isChairman = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -240,22 +240,22 @@ exports.isChairman = (req) => {
   return role === "chairman";
 };
 
-// RBAC Helper: Get branch ID for user - returns branchId or null
+
 exports.getUserBranchId = async (req) => {
   const Branch = require("../models/Branch");
 
-  // Chairman has access to all branches - no specific branch filter
+  
   if (exports.isChairman(req)) {
-    return null; // null means no branch restriction
+    return null; 
   }
 
-  // Branch Admin - get branch from admin relationship
+  
   if (exports.isBranchAdmin(req)) {
     const branch = await Branch.findOne({ admin: req.user._id });
     return branch ? branch._id : null;
   }
 
-  // Staff or Client - use branch from user model
+  
   if (req.user.branch) {
     return req.user.branch;
   }
@@ -263,12 +263,12 @@ exports.getUserBranchId = async (req) => {
   return null;
 };
 
-// RBAC Middleware: Enforce branch-based access
+
 exports.enforceBranchAccess = async (req, res, next) => {
   try {
     const branchId = await exports.getUserBranchId(req);
 
-    // Chairman has no restrictions
+    
     if (exports.isChairman(req)) {
       req.userBranchId = null;
       return next();
@@ -280,7 +280,7 @@ exports.enforceBranchAccess = async (req, res, next) => {
       );
     }
 
-    // Attach branch ID to request for use in controllers
+    
     req.userBranchId = branchId;
     next();
   } catch (err) {

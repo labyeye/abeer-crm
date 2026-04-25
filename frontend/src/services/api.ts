@@ -12,13 +12,13 @@ interface BranchData {
   name: string;
   address: BranchAddress | string;
   phone: string;
-  email: string; // Primary identifier for the branch
+  email: string; 
   code?: string;
   website?: string;
   industry?: string;
   foundedYear?: number;
   employeeCount?: number;
-  // revenue can be a legacy number or a breakdown object { total, invoices, bookings, quotations }
+  
   revenue?:
     | number
     | {
@@ -57,7 +57,7 @@ const VITE_API_URL = (
   import.meta as unknown as { env?: { VITE_API_URL?: string } }
 )?.env?.VITE_API_URL;
 
-// general API data bag type used for untyped request bodies
+
 type APIData = Record<string, unknown>;
 
 const api = axios.create({
@@ -293,10 +293,10 @@ export const staffAPI = {
     const response = await api.get(`/staff/${id}/unpaid-tasks`, { params });
     return response.data;
   },
-  // addSalaryToFixed removed: salary is not created as fixed expense anymore
+  
 };
 
-// expenseAPI is defined later in the file (kept there to avoid duplicates)
+
 
 export const advanceAPI = {
   createAdvanceForStaff: async (staffId: string, advanceData?: QueryParams) => {
@@ -311,7 +311,7 @@ export const advanceAPI = {
     const response = await api.get(`/advances`, { params });
     return response.data;
   },
-  // update advance remaining/repayment status
+  
   updateAdvance: async (advanceId: string, data?: QueryParams) => {
     const response = await api.put(`/advances/${advanceId}`, data);
     return response.data;
@@ -367,7 +367,7 @@ export const attendanceAPI = {
     const response = await api.delete(`/attendance/${id}`);
     return response.data;
   },
-  // cancel leave (soft-delete) - POST /attendance/:id/cancel
+  
   cancelLeave: async (id: string) => {
     const response = await api.post(`/attendance/${id}/cancel`);
     return response.data;
@@ -1045,7 +1045,7 @@ export const integrationAPI = {
   },
 };
 
-// Reimbursement API
+
 export const reimbursementAPI = {
   getReimbursements: async (params?: QueryParams) => {
     const response = await api.get("/reimbursements", { params });

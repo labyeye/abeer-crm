@@ -106,7 +106,7 @@ const ReimbursementManagement: React.FC = () => {
   const [pdfReimbursementData, setPdfReimbursementData] =
     useState<Reimbursement | null>(null);
 
-  // Dropdown states
+  
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterTypeOpen, setIsFilterTypeOpen] = useState(false);
   const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
@@ -174,7 +174,7 @@ const ReimbursementManagement: React.FC = () => {
     fetchData();
   }, []);
 
-  // Auto-set requester field when modal opens or user/staff/clients change
+  
   useEffect(() => {
     if (!showModal || selectedReimbursement) return;
 
@@ -236,7 +236,7 @@ const ReimbursementManagement: React.FC = () => {
             ? staffRes.data
             : staffRes.data?.data || [],
       );
-      // New state for clients
+      
       const clientList = Array.isArray(clientsRes)
         ? clientsRes
         : Array.isArray(clientsRes.data)
@@ -391,7 +391,7 @@ const ReimbursementManagement: React.FC = () => {
       return;
     }
 
-    // Validate each item
+    
     for (let i = 0; i < formData.items.length; i++) {
       const item = formData.items[i];
       if (!item.purpose || !item.amount) {
@@ -564,7 +564,7 @@ const ReimbursementManagement: React.FC = () => {
         message: "Status updated successfully",
       });
       fetchData();
-      // Refresh view modal if open
+      
       if (showViewModal && selectedReimbursement) {
         const updated =
           await reimbursementAPI.getReimbursementById(reimbursementId);
@@ -651,7 +651,7 @@ const ReimbursementManagement: React.FC = () => {
     <>
       <div className="p-4 page-animate py-10">
         <div className="mx-auto space-y-6">
-          {/* Header */}
+          {}
           <div className="flex flex-col md:flex-row justify-between">
             <h2 className="text-2xl font-bold text-gray-900">
               {user?.role === "staff"
@@ -674,7 +674,7 @@ const ReimbursementManagement: React.FC = () => {
             </button>
           </div>
 
-          {/* Stats Cards */}
+          {}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatCard
               title="Total"
@@ -710,7 +710,7 @@ const ReimbursementManagement: React.FC = () => {
             />
           </div>
 
-          {/* Filters */}
+          {}
           <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <input
@@ -828,7 +828,7 @@ const ReimbursementManagement: React.FC = () => {
             </div>
           </div>
 
-          {/* Reimbursement Mobile Card View */}
+          {}
           <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
             {filteredReimbursements.length === 0 ? (
               <div className="py-12 text-center text-gray-500">
@@ -839,7 +839,7 @@ const ReimbursementManagement: React.FC = () => {
             ) : (
               filteredReimbursements.map((reimbursement) => (
                 <div key={reimbursement._id} className="overflow-hidden">
-                  {/* Header */}
+                  {}
                   <div className="bg-primary px-4 py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-white text-sm">
@@ -857,7 +857,7 @@ const ReimbursementManagement: React.FC = () => {
                       ))}
                     </div>
                   </div>
-                  {/* Body */}
+                  {}
                   <div className="p-4 hover:bg-gray-50 transition">
                   <div className="space-y-1 mb-3 text-xs text-gray-600">
                     <div className="flex justify-between">
@@ -901,7 +901,7 @@ const ReimbursementManagement: React.FC = () => {
             )}
           </div>
 
-          {/* Reimbursement Desktop Table */}
+          {}
           <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -1073,9 +1073,9 @@ const ReimbursementManagement: React.FC = () => {
           </div>
         </div>
 
-        {/* Add/Edit Modal */}
+        {}
 
-        {/* View Modal */}
+        {}
         {showViewModal && selectedReimbursement && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
@@ -1093,7 +1093,7 @@ const ReimbursementManagement: React.FC = () => {
                 </div>
 
                 <div className="space-y-6">
-                  {/* Basic Info */}
+                  {}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="p-4 bg-gray-50 rounded-lg">
                       <p className="text-sm text-gray-600 mb-1">
@@ -1145,7 +1145,7 @@ const ReimbursementManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Items */}
+                  {}
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-4">
                       Items ({selectedReimbursement.items.length})
@@ -1258,7 +1258,7 @@ const ReimbursementManagement: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Notes */}
+                  {}
                   {selectedReimbursement.notes && (
                     <div className="p-4 bg-gray-50 rounded-lg">
                       <p className="text-sm text-gray-600 mb-1">Notes</p>
@@ -1282,7 +1282,7 @@ const ReimbursementManagement: React.FC = () => {
           </div>
         )}
 
-        {/* PDF Modal */}
+        {}
         {showPDFModal && pdfReimbursementData && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
@@ -1346,7 +1346,7 @@ const ReimbursementManagement: React.FC = () => {
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">
-                {/* Basic Info */}
+                {}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {user?.role === "client" ? (
                     <div>
@@ -1599,14 +1599,14 @@ const ReimbursementManagement: React.FC = () => {
                             </button>
                             {bookings
                               .filter((b) => {
-                                // Branch filter
+                                
                                 if (
                                   formData.branch &&
                                   b.branch?._id !== formData.branch
                                 )
                                   return false;
 
-                                // Requester filter (Staff or Client)
+                                
                                 if (formData.staff) {
                                   const selectedStaffId = String(formData.staff);
                                   const getId = (value: any) =>
@@ -1661,7 +1661,7 @@ const ReimbursementManagement: React.FC = () => {
                                     return false;
                                   }
                                 } else if (formData.client) {
-                                  // Professional clients: check if assigned to any service in this booking
+                                  
                                   const clientData = clients.find(
                                     (c) => c._id === formData.client,
                                   );
@@ -1689,7 +1689,7 @@ const ReimbursementManagement: React.FC = () => {
                                       );
                                     if (!isAssignedToService) return false;
                                   } else {
-                                    // Individual clients: check if it's their own booking
+                                    
                                     if (
                                       (b.client?._id || b.client) !==
                                       formData.client
@@ -1740,7 +1740,7 @@ const ReimbursementManagement: React.FC = () => {
                   />
                 </div>
 
-                {/* Items */}
+                {}
                 <div>
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-lg font-semibold text-gray-900">
@@ -1926,7 +1926,7 @@ const ReimbursementManagement: React.FC = () => {
                           </div>
                         </div>
 
-                        {/* Bank Transfer Fields */}
+                        {}
                         {item.reimbursementType === "bank transfer" && (
                           <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
                             <h5 className="text-sm font-semibold text-blue-900 mb-3">
@@ -2014,7 +2014,7 @@ const ReimbursementManagement: React.FC = () => {
                           </div>
                         )}
 
-                        {/* UPI Field */}
+                        {}
                         {item.reimbursementType === "upi" && (
                           <div className="p-4 bg-purple-50 border border-purple-200 rounded-lg">
                             <h5 className="text-sm font-semibold text-purple-900 mb-3">
@@ -2046,7 +2046,7 @@ const ReimbursementManagement: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Notes */}
+                {}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Notes
@@ -2062,7 +2062,7 @@ const ReimbursementManagement: React.FC = () => {
                   />
                 </div>
 
-                {/* Submit Buttons */}
+                {}
                 <div className="flex justify-end gap-3 pt-6 border-t">
                   <button
                     type="button"

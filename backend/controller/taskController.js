@@ -37,7 +37,7 @@ const getAllTasks = asyncHandler(async (req, res, next) => {
   if (booking) query.booking = booking;
   if (status) query.status = status;
 
-  // Filter by workStartDate/date range if provided
+  
   if (date) {
     const searchDate = new Date(date);
     query.workStartDate = {
@@ -106,7 +106,7 @@ const createTask = asyncHandler(async (req, res, next) => {
     workStartDate,
     workEndDate,
     priority = 'medium',
-    // estimatedDuration removed
+    
     requirements,
     assignedStaff = [],
     
@@ -134,7 +134,7 @@ const createTask = asyncHandler(async (req, res, next) => {
   
   
   if (assignedStaff.length > 0) {
-    // assignedStaff can be an array of { staffId, role?, source? }
+    
     const assignmentData = assignedStaff.map((a) => ({
       staff: a.staffId || a,
       role: a.role || 'staff',
@@ -158,9 +158,9 @@ const createTask = asyncHandler(async (req, res, next) => {
     });
   }
 
-  // If no assigned staff provided, try to auto-populate from booking assignedStaff or functionDetailsList
+  
   if (assignedStaff.length === 0) {
-    // Look for assigned staff inside booking.functionDetailsList (if provided) or booking.staffAssignment
+    
     const autoStaffIds = [];
     if (booking.functionDetailsList && booking.functionDetailsList.length) {
       for (const fd of booking.functionDetailsList) {

@@ -138,7 +138,7 @@ const InventoryManagement = () => {
   const [, setAllInventory] = useState<InventoryItem[]>([]);
   const printRef = useRef<HTMLDivElement | null>(null);
 
-  // Dropdown states
+  
   const [isFilterCategoryOpen, setIsFilterCategoryOpen] = useState(false);
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterBranchOpen, setIsFilterBranchOpen] = useState(false);
@@ -197,12 +197,12 @@ const InventoryManagement = () => {
         (a.name || "").localeCompare(b.name || ""),
       );
       setInventory(inventoryItems);
-      // pagination metadata from backend paginate
+      
       setTotalPages(invData.totalPages || invData.pages || 1);
 
       setBranches(branchesRes.data?.data || branchesRes.data || []);
 
-      // Fetch overall inventory stats (total quantity, total items) to show accurate numbers
+      
       try {
         const statsRes = await inventoryAPI.getInventoryStats();
         const statsData = statsRes.data || statsRes;
@@ -227,7 +227,7 @@ const InventoryManagement = () => {
     if (hasAccess) {
       fetchData();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [
     hasAccess,
     page,
@@ -238,7 +238,7 @@ const InventoryManagement = () => {
     searchTerm,
   ]);
 
-  // reset page when filters/search change
+  
   useEffect(() => {
     setPage(1);
   }, [filterBranch, filterCategory, filterStatus, searchTerm, limit]);
@@ -287,7 +287,7 @@ const InventoryManagement = () => {
 
   const handleCreateItem = () => {
     resetForm();
-    // Pre-fill branch for non-chairman users
+    
     if (user && user.role !== "chairman") {
       setFormData((fd) => ({ ...fd, branch: user.branchId || "" }));
     }
@@ -296,7 +296,7 @@ const InventoryManagement = () => {
 
   const handleExportData = async () => {
     try {
-      // fetch all items (large limit) — restrict by branch for non-chairman users
+      
       const params: any = { page: 1, limit: 100000 };
       if (user && user.role !== "chairman") {
         if (user.branchId) params.branch = user.branchId;
@@ -311,9 +311,9 @@ const InventoryManagement = () => {
       const items = Array.isArray(docs) ? docs : [];
       setAllInventory(items);
       setSelectedInventoryForPDF(items);
-      // Trigger printing by setting the PDF data and letting the
-      // mounted hidden template trigger `handlePrint` via a useEffect
-      // (print will start once the DOM node `printRef.current` is available).
+      
+      
+      
       console.log("[Inventory Export] items fetched:", items.length);
     } catch (err) {
       addNotification({
@@ -325,10 +325,10 @@ const InventoryManagement = () => {
     }
   };
 
-  // When `selectedInventoryForPDF` is set we need to wait until the
-  // hidden template DOM node is mounted (printRef.current) before
-  // calling `handlePrint`. Doing this in a useEffect ensures React has
-  // applied the DOM updates first.
+  
+  
+  
+  
 
   const handleEditItem = (item: InventoryItem) => {
     setSelectedItem(item);

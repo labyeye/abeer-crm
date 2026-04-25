@@ -114,7 +114,7 @@ const SpecialReports = () => {
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
-  // Dropdown states
+  
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
     useState(false);
@@ -156,8 +156,8 @@ const SpecialReports = () => {
     }
   };
 
-  // Capture each `.task-pdf` page individually (if present) else capture the whole node.
-  // FIXED: Higher scale and better rendering options for sharp PDFs
+  
+  
   const capturePageCanvases = async (): Promise<HTMLCanvasElement[] | null> => {
     const r = getActiveRef();
     const node = r?.current as HTMLElement | null;
@@ -171,24 +171,24 @@ const SpecialReports = () => {
     }
 
     try {
-      // FIXED: Increased scale to 5 for 4K quality (higher scale = sharper text and images)
+      
       const options: any = {
-        scale: 5, // 4K quality rendering
+        scale: 5, 
         useCORS: true,
         allowTaint: false,
         backgroundColor: "#ffffff",
         logging: false,
-        // FIXED: Add window dimensions for better rendering
+        
         windowWidth: node.scrollWidth,
         windowHeight: node.scrollHeight,
-        // CRITICAL FIX: Force proper text and element rendering
+        
         letterRendering: true,
-        // Force scrolling to ensure all content is visible
+        
         scrollY: -window.scrollY,
         scrollX: -window.scrollX,
       };
 
-      // If component already renders per-page blocks (task, staff, loan, dues, client, income, expense, or balance sheet pages), capture each one.
+      
       const pageNodes = node.querySelectorAll?.(
         ".task-pdf, .staff-pdf-page, .loan-pdf-page, .dues-pdf-page, .client-pdf-page, .income-pdf-page, .expense-pdf-page, .balance-sheet-pdf-page",
       );
@@ -221,7 +221,7 @@ const SpecialReports = () => {
         return canvases;
       }
 
-      // Fallback: capture entire node
+      
       const prevWidth = node.style.width;
       const prevHeight = node.style.height;
       const prevBackground = node.style.backgroundColor;
@@ -258,27 +258,27 @@ const SpecialReports = () => {
 
     const node = r.current as HTMLElement;
 
-    // CRITICAL FIX: Force all table cells AND text elements to top-align
-    // This works around html2canvas's vertical-align rendering bug
+    
+    
 
-    // Fix 1: Table cells (td, th)
+    
     const allCells = node.querySelectorAll("td, th");
     const originalCellStyles: Array<{ el: HTMLElement; style: string }> = [];
 
     allCells.forEach((cell) => {
       const htmlCell = cell as HTMLElement;
-      // Save original style
+      
       originalCellStyles.push({
         el: htmlCell,
         style: htmlCell.getAttribute("style") || "",
       });
 
-      // Force top alignment with multiple methods
+      
       htmlCell.style.verticalAlign = "top";
       htmlCell.style.paddingTop = "6px";
       htmlCell.style.paddingBottom = "18px";
 
-      // Wrap all content in a top-aligned div
+      
       if (!htmlCell.querySelector(".top-align-wrapper")) {
         const wrapper = document.createElement("div");
         wrapper.className = "top-align-wrapper";
@@ -286,7 +286,7 @@ const SpecialReports = () => {
         wrapper.style.width = "100%";
         wrapper.style.textAlign = htmlCell.style.textAlign || "left";
 
-        // Move all child nodes into wrapper
+        
         while (htmlCell.firstChild) {
           wrapper.appendChild(htmlCell.firstChild);
         }
@@ -294,40 +294,40 @@ const SpecialReports = () => {
       }
     });
 
-    // Fix 2: Text elements (div, p, span) - force vertical top alignment
+    
     const textElements = node.querySelectorAll("div, p, span");
     const originalTextStyles: Array<{ el: HTMLElement; style: string }> = [];
 
     textElements.forEach((elem) => {
       const htmlElem = elem as HTMLElement;
-      // Skip elements that are already wrappers
+      
       if (htmlElem.classList.contains("top-align-wrapper")) return;
 
-      // Save original style
+      
       originalTextStyles.push({
         el: htmlElem,
         style: htmlElem.getAttribute("style") || "",
       });
 
-      // Force vertical alignment to top
+      
       htmlElem.style.verticalAlign = "top";
     });
 
-    // Force browser to recalculate layout
+    
     node.offsetHeight;
     await new Promise((resolve) => setTimeout(resolve, 150));
 
-    // Now capture
+    
     const canvases = await capturePageCanvases();
 
-    // Restore original styles - Table cells
+    
     originalCellStyles.forEach(({ el, style }) => {
       if (style) {
         el.setAttribute("style", style);
       } else {
         el.removeAttribute("style");
       }
-      // Remove wrappers
+      
       const wrapper = el.querySelector(".top-align-wrapper");
       if (wrapper) {
         while (wrapper.firstChild) {
@@ -337,7 +337,7 @@ const SpecialReports = () => {
       }
     });
 
-    // Restore original styles - Text elements
+    
     originalTextStyles.forEach(({ el, style }) => {
       if (style) {
         el.setAttribute("style", style);
@@ -349,7 +349,7 @@ const SpecialReports = () => {
     if (!canvases || canvases.length === 0) return;
 
     try {
-      // Use portrait for staff, loan and dues reports; others remain landscape by default
+      
       const orientation =
         activeReport === "staff" ||
         activeReport === "loan" ||
@@ -360,7 +360,7 @@ const SpecialReports = () => {
         orientation: orientation as any,
         unit: "mm",
         format: "a4",
-        compress: true, // Enable PDF compression
+        compress: true, 
       });
 
       const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -378,10 +378,10 @@ const SpecialReports = () => {
         let yOffset = 0;
         if (canvasAspect > pageAspect) {
           finalHeight = pdfWidth / canvasAspect;
-          yOffset = (pdfHeight - finalHeight) / 2; // Center vertically
+          yOffset = (pdfHeight - finalHeight) / 2; 
         } else {
           finalWidth = pdfHeight * canvasAspect;
-          xOffset = (pdfWidth - finalWidth) / 2; // Center horizontally
+          xOffset = (pdfWidth - finalWidth) / 2; 
         }
         pdf.addImage(
           imgData,
@@ -431,7 +431,7 @@ const SpecialReports = () => {
         return;
       }
 
-      // Concatenate canvases vertically for preview
+      
       const totalHeight = canvases.reduce((s, c) => s + c.height, 0);
       const width = canvases[0].width;
       const combined = document.createElement("canvas");
@@ -691,7 +691,7 @@ const SpecialReports = () => {
             }
           });
 
-          // Sort tasks by date descending (new → old)
+          
           tasks.sort((a: any, b: any) => {
             const dateA = new Date(a.date).getTime();
             const dateB = new Date(b.date).getTime();
@@ -1126,7 +1126,7 @@ const SpecialReports = () => {
                 ? booking.functionDetailsList
                 : [];
 
-              // Normalize and prefer common booking total fields. Ensure numeric value.
+              
               const totalBookingAmount = Number(
                 booking.pricing?.totalAmount ??
                   booking.pricing?.total ??
@@ -1139,7 +1139,7 @@ const SpecialReports = () => {
                   0,
               );
 
-              // Create a mutable pool of service definitions to match against each function detail
+              
               const servicesPool = servicesArray.map((s: any) => ({ ...s }));
 
               fdl.forEach((svc: any) => {
@@ -1150,8 +1150,8 @@ const SpecialReports = () => {
                   if (svcDate < sDate || svcDate > eDate) return;
                 }
 
-                // Try to find a matching service definition from the mutable pool.
-                // We remove matched entries from the pool so duplicates map to distinct definitions.
+                
+                
                 const matchIndex = servicesPool.findIndex((it: any) => {
                   const svcName = String(
                     svc.service || booking.serviceNeeded || "",
@@ -1172,10 +1172,10 @@ const SpecialReports = () => {
 
                 let matchItem: any = null;
                 if (matchIndex >= 0) {
-                  // consume the matched definition so subsequent identical services don't reuse it
+                  
                   matchItem = servicesPool.splice(matchIndex, 1)[0];
                 } else {
-                  // fallback: try non-consumptive find on original array
+                  
                   matchItem = servicesArray.find((it: any) => {
                     const svcName = String(
                       svc.service || booking.serviceNeeded || "",
@@ -1190,15 +1190,15 @@ const SpecialReports = () => {
 
                 let finalServiceAmount = 0;
 
-                // If we have a valid pricing subtotal, allocate proportionally
+                
                 if (pricingSubtotal > 0 && totalBookingAmount > 0) {
                   finalServiceAmount =
                     (serviceRate / pricingSubtotal) * totalBookingAmount;
                 } else if (serviceRate > 0) {
-                  // fall back to explicit service rate if available
+                  
                   finalServiceAmount = serviceRate;
                 } else if (totalBookingAmount > 0 && servicesArray.length > 0) {
-                  // distribute total evenly across services when rates/subtotal missing
+                  
                   finalServiceAmount =
                     totalBookingAmount / servicesArray.length;
                 } else {
@@ -1285,7 +1285,7 @@ const SpecialReports = () => {
                 return paymentDate >= sDate && paymentDate <= eDate;
               });
 
-              // Fetch daily expenses (payments given TO client)
+              
               let clientExpenses: any[] = [];
               try {
                 const expenseRes = await dailyExpensesAPI.getExpenses({
@@ -1577,20 +1577,20 @@ const SpecialReports = () => {
             const bookingRows: any[] = [];
             const serviceRows: any[] = [];
 
-            // Separate logic for "own" bookings vs "professional" services
-            // The USER requested that even if 2 services are on the same date for the same booking,
-            // they should appear as separate rows (Vch Type Sales).
-            // So we DO NOT group them by bookingNumber|date. We treat each row as distinct.
+            
+            
+            
+            
 
             rows.forEach((r: any) => {
               if (r.type === "own") {
-                // Directly push each "own" row as a booking row
+                
                 bookingRows.push({
                   booking: r.booking,
                   bookingNumber: r.bookingNumber,
                   bookingDate: r.bookingDate,
                   eventName: r.eventName || "",
-                  serviceNeeded: r.serviceName || "", // Single service name
+                  serviceNeeded: r.serviceName || "", 
                   serviceType: r.serviceType || [],
                   venueName: r.venueName || r.venue?.name || "",
                   venueAddress: r.venueAddress || r.venue?.address || "",
@@ -1601,7 +1601,7 @@ const SpecialReports = () => {
                   amountForService: Number(r.amountForService) || 0,
                 });
               } else {
-                // Professional services go here
+                
                 serviceRows.push(r);
               }
             });
@@ -2612,7 +2612,7 @@ const SpecialReports = () => {
               }
             });
 
-            // Fetch daily expenses (payments made TO clients/vendors)
+            
             let dailyExpenses: any[] = [];
             try {
               const expRes = await dailyExpensesAPI.getExpenses({
@@ -2652,7 +2652,7 @@ const SpecialReports = () => {
               return clientDuesMap[cid];
             };
 
-            // Process Bookings & Payments (Primary Clients)
+            
 
             for (const booking of bookings) {
               const status = String(booking.status || "").toLowerCase();
@@ -2662,7 +2662,7 @@ const SpecialReports = () => {
               const totalAmount = Number(booking.pricing?.totalAmount) || 0;
               const paidAmount = paymentsByBooking[bookingId] || 0;
 
-              // 1. Attribute Booking and Payment to Primary Client
+              
               const pClientId = String(
                 booking.client?._id || booking.client || "",
               );
@@ -2679,10 +2679,10 @@ const SpecialReports = () => {
                 }
               }
 
-              // 2. Attribute Rent Amount to assigned professionals (Staff/Equipment Providers)
+              
               if (Array.isArray(booking.functionDetailsList)) {
                 booking.functionDetailsList.forEach((fd: any) => {
-                  // Staff Rent
+                  
                   if (Array.isArray(fd.outsourceStaff)) {
                     fd.outsourceStaff.forEach((os: any) => {
                       const sId = String(os.personId?._id || os.personId || "");
@@ -2700,7 +2700,7 @@ const SpecialReports = () => {
                       }
                     });
                   }
-                  // Equipment Rent
+                  
                   if (Array.isArray(fd.outsourceEquipment)) {
                     fd.outsourceEquipment.forEach((oe: any) => {
                       const eId = String(
@@ -2726,7 +2726,7 @@ const SpecialReports = () => {
               }
             }
 
-            // Process Daily Expenses (Payments made TO professionals)
+            
             dailyExpenses.forEach((exp: any) => {
               const clientId = String(exp.client?._id || exp.client || "");
               if (clientId) {
@@ -2741,7 +2741,7 @@ const SpecialReports = () => {
               }
             });
 
-            // Final Calculation: Dues = (Booking - BookingPaid) - (Rent - RentPaid)
+            
             const duesRows = Object.values(clientDuesMap)
               .map((client: any) => {
                 const netBookingDue =

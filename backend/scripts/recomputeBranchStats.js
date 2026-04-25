@@ -2,7 +2,7 @@ require('dotenv').config({ path: './config/config.env' });
 const connectDB = require('../config/db');
 const { updateBranchStats, computeBranchRevenueBreakdown } = require('../utils/branchUtils');
 
-const branchId = process.argv[2] || '68c68b7aa267bbe2bdf00cd1'; // default branch id
+const branchId = process.argv[2] || '68c68b7aa267bbe2bdf00cd1'; 
 
 (async () => {
   try {

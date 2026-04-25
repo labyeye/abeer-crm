@@ -14,12 +14,12 @@ interface ClientDropdownProps {
   category?: 'normal' | 'professional' | '';
 }
 
-/**
- * RBAC: Client Dropdown Component
- * Automatically filters clients by branch based on user role
- * - Chairman: Sees all clients
- * - Admin: Sees only clients in their branch
- */
+
+
+
+
+
+
 export const ClientDropdown = ({
   value,
   onChange,
@@ -39,10 +39,10 @@ export const ClientDropdown = ({
     const fetchClients = async () => {
       setLoading(true);
       try {
-        // RBAC: Auto-filter by branch for admin
+        
         const branchFilter = appendBranchFilter();
         
-        // Build params with branch filter and optional category filter
+        
         const params: any = { ...branchFilter };
         if (category) {
           params.category = category;
@@ -61,7 +61,7 @@ export const ClientDropdown = ({
     if (user) {
       fetchClients();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [user?.branchId, user?.role, category]);
 
   return (

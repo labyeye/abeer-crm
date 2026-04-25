@@ -10,11 +10,11 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
     booking: { type: mongoose.Schema.Types.ObjectId, ref: "Booking" },
-    // support multiple bookings paid in a single payment
+    
     bookings: [{ type: mongoose.Schema.Types.ObjectId, ref: "Booking" }],
-    // allocations store amount applied per booking when using multiple bookings
-    // each allocation records the original amount, how much was applied to the bill
-    // and how much (if any) became advance credit for that booking
+    
+    
+    
     allocations: [
       {
         booking: { type: mongoose.Schema.Types.ObjectId, ref: "Booking" },

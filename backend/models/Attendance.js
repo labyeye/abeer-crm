@@ -120,12 +120,12 @@ const attendanceSchema = new mongoose.Schema(
   },
 );
 
-// compound index to speed up queries by company/branch/date (company optional)
+
 attendanceSchema.index({ company: 1, branch: 1, date: 1 });
 
 attendanceSchema.index({ date: 1 });
 
-// ensure uniqueness of staff+date only for non-deleted records so soft-deletes don't block new entries
+
 attendanceSchema.index(
   { staff: 1, date: 1 },
   { unique: true, partialFilterExpression: { isDeleted: false } },

@@ -65,7 +65,7 @@ const DailyExpenses = () => {
 
   const { user } = useAuth();
 
-  // PDF Printing
+  
   const pdfRef = useRef<HTMLDivElement>(null);
   const [selectedExpenseForPDF, setSelectedExpenseForPDF] = useState<any>(null);
 
@@ -121,7 +121,7 @@ const DailyExpenses = () => {
       }
       setPurposes(list);
     } catch (err) {
-      // ignore
+      
     }
   };
 
@@ -309,7 +309,7 @@ const DailyExpenses = () => {
 
   return (
     <div className="space-y-6 page-animate w-full">
-      {/* Header */}
+      {}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
@@ -357,9 +357,9 @@ const DailyExpenses = () => {
 
             <div className="p-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Left Column */}
+                {}
                 <div className="space-y-6">
-                  {/* Date */}
+                  {}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Date <span className="text-red-500">*</span>
@@ -380,7 +380,7 @@ const DailyExpenses = () => {
                     )}
                   </div>
 
-                  {/* Amount */}
+                  {}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Amount (₹) <span className="text-red-500">*</span>
@@ -396,7 +396,7 @@ const DailyExpenses = () => {
                     />
                   </div>
 
-                  {/* Purpose */}
+                  {}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Purpose <span className="text-red-500">*</span>
@@ -495,9 +495,9 @@ const DailyExpenses = () => {
                   </div>
                 </div>
 
-                {/* Right Column */}
+                {}
                 <div className="space-y-6">
-                  {/* Payment Method */}
+                  {}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Payment Method
@@ -567,7 +567,7 @@ const DailyExpenses = () => {
                     </div>
                   </div>
 
-                  {/* Method Specific Fields */}
+                  {}
                   {formData.paymentMethod === "upi" && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -627,7 +627,7 @@ const DailyExpenses = () => {
                     </div>
                   )}
 
-                  {/* Client */}
+                  {}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Client (Optional)
@@ -701,7 +701,7 @@ const DailyExpenses = () => {
                 </div>
               </div>
 
-              {/* Branch Selection */}
+              {}
               {user && user.role === "chairman" ? (
                 <div className="mt-4">
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -788,7 +788,7 @@ const DailyExpenses = () => {
                 )
               )}
 
-              {/* Notes */}
+              {}
               <div className="mt-4">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Notes (Optional)
@@ -804,7 +804,7 @@ const DailyExpenses = () => {
                 />
               </div>
 
-              {/* Add Purpose Modal */}
+              {}
               {showAddPurpose && (
                 <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
                   <h4 className="text-sm font-semibold text-gray-700 mb-2">
@@ -864,7 +864,7 @@ const DailyExpenses = () => {
                 </div>
               )}
 
-              {/* Edit Purpose Modal */}
+              {}
               {editingPurposeId && (
                 <div className="mt-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
                   <h4 className="text-sm font-semibold text-gray-700 mb-2">
@@ -933,7 +933,7 @@ const DailyExpenses = () => {
                 </div>
               )}
 
-              {/* Action Buttons */}
+              {}
               <div className="flex justify-end space-x-3 mt-6">
                 <button
                   onClick={() => {
@@ -971,7 +971,7 @@ const DailyExpenses = () => {
         </div>
       )}
 
-      {/* Edit Modal */}
+      {}
       {showEditModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -983,7 +983,7 @@ const DailyExpenses = () => {
             </div>
 
             <div className="p-6 space-y-4">
-              {/* Date */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Date <span className="text-red-500">*</span>
@@ -1004,7 +1004,7 @@ const DailyExpenses = () => {
                 )}
               </div>
 
-              {/* Amount */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Amount (₹) <span className="text-red-500">*</span>
@@ -1020,7 +1020,7 @@ const DailyExpenses = () => {
                 />
               </div>
 
-              {/* Payment Method */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Payment Method
@@ -1090,7 +1090,7 @@ const DailyExpenses = () => {
                 </div>
               </div>
 
-              {/* Method Specific Fields */}
+              {}
               {editFormData.paymentMethod === "upi" && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1149,7 +1149,7 @@ const DailyExpenses = () => {
                 </div>
               )}
 
-              {/* Purpose */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Purpose <span className="text-red-500">*</span>
@@ -1220,7 +1220,7 @@ const DailyExpenses = () => {
                 </div>
               </div>
 
-              {/* Client */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Client (Optional)
@@ -1297,7 +1297,7 @@ const DailyExpenses = () => {
                 </div>
               </div>
 
-              {/* Branch Selection */}
+              {}
               {user && user.role === "chairman" ? (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1389,7 +1389,7 @@ const DailyExpenses = () => {
                 )
               )}
 
-              {/* Notes */}
+              {}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Notes (Optional)
@@ -1406,7 +1406,7 @@ const DailyExpenses = () => {
               </div>
             </div>
 
-            {/* Modal Actions */}
+            {}
             <div className="sticky bottom-0 bg-gray-50 px-6 py-4 rounded-b-lg flex justify-end space-x-3 border-t border-gray-200">
               <button
                 onClick={() => {
@@ -1437,7 +1437,7 @@ const DailyExpenses = () => {
         </div>
       )}
 
-      {/* Expenses Table */}
+      {}
       <div className="flex flex-col bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
           <div className="flex justify-center items-center py-12">
@@ -1453,7 +1453,7 @@ const DailyExpenses = () => {
           </div>
         ) : (
           <>
-            {/* Mobile Card View */}
+            {}
             <div className="md:hidden divide-y divide-gray-100">
               {expenses.map((exp) => (
                 <div key={exp._id} className="p-4 hover:bg-gray-50 transition">
@@ -1523,7 +1523,7 @@ const DailyExpenses = () => {
               ))}
             </div>
 
-            {/* Desktop Table View */}
+            {}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-100">
@@ -1632,7 +1632,7 @@ const DailyExpenses = () => {
         )}
       </div>
 
-      {/* Hidden PDF Template */}
+      {}
       <div style={{ display: "none" }}>
         {selectedExpenseForPDF && (
           <ExpensePDFTemplate ref={pdfRef} data={selectedExpenseForPDF} />

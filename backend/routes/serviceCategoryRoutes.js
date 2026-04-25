@@ -3,7 +3,7 @@ const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
 const { getCategories, createCategory, deleteCategory, updateCategory } = require('../controller/serviceCategoryController');
 
-// All routes require authentication
+
 router.use(protect);
 
 router.get('/', authorize('chairman', 'admin', 'manager'), getCategories);

@@ -16,9 +16,9 @@ module.exports = {
     'plugin:@typescript-eslint/recommended'
   ],
   rules: {
-    // relax explicit any warnings for a smoother incremental migration
+    
     '@typescript-eslint/no-explicit-any': 'warn',
-    // allow dev to decide on hooks dependencies for now
+    
     'react-hooks/exhaustive-deps': 'warn'
   },
   settings: {

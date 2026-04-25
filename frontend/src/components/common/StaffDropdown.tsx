@@ -13,12 +13,12 @@ interface StaffDropdownProps {
   placeholder?: string;
 }
 
-/**
- * RBAC: Staff Dropdown Component
- * Automatically filters staff by branch based on user role
- * - Chairman: Sees all staff
- * - Admin: Sees only staff in their branch
- */
+
+
+
+
+
+
 export const StaffDropdown = ({
   value,
   onChange,
@@ -37,7 +37,7 @@ export const StaffDropdown = ({
     const fetchStaff = async () => {
       setLoading(true);
       try {
-        // RBAC: Auto-filter by branch for admin
+        
         const params = appendBranchFilter();
         console.log("🔍 StaffDropdown - User role:", user?.role);
         console.log("📋 StaffDropdown - Params:", params);
@@ -45,7 +45,7 @@ export const StaffDropdown = ({
         const response = await staffAPI.getStaff(params);
         console.log("📦 StaffDropdown - Response:", response);
 
-        // Parse response structure
+        
         const staffData = Array.isArray(response.data)
           ? response.data
           : response.data?.data || response.data || [];

@@ -24,7 +24,7 @@ const SalaryManagement = () => {
   const { user } = useAuth();
   const [staffList, setStaffList] = useState<any[]>([]);
 
-  // Advance modal state (moved above functions that reference them)
+  
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [editAdvanceId, setEditAdvanceId] = useState<string | null>(null);
   const [advanceForm, setAdvanceForm] = useState({
@@ -41,7 +41,7 @@ const SalaryManagement = () => {
     Record<string, boolean>
   >({});
 
-  // Helper function for status badge styling
+  
   const getStatusBadgeClasses = (status: string) => {
     const baseClasses =
       "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
@@ -81,7 +81,7 @@ const SalaryManagement = () => {
     try {
       setLoading(true);
       if (editAdvanceId) {
-        // update existing advance
+        
         await advanceAPI.updateAdvance(editAdvanceId, {
           amount: Number(advanceForm.amount || 0),
           date: advanceForm.date,
@@ -99,7 +99,7 @@ const SalaryManagement = () => {
         title: "Saved",
         message: "Advance recorded",
       });
-      // refresh advances for all staff
+      
       try {
         const advancePromises = staffList.map(async (s: any) => {
           try {
@@ -190,7 +190,7 @@ const SalaryManagement = () => {
   >(null);
   const [, setIncludeAdvance] = useState<boolean>(false);
 
-  // Helper to sort salaries newest first
+  
   const sortSalaries = (recs: any[]) => {
     return [...recs].sort((a: any, b: any) => {
       const getVal = (r: any) => {
@@ -206,7 +206,7 @@ const SalaryManagement = () => {
     });
   };
 
-  // Helper to sort advances newest first
+  
   const sortAdvances = (advs: any[]) => {
     return [...advs].sort((a: any, b: any) => {
       const getVal = (v: any) => {
@@ -218,7 +218,7 @@ const SalaryManagement = () => {
     });
   };
 
-  // helper: compute expected base amount for a staff (used for auto-advance detection)
+  
   const getExpectedBasicForStaff = (staff: any) => {
     if (!staff) return 0;
     const sType = (staff.staffType || "").toString().toLowerCase();
@@ -228,9 +228,9 @@ const SalaryManagement = () => {
       basic = Number(staff.salary.basic || staff.salary.rate || 0) || 0;
     } else if (staff.salary) basic = Number(staff.salary) || 0;
     else if (staff.rate) basic = Number(staff.rate) || 0;
-    // Only treat per_day staff specially (not monthly or per_task)
+    
     if (sType === "per_day") {
-      // return raw per-day amount (not monthly equivalent) for comparison
+      
       return Number(staff.dailyRate || basic || 0) || 0;
     }
     if (sType === "per_task") return 0;
@@ -239,8 +239,8 @@ const SalaryManagement = () => {
   const [companyTotals, setCompanyTotals] = useState<any>({
     totalPerTask: 0,
     totalPerDay: 0,
-    // totalPerDay will represent today's payable (sum of daily rates for staff present today)
-    perDayRaw: 0, // sum of all daily rates (raw)
+    
+    perDayRaw: 0, 
     totalPerMonth: 0,
     totalGiven: 0,
     totalAdvanceTaken: 0,
@@ -294,7 +294,7 @@ const SalaryManagement = () => {
   const [paymentForm, setPaymentForm] = useState({
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
-    date: new Date().toISOString().slice(0, 10), // for daily
+    date: new Date().toISOString().slice(0, 10), 
     basicSalary: 0,
     deductions: { advance: 0, loan: 0, emi: 0, other: 0 },
     paymentStatus: "paid",
@@ -317,21 +317,21 @@ const SalaryManagement = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        // RBAC: If user is staff, get only their own record
+        
         if (user?.role === "staff") {
           const res = await staffAPI.getStaff();
           const list = Array.isArray(res.data) ? res.data : res.data || [];
-          // Staff API returns only their own record
+          
           setStaffList(list);
 
-          // Auto-select the staff member (themselves)
+          
           if (list.length > 0) {
             const myStaffId = list[0]._id;
             _setSelectedStaffId(myStaffId);
-            // Data will be loaded by the useEffect that watches selectedStaffId
+            
           }
         } else {
-          // Admin/Chairman: Load all staff
+          
           const res = await staffAPI.getStaff();
           const list = Array.isArray(res.data) ? res.data : res.data || [];
           setStaffList(list);
@@ -356,7 +356,7 @@ const SalaryManagement = () => {
     (async () => {
       try {
         setLoading(true);
-        // Load all salary records for all staff
+        
         const salaryPromises = staffList.map(async (s: any) => {
           try {
             const res: any = await staffAPI.getStaffSalary(s._id);
@@ -365,7 +365,7 @@ const SalaryManagement = () => {
             else if (Array.isArray(res.data)) recs = res.data;
             else if (Array.isArray(res.data?.data)) recs = res.data.data;
             else recs = res.data || res.data?.data || [];
-            // Attach staff reference to each record
+            
             return recs.map((r: any) => ({ ...r, staff: r.staff || s }));
           } catch (e) {
             return [];
@@ -375,14 +375,14 @@ const SalaryManagement = () => {
         if (!mounted) return;
         const allSalaryRecords = sortSalaries(salaryResults.flat());
 
-        // Load all advances for all staff
+        
         const advancePromises = staffList.map(async (s: any) => {
           try {
             const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
             const advs = Array.isArray(ar)
               ? ar
               : ar.data || ar.data?.data || [];
-            // Attach staff reference to each advance
+            
             return advs.map((a: any) => ({ ...a, staff: a.staff || s }));
           } catch (e) {
             return [];
@@ -394,14 +394,14 @@ const SalaryManagement = () => {
         setSalaryRecords(allSalaryRecords);
         setAdvances(allAdvances);
 
-        // If a specific staff is selected, load additional data for that staff
+        
         if (selectedStaffId) {
           const staff = staffList.find((s) => s._id === selectedStaffId);
           console.log("🔍 Selected staff:", staff);
           console.log("📋 Staff type:", staff?.staffType);
           if (staff && (staff.staffType || "").toString() === "per_task") {
             await fetchAssignedBookings(selectedStaffId);
-            // fetch unpaid tasks for per_task staff
+            
             try {
               console.log(
                 "🔄 Fetching unpaid tasks for staff:",
@@ -419,14 +419,14 @@ const SalaryManagement = () => {
               console.error("❌ Failed to fetch unpaid tasks:", e);
               setUnpaidTasks([]);
             }
-            // fetch unpaid bookings and payment summary
+            
             try {
               const up: any = await staffAPI.getUnpaidBookings(selectedStaffId);
               const upList = Array.isArray(up)
                 ? up
                 : up.data || up.data?.data || [];
               setUnpaidBookings(upList);
-              // If backend returned summary objects with bookingId, fetch full booking details
+              
               try {
                 if (
                   Array.isArray(upList) &&
@@ -461,7 +461,7 @@ const SalaryManagement = () => {
             setBookingsAssigned([]);
           }
 
-          // fetch fixed-expense for staff (salary fixed) and merge monthly payments into salary records
+          
           try {
             const fxRes: any = await fixedExpenseAPI.getFixedExpenses({
               staff: selectedStaffId,
@@ -470,7 +470,7 @@ const SalaryManagement = () => {
             const fxList = Array.isArray(fxRes)
               ? fxRes
               : fxRes.data || fxRes.data?.data || [];
-            // ensure we only consider fixed-expenses that belong to the selected staff
+            
             const fxFiltered = fxList.filter((f: any) => {
               if (!f) return false;
               const sid = f.staff ? f.staff._id || f.staff : undefined;
@@ -512,7 +512,7 @@ const SalaryManagement = () => {
                   staff: staff,
                 };
                 if (existsIdx >= 0) {
-                  // overlay paid status
+                  
                   allSalaryRecords[existsIdx] = {
                     ...allSalaryRecords[existsIdx],
                     ...merged,
@@ -523,10 +523,10 @@ const SalaryManagement = () => {
               });
             }
           } catch (e) {
-            // ignore fixed-expense merge failures
+            
           }
 
-          // compute a quick summary (latest record or staff default salary)
+          
           if (allSalaryRecords.length > 0) {
             const latest = allSalaryRecords.find(
               (r) => r.staff._id === selectedStaffId,
@@ -537,7 +537,7 @@ const SalaryManagement = () => {
                 net: latest.netSalary,
               });
             } else {
-              // fallback: fetch staff data
+              
               const salaryObj =
                 typeof staff.salary === "object"
                   ? staff.salary
@@ -548,7 +548,7 @@ const SalaryManagement = () => {
               });
             }
           } else {
-            // fallback: fetch staff data
+            
             const salaryObj =
               typeof staff.salary === "object"
                 ? staff.salary
@@ -558,7 +558,7 @@ const SalaryManagement = () => {
               net: salaryObj.basic || 0,
             });
           }
-          // determine if this staff has a salary fixed-expense marked paid for this month
+          
           try {
             setMonthlyFixedPaid(false);
             const fxRes2: any = await fixedExpenseAPI.getFixedExpenses({
@@ -596,7 +596,7 @@ const SalaryManagement = () => {
           } catch (e) {
             setMonthlyFixedPaid(false);
           }
-          // Final update for current staff's records (with merged fixed expenses)
+          
           setSalaryRecords(sortSalaries(allSalaryRecords));
         }
       } catch (err: any) {
@@ -614,9 +614,9 @@ const SalaryManagement = () => {
     };
   }, [staffList, selectedStaffId]);
 
-  // ensure paymentSummary is considered "used" by the linter (no-op watcher)
+  
   useEffect(() => {
-    // intentionally no-op; this references paymentSummary to avoid 'declared but not used' warnings
+    
   }, [paymentSummary]);
   const fetchAssignedBookings = async (staffId: string) => {
     try {
@@ -633,7 +633,7 @@ const SalaryManagement = () => {
     }
   };
 
-  // Small polling to pick up very recent booking assignment changes (runs while a per_task staff is selected)
+  
   useEffect(() => {
     let timer: number | null = null;
     let attempts = 0;
@@ -646,7 +646,7 @@ const SalaryManagement = () => {
       try {
         await fetchAssignedBookings(selectedStaffId);
       } catch (e) {
-        // ignore
+        
       }
       if (attempts < 6) {
         timer = setTimeout(poll, 3000);
@@ -656,7 +656,7 @@ const SalaryManagement = () => {
     return () => {
       if (timer) clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    
   }, [selectedStaffId]);
 
   const perTaskSummary = React.useMemo(() => {
@@ -675,9 +675,9 @@ const SalaryManagement = () => {
     }
     const rows: any[] = [];
     let totalTasks = 0;
-    // choose source bookings for per-task summary
-    // prefer detailed unpaid booking objects (unpaidBookingDetails) if present,
-    // otherwise fall back to unpaidBookings (which may already be full objects) or bookingsAssigned
+    
+    
+    
     let sourceBookings: any[] = bookingsAssigned;
     if (staff && (staff.staffType || "").toString() === "per_task") {
       if (
@@ -690,7 +690,7 @@ const SalaryManagement = () => {
         unpaidBookings.length > 0 &&
         unpaidBookings[0].bookingId
       ) {
-        // unpaidBookings contains only summaries and we couldn't fetch details; fall back to bookingsAssigned
+        
         sourceBookings = bookingsAssigned;
       } else if (Array.isArray(unpaidBookings) && unpaidBookings.length > 0) {
         sourceBookings = unpaidBookings;
@@ -699,7 +699,7 @@ const SalaryManagement = () => {
       }
     }
     sourceBookings.forEach((b: any) => {
-      // count assigned tasks: look into functionDetailsList assignedStaff arrays
+      
       let count = 0;
       const tasks: string[] = [];
       const services: string[] = [];
@@ -713,7 +713,7 @@ const SalaryManagement = () => {
               if (!id) return;
               if (id.toString() === selectedStaffId.toString()) {
                 count += 1;
-                // capture a human-friendly task name
+                
                 const taskName = fd.service || fd.event || "Task";
                 tasks.push(taskName);
                 services.push(fd.service || fd.event || "");
@@ -734,7 +734,7 @@ const SalaryManagement = () => {
           }
         });
       }
-      // fallback: check top-level staffAssignment
+      
       if (count === 0 && Array.isArray(b.staffAssignment)) {
         b.staffAssignment.forEach((sa: any) => {
           if (sa.staff && sa.staff.toString() === selectedStaffId.toString())
@@ -764,14 +764,14 @@ const SalaryManagement = () => {
     return { rows, totalTasks, totalAmount };
   }, [bookingsAssigned, unpaidBookings, selectedStaffId, staffList]);
 
-  // Build a date-wise breakdown of tasks and amounts for the selected staff
+  
   const dateBreakdown = useMemo(() => {
     const map: Record<string, any> = {};
     if (!selectedStaffId) return map;
     perTaskSummary.rows.forEach((r: any) => {
       const taskCount = r.count || 0;
       const rate = Number(r.rate || 0);
-      // If we have a tasks array and dates array, try to map each task to a date
+      
       const tasks = Array.isArray(r.tasks) ? r.tasks : [];
       const dates =
         Array.isArray(r.dates) && r.dates.length
@@ -788,7 +788,7 @@ const SalaryManagement = () => {
         const dateKey = dateRaw
           ? new Date(dateRaw).toLocaleDateString()
           : new Date().toLocaleDateString();
-        const amt = rate; // per-task amount
+        const amt = rate; 
         if (!map[dateKey])
           map[dateKey] = { totalAmount: 0, totalTasks: 0, items: [] };
         map[dateKey].totalAmount += amt;
@@ -800,19 +800,19 @@ const SalaryManagement = () => {
         });
       }
     });
-    // convert to sorted array by date desc
+    
     const arr = Object.keys(map).map((d) => ({ date: d, ...map[d] }));
     arr.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     return arr;
   }, [perTaskSummary.rows, selectedStaffId]);
 
   const openPaymentModal = () => {
-    // open payment modal; staff is selected inside the modal
+    
     const todayDate = new Date().toISOString().slice(0, 10);
     setPaymentForm((pf) => ({
       ...pf,
       basicSalary: 0,
-      paymentDate: todayDate, // Explicitly set payment date to today
+      paymentDate: todayDate, 
     }));
     setSelectedTaskRows({});
     setModalPaymentStaffId("");
@@ -886,7 +886,7 @@ const SalaryManagement = () => {
         message: "Salary record deleted successfully",
       });
 
-      // Refresh data
+      
       const refreshFor = selectedStaffId;
       if (refreshFor) {
         const refreshed: any = await staffAPI.getStaffSalary(refreshFor);
@@ -898,7 +898,7 @@ const SalaryManagement = () => {
         else recs = refreshed.data || refreshed.data?.data || [];
         setSalaryRecords(sortSalaries(recs));
       } else {
-        // reload staff list to trigger refresh of all salaries
+        
         const res = await staffAPI.getStaff();
         const list = Array.isArray(res.data) ? res.data : res.data || [];
         setStaffList(list);
@@ -933,7 +933,7 @@ const SalaryManagement = () => {
       sType === "per_task",
     );
 
-    // For per_task staff, fetch unpaid tasks immediately
+    
     if (sType === "per_task" || sType.includes("task") || sType === "pertask") {
       console.log("✅ INSIDE per_task condition block!");
       try {
@@ -953,24 +953,24 @@ const SalaryManagement = () => {
       console.log("❌ NOT in per_task condition block. sType is:", sType);
     }
 
-    // determine salary/basic
+    
     let basic = 0;
     if (typeof staff.salary === "number") basic = Number(staff.salary) || 0;
     else if (typeof staff.salary === "object" && staff.salary !== null) {
       basic = Number(staff.salary.basic || staff.salary.rate || 0) || 0;
     } else if (staff.salary) basic = Number(staff.salary) || 0;
     else if (staff.rate) basic = Number(staff.rate) || 0;
-    // per_day staff: use raw per-day amount (do not auto-multiply to monthly here)
+    
     if (sType === "per_day") {
       const daily = Number(staff.dailyRate || basic || 0) || 0;
       basic = daily;
     }
-    // per_task staff: keep basic 0 (pay via task selection)
+    
     if (sType === "per_task") {
       basic = 0;
     }
 
-    // Compute how much salary has already been paid for the selected month/year
+    
     let paidThisMonth = 0;
     try {
       const res: any = await staffAPI.getStaffSalary(staffId);
@@ -993,11 +993,11 @@ const SalaryManagement = () => {
           0,
         );
     } catch (e) {
-      // ignore failures and treat as 0
+      
       paidThisMonth = 0;
     }
 
-    // Fetch available advances for the staff
+    
     let availableAdv = 0;
     try {
       const advRes: any = await advanceAPI.listAdvancesForStaff(staffId);
@@ -1012,7 +1012,7 @@ const SalaryManagement = () => {
       availableAdv = 0;
     }
     setAvailableAdvance(availableAdv);
-    // keep modal-specific advances list (only those with remaining > 0)
+    
     try {
       const advRes2: any = await advanceAPI.listAdvancesForStaff(staffId);
       const advs2 = Array.isArray(advRes2)
@@ -1022,7 +1022,7 @@ const SalaryManagement = () => {
         (a: any) => (a.remaining || 0) > 0,
       );
       setModalAdvances(remainingOnly);
-      // reset selection maps
+      
       const selFlags: Record<string, boolean> = {};
       const selDeds: Record<string, number> = {};
       (remainingOnly || []).forEach((a: any) => {
@@ -1035,7 +1035,7 @@ const SalaryManagement = () => {
       setModalAdvances([]);
     }
 
-    // Determine expected base for the staff for the month (do not include advances)
+    
     let expectedForMonth = 0;
     if (sType === "per_task") {
       expectedForMonth = 0;
@@ -1050,7 +1050,7 @@ const SalaryManagement = () => {
 
     const remaining = Math.max(0, expectedForMonth - (paidThisMonth || 0));
 
-    // For per_task keep 0; otherwise prefill with remaining amount (so if already paid, shows 0)
+    
     const prefillBasic = sType === "per_task" ? 0 : remaining;
 
     const isPartial =
@@ -1065,7 +1065,7 @@ const SalaryManagement = () => {
     }));
   };
 
-  // Compute company-level aggregates from loaded salaryRecords and advances
+  
   useEffect(() => {
     if (!staffList || staffList.length === 0 || !salaryRecords || !advances)
       return;
@@ -1076,8 +1076,8 @@ const SalaryManagement = () => {
           const sid = s._id;
           let perTaskAmount = 0;
           let perMonthAmount = 0;
-          let perDayRaw = 0; // daily rate (per day) for daily staff
-          let perDayPresent = 0; // amount to include for today if present
+          let perDayRaw = 0; 
+          let perDayPresent = 0; 
           const sType = (s.staffType || "").toString().toLowerCase();
 
           const rateGetter = () => {
@@ -1090,11 +1090,11 @@ const SalaryManagement = () => {
             return 0;
           };
           if (sType === "per_task") {
-            // For per_task, we need to calculate from bookings, but since we don't have booking data here,
-            // we'll use the salary records to estimate or set to 0 for now
-            perTaskAmount = 0; // TODO: calculate from booking data if needed
+            
+            
+            perTaskAmount = 0; 
           } else if (sType === "per_day") {
-            // ONLY check attendance for per_day staff (not for monthly or per_task)
+            
             perDayRaw = rateGetter();
             try {
               const today = new Date();
@@ -1113,14 +1113,14 @@ const SalaryManagement = () => {
               perDayPresent = 0;
             }
           } else {
-            // monthly staff
+            
             perMonthAmount =
               Number(
                 (s.salary && (s.salary.basic || s.salary)) || s.rate || 0,
               ) || 0;
           }
 
-          // Get advance total for this staff from loaded advances
+          
           const staffAdvances = advances.filter((a: any) => {
             const aStaffId = a.staff ? a.staff._id || a.staff : a.staffId;
             return aStaffId && aStaffId.toString() === sid.toString();
@@ -1130,7 +1130,7 @@ const SalaryManagement = () => {
             0,
           );
 
-          // Get given total for this staff from loaded salaryRecords
+          
           const staffSalaries = salaryRecords.filter((r: any) => {
             const rStaffId = r.staff ? r.staff._id || r.staff : r.staffId;
             return rStaffId && rStaffId.toString() === sid.toString();
@@ -1174,9 +1174,9 @@ const SalaryManagement = () => {
         const perDayRawSum = totals.totalPerDayRaw || 0;
         const totalPerDayToday =
           Math.round((totals.totalPerDayPresent || 0) * 100) / 100;
-        // Do NOT subtract advances from remainingToPay here — advances
-        // should not reduce the 'remaining to pay' until salary is actually
-        // given (advances are tracked separately).
+        
+        
+        
         const remainingToPay = Math.max(
           0,
           (totals.totalPerTask || 0) +
@@ -1186,18 +1186,18 @@ const SalaryManagement = () => {
         const chairmanDue = remainingToPay;
         setCompanyTotals({
           totalPerTask: totals.totalPerTask,
-          // totalPerDay shows today's payable (sum of per-day amounts for staff present today)
+          
           totalPerDay: totalPerDayToday,
-          // perDayRaw is the raw sum of all daily rates (not attendance-filtered)
+          
           perDayRaw: perDayRawSum,
           totalPerMonth: totals.totalPerMonth,
           totalGiven: totals.totalGiven,
           totalAdvanceTaken: totals.totalAdvanceTaken,
           remainingToPay,
           chairmanDue,
-          // totalThisMonth: if there is attendance today, add today's per-day
-          // total directly (no monthly projection). If no attendance data is
-          // present, fall back to projecting raw daily rates across.
+          
+          
+          
           totalThisMonth: (() => {
             const dailyMonthly =
               (totals.totalPerDayPresent || 0) > 0
@@ -1214,7 +1214,7 @@ const SalaryManagement = () => {
           })(),
         });
       } catch (e) {
-        // ignore
+        
       }
     })();
     return () => {
@@ -1224,7 +1224,7 @@ const SalaryManagement = () => {
 
   const submitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
-    // guard: ensure a staff is selected in the modal before submitting
+    
     if (!modalPaymentStaffId) {
       addNotification({
         type: "error",
@@ -1234,7 +1234,7 @@ const SalaryManagement = () => {
       return;
     }
 
-    // Validation for transaction details
+    
     if (
       paymentForm.paymentMethod === "upi" &&
       !paymentForm.transactionId &&
@@ -1271,10 +1271,10 @@ const SalaryManagement = () => {
     try {
       setLoading(true);
       const staff = staffList.find((s) => s._id === modalPaymentStaffId);
-      // If staff is per_task, build payload from selectedTaskRows
+      
       let payload: any;
       if (staff && (staff.staffType || "").toString() === "per_task") {
-        // Get selected tasks from unpaidTasks
+        
         const selectedKeys = Object.keys(selectedTaskRows).filter(
           (k) => selectedTaskRows[k],
         );
@@ -1287,7 +1287,7 @@ const SalaryManagement = () => {
           0,
         );
 
-        // Build paidTasks array with full task amounts (backend will handle advance deduction)
+        
         const paidTasks = selectedTasks.map((task: any) => {
           return {
             taskKey: task.taskKey,
@@ -1299,7 +1299,7 @@ const SalaryManagement = () => {
             taskDate: task.taskDate,
             taskRate: task.taskRate,
             taskCount: 1,
-            amount: task.amount || 0, // Send full task amount
+            amount: task.amount || 0, 
             paymentMethod: paymentForm.paymentMethod,
             paymentReference:
               paymentForm.paymentReference || paymentForm.transactionId,
@@ -1312,15 +1312,15 @@ const SalaryManagement = () => {
           .map((t: any) => `${t.bookingNumber}: ${t.service}`)
           .join("; ");
 
-        // Send full basicTotal to backend (advance will be deducted on backend)
+        
         const basicSalaryBeforeDeduction = basicTotal;
 
         payload = {
           month: Number(paymentForm.month),
           year: Number(paymentForm.year),
-          basicSalary: Number(basicSalaryBeforeDeduction), // Send full amount
+          basicSalary: Number(basicSalaryBeforeDeduction), 
           deductions: {
-            advance: 0, // Will be calculated by backend
+            advance: 0, 
             loan: 0,
             emi: 0,
             other: 0,
@@ -1337,7 +1337,7 @@ const SalaryManagement = () => {
           chequeNumber: paymentForm.chequeNumber,
           notes: paymentForm.notes ? paymentForm.notes + " | " + notes : notes,
           paidTasks: paidTasks,
-          // Send selected advances to backend for deduction
+          
           selectedAdvances: Object.keys(selectedAdvanceFlags || {})
             .filter((k) => selectedAdvanceFlags[k])
             .map((id) => {
@@ -1352,7 +1352,7 @@ const SalaryManagement = () => {
         };
       } else {
         const sType = (staff?.staffType || "").toString().toLowerCase();
-        // Only per_day staff use date instead of month/year
+        
         payload = {
           ...(sType === "per_day"
             ? { date: paymentForm.date }
@@ -1361,7 +1361,7 @@ const SalaryManagement = () => {
                 year: Number(paymentForm.year),
               }),
           basicSalary: Number(paymentForm.basicSalary),
-          deductions: { ...paymentForm.deductions, advance: 0 }, // advance auto-deducted in backend
+          deductions: { ...paymentForm.deductions, advance: 0 }, 
           paymentStatus: paymentForm.paymentStatus,
           paymentDate: paymentForm.paymentDate
             ? new Date(paymentForm.paymentDate).toISOString()
@@ -1376,7 +1376,7 @@ const SalaryManagement = () => {
         };
       }
 
-      // If advance is being distributed, attach schedule metadata
+      
       const adv = Number(paymentForm.deductions?.advance || 0);
       if (paymentForm.distributeAdvance && adv > 0) {
         const months = Number(paymentForm.distributeMonths) || 1;
@@ -1384,12 +1384,12 @@ const SalaryManagement = () => {
         payload.advanceSchedule = { total: adv, months, monthly };
       }
 
-      // If user selected specific advances in the modal, attach them to payload
+      
       const selectedAdvArray = Object.keys(selectedAdvanceFlags || {})
         .filter((k) => selectedAdvanceFlags[k])
         .map((id) => {
           const raw = Number(selectedAdvanceDeductions[id] || 0) || 0;
-          // find modal advance to cap deduction to remaining
+          
           const adv = (modalAdvances || []).find(
             (a: any) => (a._id || a.id) == id,
           );
@@ -1424,9 +1424,9 @@ const SalaryManagement = () => {
         });
         setShowPaymentModal(false);
         setEditSalaryId(null);
-        // If per_task, consider marking tasks as paid in UI: we'll refresh bookings and salary records
+        
         if (staff && (staff.staffType || "").toString() === "per_task") {
-          // refresh assigned bookings and salary records
+          
           const refreshedBookings: any =
             await bookingAPI.getBookingsForStaff(modalPaymentStaffId);
           const bList = Array.isArray(refreshedBookings)
@@ -1435,12 +1435,12 @@ const SalaryManagement = () => {
           setBookingsAssigned(bList);
         }
       } catch (err: any) {
-        // If server indicates salary already paid, automatically record advance for next month
-        // when an advance amount is present. Otherwise notify and close the modal.
+        
+        
         const status = err?.response?.status;
         const data = err?.response?.data || {};
         if (status === 409 && data.code === "ALREADY_PAID") {
-          // compute total advance entered (including any selected advances)
+          
           const formAdvance = Number(paymentForm.deductions?.advance || 0) || 0;
           const selectedAdvanceTotalLocal = (selectedAdvArray || []).reduce(
             (s: number, a: any) => s + (Number(a.amount || 0) || 0),
@@ -1449,7 +1449,7 @@ const SalaryManagement = () => {
           const totalAdvanceAmount = formAdvance + selectedAdvanceTotalLocal;
 
           if (totalAdvanceAmount > 0) {
-            // compute next month/year
+            
             let nextMonth = Number(paymentForm.month) + 1;
             let nextYear = Number(paymentForm.year);
             if (nextMonth > 12) {
@@ -1492,7 +1492,7 @@ const SalaryManagement = () => {
             "This staff is absent for this date. Do you want to add this amount as Advance?",
           );
           if (confirmAdvance) {
-            // resend request instructing backend to create advance instead
+            
             const advancePayload = { ...payload, forceAdvance: true } as any;
             await staffAPI.createStaffSalary(
               modalPaymentStaffId || selectedStaffId,
@@ -1518,17 +1518,17 @@ const SalaryManagement = () => {
         }
       }
 
-      // refresh
-      // NOTE: do not automatically create an Advance record from `deductions.advance` here.
-      // `deductions.advance` represents an advance deduction applied to this salary
-      // (i.e. repaying previously-recorded advances). The backend now consumes
-      // outstanding Advance records when a salary with `deductions.advance` is saved.
-      // New advances created because the paid amount exceeded expected basic are
-      // handled by the auto-advance block below.
+      
+      
+      
+      
+      
+      
+      
 
-      // Auto-create advance is now handled in backend based on excess payment over remaining salary
+      
 
-      // Refresh advances and salary records for the currently selected staff in view.
+      
       const refreshFor = selectedStaffId || modalPaymentStaffId;
       if (refreshFor) {
         try {
@@ -1541,7 +1541,7 @@ const SalaryManagement = () => {
             (advs || []).filter((a: any) => (a.remaining || 0) > 0),
           );
         } catch (e) {
-          // non-fatal
+          
         }
         try {
           const refreshed: any = await staffAPI.getStaffSalary(refreshFor);
@@ -1553,7 +1553,7 @@ const SalaryManagement = () => {
           else recs = refreshed.data || refreshed.data?.data || [];
           setSalaryRecords(sortSalaries(recs));
         } catch (e) {
-          // non-fatal
+          
         }
       }
     } catch (err: any) {
@@ -1567,7 +1567,7 @@ const SalaryManagement = () => {
     }
   };
 
-  // modal preview helpers: compute selected staff expected basic and preview advance
+  
   const modalSelectedStaff = staffList.find(
     (s) => s._id === modalPaymentStaffId,
   );
@@ -1577,13 +1577,13 @@ const SalaryManagement = () => {
     (paymentForm.basicSalary || 0) - modalExpectedBasic,
   );
 
-  // compute selected-staff remaining to pay (do not subtract advances)
-  // (Selected-staff remaining calculation intentionally omitted; use salary history and companyTotals where needed.)
+  
+  
 
   return (
     <>
       <div className="space-y-6 page-animate w-full py-10">
-        {/* Payroll prompt visible on days 1-5 - ONLY FOR ADMIN/CHAIRMAN */}
+        {}
         {user?.role !== "staff" &&
           (() => {
             const day = new Date().getDate();

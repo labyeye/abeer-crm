@@ -65,14 +65,14 @@ const CLEAN_QR_OPTIONS = {
   },
 };
 
-// Edit these coordinates to reposition QR in all receive-payment PDFs.
+
 export const DEFAULT_RECEIPT_QR_POSITION_MM: QrPositionMm = {
   x: 10,
   y: 67,
   size: 23,
 };
 
-// POSITIONS kept exactly as per your request
+
 const POSITIONS = {
   receiptNo: { x: 86, y: 88 },
   receiptDate: { x: 160, y: 11.5 },
@@ -89,15 +89,15 @@ const POSITIONS = {
   qrCode: DEFAULT_RECEIPT_QR_POSITION_MM,
 };
 
-// --- Helper Functions ---
+
 
 const mmToPt = (mm: number) => mm * 2.83464567;
 const yTopToBottom = (pageHeight: number, yMmFromTop: number) =>
   pageHeight - mmToPt(yMmFromTop);
 
-/**
- * Formats numbers to Indian System (7,000.00 instead of 7000.00)
- */
+
+
+
 const formatIndianCurrency = (num: number): string => {
   return new Intl.NumberFormat('en-IN', {
     minimumFractionDigits: 2,
@@ -270,7 +270,7 @@ const toArrayBuffer = (bytes: Uint8Array) => {
   return copy.buffer;
 };
 
-// --- Main Builder ---
+
 
 const buildReceiptPdfBytes = async (
   payment: PaymentData,
@@ -290,7 +290,7 @@ const buildReceiptPdfBytes = async (
     const page = doc.getPage(0);
     const pageHeight = page.getHeight();
 
-    // Data Resolution
+    
     const amount = Number(payment.amount || 0);
     const client = payment.client;
     const clientName = typeof client === "object" ? client.name || client.displayName || "-" : "-";
@@ -299,13 +299,13 @@ const buildReceiptPdfBytes = async (
     const referenceValue = payment.transactionId || payment.reference || payment.chequeNumber || "-";
     const receiptNo = payment.receiptNumber || (payment._id ? String(payment._id).slice(-8).toUpperCase() : "-");
 
-    // 1. Receipt No (Share Tech Mono)
+    
     drawText(page, shareTechFont, pageHeight, receiptNo, POSITIONS.receiptNo, { size: 10 });
 
-    // 2. Date
+    
     drawSpacedText(page, fontRegular, pageHeight, formatDateChequeStyle(payment.date), POSITIONS.receiptDate, { size: 9, gapMm: 4.2 });
 
-    // 3. Client Info
+    
     drawText(page, fontRegular, pageHeight, ` ${clientName}`, POSITIONS.clientName, { size: 9, maxWidthMm: 120 });
     drawText(page, fontRegular, pageHeight, ` ${clientAddress}`, POSITIONS.clientAddress, { size: 8, maxWidthMm: 115 });
     drawText(page, fontRegular, pageHeight, ` ${clientPhone}`, POSITIONS.clientPhone, { size: 9 });
@@ -313,16 +313,16 @@ const buildReceiptPdfBytes = async (
     const amountInWords = convertAmountToWords(amount);
     drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
 
-    // 4. Amount (Share Tech Mono + Indian Format)
+    
     const formattedAmount = `${formatIndianCurrency(amount)}/-`;
     drawText(page, shareTechFont, pageHeight, formattedAmount, POSITIONS.amount, { size: 12 });
     drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
 
-    // 5. Payment Method & Reference
+    
     drawText(page, fontRegular, pageHeight, getPaymentMethodDisplay(payment.method), POSITIONS.method, { size: 9 });
     drawText(page, fontRegular, pageHeight, referenceValue, POSITIONS.reference, { size: 9 });
 
-    // 6. Allocations & Extra Row Logic
+    
     const allocations = payment.allocations || [];
     if (allocations.length > 0) {
       const firstLabel = resolveAllocationBookingLabel(allocations[0]);
@@ -343,10 +343,10 @@ const buildReceiptPdfBytes = async (
         drawText(page, fontRegular, pageHeight, String(singleLabel || "-"), POSITIONS.descriptionStart, { size: 9 });
     }
 
-    // 7. Notes
+    
     drawText(page, fontRegular, pageHeight, `${payment.notes || ""}`, POSITIONS.notes, { size: 9, maxWidthMm: 120 });
 
-    // 8. QR (scan opens public URL for same receipt template)
+    
     if (options?.qrPublicUrl) {
       try {
         const qrDataUrl = await QRCode.toDataURL(options.qrPublicUrl, CLEAN_QR_OPTIONS);

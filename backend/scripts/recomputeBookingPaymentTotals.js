@@ -15,7 +15,7 @@ async function recompute() {
     let updated = 0;
     for (const b of bookings) {
       const bookingId = String(b._id);
-      // Sum applied amounts from payments' allocations
+      
       const payments = await Payment.find({
         $or: [ { 'allocations.booking': b._id }, { booking: b._id } ]
       }).select('amount allocations booking');
@@ -33,7 +33,7 @@ async function recompute() {
             }
           }
         } else if (p.booking && String(p.booking) === bookingId) {
-          // No allocations recorded; assume whole payment applied to booking
+          
           totalReceived += Number(p.amount || 0);
         }
       }
@@ -41,7 +41,7 @@ async function recompute() {
       const totalAmount = Number((b.pricing && b.pricing.totalAmount) || 0);
       const remaining = Math.max(0, totalAmount - totalReceived);
 
-      // Only save if changed
+      
       const prevTotalReceived = Number((b.pricing && b.pricing.totalReceived) || 0);
       const prevRemaining = Number((b.pricing && b.pricing.remainingAmount) || 0);
 

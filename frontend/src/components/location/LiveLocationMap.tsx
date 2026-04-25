@@ -1,20 +1,20 @@
-/**
- * Live Location Map Component
- * 
- * Interactive map that displays staff location in real-time.
- * Features:
- * - Auto-centering on staff location
- * - Smooth marker updates
- * - Custom markers with staff info
- * - Zoom controls
- */
+
+
+
+
+
+
+
+
+
+
 
 import React, { useEffect, useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-// Fix for default marker icons in React-Leaflet
+
 import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 
@@ -45,9 +45,9 @@ interface LiveLocationMapProps {
   trailPoints?: Array<{ lat: number; lng: number; timestamp: string }>;
 }
 
-/**
- * Component to handle map centering and updates
- */
+
+
+
 const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
   const map = useMap();
 
@@ -58,9 +58,9 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ c
   return null;
 };
 
-/**
- * Custom marker with pulse animation
- */
+
+
+
 const createPulseMarker = (color: string = '#3b82f6') => {
   return L.divIcon({
     className: 'custom-pulse-marker',
@@ -111,9 +111,9 @@ const createPulseMarker = (color: string = '#3b82f6') => {
   });
 };
 
-/**
- * Format timestamp to readable time
- */
+
+
+
 const formatTime = (timestamp: string): string => {
   const date = new Date(timestamp);
   return date.toLocaleTimeString('en-US', {
@@ -123,9 +123,9 @@ const formatTime = (timestamp: string): string => {
   });
 };
 
-/**
- * Calculate time ago
- */
+
+
+
 const getTimeAgo = (timestamp: string): string => {
   const now = new Date();
   const then = new Date(timestamp);
@@ -170,14 +170,14 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
 
         <MapController center={mapCenter} zoom={mapZoom} />
 
-        {/* Trail polyline */}
+        {}
         {showTrail && trailPoints.length > 0 && (
           <>
-            {/* You can add Polyline component here if needed */}
+            {}
           </>
         )}
 
-        {/* Live location marker */}
+        {}
         {location && (
           <Marker
             position={[location.lat, location.lng]}
@@ -203,7 +203,7 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
         )}
       </MapContainer>
 
-      {/* Live indicator */}
+      {}
       <div className="absolute top-4 right-4 z-[1000] bg-white rounded-lg shadow-lg px-4 py-2 flex items-center space-x-2">
         <div className="relative">
           <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
@@ -212,7 +212,7 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
         <span className="text-sm font-semibold text-gray-700">LIVE</span>
       </div>
 
-      {/* Info card */}
+      {}
       <div className="absolute bottom-4 left-4 right-4 z-[1000] bg-white rounded-lg shadow-lg p-4">
         <div className="flex items-center justify-between">
           <div>

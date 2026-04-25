@@ -29,7 +29,7 @@ const checkBookings = async () => {
         }
       });
 
-      // Check how many have isDeleted field
+      
       const withIsDeleted = await bookingsCollection.countDocuments({ isDeleted: { $exists: true } });
       const withoutIsDeleted = await bookingsCollection.countDocuments({ isDeleted: { $exists: false } });
       console.log(`\n📊 Statistics:`);

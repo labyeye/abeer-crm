@@ -136,7 +136,7 @@ const ProfilePage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
+      {}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">My Profile</h1>
@@ -156,7 +156,7 @@ const ProfilePage = () => {
         )}
       </div>
 
-      {/* Profile Header Card */}
+      {}
       <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
         <div className="bg-primary h-36"></div>
         <div className="relative px-6 pb-6">

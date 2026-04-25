@@ -10,10 +10,10 @@ const {
 } = require("../controller/reimbursementController");
 const { protect } = require("../middleware/auth");
 
-// All routes require authentication
+
 router.use(protect);
 
-// Main CRUD routes
+
 router.route("/").post(createReimbursement).get(getReimbursements);
 
 router
@@ -22,7 +22,7 @@ router
   .put(updateReimbursement)
   .delete(deleteReimbursement);
 
-// Update item status
+
 router.patch("/:id/item/:itemId/status", updateItemStatus);
 
 module.exports = router;

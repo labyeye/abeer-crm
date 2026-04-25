@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Professional CRM Color System - Custom Palette
+        
         primary: {
           50: '#e8f0f9',
           100: '#d1e1f3',
@@ -84,7 +84,7 @@ export default {
           900: '#111827',
           DEFAULT: '#6b7280',
         },
-        // CRM Specific Colors
+        
         'crm-purple': '#8b5cf6',
         'crm-purple-light': '#a78bfa',
         'crm-teal': '#14b8a6',
@@ -94,7 +94,7 @@ export default {
         'crm-indigo': '#6366f1',
         'crm-indigo-light': '#818cf8',
         
-        // Legacy support
+        
         'brand-dark': '#1f2937',
         'support-1': '#3b82f6',
         'support-2': '#14b8a6',

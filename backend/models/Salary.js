@@ -4,8 +4,8 @@ const salarySchema = new mongoose.Schema({
   company: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Company",
-    // company may be optional in some deployments where branch is primary
-    // keep it nullable to avoid validation errors when company id isn't available on the user
+    
+    
     required: false,
   },
   branch: {
@@ -22,19 +22,19 @@ const salarySchema = new mongoose.Schema({
     type: Number,
     required: function () {
       return !this.date;
-    }, // required if not daily
+    }, 
   },
   year: {
     type: Number,
     required: function () {
       return !this.date;
-    }, // required if not daily
+    }, 
   },
   date: {
-    type: Date, // for daily salaries
+    type: Date, 
     required: false,
   },
-  // For per_task staff: track which tasks/services are being paid
+  
   paidTasks: [
     {
       taskKey: String,
@@ -53,7 +53,7 @@ const salarySchema = new mongoose.Schema({
         default: 1,
       },
       amount: Number,
-      paymentDate: Date, // Payment date for this specific task
+      paymentDate: Date, 
       transactionId: String,
       paymentMethod: String,
       paymentReference: String,
@@ -143,7 +143,7 @@ const salarySchema = new mongoose.Schema({
     type: Number,
     required: true,
   },
-  // Human readable period, e.g. "September 2025"
+  
   period: {
     type: String,
   },
@@ -174,7 +174,7 @@ const salarySchema = new mongoose.Schema({
 });
 
 salarySchema.pre("validate", function (next) {
-  // Validation for payment details
+  
   if (this.paymentMethod === "upi" && !this.transactionId) {
     this.invalidate(
       "transactionId",

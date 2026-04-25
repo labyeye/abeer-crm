@@ -3,12 +3,12 @@ const asyncHandler = require("../utils/asyncHandler");
 const fixedExpenseHelper = require("./fixedExpenseController");
 
 exports.getInventory = asyncHandler(async (req, res, next) => {
-  // RBAC: Enhanced role-based access control
+  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  // Staff and Client cannot view inventory
+  
   if (userRole === "staff") {
     return res.status(403).json({
       success: false,
@@ -37,7 +37,7 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
 
   let query = {};
 
-  // Branch Admin: Only inventory in their branch
+  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -49,7 +49,7 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
       query.branch = userBranch._id;
     }
   } else if (userRole === "chairman") {
-    // Chairman: can filter by branch
+    
     if (branch) {
       query.branch = branch;
     }
@@ -71,7 +71,7 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
     query.$expr = { $lte: ["$quantity", "$minQuantity"] };
   }
 
-  // Filter by purchase date if provided
+  
   if (startDate && endDate) {
     const sd = new Date(startDate);
     const ed = new Date(endDate);
@@ -134,7 +134,7 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
 
   req.body.createdBy = req.user.id;
 
-  // If requester is admin/manager (branch-scoped), ensure the inventory is tied to their branch
+  
   if (req.user.role === "admin" || req.user.role === "manager") {
     if (!req.user.branch) {
       return res
@@ -143,7 +143,7 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
     }
     req.body.branch = req.user.branch;
   } else if (req.user.role === "chairman") {
-    // chairman may pass branch id or branch code
+    
     if (
       req.body.branch &&
       req.body.branch.length &&
@@ -159,7 +159,7 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
       req.body.branch = branchDoc._id;
     }
   } else if (!req.body.branch) {
-    // For unexpected roles, require explicit branch or fail
+    
     return res
       .status(400)
       .json({ success: false, message: "Branch is required" });
@@ -167,10 +167,10 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
 
   const inventory = await Inventory.create(req.body);
 
-  // If this inventory was purchased on EMI, ensure a fixed expense exists
+  
   try {
     if (inventory && inventory.buyingMethod === "emi") {
-      // createFromInventoryIfEMI returns the fixed expense or null
+      
       await fixedExpenseHelper.createFromInventoryIfEMI(inventory._id);
     }
   } catch (err) {
@@ -204,18 +204,18 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
     });
   }
 
-  // Build sanitized payload
+  
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === "" || v === undefined) return; // skip empty values which often cause cast errors
+    if (v === "" || v === undefined) return; 
     payload[k] = v;
   });
 
-  // Prevent non-chairman from changing branch
+  
   if (req.user.role !== "chairman" && payload.branch) delete payload.branch;
 
-  // Coerce numeric fields if present
+  
   if (payload.quantity !== undefined)
     payload.quantity = Number(payload.quantity);
   if (payload.minQuantity !== undefined)
@@ -227,7 +227,7 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
   if (payload.sellingPrice !== undefined)
     payload.sellingPrice = Number(payload.sellingPrice);
 
-  // Apply to document and save (runs schema validators and pre-save hooks)
+  
   Object.assign(inventory, payload);
   inventory = await inventory.save();
 
@@ -274,7 +274,7 @@ exports.updateQuantity = asyncHandler(async (req, res, next) => {
 
   let { quantity, operation, reason } = req.body;
 
-  // coerce quantity to number
+  
   quantity = Number(quantity);
 
   if (!quantity || !operation) {
@@ -343,9 +343,9 @@ exports.getInventoryStats = asyncHandler(async (req, res, next) => {
       $group: {
         _id: null,
         totalItems: { $sum: 1 },
-        // Coerce quantity to number (in case it's stored as string) and sum
+        
         totalQuantity: { $sum: { $toDouble: { $ifNull: ["$quantity", 0] } } },
-        // Compute total value as sum(quantity * purchasePrice) with safe coercion
+        
         totalValue: {
           $sum: {
             $multiply: [

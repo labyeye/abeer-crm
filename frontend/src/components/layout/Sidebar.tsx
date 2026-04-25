@@ -33,7 +33,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user } = useAuth();
 
-  // RBAC: Define menu items with proper role-based access
+  
   const menuItems = [
     {
       id: "dashboard",
@@ -44,7 +44,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "primary",
     },
 
-    // Branch Management - Chairman only
+    
     {
       id: "company",
       name: "Branches",
@@ -54,7 +54,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
-    // Staff Management - Chairman & Branch Admin
+    
     {
       id: "staff",
       name: "Crew Management",
@@ -64,7 +64,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    // Salary Management - Chairman & Branch Admin
+    
     {
       id: "salary",
       name: "Salary Management",
@@ -74,7 +74,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    // My Salary - Staff only
+    
     {
       id: "my-salary",
       name: "My Salary",
@@ -84,7 +84,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    // Client Management - Chairman & Branch Admin
+    
     {
       id: "clients",
       name: "Clients",
@@ -94,7 +94,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "success",
     },
 
-    // All Bookings - Chairman & Branch Admin
+    
     {
       id: "bookings",
       name: "All Bookings",
@@ -104,7 +104,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "secondary",
     },
 
-    // My Bookings - Staff & Client
+    
     {
       id: "my-bookings",
       name: "My Bookings",
@@ -114,7 +114,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "secondary",
     },
 
-    // Finance - Chairman & Branch Admin
+    
     {
       id: "finance",
       name: "Finances",
@@ -124,7 +124,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "warning",
     },
 
-    // Loan Management - Chairman & Branch Admin
+    
     {
       id: "loans",
       name: "Loans",
@@ -134,17 +134,17 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "indigo",
     },
 
-    // Request Loan - Disabled for client as per request
+    
     {
       id: "request-loan",
       name: "Request Loan",
       icon: HandCoins,
       permission: "request_loan",
-      roles: [], // Removed "client"
+      roles: [], 
       color: "indigo",
     },
 
-    // Reimbursement Management - Chairman & Branch Admin
+    
     {
       id: "reimbursements",
       name: "Reimbursements",
@@ -154,7 +154,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "emerald",
     },
 
-    // Request Reimbursement - Staff & Professional Client
+    
     {
       id: "request-reimbursement",
       name: "Request Reimbursement",
@@ -164,7 +164,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "emerald",
     },
 
-    // Receive Payments - Chairman & Branch Admin & Client (Read Only)
+    
     {
       id: "receive-payments",
       name: "Payments",
@@ -174,7 +174,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "success",
     },
 
-    // Inventory - Chairman & Branch Admin
+    
     {
       id: "inventory",
       name: "Inventory",
@@ -184,7 +184,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "indigo",
     },
 
-    // Attendance Management - Chairman & Branch Admin
+    
     {
       id: "attendance",
       name: "Attendance",
@@ -194,7 +194,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "pink",
     },
 
-    // My Attendance - Staff only
+    
     {
       id: "my-attendance",
       name: "My Attendance",
@@ -204,7 +204,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "pink",
     },
 
-    // Location Tracking - Chairman & Branch Admin
+    
     {
       id: "location-tracking",
       name: "Observer",
@@ -214,7 +214,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "blue",
     },
 
-    // Expenses - Chairman & Branch Admin
+    
     {
       id: "daily-expenses",
       name: "Expenses",
@@ -224,7 +224,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "error",
     },
 
-    // Categories - Chairman & Branch Admin
+    
     {
       id: "categories",
       name: "Service Categories",
@@ -234,7 +234,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
-    // Reports - Chairman & Branch Admin & Staff & Client
+    
     {
       id: "special-reports",
       name: "Reports",
@@ -245,7 +245,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  // RBAC: Filter menu items based on user role
+  
   const filteredMenuItems = menuItems.filter((item) => {
     if (!item.roles) return true;
     return item.roles.includes(user?.role || "");
@@ -253,7 +253,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile backdrop */}
+      {}
       {isOpen && (
         <div
           className="fixed inset-0 bg-black bg-opacity-50 z-20 lg:hidden"
@@ -261,14 +261,14 @@ const Sidebar: React.FC<SidebarProps> = ({
         />
       )}
 
-      {/* Sidebar */}
+      {}
       <div
         className={`
         fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-sm transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}
       >
-        {/* Header */}
+        {}
         <div className="px-6 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -285,7 +285,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Navigation */}
+        {}
         <nav className="flex-1 px-3 overflow-y-auto">
           <div className="space-y-0.5 pb-4">
             {filteredMenuItems.map((item) => {

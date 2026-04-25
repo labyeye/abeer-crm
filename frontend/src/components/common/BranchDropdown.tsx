@@ -13,11 +13,11 @@ interface BranchDropdownProps {
   placeholder?: string;
 }
 
-/**
- * RBAC: Branch Dropdown Component
- * Only visible for chairman role
- * Auto-filled and hidden for admin/staff/client
- */
+
+
+
+
+
 export const BranchDropdown = ({
   value,
   onChange,
@@ -34,13 +34,13 @@ export const BranchDropdown = ({
 
   useEffect(() => {
     const fetchBranches = async () => {
-      // Only fetch branches if user is chairman
+      
       if (!canSelectBranch()) return;
       
       setLoading(true);
       try {
         const response = await branchAPI.getBranches();
-        // Handle different response formats
+        
         const branchData = response?.data || response || [];
         setBranches(Array.isArray(branchData) ? branchData : []);
       } catch (error) {
@@ -56,7 +56,7 @@ export const BranchDropdown = ({
     }
   }, [user?.role]);
 
-  // RBAC: Hide for non-chairman (use hidden input instead)
+  
   if (!canSelectBranch()) {
     return <input type="hidden" name={name} value={branchId || ''} />;
   }

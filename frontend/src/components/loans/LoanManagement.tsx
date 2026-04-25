@@ -9,7 +9,7 @@ const LoanManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
 
-  // Helper function for status badge styling
+  
   const getStatusBadgeClasses = (status: string) => {
     const baseClasses =
       "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
@@ -31,7 +31,7 @@ const LoanManagement: React.FC = () => {
   const getLoanStatus = (loan: any) => {
     const remaining = Number(loan.remainingAmount || 0);
     if (remaining <= 0) return "paid";
-    // Check if overdue based on tenure
+    
     const dateReceived = new Date(loan.dateReceived);
     const now = new Date();
     let tenureInMonths = Number(loan.tenure || 0);
@@ -80,7 +80,7 @@ const LoanManagement: React.FC = () => {
     purpose: "",
   });
 
-  // Dropdown states
+  
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
@@ -89,7 +89,7 @@ const LoanManagement: React.FC = () => {
   const [isTenureUnitDropdownOpen, setIsTenureUnitDropdownOpen] =
     useState(false);
 
-  // Edit Modal Dropdown states
+  
   const [isEditTypeDropdownOpen, setIsEditTypeDropdownOpen] = useState(false);
   const [isEditBranchDropdownOpen, setIsEditBranchDropdownOpen] =
     useState(false);
@@ -107,13 +107,13 @@ const LoanManagement: React.FC = () => {
       try {
         const b: any = await branchAPI.getBranches();
         const allBranches = b.data || b || [];
-        // If user belongs to a branch and is not chairman, limit visible branches
+        
         if (user?.branchId && user?.role !== "chairman") {
           const only = allBranches.filter(
             (br: any) => String(br._id) === String(user.branchId),
           );
           setBranches(only);
-          // ensure form default branch is set
+          
           setForm((f: any) => ({ ...f, branch: f.branch || user.branchId }));
         } else {
           setBranches(allBranches);
@@ -141,7 +141,7 @@ const LoanManagement: React.FC = () => {
     try {
       const res: any = await loanAPI.listLoans();
       const loansList = res.data || res || [];
-      // If user belongs to a branch (and is not chairman), restrict visible loans to that branch
+      
       const visibleLoans =
         user?.branchId && user?.role !== "chairman"
           ? (Array.isArray(loansList) ? loansList : []).filter((ln: any) => {
@@ -157,7 +157,7 @@ const LoanManagement: React.FC = () => {
             ? loansList
             : [];
       setLoans(visibleLoans);
-      // compute richer summary client-side: totalTaken, totalPaid (sum repayments), totalRemaining (principal), totalRemainingWithInterest (principal + accrued interest)
+      
       try {
         let totalTaken = 0,
           totalPaid = 0,
@@ -171,7 +171,7 @@ const LoanManagement: React.FC = () => {
             (s: number, r: any) => s + Number(r.amount || 0),
             0,
           );
-          // sum repayments that happened this month
+          
           (ln.repayments || []).forEach((r: any) => {
             try {
               const rd = r.date
@@ -187,13 +187,13 @@ const LoanManagement: React.FC = () => {
                 thisMonthEMI += Number(r.amount || 0);
               }
             } catch (e) {
-              // ignore malformed dates
+              
             }
           });
           totalPaid += paid;
           const principalRemaining = Number(ln.remainingAmount || 0);
           totalRemaining += principalRemaining;
-          // accrued interest on the remaining principal from dateReceived to now (simple prorated)
+          
           const msDiff = now.getTime() - new Date(ln.dateReceived).getTime();
           const daysSince = Math.floor(msDiff / (1000 * 60 * 60 * 24));
           let accrued = 0;
@@ -214,7 +214,7 @@ const LoanManagement: React.FC = () => {
           thisMonthEMI: Math.round(thisMonthEMI * 100) / 100,
         });
       } catch (err) {
-        // ignore
+        
       }
     } catch (e: any) {
       addNotification({
@@ -226,7 +226,7 @@ const LoanManagement: React.FC = () => {
   };
 
   const getBranchName = (loan: any) => {
-    // Loan might embed branch object, or store branch id in various fields
+    
     const branchObj = loan.branch;
     if (branchObj && typeof branchObj === "object")
       return branchObj.name || "-";
@@ -238,7 +238,7 @@ const LoanManagement: React.FC = () => {
     if (!possibleId) return "-";
     const found = branches.find((b) => String(b._id) === String(possibleId));
     if (found) return found.name;
-    // fallback to raw value
+    
     return typeof possibleId === "string" ? possibleId : "-";
   };
 
@@ -342,7 +342,7 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${res.paidAmount} (interest ₹${res.appliedInterest})`,
       });
       fetchLoans();
-      // notify global listeners (dashboard) to refresh
+      
       try {
         window.dispatchEvent(new Event("loan:repay"));
         window.dispatchEvent(new Event("loan:updated"));
@@ -372,7 +372,7 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${repayAmount}`,
       });
       fetchLoans();
-      // notify global listeners (dashboard) to refresh
+      
       try {
         window.dispatchEvent(new Event("loan:repay"));
         window.dispatchEvent(new Event("loan:updated"));
@@ -387,7 +387,7 @@ const LoanManagement: React.FC = () => {
     }
   };
 
-  // Repayment schedule generator (HDFC-style reducing balance EMI)
+  
   const generateEMISchedule = (loan: any) => {
     const principal = Number(loan.amount || 0);
     let months = Number(loan.tenure || 0);
@@ -429,7 +429,7 @@ const LoanManagement: React.FC = () => {
     return scheduleArr;
   };
 
-  // compute totals for a generated schedule: total principal, total interest, final payable
+  
   const computeScheduleTotals = (scheduleArr: any[]) => {
     const totalPrincipal = scheduleArr.reduce(
       (s, it) => s + (it.principalPart || 0),
@@ -892,7 +892,7 @@ const LoanManagement: React.FC = () => {
         </form>
       </div>
 
-      {/* Loans Mobile Card View */}
+      {}
       <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100 mt-3">
         {loans.length === 0 ? (
           <div className="py-8 text-center text-gray-500 text-sm">
@@ -903,7 +903,7 @@ const LoanManagement: React.FC = () => {
             const status = getLoanStatus(l);
             return (
               <div key={l._id} className="overflow-hidden">
-                {/* Header */}
+                {}
                 <div className="bg-primary px-4 py-3 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-white text-sm capitalize">
@@ -917,7 +917,7 @@ const LoanManagement: React.FC = () => {
                     {status}
                   </span>
                 </div>
-                {/* Body */}
+                {}
                 <div className="p-4 hover:bg-gray-50 transition">
                   <div className="space-y-1 mb-3 text-xs text-gray-600">
                     <div className="flex justify-between">
@@ -970,7 +970,7 @@ const LoanManagement: React.FC = () => {
         )}
       </div>
 
-      {/* Loans Desktop Table */}
+      {}
       <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden mt-3">
         <div className="px-6 py-4 border-b border-gray-100">
           <h3 className="font-semibold text-gray-900">Loans</h3>
@@ -1070,7 +1070,7 @@ const LoanManagement: React.FC = () => {
           </table>
         </div>
       </div>
-      {/* Repay modal */}
+      {}
       {modalLoan && (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-40 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
@@ -1574,7 +1574,7 @@ const LoanManagement: React.FC = () => {
               </label>
               {showSchedule && schedule.length > 0 && (
                 <div className="mt-2">
-                  {/* Mobile EMI cards */}
+                  {}
                   <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
                     {schedule.map((s) => (
                       <div
@@ -1617,7 +1617,7 @@ const LoanManagement: React.FC = () => {
                         </div>
                       </div>
                     ))}
-                    {/* Mobile totals row */}
+                    {}
                     {(() => {
                       const totals = computeScheduleTotals(schedule);
                       return (
@@ -1661,7 +1661,7 @@ const LoanManagement: React.FC = () => {
                     })()}
                   </div>
 
-                  {/* Desktop table */}
+                  {}
                   <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-sm divide-y divide-gray-100">
                       <thead>
@@ -1698,7 +1698,7 @@ const LoanManagement: React.FC = () => {
                             </td>
                           </tr>
                         ))}
-                        {/* schedule totals row */}
+                        {}
                         {(() => {
                           const totals = computeScheduleTotals(schedule);
                           return (
@@ -1735,14 +1735,14 @@ const LoanManagement: React.FC = () => {
               )}
             </div>
 
-            {/* Repayment history */}
+            {}
             {modalLoan &&
               modalLoan.repayments &&
               modalLoan.repayments.length > 0 && (
                 <div className="mb-4">
                   <h4 className="font-medium mb-2">Repayment History</h4>
                   <div className="mt-2">
-                    {/* Mobile repayment cards */}
+                    {}
                     <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
                       {modalLoan.repayments.map((r: any, idx: number) => (
                         <div
@@ -1764,7 +1764,7 @@ const LoanManagement: React.FC = () => {
                       ))}
                     </div>
 
-                    {/* Desktop table */}
+                    {}
                     <div className="hidden md:block overflow-x-auto">
                       <table className="w-full text-sm divide-y divide-gray-100">
                         <thead>

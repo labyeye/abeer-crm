@@ -20,7 +20,7 @@ const StatCard: React.FC<StatCardProps> = ({
   changeType = "neutral",
   icon: Icon,
   color,
-  iconColor = "text-white", // Default to white if not provided
+  iconColor = "text-white", 
   iconBg,
 }) => {
   const numericValue =
@@ -42,9 +42,9 @@ const StatCard: React.FC<StatCardProps> = ({
     return <>{value}</>;
   };
 
-  // Use the directly passed colors
+  
   const iconBgClass = iconBg || color || "bg-primary";
-  const iconColorClass = iconColor; // This should be "text-white"
+  const iconColorClass = iconColor; 
 
   const changeColors = {
     increase: "text-green-600 bg-green-50",
@@ -54,7 +54,7 @@ const StatCard: React.FC<StatCardProps> = ({
 
   return (
     <div className="relative bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden group hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
-      {/* Accent bar on top */}
+      {}
       <div
         className="h-1"
         style={{ backgroundColor: color || "#3b82f6" }}
@@ -92,7 +92,7 @@ const StatCard: React.FC<StatCardProps> = ({
         )}
       </div>
 
-      {/* Gradient overlay on hover */}
+      {}
       <div className="absolute inset-0 bg-gradient-to-br from-transparent via-transparent to-gray-50/50 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"></div>
     </div>
   );

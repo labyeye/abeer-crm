@@ -222,18 +222,18 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
       0,
     );
 
-    // portrait layout for loan statement
+    
     const isLandscape = false;
     const width = isLandscape ? "297mm" : "210mm";
-    const height = isLandscape ? "210mm" : "297mm"; // ✅ FIX 1: Added fixed height
+    const height = isLandscape ? "210mm" : "297mm"; 
     const minHeight = isLandscape ? "210mm" : "297mm";
     const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }`;
 
-    // split loans into pages each containing `loansPerPage` loan tables
-    // If a loan has many repayments, force it to its own page so data isn't truncated.
+    
+    
     const pages: Loan[][] = [];
     let currentPage: Loan[] = [];
-    const LARGE_REPAYMENT_THRESHOLD = 8; // if repayments > threshold, put loan on its own page
+    const LARGE_REPAYMENT_THRESHOLD = 8; 
     for (const loan of loans) {
       const repaymentsLen = Array.isArray(loan.repayments)
         ? loan.repayments.length
@@ -264,18 +264,18 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
             className="bg-white pdf-page loan-pdf-page"
             style={{
               width,
-              height, // ✅ FIX 2: Use fixed height instead of just minHeight
+              height, 
               minHeight,
               fontSize: "9px",
               boxSizing: "border-box",
               position: "relative",
               padding: "10mm",
-              // Reserve extra bottom space for a signature block
+              
               paddingBottom: "120px",
-              backgroundColor: "white", // ✅ FIX 3: Explicit background
-              overflow: "hidden", // ✅ FIX 4: Prevent overflow
+              backgroundColor: "white", 
+              overflow: "hidden", 
               marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
-              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto", // ✅ FIX 5: Force page breaks
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto", 
             }}
           >
             <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
@@ -558,7 +558,7 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
               </>
             )}
 
-            {/* Signature block: larger area with visible signing line */}
+            {}
             <div
               style={{
                 position: "absolute",
@@ -635,8 +635,8 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
     const contentDivStyle: React.CSSProperties = {
       display: "flex",
       flexDirection: "column",
-      justifyContent: "center", // ✅ THIS IS THE KEY FIX
-      minHeight: "28px", // ✅ REQUIRED for canvas height calc
+      justifyContent: "center", 
+      minHeight: "28px", 
       padding: "4px",
       lineHeight: "1.4",
     };
@@ -1210,7 +1210,7 @@ export const StaffStatementPDF = forwardRef<
       });
     }
 
-    // Handle 'returned' status - treat as full repayment/reversal
+    
     if (adv.status === "returned") {
       let returnDate = adv.updatedAt || adv.date;
       if (Array.isArray(adv.history)) {
@@ -1241,7 +1241,7 @@ export const StaffStatementPDF = forwardRef<
     data?.staff?.salaryPerTask ||
     0;
 
-  // Aggregate salary payment (credit) by payment date (YYYY-MM-DD)
+  
   const salaryPaidByDay: Map<
     string,
     {
@@ -1261,13 +1261,13 @@ export const StaffStatementPDF = forwardRef<
       staffSalaryPerTask;
     const netPaid = Number(task.salaryPaid || 0);
 
-    // If gross salary is used for earned entry
+    
     let deduction = 0;
     if (task.paymentStatus === "paid") {
       deduction = Math.max(0, Number(grossSalary || 0) - netPaid);
     }
 
-    // Salary Earned row (per task)
+    
     ledgerTransactions.push({
       date: taskDate,
       particulars: `${task.title || task.bookingService || "Service"} - ${
@@ -1284,7 +1284,7 @@ export const StaffStatementPDF = forwardRef<
       venueAddress: task.venueAddress || (task.venue && (task.venue.address || "")),
     });
 
-    // Collect payment rows by day (aggregate)
+    
     if (task.paymentStatus === "paid" && task.paymentDate) {
       const raw = String(task.paymentDate);
       const d = new Date(raw);
@@ -1307,7 +1307,7 @@ export const StaffStatementPDF = forwardRef<
 
       salaryPaidByDay.set(dayKey, existing);
 
-      // Keep deduction/adjustment rows (if any) as separate entries
+      
       if (deduction > 0) {
         ledgerTransactions.push({
           date: task.paymentDate,
@@ -1323,13 +1323,13 @@ export const StaffStatementPDF = forwardRef<
     }
   });
 
-  // After processing all tasks, push aggregated salary payment rows
+  
   salaryPaidByDay.forEach((item) => {
     ledgerTransactions.push({
       date: item.dateRaw || undefined,
       particulars: `Salary Payment`,
       voucherType: "Payment",
-      voucherNo: "-", // booking number removed for salary paid rows
+      voucherNo: "-", 
       debit: 0,
       credit: item.credit,
       type: "salary_paid",
@@ -1362,13 +1362,13 @@ export const StaffStatementPDF = forwardRef<
     (sum, txn) => sum + txn.credit,
     0,
   );
-  // Pagination: fixed rows per page (excluding header rows like Opening row)
+  
   const rowsPerPage = 8;
   const ledgerRows = ledgerWithBalance;
   const pages: any[] = [];
 
   let idx = 0;
-  // first page reserves one slot for Opening Balance
+  
   if (ledgerRows.length === 0) {
     pages.push([]);
   } else {
@@ -1384,7 +1384,7 @@ export const StaffStatementPDF = forwardRef<
     }
   }
 
-  // Ensure we have at least one page
+  
   if (pages.length === 0) pages.push([]);
 
   return (
@@ -1494,7 +1494,7 @@ export const StaffStatementPDF = forwardRef<
               </tr>
             </thead>
             <tbody>
-              {/* Opening Balance only on first page */}
+              {}
               {pageIndex === 0 && (
                 <tr className="bg-blue-50 font-semibold">
                   <td className="border border-gray-600 p-2" colSpan={4}>
@@ -1612,7 +1612,7 @@ export const StaffStatementPDF = forwardRef<
                 ))
               )}
 
-              {/* Closing / Total rows: only on last page */}
+              {}
               {pageIndex === pages.length - 1 &&
                 ledgerWithBalance.length > 0 && (
                   <>
@@ -1666,7 +1666,7 @@ export const StaffStatementPDF = forwardRef<
             </tbody>
           </table>
 
-          {/* On last page show summaries and net amount */}
+          {}
           {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
             <>
               <div className="mb-4 grid grid-cols-2 gap-4 mt-4">
@@ -1786,7 +1786,7 @@ export const StaffStatementPDF = forwardRef<
             </>
           )}
 
-          {/* Footer / Signature repeated on every page */}
+          {}
           <div className="absolute bottom-[10px] left-0 right-0 px-4">
             <div className="flex justify-between items-end">
               <div
@@ -1992,7 +1992,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       0,
     );
 
-    // Paginate ledger transactions (15 rows per page for landscape)
+    
     const rowsPerPage = 6;
     const pages: any[][] = [];
     for (let i = 0; i < ledgerWithBalance.length; i += rowsPerPage) {
@@ -2086,10 +2086,10 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
             }}
           >
-            {/* Header repeated */}
+            {}
             {headerBlock()}
 
-            {/* Ledger Table */}
+            {}
             <div className="mb-2">
               <h3 className="text-xs font-bold mb-1 text-center bg-gray-200 p-1 border border-gray-600">
                 LEDGER ACCOUNT
@@ -2122,7 +2122,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                   </tr>
                 </thead>
                 <tbody>
-                  {/* Opening Balance Row (only on first page) */}
+                  {}
                   {pageIndex === 0 && (
                     <tr className="bg-blue-50 font-semibold">
                       <td className="border border-gray-600 p-1" colSpan={4}>
@@ -2150,7 +2150,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     </tr>
                   )}
 
-                  {/* Transaction Rows */}
+                  {}
                   {pageRows.length > 0
                     ? pageRows.map((txn, idx) => (
                         <tr
@@ -2229,7 +2229,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                         </tr>
                       )}
 
-                  {/* Closing Balance Row (only on last page) */}
+                  {}
                   {pageIndex === pages.length - 1 &&
                     ledgerWithBalance.length > 0 && (
                       <tr className="bg-blue-100 font-bold text-xs">
@@ -2260,7 +2260,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                       </tr>
                     )}
 
-                  {/* Total Row (only on last page) */}
+                  {}
                   {pageIndex === pages.length - 1 &&
                     ledgerWithBalance.length > 0 && (
                       <tr className="bg-gray-700 text-white font-bold">
@@ -2286,7 +2286,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               </table>
             </div>
 
-            {/* Summary Section (only on last page) */}
+            {}
             {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
               <div className="mb-2 grid grid-cols-3 gap-2">
                 <div className="border border-gray-400 p-2 bg-gray-50">
@@ -2434,7 +2434,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               </div>
             )}
 
-            {/* Net Closing Balance (only on last page) */}
+            {}
             {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
               <div className="mb-2 border border-blue-600 bg-blue-50 p-4">
                 <div className="flex justify-between items-center">
@@ -2515,7 +2515,7 @@ export const IncomeStatementPDF = forwardRef<
     };
   });
 
-  // Paginate data
+  
   const pages: (typeof data)[] = [];
   for (let i = 0; i < data.length; i += rowsPerPage) {
     pages.push(data.slice(i, i + rowsPerPage));
@@ -2538,7 +2538,7 @@ export const IncomeStatementPDF = forwardRef<
             pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
           }}
         >
-          {/* Header Section - Tally Style - Repeated on every page */}
+          {}
           <div className="border-b-2 border-gray-800 mb-3 pb-2">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">
@@ -2576,7 +2576,7 @@ export const IncomeStatementPDF = forwardRef<
             </div>
           </div>
 
-          {/* Main Receipt Table */}
+          {}
           <table
             className="w-full border-collapse text-[10px]"
             style={{ tableLayout: "fixed" }}
@@ -2661,10 +2661,10 @@ export const IncomeStatementPDF = forwardRef<
             </tbody>
           </table>
 
-          {/* Footer on last page only - with totals and summary */}
+          {}
           {pageIndex === pages.length - 1 && (
             <>
-              {/* Totals Row */}
+              {}
               <table
                 className="w-full border-collapse text-[10px] mt-0"
                 style={{ tableLayout: "fixed" }}
@@ -2695,7 +2695,7 @@ export const IncomeStatementPDF = forwardRef<
                 </tfoot>
               </table>
 
-              {/* Summary Box - Tally Style */}
+              {}
               <div className="mt-3 mb-3 border border-gray-600 bg-blue-50 p-2">
                 <table className="w-full text-[10px]">
                   <tbody>
@@ -2735,10 +2735,10 @@ export const IncomeStatementPDF = forwardRef<
                 </table>
               </div>
 
-              {/* Footer Section - Tally Style */}
+              {}
               <div className="border-t-2 border-gray-800 pt-2 text-[10px]">
                 <div className="grid grid-cols-1 gap-4">
-                  {/* Payment Method Summary */}
+                  {}
                   <div>
                     <div className="font-semibold mb-1 text-[10px]">
                       PAYMENT METHODS:
@@ -2771,7 +2771,7 @@ export const IncomeStatementPDF = forwardRef<
                     </table>
                   </div>
 
-                  {/* Signature Section */}
+                  {}
                   <div>
                     <div className="mt-auto pt-4 border-t-2 border-gray-800 text-[10px]">
                       <div className="text-right">
@@ -2788,7 +2788,7 @@ export const IncomeStatementPDF = forwardRef<
             </>
           )}
 
-          {/* Footer on every page (except last) - with signature only */}
+          {}
           {pageIndex < pages.length - 1 && (
             <div className="mt-auto pt-4 border-t-2 border-gray-800 text-[10px]">
               <div className="text-right">
@@ -2968,7 +2968,7 @@ export const ExpenseStatementPDF = forwardRef<
             pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
           }}
         >
-          {/* Header Section - Tally Style - Repeated on every page */}
+          {}
           <div className="border-b-2 border-gray-800 mb-3 pb-2">
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2">
@@ -3006,7 +3006,7 @@ export const ExpenseStatementPDF = forwardRef<
             </div>
           </div>
 
-          {/* Main Expense Table */}
+          {}
           <table
             className="w-full border-collapse text-[10px]"
             style={{ tableLayout: "fixed" }}
@@ -3082,10 +3082,10 @@ export const ExpenseStatementPDF = forwardRef<
             </tbody>
           </table>
 
-          {/* Footer on last page only - with totals and summary */}
+          {}
           {pageIndex === pages.length - 1 && (
             <>
-              {/* Totals Row */}
+              {}
               <table
                 className="w-full border-collapse text-[10px] mt-0"
                 style={{ tableLayout: "fixed" }}
@@ -3116,7 +3116,7 @@ export const ExpenseStatementPDF = forwardRef<
                 </tfoot>
               </table>
 
-              {/* Category Breakdown */}
+              {}
               <div className="text-[10px]">
                 <div className="font-semibold mb-1 text-[10px]">
                   EXPENSE CATEGORIES:
@@ -3149,7 +3149,7 @@ export const ExpenseStatementPDF = forwardRef<
                   ))}
                 </div>
 
-                {/* Signature Section */}
+                {}
               </div>
               <div
                 className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
@@ -3178,7 +3178,7 @@ export const ExpenseStatementPDF = forwardRef<
             </>
           )}
 
-          {/* Footer on every page (except last) - with signature only */}
+          {}
           {pageIndex < pages.length - 1 && (
             <div
               className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
@@ -3223,7 +3223,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
       })}`;
     };
 
-    // Flatten all transactions for pagination
+    
     type FlatTransaction = {
       type: "expense" | "income";
       category: string;
@@ -3342,7 +3342,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
             }}
           >
-            {/* Header - repeated on every page */}
+            {}
             <div className="flex justify-between items-start mb-4  border-gray-800">
               <div className="flex items-start">
                 <img
@@ -3375,7 +3375,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               PROFIT & LOSS STATEMENT
             </h2>
 
-            {/* Transaction Table */}
+            {}
             <table
               className="w-full border-collapse"
               style={{ tableLayout: "fixed", lineHeight: "1.1" }}
@@ -3475,10 +3475,10 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               </tbody>
             </table>
 
-            {/* Summary on last page only */}
+            {}
             {pageIndex === pages.length - 1 && (
               <>
-                {/* Totals in one row */}
+                {}
                 <div className="flex gap-2 mt-0">
                   <div className="flex-1 border-2 border-red-600 bg-red-50 p-2">
                     <div className="flex justify-between items-center">
@@ -3526,7 +3526,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                   </div>
                 </div>
 
-                {/* Signature */}
+                {}
                 <div className="mt-12 text-right">
                   <div className="inline-block">
                     <div className="border-t-2 border-gray-800 pt-2 px-8">
@@ -3539,7 +3539,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               </>
             )}
 
-            {/* Signature on intermediate pages */}
+            {}
             {pageIndex < pages.length - 1 && (
               <div className="mt-12 text-right">
                 <div className="inline-block">
@@ -3701,7 +3701,7 @@ export const DuesStatementPDF = forwardRef<
                 )}
               </tbody>
 
-              {/* Totals only on last page */}
+              {}
               {pageIndex === pages.length - 1 && data.length > 0 && (
                 <tfoot>
                   <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
@@ -3757,7 +3757,7 @@ export const DuesStatementPDF = forwardRef<
             </table>
           </div>
 
-          {/* Totals only on last page */}
+          {}
           {pageIndex === pages.length - 1 && data.length > 0 && (
             <div className="mt-6 p-4 border-2 bg-red-50 border-red-500">
               <div className="text-center">
@@ -3780,7 +3780,7 @@ export const DuesStatementPDF = forwardRef<
             </div>
           )}
 
-          {/* Authorized Signatory on every page (smaller spacing for intermediate pages) */}
+          {}
           {data.length > 0 && (
             <div
               className={

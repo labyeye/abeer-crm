@@ -506,7 +506,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
 
     return (
       <div ref={ref} className="bg-white font-sans text-black">
-        {/* Render pages */}
+        {}
         {Array.from({ length: totalPages }, (_, pageIndex) => (
           <div
             key={pageIndex}
@@ -523,7 +523,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
             <PageHeader />
             <TableHeader />
 
-            {/* Make the items area expand to fill available vertical space so footer stays at bottom */}
+            {}
             <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
               <div style={{ flex: 1 }}>{renderItemsForPage(pageIndex)}</div>
             </div>

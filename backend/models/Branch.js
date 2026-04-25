@@ -55,7 +55,7 @@ const branchSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Employee count cannot be negative"],
     },
-    // store a revenue breakdown so we can keep invoices/bookings/quotations separately
+    
     revenue: {
       total: {
         type: Number,

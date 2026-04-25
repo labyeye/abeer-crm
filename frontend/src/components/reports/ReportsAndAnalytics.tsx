@@ -40,7 +40,7 @@ const ReportsAndAnalytics = () => {
   const [isSelectedEntityDropdownOpen, setIsSelectedEntityDropdownOpen] =
     useState(false);
 
-  // Entity report state
+  
   const [entityType, setEntityType] = useState<"client" | "branch" | "staff">(
     "client",
   );
@@ -59,7 +59,7 @@ const ReportsAndAnalytics = () => {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const { user } = useAuth();
 
-  // derived client/branch/staff summaries
+  
   const clientTotalSpent =
     clientInvoices?.reduce(
       (sum, inv) => sum + Number(inv.paid || inv.total || 0),
@@ -96,7 +96,7 @@ const ReportsAndAnalytics = () => {
   })();
 
   useEffect(() => {
-    // load options when entity type changes
+    
     const loadOptions = async () => {
       try {
         if (entityType === "client") {
@@ -202,14 +202,14 @@ const ReportsAndAnalytics = () => {
     }
   };
 
-  // helpers to normalize API responses
+  
   function getArrayFromResponse(res: any) {
     if (!res) return [];
     if (Array.isArray(res)) return res;
     if (Array.isArray(res.data)) return res.data;
     if (Array.isArray(res.items)) return res.items;
     if (Array.isArray(res.docs)) return res.docs;
-    // if response is an object with nested arrays, pick the first array
+    
     const val = Object.values(res).find((v: any) => Array.isArray(v));
     return Array.isArray(val) ? val : [];
   }
@@ -1252,7 +1252,7 @@ const ReportsAndAnalytics = () => {
                   Entity Report
                 </h3>
 
-                {/* Only chairman can pick entities to view full history */}
+                {}
                 {user?.role === "chairman" ? (
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <div>
@@ -1415,7 +1415,7 @@ const ReportsAndAnalytics = () => {
 
                 {entityDetails && entityType === "client" && (
                   <div className="space-y-4">
-                    {/* Profile header - avatar, name, quick stats */}
+                    {}
                     <div className="flex items-center space-x-6 bg-gradient-to-r from-white to-gray-50 p-4 rounded-lg border">
                       <div className="w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center text-2xl font-bold text-gray-700">
                         {entityDetails.name
@@ -1448,7 +1448,7 @@ const ReportsAndAnalytics = () => {
                       </div>
                     </div>
 
-                    {/* Merged chronological history */}
+                    {}
                     <div className="bg-white rounded-lg p-4 border">
                       <h4 className="font-semibold mb-3">Activity</h4>
                       {mergedClientHistory.length ? (
@@ -1558,7 +1558,7 @@ const ReportsAndAnalytics = () => {
                       <div className="text-sm text-gray-700">
                         Email: {entityDetails.email}
                       </div>
-                      {/* designation removed */}
+                      {}
                       <div className="text-sm text-gray-700">
                         Branch:{" "}
                         {entityDetails.branch?.name || entityDetails.branch}

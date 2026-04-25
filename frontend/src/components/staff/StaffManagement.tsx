@@ -284,14 +284,14 @@ const StaffManagement = () => {
     try {
       setLoading(true);
 
-      // RBAC: Auto-filter by branch for admin
+      
       let params: any = appendBranchFilter();
 
       console.log("👤 User role:", user?.role);
       console.log("📋 Initial params from appendBranchFilter:", params);
       console.log("🏢 Filter branch:", filterBranch);
 
-      // Chairman can additionally filter by specific branch
+      
       if (user?.role === "chairman" && filterBranch !== "all") {
         params.branch = filterBranch;
       }
@@ -353,7 +353,7 @@ const StaffManagement = () => {
   };
 
   const resetForm = () => {
-    // RBAC: Auto-fill branchId for admin
+    
     const defaultBranch = branchId || "";
 
     setFormData({
@@ -496,7 +496,7 @@ const StaffManagement = () => {
                 subjects: [{ name: "", marks: undefined }],
               },
             ],
-      // map experience subdocuments to form-friendly values
+      
       experience:
         staff.experience && staff.experience.length > 0
           ? staff.experience.map((e: any) => ({
@@ -512,7 +512,7 @@ const StaffManagement = () => {
       isActive: staff.isActive !== undefined ? staff.isActive : true,
     });
     setShowEditModal(true);
-    // prefill preview if staff has an avatarUrl
+    
     setStaffPhoto((staff as any).avatarUrl || "");
   };
 
@@ -521,7 +521,7 @@ const StaffManagement = () => {
     setSubmitting(true);
 
     try {
-      // Ensure education entries always include `type` (backend requires it)
+      
       const normalizedEducation = (formData.education || []).map((ed: any) => {
         const subjects = Array.isArray(ed.subjects)
           ? ed.subjects.map((s: any) => ({
@@ -533,11 +533,11 @@ const StaffManagement = () => {
             }))
           : [];
 
-        // ensure type matches backend enum: 'school' | 'college' | 'university'
+        
         const allowedTypes = ["school", "college", "university"];
         let t = (ed.type || ed.degree || "").toString().toLowerCase();
         if (!allowedTypes.includes(t)) {
-          // try infer from degree keywords
+          
           if (/school|class|ssc|hs|10th|12th/i.test(ed.degree || ""))
             t = "school";
           else if (/college|bachelor|bs|ba|bsc|btech|ba/i.test(ed.degree || ""))
@@ -559,12 +559,12 @@ const StaffManagement = () => {
         education: normalizedEducation,
       };
 
-      // include the preview image (data URL) if present so backend can persist it
+      
       if (staffPhoto) {
         payload.avatarUrl = staffPhoto;
       }
 
-      // Ensure we have an auth token locally before calling protected API
+      
       const token = localStorage.getItem("token");
       if (!token) {
         addNotification({
@@ -592,11 +592,11 @@ const StaffManagement = () => {
         });
       }
       fetchStaff();
-      // notify other components (e.g., BranchManagement) to refresh branch stats/counts
+      
       try {
         window.dispatchEvent(new Event("branchesUpdated"));
       } catch (err) {
-        /* ignore */
+        
       }
       setShowAddModal(false);
       setShowEditModal(false);
@@ -614,7 +614,7 @@ const StaffManagement = () => {
     }
   };
 
-  // Experience helpers
+  
   const addExperienceEntry = () => {
     setFormData((prev) => ({
       ...prev,
@@ -656,7 +656,7 @@ const StaffManagement = () => {
     });
   };
 
-  // Education helpers (subject-wise)
+  
   const addEducationEntry = () => {
     setFormData((prev) => ({
       ...prev,
@@ -754,7 +754,7 @@ const StaffManagement = () => {
         try {
           window.dispatchEvent(new Event("branchesUpdated"));
         } catch (err) {
-          /* ignore */
+          
         }
       } catch (error: any) {
         addNotification({
@@ -766,7 +766,7 @@ const StaffManagement = () => {
     }
   };
 
-  // Generate a printable HTML page (school-form style) for a staff member
+  
   const generateStaffPrintHtml = (staff: StaffMember) => {
     const avatar = staff.avatarUrl
       ? `<img src="${staff.avatarUrl}" alt="avatar" style="width:90px;height:90px;border-radius:50%;object-fit:cover;"/>`
@@ -802,7 +802,7 @@ const StaffManagement = () => {
       })
       .join("");
 
-    // Logo/band and script to sample logo color (if available) and set banner background
+    
     return `
       <!doctype html>
       <html>
@@ -965,7 +965,7 @@ const StaffManagement = () => {
     `;
   };
 
-  // Open a printable window/tab with the staff form and trigger print (user can save as PDF)
+  
   const printStaff = (staff: StaffMember) => {
     try {
       const html = generateStaffPrintHtml(staff);
@@ -986,7 +986,7 @@ const StaffManagement = () => {
       w.document.write(html);
       w.document.close();
       w.focus();
-      // Wait a bit for assets to render then call print
+      
       setTimeout(() => {
         try {
           w.print();
@@ -1043,7 +1043,7 @@ const StaffManagement = () => {
 
   const getSalaryTypebadgeClasses = (salariesType?: string) => {
     const raw = (salariesType || "").toString().trim().toLowerCase();
-    // normalize to underscore form used across the app (e.g. "per_day", "per_task", "monthly")
+    
     const t = raw.replace(/\s+/g, "_").replace(/-/g, "_");
     switch (t) {
       case "per_day":
@@ -1059,7 +1059,7 @@ const StaffManagement = () => {
 
   return (
     <div className="space-y-6 px-4 py-10 md:px-0">
-      {/* Header section */}
+      {}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
@@ -1096,7 +1096,7 @@ const StaffManagement = () => {
           </div>
 
           <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
-            {/* Status Dropdown */}
+            {}
             <div className="relative flex-1 sm:min-w-[160px]">
               <button
                 type="button"
@@ -1145,7 +1145,7 @@ const StaffManagement = () => {
               )}
             </div>
 
-            {/* Branch Dropdown (Chairman Only) */}
+            {}
             {user?.role === "chairman" && (
               <div className="relative flex-1 sm:min-w-[200px]">
                 <button
@@ -1207,7 +1207,7 @@ const StaffManagement = () => {
         </div>
       </div>
 
-      {/* Staff Mobile Card View */}
+      {}
       <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
         {filteredStaff.length === 0 ? (
           <div className="text-center py-12">
@@ -1218,7 +1218,7 @@ const StaffManagement = () => {
         ) : (
           filteredStaff.map((staff) => (
             <div key={staff._id} className="overflow-hidden">
-              {/* Header */}
+              {}
               <div className="bg-primary px-4 py-3 flex items-center gap-3">
                 <div className="flex-shrink-0">
                   {staff.avatarUrl ? (
@@ -1237,7 +1237,7 @@ const StaffManagement = () => {
                   {staff.isActive ? "Active" : "Inactive"}
                 </span>
               </div>
-              {/* Body */}
+              {}
               <div className="p-4 hover:bg-gray-50 transition">
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
                 <div><span className="text-gray-500">ID: </span><span className="font-medium">{staff.employeeId}</span></div>
@@ -1274,7 +1274,7 @@ const StaffManagement = () => {
         )}
       </div>
 
-      {/* Staff Desktop Table */}
+      {}
       <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm divide-y divide-gray-100">
@@ -1564,7 +1564,7 @@ const StaffManagement = () => {
                         })()}
                       </div>
                     ) : selectedStaff ? (
-                      // When editing a staff member allow chairman to change the branch assignment
+                      
                       canSelectBranch() ? (
                         <BranchDropdown
                           value={formData.branch}

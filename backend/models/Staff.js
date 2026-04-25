@@ -138,7 +138,7 @@ const staffSchema = new mongoose.Schema({
       min: 1900,
       max: new Date().getFullYear()
     },
-    // subject-wise marks for the qualification
+    
     subjects: [{
       name: { type: String, trim: true },
       marks: { type: Number, min: 0, max: 100 }

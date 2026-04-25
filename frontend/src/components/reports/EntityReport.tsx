@@ -72,7 +72,7 @@ const EntityReport: React.FC = () => {
     const loadOptions = async () => {
       try {
         if (entityType === "client") {
-          // If user belongs to a branch and is not chairman, limit clients to that branch
+          
           let res;
           if (user?.branchId && user?.role !== "chairman") {
             res = await clientAPI.getClients({ branch: user.branchId });
@@ -87,7 +87,7 @@ const EntityReport: React.FC = () => {
             })),
           );
         } else if (entityType === "branch") {
-          // If user belongs to a branch and is not chairman, only show that branch
+          
           if (user?.branchId && user?.role !== "chairman") {
             try {
               const single: any = await branchAPI.getBranch(user.branchId);
@@ -105,7 +105,7 @@ const EntityReport: React.FC = () => {
                 setSelectedEntityId("");
               }
             } catch (err) {
-              // fallback to fetching all branches
+              
               const res = await branchAPI.getBranches();
               const list = getArrayFromResponse(res);
               setOptions(
@@ -126,7 +126,7 @@ const EntityReport: React.FC = () => {
             );
           }
         } else if (entityType === "staff") {
-          // If user belongs to a branch and is not chairman, limit staff to branch
+          
           let res;
           if (user?.branchId && user?.role !== "chairman") {
             res = await staffAPI.getStaff({ branch: user.branchId });
@@ -191,7 +191,7 @@ const EntityReport: React.FC = () => {
         const staffRes = await staffAPI.getStaff({ branch: selectedEntityId });
         setBranchStaff(getArrayFromResponse(staffRes));
         try {
-          // First try with branch filter
+          
           console.log("Fetching inventory for branch:", selectedEntityId);
           const inventoryRes = await inventoryAPI.getInventory({
             branch: selectedEntityId,
@@ -201,7 +201,7 @@ const EntityReport: React.FC = () => {
           console.log("Processed Inventory Data:", inventoryData);
           console.log("Inventory Data Length:", inventoryData.length);
 
-          // If no data with branch filter, try getting all inventory for debugging
+          
           if (inventoryData.length === 0) {
             console.log(
               "No inventory found with branch filter, trying to fetch all inventory...",
@@ -215,7 +215,7 @@ const EntityReport: React.FC = () => {
               allInventoryData.length,
             );
 
-            // Filter manually to see if any items match the branch
+            
             const manuallyFiltered = allInventoryData.filter(
               (item: any) =>
                 item.branch === selectedEntityId ||
@@ -238,7 +238,7 @@ const EntityReport: React.FC = () => {
           } else {
             setBranchInventory(inventoryData);
           }
-          // compute and add inventory value to branch expense
+          
           try {
             const invForCalc = (inventoryData || []).length
               ? inventoryData
@@ -272,7 +272,7 @@ const EntityReport: React.FC = () => {
         const bookingsList = getArrayFromResponse(bookingsRes);
         setBranchBookings(bookingsList);
 
-        // fetch clients of this branch for counts
+        
         try {
           const clientsRes = await clientAPI.getClients({
             branch: selectedEntityId,
@@ -284,11 +284,11 @@ const EntityReport: React.FC = () => {
           setBranchClients([]);
         }
 
-        // Try to fetch branch financial summary from companyAPI -> branch stats
+        
         try {
           const statsRes = await branchAPI.getBranchStats();
           const statsData = (statsRes && (statsRes.data || statsRes)) || null;
-          // statsData may contain a list or a breakdown per branch — try to locate the branch
+          
           if (
             statsData &&
             statsData.data &&
@@ -324,7 +324,7 @@ const EntityReport: React.FC = () => {
             setBranchProfit(null);
           }
         } catch (err) {
-          // fallback: compute revenue from bookings and expense from expense APIs
+          
           try {
             const allBookings = bookingsList || [];
             const revenueFromBookings = allBookings.reduce(
@@ -377,7 +377,7 @@ const EntityReport: React.FC = () => {
     if (Array.isArray(res.data)) return res.data;
     if (Array.isArray(res.items)) return res.items;
     if (Array.isArray(res.docs)) return res.docs;
-    // Handle paginated responses
+    
     if (res.data && Array.isArray(res.data.docs)) return res.data.docs;
     if (res.data && Array.isArray(res.data.data)) return res.data.data;
     if (res.data && Array.isArray(res.data.items)) return res.data.items;
@@ -485,7 +485,7 @@ const EntityReport: React.FC = () => {
 
   const getAvatarUrl = () => {
     if (!entityDetails) return null;
-    // Check for avatar/profilePic/image fields
+    
     return (
       entityDetails.avatarUrl ||
       entityDetails.avatar ||
@@ -497,7 +497,7 @@ const EntityReport: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header Section */}
+      {}
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between">
@@ -527,7 +527,7 @@ const EntityReport: React.FC = () => {
         ref={printRef}
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
       >
-        {/* Controls Section */}
+        {}
         <div className="bg-white rounded-xl shadow-sm border p-6 mb-8">
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -695,7 +695,7 @@ const EntityReport: React.FC = () => {
               </div>
             </div>
 
-            {/* Search Bar */}
+            {}
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
               <input
@@ -709,12 +709,12 @@ const EntityReport: React.FC = () => {
           </div>
         </div>
 
-        {/* Entity Details Header - Kundli Style */}
+        {}
         {entityDetails && (
           <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-2xl shadow-lg border-2 border-blue-200 p-8 mb-8">
-            {/* Header with Avatar */}
+            {}
             <div className="flex flex-col md:flex-row items-center md:items-start gap-8 mb-8">
-              {/* Avatar/Profile Picture */}
+              {}
               <div className="relative">
                 {getAvatarUrl() ? (
                   <img
@@ -743,7 +743,7 @@ const EntityReport: React.FC = () => {
                         "S")}
                   </div>
                 )}
-                {/* Status Indicator */}
+                {}
                 {entityDetails.status && (
                   <div className="absolute bottom-0 right-0 w-8 h-8 rounded-full border-4 border-white flex items-center justify-center">
                     {entityDetails.status === "active" ? (
@@ -755,7 +755,7 @@ const EntityReport: React.FC = () => {
                 )}
               </div>
 
-              {/* Main Details */}
+              {}
               <div className="flex-1 text-center md:text-left">
                 <div className="flex items-center justify-center md:justify-start gap-3 mb-3">
                   {entityType === "branch" && (
@@ -790,7 +790,7 @@ const EntityReport: React.FC = () => {
                   </div>
                 )}
 
-                {/* Contact Grid */}
+                {}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
                   {entityDetails.email && (
                     <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-lg shadow-sm">
@@ -849,7 +849,7 @@ const EntityReport: React.FC = () => {
                     )}
                 </div>
 
-                {/* Additional Details Section */}
+                {}
                 {(entityDetails.dateOfJoining ||
                   entityDetails.salary ||
                   entityDetails.dateOfBirth ||
@@ -906,10 +906,10 @@ const EntityReport: React.FC = () => {
           </div>
         )}
 
-        {/* Branch Tables */}
+        {}
         {entityDetails && entityType === "branch" && (
           <div className="space-y-8">
-            {/* Branch Financial Summary Cards */}
+            {}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-xl shadow-sm border p-6 flex items-center">
                 <div className="flex-shrink-0">
@@ -975,7 +975,7 @@ const EntityReport: React.FC = () => {
                 </div>
               </div>
             </div>
-            {/* Branch Totals: staff / clients / inventory */}
+            {}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white rounded-xl shadow-sm border p-4 flex items-center justify-between">
                 <div>
@@ -1008,7 +1008,7 @@ const EntityReport: React.FC = () => {
               </div>
             </div>
 
-            {/* Staff Table */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
               <div className="px-6 py-4 border-b bg-gray-50">
                 <div className="flex items-center justify-between">
@@ -1103,7 +1103,7 @@ const EntityReport: React.FC = () => {
               )}
             </div>
 
-            {/* Inventory Table */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
               <div className="px-6 py-4 border-b bg-gray-50">
                 <div className="flex items-center justify-between">
@@ -1246,7 +1246,7 @@ const EntityReport: React.FC = () => {
               )}
             </div>
 
-            {/* Bookings Table */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
               <div className="px-6 py-4 border-b bg-gray-50">
                 <div className="flex items-center justify-between">
@@ -1371,10 +1371,10 @@ const EntityReport: React.FC = () => {
           </div>
         )}
 
-        {/* Client View */}
+        {}
         {entityDetails && entityType === "client" && (
           <div className="space-y-8">
-            {/* Stats Cards */}
+            {}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="bg-white rounded-xl shadow-sm border p-6">
                 <div className="flex items-center">
@@ -1435,7 +1435,7 @@ const EntityReport: React.FC = () => {
               </div>
             </div>
 
-            {/* Activity Timeline */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border">
               <div className="px-6 py-4 border-b">
                 <h3 className="text-lg font-semibold text-gray-900">
@@ -1507,10 +1507,10 @@ const EntityReport: React.FC = () => {
           </div>
         )}
 
-        {/* Staff View */}
+        {}
         {entityDetails && entityType === "staff" && (
           <div className="space-y-8">
-            {/* Staff Bookings */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
               <div className="px-6 py-4 border-b bg-gray-50">
                 <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -1614,7 +1614,7 @@ const EntityReport: React.FC = () => {
               )}
             </div>
 
-            {/* Attendance Records */}
+            {}
             <div className="bg-white rounded-xl shadow-sm border">
               <div className="px-6 py-4 border-b bg-gray-50">
                 <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">

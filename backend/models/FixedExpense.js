@@ -19,10 +19,10 @@ const FixedExpenseSchema = new mongoose.Schema({
     createdAt: { type: Date, default: Date.now }
   }
   ,
-  // payments: store per-month payment status and amount
+  
   payments: [
     {
-      month: { type: Date }, // store as month start
+      month: { type: Date }, 
       amount: { type: Number, default: 0 },
       paid: { type: Boolean, default: false },
       paidAt: { type: Date }

@@ -10,7 +10,7 @@ const checkStaffForUser = async () => {
 
     const staffCollection = mongoose.connection.db.collection('staffs');
     
-    // Find staff with user ID 68fb71d8cd7118c1ec1d1254 (Labh Chandra Bothra)
+    
     console.log('\n🔍 Looking for staff with user ID: 68fb71d8cd7118c1ec1d1254');
     const staff = await staffCollection.findOne({ 
       user: new mongoose.Types.ObjectId('68fb71d8cd7118c1ec1d1254')
@@ -26,7 +26,7 @@ const checkStaffForUser = async () => {
       console.log('\n❌ No staff record found for this user');
     }
 
-    // Now check the booking assignment
+    
     console.log('\n📋 Checking booking assignment:');
     const bookingCollection = mongoose.connection.db.collection('bookings');
     const booking = await bookingCollection.findOne({ 

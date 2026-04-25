@@ -57,7 +57,7 @@ router
     getClientSummary,
   );
 
-// Get client advance balance
+
 router
   .route("/:id/advance")
   .get(

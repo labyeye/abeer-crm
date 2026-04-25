@@ -58,36 +58,34 @@ exports.login = asyncHandler(async (req, res, next) => {
     let availableRoles = [user.role];
     let staffRecord = null;
     let effectiveRole = user.role;
-    if (user.role === "staff") {
-      staffRecord = await Staff.findOne({ user: user._id });
-      if (staffRecord) {
-        const addRoles = Array.isArray(staffRecord.additionalRoles)
-          ? staffRecord.additionalRoles.map((r) =>
-              String(r || "").toLowerCase(),
-            )
-          : [];
-        if (addRoles.length > 0) {
-          if (addRoles.includes("chairman")) {
-            effectiveRole = "chairman";
-          } else {
-            effectiveRole = addRoles[0];
-          }
-          availableRoles = [
-            effectiveRole,
-            "staff",
-            ...addRoles.filter((r) => r !== effectiveRole),
-          ];
+    staffRecord = await Staff.findOne({ user: user._id });
+    if (staffRecord && user.role === "staff") {
+      const addRoles = Array.isArray(staffRecord.additionalRoles)
+        ? staffRecord.additionalRoles.map((r) =>
+            String(r || "").toLowerCase(),
+          )
+        : [];
+      if (addRoles.length > 0) {
+        if (addRoles.includes("chairman")) {
+          effectiveRole = "chairman";
         } else {
-          const designation = String(
-            staffRecord.designation || "",
-          ).toLowerCase();
-          if (designation.includes("chairman")) {
-            effectiveRole = "chairman";
-            availableRoles = [
-              "chairman",
-              ...(staffRecord.additionalRoles || []),
-            ];
-          }
+          effectiveRole = addRoles[0];
+        }
+        availableRoles = [
+          effectiveRole,
+          "staff",
+          ...addRoles.filter((r) => r !== effectiveRole),
+        ];
+      } else {
+        const designation = String(
+          staffRecord.designation || "",
+        ).toLowerCase();
+        if (designation.includes("chairman")) {
+          effectiveRole = "chairman";
+          availableRoles = [
+            "chairman",
+            ...(staffRecord.additionalRoles || []),
+          ];
         }
       }
     }
@@ -162,29 +160,27 @@ exports.getMe = asyncHandler(async (req, res, next) => {
   let availableRoles = [user.role || "client"];
   let staffRecord = null;
   let effectiveRole = user.role || "client";
-  if (user.role === "staff") {
-    staffRecord = await Staff.findOne({ user: user._id });
-    if (staffRecord) {
-      const addRoles = Array.isArray(staffRecord.additionalRoles)
-        ? staffRecord.additionalRoles.map((r) => String(r || "").toLowerCase())
-        : [];
-      if (addRoles.length > 0) {
-        if (addRoles.includes("chairman")) {
-          effectiveRole = "chairman";
-        } else {
-          effectiveRole = addRoles[0];
-        }
-        availableRoles = [
-          effectiveRole,
-          "staff",
-          ...addRoles.filter((r) => r !== effectiveRole),
-        ];
+  staffRecord = await Staff.findOne({ user: user._id });
+  if (staffRecord && user.role === "staff") {
+    const addRoles = Array.isArray(staffRecord.additionalRoles)
+      ? staffRecord.additionalRoles.map((r) => String(r || "").toLowerCase())
+      : [];
+    if (addRoles.length > 0) {
+      if (addRoles.includes("chairman")) {
+        effectiveRole = "chairman";
       } else {
-        const designation = String(staffRecord.designation || "").toLowerCase();
-        if (designation.includes("chairman")) {
-          effectiveRole = "chairman";
-          availableRoles = ["chairman", ...(staffRecord.additionalRoles || [])];
-        }
+        effectiveRole = addRoles[0];
+      }
+      availableRoles = [
+        effectiveRole,
+        "staff",
+        ...addRoles.filter((r) => r !== effectiveRole),
+      ];
+    } else {
+      const designation = String(staffRecord.designation || "").toLowerCase();
+      if (designation.includes("chairman")) {
+        effectiveRole = "chairman";
+        availableRoles = ["chairman", ...(staffRecord.additionalRoles || [])];
       }
     }
   }
@@ -216,7 +212,7 @@ exports.changePassword = asyncHandler(async (req, res, next) => {
     return res.status(400).json({ success: false, message: 'New password must be at least 6 characters' });
   }
 
-  // Handle both staff/admin/chairman (User model) and client (Client model)
+  
   let account = await User.findById(req.user.id).select('+password');
 
   if (!account) {
@@ -240,7 +236,7 @@ exports.changePassword = asyncHandler(async (req, res, next) => {
     return res.status(401).json({ success: false, message: 'Current password is incorrect' });
   }
 
-  account.password = newPassword; // User model pre-save hook will hash it
+  account.password = newPassword; 
   await account.save();
 
   res.status(200).json({ success: true, message: 'Password updated successfully' });

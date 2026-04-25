@@ -986,7 +986,7 @@ const BookingManagement = () => {
         Array.isArray(scheduleList) && scheduleList.length === 1;
 
       const functionDetailsList = scheduleList.map((s: any) => {
-        // ✅ FIX: Invalid date guard - agar date empty ya invalid ho toh aaj ki date use karo
+        
         const rawDate =
           s.date && String(s.date).trim() !== ""
             ? new Date(s.date)
@@ -1763,7 +1763,7 @@ const BookingManagement = () => {
 
       const jsonContent = JSON.stringify(gstData, null, 2);
 
-      // Create blob and download
+      
       const blob = new Blob([jsonContent], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -1785,7 +1785,7 @@ const BookingManagement = () => {
         message: `GST data exported successfully (${seenInvoiceNumbers.size} invoices)`,
       });
 
-      // Reset date filters
+      
       setGstExportStartDate("");
       setGstExportEndDate("");
     } catch (error) {
@@ -1962,7 +1962,7 @@ const BookingManagement = () => {
               </div>
 
               <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
-                {/* Branch Filter */}
+                {}
                 <div className="relative flex-1 sm:min-w-[160px]">
                   <button
                     type="button"
@@ -2019,7 +2019,7 @@ const BookingManagement = () => {
                   )}
                 </div>
 
-                {/* Client Filter */}
+                {}
                 <div className="relative flex-1 sm:min-w-[160px]">
                   <button
                     type="button"
@@ -2077,7 +2077,7 @@ const BookingManagement = () => {
                 </div>
               </div>
 
-              {/* Status Filter */}
+              {}
               <div className="relative w-full sm:min-w-[160px]">
                 <button
                   type="button"
@@ -2137,7 +2137,7 @@ const BookingManagement = () => {
           </div>
         </div>
 
-        {/* GST Export Section */}
+        {}
         {user?.role !== "staff" && (
           <div className="hidden sm:block bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between mb-3">
@@ -2485,7 +2485,7 @@ const BookingManagement = () => {
                 key={booking._id || booking.bookingNumber}
                 className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
               >
-                {/* Header */}
+                {}
                 <div className="bg-primary px-4 py-3 flex justify-between items-center">
                   <span className="text-white font-bold text-sm tracking-wide">
                     {booking.bookingNumber}
@@ -2522,7 +2522,7 @@ const BookingManagement = () => {
                   </div>
                 </div>
 
-                {/* Body */}
+                {}
                 <div className="p-4">
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex-1">

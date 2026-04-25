@@ -27,7 +27,7 @@ interface Branch {
 interface Client {
   _id: string;
   name: string;
-  email: string; // Primary identifier for the client
+  email: string; 
   phone: string;
   address: {
     street: string;
@@ -342,8 +342,8 @@ const ClientManagement = () => {
   return (
     <>
       <div className="space-y-6 page-animate w-full">
-        {/* Header */}
-        {/* Header section */}
+        {}
+        {}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
@@ -362,7 +362,7 @@ const ClientManagement = () => {
           </button>
         </div>
 
-        {/* Stats Cards */}
+        {}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <StatCard
             title="Total Clients"
@@ -401,7 +401,7 @@ const ClientManagement = () => {
         </div>
 
         {}
-        {/* Search and Filters Section */}
+        {}
         <div className="flex flex-col lg:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 focus-within:text-primary transition-colors" />
@@ -420,7 +420,7 @@ const ClientManagement = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
-              {/* Branch Dropdown (Chairman Only) */}
+              {}
               {isChairman && (
                 <div className="relative flex-1 sm:min-w-[200px]">
                   <button
@@ -481,7 +481,7 @@ const ClientManagement = () => {
                 </div>
               )}
 
-              {/* Status Dropdown */}
+              {}
               <div className="relative flex-1 sm:min-w-[160px]">
                 <button
                   type="button"
@@ -532,14 +532,14 @@ const ClientManagement = () => {
         </div>
 
         {}
-        {/* Mobile Card View */}
+        {}
         <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
           {filteredClients.length === 0 ? (
             <div className="text-center py-8 text-gray-500">No clients found</div>
           ) : (
             filteredClients.map((client) => (
               <div key={client._id} className="overflow-hidden">
-                {/* Header */}
+                {}
                 <div className="bg-primary px-4 py-3 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-white text-sm">{client.name}</p>
@@ -549,7 +549,7 @@ const ClientManagement = () => {
                     {client.status}
                   </span>
                 </div>
-                {/* Body */}
+                {}
                 <div className="p-4 hover:bg-gray-50 transition">
                 <div className="flex flex-wrap gap-2 mb-2">
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}>
@@ -577,7 +577,7 @@ const ClientManagement = () => {
           )}
         </div>
 
-        {/* Desktop Table View */}
+        {}
         <div className="hidden md:block overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
           <table className="min-w-full">
             <thead className="bg-gray-50 border-b border-gray-100">

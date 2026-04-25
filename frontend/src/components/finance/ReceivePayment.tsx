@@ -33,7 +33,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [multiSelectMode, setMultiSelectMode] = useState<boolean>(false);
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
-  // map bookingId -> amount entered for that booking when in multi-select mode
+  
   const [bookingRowAmounts, setBookingRowAmounts] = useState<
     Record<string, number>
   >({});
@@ -54,7 +54,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [amount, setAmount] = useState<number | "">("");
   const [method, setMethod] = useState<string>("cash");
 
-  // Dropdown states
+  
   const [isMethodDropdownOpen, setIsMethodDropdownOpen] = useState(false);
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [isBookingDropdownOpen, setIsBookingDropdownOpen] = useState(false);
@@ -105,7 +105,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       setClientsLoading(true);
       try {
         const res = await clientAPI.getClients();
-        // API may return { success, count, data } or direct array
+        
         const list = Array.isArray(res) ? res : res && res.data ? res.data : [];
         setClients(list);
       } catch (err) {
@@ -122,12 +122,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [user]);
 
-  // Load all payments on component mount
+  
   useEffect(() => {
     (async () => {
       setAllPaymentsLoading(true);
       try {
-        const res = await paymentAPI.getPayments({ limit: 1000 }); // Get all payments
+        const res = await paymentAPI.getPayments({ limit: 1000 }); 
         const list = Array.isArray(res)
           ? res
           : res && res.data
@@ -142,7 +142,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     })();
   }, []);
 
-  // Load daily expenses for client
+  
   useEffect(() => {
     if (user?.role === "client" || selectedClient) {
       (async () => {
@@ -164,7 +164,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [user, selectedClient]);
 
-  // Derived aggregates used for stats cards
+  
   const totalReceived = allPayments.reduce(
     (s, p) => s + Number(p?.amount || 0),
     0,
@@ -223,7 +223,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     })();
   }, [selectedClient]);
 
-  // Fetch client's advance balance
+  
   useEffect(() => {
     if (!selectedClient) {
       setClientAdvanceBalance(0);
@@ -240,12 +240,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   }, [selectedClient]);
 
   useEffect(() => {
-    // If in single-select mode and a booking is selected, prefill amount from booking.pricing
+    
     if (multiSelectMode) return;
     if (!selectedBooking) return;
     const b = bookings.find((x: any) => x._id === selectedBooking);
     if (b) {
-      // prefer remainingAmount, fall back to other pricing fields
+      
       const pref =
         b.pricing?.remainingAmount ??
         b.pricing?.finalAmount ??
@@ -256,22 +256,22 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [selectedBooking, bookings, multiSelectMode]);
 
-  // initialize bookingRowAmounts when bookings change
+  
   useEffect(() => {
     if (!bookings || bookings.length === 0) {
       setBookingRowAmounts({});
       return;
     }
-    // keep existing amounts and default others to 0
+    
     setBookingRowAmounts((prev) => {
       const next: Record<string, number> = { ...prev };
       bookings.forEach((b) => {
         if (!(b._id in next)) {
-          // prefer remainingAmount if available, but default input should be 0
+          
           next[b._id] = 0;
         }
       });
-      // remove keys for bookings no longer present
+      
       Object.keys(next).forEach((k) => {
         if (!bookings.find((b) => b._id === k)) delete next[k];
       });
@@ -279,23 +279,23 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     });
   }, [bookings]);
 
-  // compute total of entered amounts in multi-select mode
+  
   const totalSelectedAmount = Object.values(bookingRowAmounts).reduce(
     (s, v) => s + Number(v || 0),
     0,
   );
 
-  // when in multi-select mode, keep the top-level amount synced to per-row total
+  
   useEffect(() => {
     if (multiSelectMode) {
       setAmount(totalSelectedAmount);
     }
-    // when leaving multi-select mode we don't overwrite user's manual amount
+    
   }, [multiSelectMode, totalSelectedAmount]);
 
-  // When using advance for a single booking, auto-adjust the displayed amount
+  
   useEffect(() => {
-    if (multiSelectMode) return; // don't interfere with multi-select
+    if (multiSelectMode) return; 
     if (!selectedBooking) return;
 
     const b = bookings.find((x: any) => x._id === selectedBooking);
@@ -303,14 +303,14 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       b?.pricing?.remainingAmount ?? b?.pricing?.totalAmount ?? b?.amount ?? 0;
 
     if (useAdvanceForPayment) {
-      // show net amount after using advance
+      
       const net = Math.max(
         0,
         Number(remaining) - Number(advanceAmountToUse || 0),
       );
       setAmount(net);
     } else {
-      // reset to full remaining when not using advance
+      
       setAmount(remaining);
     }
   }, [
@@ -321,7 +321,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     multiSelectMode,
   ]);
 
-  // fetch payments for the selected booking
+  
   useEffect(() => {
     if (!selectedBooking) {
       setBookingPayments([]);
@@ -355,7 +355,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (!amount || Number(amount) <= 0)
       return setError("Please enter a valid amount");
 
-    // Payment method validation
+    
     if (method === "upi" && !transactionId)
       return setError("Transaction ID is required for UPI payments");
     if (method === "bank_transfer" && !transactionId)
@@ -365,13 +365,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (method === "cheque" && !chequeNumber)
       return setError("Cheque Number is required for Cheque payments");
 
-    // Validate booking selection
+    
     if (multiSelectMode && selectedBookings.length === 0) {
       return setError(
         "Please select at least one booking for multi-select mode",
       );
     }
-    // In single-select mode, if no booking selected, amount will be treated as advance payment (OK)
+    
 
     setSaving(true);
     try {
@@ -385,22 +385,22 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         notes,
       };
 
-      // Add advance usage information if applicable
+      
       if (useAdvanceForPayment && advanceAmountToUse > 0) {
         payload.useAdvance = true;
         payload.advanceAmount = Number(advanceAmountToUse);
       }
 
-      // Add booking info based on mode
+      
       if (multiSelectMode && selectedBookings.length > 0) {
-        // build allocations array of { booking: id, amount } and send booking ids separately
+        
         const allocationsPayload = selectedBookings.map((id) => ({
           booking: id,
           amount: Number(bookingRowAmounts[id] || 0),
         }));
-        payload.allocations = allocationsPayload; // backend will apply these amounts to bookings
-        payload.bookings = selectedBookings; // send booking IDs so payment.bookings remains array of ids
-        // set top-level amount as total entered
+        payload.allocations = allocationsPayload; 
+        payload.bookings = selectedBookings; 
+        
         payload.amount = Number(totalSelectedAmount);
       } else if (selectedBooking) {
         payload.booking = selectedBooking;
@@ -411,13 +411,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       } else {
         res = await paymentAPI.createPayment(payload);
       }
-      // normalize created payment from different API shapes
+      
       const createdPayment = Array.isArray(res)
         ? res[0]
         : res && res.data
           ? res.data
           : res;
-      // refresh bookings and payments for the selected client/booking
+      
       if (selectedClient) {
         try {
           const res = await paymentAPI.getClientBookings(selectedClient);
@@ -428,16 +428,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               : [];
           setBookings(list);
 
-          // Refresh client advance balance
+          
           const advanceRes = await clientAPI.getClientAdvance(selectedClient);
           setClientAdvanceBalance(advanceRes.data?.advanceBalance || 0);
 
-          // Reset advance usage fields
+          
           setUseAdvanceForPayment(false);
           setAdvanceAmountToUse(0);
 
-          // Note: Do NOT auto-update the amount field - let user control it
-          // This prevents confusion when entering multiple sequential payments
+          
+          
         } catch (e) {
           console.error("Failed to refresh bookings after payment", e);
         }
@@ -454,7 +454,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : res2 && res2.data
               ? res2.data
               : res2 || [];
-          // ensure created payment appears at the top of the list if backend didn't include it
+          
           let finalList = list2 || [];
           if (createdPayment && createdPayment._id) {
             const exists = finalList.some(
@@ -467,16 +467,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           console.error("Failed to refresh booking payments after payment", e);
         }
       } else if (multiSelectMode) {
-        // For multi-booking payments, clear selections and reset amounts
+        
         setSelectedBookings([]);
         setBookingRowAmounts({});
         setAmount("");
       }
 
-      // Refresh all payments list
+      
       await refreshAllPayments();
 
-      // Dispatch event to notify other components (like BookingManagement) to refresh
+      
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
       setSaving(false);
@@ -484,7 +484,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       alert(editingPaymentId ? "Payment updated" : "Payment saved");
       setEditingPaymentId(null);
       setShowModal(false);
-      // Reset form
+      
       setSelectedClient(null);
       setSelectedBooking(null);
       setMultiSelectMode(false);
@@ -504,11 +504,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   };
 
   const handleEdit = (p: any) => {
-    // populate form with payment for editing
+    
     setEditingPaymentId(p._id);
     setSelectedClient(p.client?._id || p.client || selectedClient);
 
-    // Handle multi-booking vs single booking
+    
     if (
       (p.allocations &&
         Array.isArray(p.allocations) &&
@@ -516,7 +516,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       (p.bookings && Array.isArray(p.bookings) && p.bookings.length > 0)
     ) {
       setMultiSelectMode(true);
-      // prefer explicit allocations (booking+amount pairs)
+      
       const allocs =
         Array.isArray(p.allocations) && p.allocations.length > 0
           ? p.allocations
@@ -531,7 +531,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           ? allocs.map((a: any) => a.booking || a._id || a)
           : idsFromBookings;
       setSelectedBookings(ids);
-      // populate amounts map from allocations if present, otherwise try bookings array
+      
       const map: Record<string, number> = {};
       if (allocs.length > 0) {
         allocs.forEach((a: any) => {
@@ -564,9 +564,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     setTransactionId(p.transactionId || p.reference || "");
     setChequeNumber(p.chequeNumber || "");
     setNotes(p.notes || "");
-    // Open modal
+    
     setShowModal(true);
-    // scroll to top where the modal is
+    
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -594,7 +594,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       return;
     try {
       await paymentAPI.deletePayment(p._id);
-      // refresh payments list
+      
       if (selectedBooking) {
         const res2 = await paymentAPI.getPayments({
           booking: selectedBooking,
@@ -607,7 +607,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : res2 || [];
         setBookingPayments(list2);
       }
-      // refresh bookings
+      
       if (selectedClient) {
         const resb = await paymentAPI.getClientBookings(selectedClient);
         const listb = Array.isArray(resb)
@@ -617,10 +617,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : [];
         setBookings(listb);
       }
-      // refresh all payments
+      
       await refreshAllPayments();
 
-      // Dispatch event to notify other components (like BookingManagement) to refresh
+      
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
       alert("Payment deleted");
@@ -677,9 +677,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             />
           </div>
 
-          {/* Payment History & Invoice Actions */}
+          {}
           <div className="mx-auto mt-6 space-y-8">
-            {/* Table 1: Payments Given (Client -> Business) */}
+            {}
             <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-xl font-bold text-gray-800">
@@ -867,7 +867,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               )}
             </div>
 
-            {/* Table 2: Payments Received (Business -> Client) via Daily Expenses */}
+            {}
             {(user?.role === "client" || selectedClient) && (
               <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -971,7 +971,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         </div>
       </div>
 
-      {/* Add/Edit Modal */}
+      {}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-8xl max-h-[90vh] overflow-y-auto">
@@ -998,7 +998,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     <span>{error}</span>
                   </div>
                 )}
-                {/* Basic Info Section */}
+                {}
                 <div className="pb-6">
                   <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
                     Payment Details
@@ -1113,7 +1113,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       </div>
                     </div>
 
-                    {/* Method Specific Fields */}
+                    {}
                     {method === "upi" && (
                       <div>
                         <label className="block text-sm font-semibold text-gray-700 mb-2">
@@ -1326,7 +1326,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           checked={multiSelectMode}
                           onChange={(e) => {
                             const on = e.target.checked;
-                            // clear single selection when enabling multi
+                            
                             if (on) setSelectedBooking(null);
                             setMultiSelectMode(on);
                             if (!on) setSelectedBookings([]);
@@ -1592,7 +1592,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                             ...prev,
                                             [b._id]: val,
                                           }));
-                                          // ensure it's selected when user types
+                                          
                                           if (!selectedBookings.includes(b._id))
                                             setSelectedBookings((s) => [
                                               ...s,
@@ -1715,7 +1715,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       const checked = e.target.checked;
                                       setUseAdvanceForPayment(checked);
                                       if (checked) {
-                                        // Auto-fill with min of advance balance or remaining amount
+                                        
                                         const maxUse = Math.min(
                                           clientAdvanceBalance,
                                           remainingAmt,
@@ -1785,7 +1785,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       );
                     })()}
 
-                  {/* Overpayment notification */}
+                  {}
                   {!multiSelectMode &&
                     selectedBooking &&
                     amount &&
@@ -1842,7 +1842,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       return null;
                     })()}
 
-                  {/* Remaining and History */}
+                  {}
                   <div className="mt-4">
                     {selectedBooking &&
                       (() => {

@@ -119,7 +119,7 @@ router.get(
   }),
 );
 
-// All routes require authentication
+
 router.use(protect);
 
 router.get(
@@ -166,7 +166,7 @@ router.get(
   }),
 );
 
-// Create a payment
+
 router.post(
   "/",
   authorize("chairman", "admin", "manager"),
@@ -192,7 +192,7 @@ router.post(
       parsedAllocations = allocations;
     }
 
-    // If using advance, deduct from client's advance balance first
+    
     if (useAdvance && advanceAmount && client) {
       const Client = require("../models/Client");
       const clientDoc = await Client.findById(client);
@@ -211,13 +211,13 @@ router.post(
       }
     }
 
-    // Allocate receipt number: RCP/AMP/{financialYear}/000X
+    
     let receiptNumber;
     try {
       const financialYear = computeFinancialYear(date || new Date());
       const counterKey = `rcp_counter_${financialYear}`;
 
-      // Check for deleted numbers to reuse
+      
       let counter = await Counter.findOne({ _id: counterKey });
       let seq;
       if (
@@ -260,7 +260,7 @@ router.post(
       method: method || "cash",
       notes: notes || "",
       allocations: parsedAllocations || [],
-      advanceCredit: 0, // Will be updated below if there's excess
+      advanceCredit: 0, 
       receiptNumber,
       transactionId: req.body.transactionId,
       chequeNumber: req.body.chequeNumber,
@@ -277,9 +277,9 @@ router.post(
           allocs = bookingArray.map((bId) => ({ booking: bId, amount: share }));
         }
 
-        // Track total amount actually applied to bookings (only the portion that
-        // reduced the booking remainingAmount). Any per-booking leftover will be
-        // treated as advance for that booking.
+        
+        
+        
         let totalAppliedToBills = 0;
         const updatedAllocations = [];
 
@@ -301,17 +301,17 @@ router.post(
               const applied = Math.min(requested, currentRemaining);
               const advanced = Math.max(0, requested - applied);
 
-              // Update cumulative received amount
+              
               b.pricing.totalReceived = currentTotalReceived + applied;
-              // Calculate remaining amount based on cumulative received
+              
               b.pricing.remainingAmount = Math.max(
                 0,
                 bookingTotal - b.pricing.totalReceived,
               );
-              // Track overpayment separately
+              
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
-              // Update payment status based on whether remaining balance exists
+              
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
               else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
@@ -326,7 +326,7 @@ router.post(
                 advancedAmount: advanced,
               });
             } else {
-              // Booking not found: treat entire requested as advanced (client credit)
+              
               updatedAllocations.push({
                 booking: bId,
                 amount: requested,
@@ -342,11 +342,11 @@ router.post(
           }
         }
 
-        // Save back enriched allocations (with applied/advanced breakdown)
+        
         payment.allocations = updatedAllocations;
         await payment.save();
 
-        // Any remainder not applied to bookings should be credited to client advance
+        
         const excessAmount =
           Number(amount || 0) -
           totalAppliedToBills -
@@ -354,8 +354,8 @@ router.post(
             (s, a) => s + (a.advancedAmount || 0),
             0,
           ) || 0);
-        // Note: above formula should normally be zero because advancedAmount in allocations
-        // already accounts for per-booking leftovers. Still, handle any unexpected remainder.
+        
+        
         const additionalExcess = excessAmount > 0 ? excessAmount : 0;
         if (
           (additionalExcess > 0 ||
@@ -377,12 +377,12 @@ router.post(
               (clientDoc.advanceBalance || 0) + totalAdvanced;
             await clientDoc.save();
           }
-          // Update payment with advance credit amount
+          
           payment.advanceCredit = totalAdvanced;
           await payment.save();
         }
       } else if (booking) {
-        // legacy single booking behavior
+        
         const b = await Booking.findById(booking);
         if (b && b.pricing) {
           const bookingTotal = b.pricing.totalAmount || 0;
@@ -395,21 +395,21 @@ router.post(
           const applied = Math.min(requested, currentRemaining);
           const advanced = Math.max(0, requested - applied);
 
-          // Update cumulative received amount
+          
           b.pricing.totalReceived = currentTotalReceived + applied;
-          // Calculate remaining amount based on cumulative received
+          
           b.pricing.remainingAmount = Math.max(
             0,
             bookingTotal - b.pricing.totalReceived,
           );
-          // Track overpayment separately
+          
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
           else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";
           await b.save();
 
-          // Persist allocation breakdown on the payment for correct future reverts
+          
           payment.allocations = [
             {
               booking: b._id,
@@ -431,7 +431,7 @@ router.post(
           await payment.save();
         }
       } else {
-        // Payment with no booking - entire amount goes to client advance
+        
         if (client) {
           advanceCreditAmount = Number(amount || 0);
           const Client = require("../models/Client");
@@ -441,7 +441,7 @@ router.post(
               (clientDoc.advanceBalance || 0) + Number(amount || 0);
             await clientDoc.save();
           }
-          // Update payment with advance credit amount
+          
           payment.advanceCredit = Number(amount || 0);
           await payment.save();
         }
@@ -468,7 +468,7 @@ router.post(
   }),
 );
 
-// List payments (optionally filter by client)
+
 router.get(
   "/",
   authorize("chairman", "admin", "manager", "client"),
@@ -476,12 +476,12 @@ router.get(
     const { client, limit = 100, branch, startDate, endDate } = req.query;
     const q = {};
 
-    // RBAC: Role-based filtering
+    
     const userRole = String(req.user.role || "")
       .trim()
       .toLowerCase();
 
-    // Branch Admin: Only payments for clients in their branch
+    
     if (
       userRole === "admin" ||
       userRole === "branch_admin" ||
@@ -490,7 +490,7 @@ router.get(
       const Branch = require("../models/Branch");
       const userBranch = await Branch.findOne({ admin: req.user._id });
       if (userBranch) {
-        // Need to find clients in this branch and filter payments
+        
         const Client = require("../models/Client");
         const branchClients = await Client.find({
           branch: userBranch._id,
@@ -499,7 +499,7 @@ router.get(
         q.client = { $in: branchClients.map((c) => c._id) };
       }
     } else if (userRole === "chairman") {
-      // Chairman can filter by branch or client
+      
       if (branch) {
         const Client = require("../models/Client");
         const branchClients = await Client.find({
@@ -509,13 +509,13 @@ router.get(
         q.client = { $in: branchClients.map((c) => c._id) };
       }
     } else if (userRole === "client") {
-      // Client can only view their own payments
+      
       q.client = req.user._id;
     }
 
     if (client && userRole !== "client") q.client = client;
 
-    // Date range filtering for payments
+    
     if (startDate || endDate) {
       q.date = {};
       if (startDate) {
@@ -525,12 +525,12 @@ router.get(
       if (endDate) {
         const e = new Date(endDate);
         if (!isNaN(e.getTime())) {
-          // include entire day for endDate
+          
           e.setHours(23, 59, 59, 999);
           q.date.$lte = e;
         }
       }
-      // remove empty date if both conversions failed
+      
       if (Object.keys(q.date).length === 0) delete q.date;
     }
 
@@ -549,7 +549,7 @@ router.get(
   }),
 );
 
-// Helper: list bookings for a client (convenience endpoint)
+
 router.get(
   "/client/:id/bookings",
   authorize("chairman", "admin", "manager"),
@@ -563,7 +563,7 @@ router.get(
   }),
 );
 
-// Update a payment
+
 router.put(
   "/:id",
   authorize("chairman", "admin", "manager"),
@@ -573,13 +573,13 @@ router.put(
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: "Payment not found" });
 
-    // store previous values to adjust booking/invoice if needed
+    
     const prevAmount = payment.amount;
     const prevBooking = payment.booking ? String(payment.booking) : null;
     const prevBookings = Array.isArray(payment.bookings)
       ? payment.bookings.map((x) => String(x))
       : [];
-    // previous allocations include applied/advanced breakdown when available
+    
     const prevAllocations = Array.isArray(payment.allocations)
       ? payment.allocations.map((a) => ({
           booking: String(a.booking),
@@ -593,15 +593,15 @@ router.put(
     Object.assign(payment, updates);
     await payment.save();
 
-    // If booking changed or amount changed, try to reconcile booking pricing
+    
     try {
-      // if payment previously allocated to multiple bookings, revert each allocation first
+      
       if (prevAllocations && prevAllocations.length > 0) {
         for (const a of prevAllocations) {
           try {
             const bPrev = await Booking.findById(a.booking);
             if (bPrev && bPrev.pricing) {
-              // revert only what was applied to bill and what was recorded as advanced
+              
               const appliedAmount = Number(a.applied || a.appliedAmount || 0);
               bPrev.pricing.totalReceived = Math.max(
                 0,
@@ -628,10 +628,10 @@ router.put(
           }
         }
       } else if (prevBooking) {
-        // legacy single booking revert
+        
         const bPrev = await Booking.findById(prevBooking);
         if (bPrev && bPrev.pricing) {
-          // revert: reduce total received and recalculate remaining
+          
           bPrev.pricing.totalReceived = Math.max(
             0,
             (bPrev.pricing.totalReceived || 0) - Number(prevAmount || 0),
@@ -649,13 +649,13 @@ router.put(
         }
       }
 
-      // Now apply allocations from the updated payment (if any)
+      
       if (payment.allocations && payment.allocations.length > 0) {
         for (const a of payment.allocations) {
           try {
             const bId = a.booking || a;
             const b = await Booking.findById(bId);
-            // use applied/advanced if provided, otherwise compute
+            
             const requested = Number(a.amount || 0);
             let applied = Number(a.appliedAmount || a.applied || 0);
             let advanced = Number(a.advancedAmount || a.advanced || 0);
@@ -696,7 +696,7 @@ router.put(
           }
         }
       } else if (payment.bookings && payment.bookings.length > 0) {
-        // if bookings array provided without explicit allocations, split equally
+        
         const share = Number(payment.amount || 0) / payment.bookings.length;
         for (const bId of payment.bookings) {
           try {
@@ -759,7 +759,7 @@ router.put(
       console.error("Failed to reconcile booking after payment update", e);
     }
 
-    // If invoice linked, update invoice pricing by recalculating paymentHistory roughly
+    
     if (prevInvoice || payment.invoice) {
       try {
         const Invoice = require("../models/Invoice");
@@ -815,7 +815,7 @@ router.put(
   }),
 );
 
-// Delete a payment
+
 router.delete(
   "/:id",
   authorize("chairman", "admin"),
@@ -824,15 +824,15 @@ router.delete(
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: "Payment not found" });
 
-    // Before deleting, revert booking/invoice pricing
+    
     try {
-      // If payment had allocations, revert each allocation on the booking
+      
       if (payment.allocations && payment.allocations.length > 0) {
         for (const a of payment.allocations) {
           try {
             const b = await Booking.findById(a.booking || a);
             if (b && b.pricing) {
-              // revert applied amount and advanced amount separately
+              
               const applied = Number(a.appliedAmount || a.applied || 0);
               const advanced = Number(a.advancedAmount || a.advanced || 0);
               b.pricing.totalReceived = Math.max(
@@ -862,7 +862,7 @@ router.delete(
           }
         }
       } else if (payment.bookings && payment.bookings.length > 0) {
-        // split amount equally across bookings when allocations absent
+        
         const share = Number(payment.amount || 0) / payment.bookings.length;
         for (const bId of payment.bookings) {
           try {
@@ -897,7 +897,7 @@ router.delete(
       } else if (payment.booking) {
         const b = await Booking.findById(payment.booking);
         if (b && b.pricing) {
-          // If allocation breakdown exists, revert that; otherwise revert legacy whole amount
+          
           if (payment.allocations && payment.allocations.length === 1) {
             const a = payment.allocations[0];
             const applied = Number(a.appliedAmount || a.applied || 0);
@@ -928,7 +928,7 @@ router.delete(
               (b.pricing.advanceAmount || 0) - Number(payment.amount || 0),
             );
           }
-          // adjust paymentStatus
+          
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
           else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";

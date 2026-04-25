@@ -1,9 +1,9 @@
-/**
- * Location Guard Component
- * 
- * Wrapper component for staff members that handles location permission flow.
- * Shows permission request on first login, then allows access to the app.
- */
+
+
+
+
+
+
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -15,35 +15,34 @@ interface LocationGuardProps {
 }
 
 const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, shouldForceLocationPrompt } = useAuth();
   const { permissionGranted, permissionDenied, requestLocationPermission } = useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
 
-  /**
-   * Check permission status on mount
-   */
+  
+
+
   useEffect(() => {
     const checkPermission = async () => {
-      // Only check for staff members
-      if (user?.role !== 'staff') {
+      if (!user || !shouldForceLocationPrompt(user)) {
         setChecking(false);
         return;
       }
 
-      // Check localStorage for previous permission status
+      
       const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
       const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
 
       if (wasGranted) {
-        // Permission was previously granted, try to activate it
+        
         await requestLocationPermission();
         setShowPermissionScreen(false);
       } else if (!wasDenied && !permissionGranted) {
-        // No previous decision, show permission screen
+        
         setShowPermissionScreen(true);
       } else if (wasDenied) {
-        // User previously denied, don't show again
+        
         setShowPermissionScreen(false);
       }
 
@@ -53,22 +52,22 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     checkPermission();
   }, [user, requestLocationPermission]);
 
-  /**
-   * Handle permission granted
-   */
+  
+
+
   const handlePermissionGranted = () => {
     setShowPermissionScreen(false);
   };
 
-  /**
-   * Handle permission denied
-   */
+  
+
+
   const handlePermissionDenied = () => {
-    // Allow user to continue using the app even if they deny permission
+    
     setShowPermissionScreen(false);
   };
 
-  // Show loading while checking
+  
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -80,8 +79,8 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     );
   }
 
-  // Show permission screen if needed
-  if (showPermissionScreen && user?.role === 'staff') {
+  
+  if (showPermissionScreen && user && shouldForceLocationPrompt(user)) {
     return (
       <LocationPermission
         onPermissionGranted={handlePermissionGranted}
@@ -90,7 +89,7 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     );
   }
 
-  // Render children
+  
   return <>{children}</>;
 };
 

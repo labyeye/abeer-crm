@@ -43,12 +43,12 @@ const PublicReceivePaymentPdfPage = () => {
           },
         );
 
-        // Read body once and store it
+        
         const responseText = await res.text();
         console.log("Response status:", res.status);
         console.log("Response text:", responseText.substring(0, 300));
 
-        // Check if response is ok first
+        
         if (!res.ok) {
           const contentType = res.headers.get("content-type");
           if (contentType?.includes("application/json")) {
@@ -68,7 +68,7 @@ const PublicReceivePaymentPdfPage = () => {
           }
         }
 
-        // Safely parse JSON response
+        
         let payload;
         try {
           payload = JSON.parse(responseText);

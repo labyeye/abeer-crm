@@ -96,8 +96,8 @@ const bookingSchema = new mongoose.Schema(
             ref: "Inventory",
           },
         ],
-        // Outsourced professionals/vendors for this service (clients of category 'professional')
-        // store as subdocuments so we can keep name/phone/amount along with optional client reference
+        
+        
         outsourceStaff: [
           {
             personId: {
@@ -112,8 +112,8 @@ const bookingSchema = new mongoose.Schema(
             },
           },
         ],
-        // Outsourced equipment assigned specifically for this service
-        // store detailed objects describing rented equipment
+        
+        
         outsourceEquipment: [
           {
             sku: String,
@@ -147,7 +147,7 @@ const bookingSchema = new mongoose.Schema(
           type: String,
           required: true,
         },
-        // optional normalized category and type fields (allow multiple types)
+        
         serviceType: {
           type: [String],
           default: [],
@@ -175,8 +175,8 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    // Note: per-service assignedStaff and inventorySelection live inside functionDetailsList
-    // Top-level `inventorySelection` and `assignedStaff` removed to avoid duplication and confusion.
+    
+    
     bookingBranch: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Branch",
@@ -259,7 +259,7 @@ const bookingSchema = new mongoose.Schema(
         },
       },
     ],
-    // record payments made to staff for per-task payroll so we can filter paid bookings
+    
     staffPayments: [
       {
         staff: {
@@ -356,9 +356,9 @@ bookingSchema.index({ client: 1 });
 bookingSchema.index({ bookingNumber: 1 });
 bookingSchema.index({ "functionDetails.date": 1 });
 bookingSchema.index({ status: 1 });
-// Index dates inside functionDetailsList array for faster range queries
+
 bookingSchema.index({ "functionDetailsList.date": 1 });
-// Index service names inside services array to accelerate service-based lookups
+
 bookingSchema.index({ "services.service": 1 });
 
 module.exports = mongoose.model("Booking", bookingSchema);
