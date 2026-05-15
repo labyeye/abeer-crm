@@ -312,6 +312,44 @@ router.delete(
 
       const expense = await DailyExpense.findById(id);
       const branchId = expense ? expense.branch : null;
+
+      // Release the voucher number back so the next create reuses it
+      try {
+        const pvMatch = String(expense?.voucherNumber || "").match(
+          /^PV\/AMP\/(\d{4}-\d{4})\/(\d+)$/,
+        );
+        if (pvMatch) {
+          const financialYear = pvMatch[1];
+          const deletedSeq = parseInt(pvMatch[2], 10);
+          const counterKey = `pv_counter_${financialYear}`;
+
+          const counter = await Counter.findOneAndUpdate(
+            { _id: counterKey },
+            { $addToSet: { deletedNumbers: deletedSeq } },
+            { upsert: true, new: true },
+          );
+
+          if (counter) {
+            const deletedSet = new Set(counter.deletedNumbers || []);
+            let cur = counter.seq;
+            const toRemove = [];
+            while (cur > 0 && deletedSet.has(cur)) {
+              toRemove.push(cur);
+              deletedSet.delete(cur);
+              cur--;
+            }
+            if (toRemove.length > 0) {
+              await Counter.findOneAndUpdate(
+                { _id: counterKey },
+                { $set: { seq: cur }, $pullAll: { deletedNumbers: toRemove } },
+              );
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to release voucher number:", e && e.message);
+      }
+
       await DailyExpense.findByIdAndDelete(id);
 
       

@@ -1,0 +1,488 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { WhatsAppIcon } from './WhatsAppButton';
+import {
+  Search,
+  Filter,
+  RefreshCw,
+  CheckCircle,
+  Clock,
+  Eye,
+  AlertCircle,
+  Send,
+  ChevronLeft,
+  ChevronRight,
+  X,
+} from 'lucide-react';
+import { whatsappAPI } from '../../services/api';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface WaLog {
+  _id: string;
+  entityType: string;
+  entityId?: string;
+  recipientType: string;
+  recipientName: string;
+  recipientPhone: string;
+  templateName: string;
+  messageType: string;
+  waMessageId?: string;
+  status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
+  sentAt?: string;
+  deliveredAt?: string;
+  readAt?: string;
+  failedAt?: string;
+  errorMessage?: string;
+  automationType?: string;
+  sentBy?: { name: string; email: string };
+  branch?: { name: string; code: string };
+  createdAt: string;
+  metadata?: Record<string, string>;
+}
+
+interface Pagination {
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+interface Stats {
+  pending: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  total: number;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function fmt(date?: string) {
+  if (!date) return '—';
+  return new Date(date).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+  pending: {
+    label: 'Pending',
+    color: 'bg-yellow-100 text-yellow-700',
+    icon: <Clock className="w-3 h-3" />,
+  },
+  sent: {
+    label: 'Sent',
+    color: 'bg-blue-100 text-blue-700',
+    icon: <Send className="w-3 h-3" />,
+  },
+  delivered: {
+    label: 'Delivered',
+    color: 'bg-teal-100 text-teal-700',
+    icon: <CheckCircle className="w-3 h-3" />,
+  },
+  read: {
+    label: 'Read',
+    color: 'bg-green-100 text-green-700',
+    icon: <Eye className="w-3 h-3" />,
+  },
+  failed: {
+    label: 'Failed',
+    color: 'bg-red-100 text-red-700',
+    icon: <AlertCircle className="w-3 h-3" />,
+  },
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  booking: 'Booking',
+  payment: 'Payment',
+  expense: 'Expense',
+  salary: 'Salary',
+  report: 'Report',
+  photo_selection: 'Photo Selection',
+  general: 'General',
+};
+
+function StatusBadge({ status }: { status: string }) {
+  const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}>
+      {cfg.icon}
+      {cfg.label}
+    </span>
+  );
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+const WhatsAppLogs: React.FC = () => {
+  const [logs, setLogs] = useState<WaLog[]>([]);
+  const [pagination, setPagination] = useState<Pagination>({ total: 0, page: 1, limit: 50, pages: 1 });
+  const [stats, setStats] = useState<Stats>({ pending: 0, sent: 0, delivered: 0, read: 0, failed: 0, total: 0 });
+  const [loading, setLoading] = useState(true);
+  const [selectedLog, setSelectedLog] = useState<WaLog | null>(null);
+
+  // Filters
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [entityFilter, setEntityFilter] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [page, setPage] = useState(1);
+
+  const fetchLogs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: Record<string, unknown> = { page, limit: 50 };
+      if (search) params.search = search;
+      if (statusFilter !== 'all') params.status = statusFilter;
+      if (entityFilter !== 'all') params.entityType = entityFilter;
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+
+      const res = await whatsappAPI.getLogs(params);
+      setLogs(res.data || []);
+      setPagination(res.pagination || { total: 0, page: 1, limit: 50, pages: 1 });
+    } catch (err) {
+      console.error('Failed to fetch WhatsApp logs', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [search, statusFilter, entityFilter, startDate, endDate, page]);
+
+  const fetchStats = useCallback(async () => {
+    try {
+      const res = await whatsappAPI.getStats();
+      setStats(res.data || stats);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchLogs();
+  }, [fetchLogs]);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  // Reset to page 1 on filter change
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, entityFilter, startDate, endDate]);
+
+  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearch(e.target.value);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
+            <WhatsAppIcon className="w-5 h-5 text-[#25D366]" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-gray-900">WhatsApp Logs</h1>
+            <p className="text-sm text-gray-500">Track all sent, delivered, read, and failed messages</p>
+          </div>
+        </div>
+        <button
+          onClick={() => { fetchLogs(); fetchStats(); }}
+          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Refresh
+        </button>
+      </div>
+
+      {/* Stats cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {[
+          { key: 'total', label: 'Total', color: 'bg-gray-50 text-gray-700' },
+          { key: 'sent', label: 'Sent', color: 'bg-blue-50 text-blue-700' },
+          { key: 'delivered', label: 'Delivered', color: 'bg-teal-50 text-teal-700' },
+          { key: 'read', label: 'Read', color: 'bg-green-50 text-green-700' },
+          { key: 'pending', label: 'Pending', color: 'bg-yellow-50 text-yellow-700' },
+          { key: 'failed', label: 'Failed', color: 'bg-red-50 text-red-700' },
+        ].map((s) => (
+          <button
+            key={s.key}
+            onClick={() => s.key !== 'total' && setStatusFilter(statusFilter === s.key ? 'all' : s.key)}
+            className={`p-3 rounded-xl text-left transition-all ${s.color} ${
+              statusFilter === s.key ? 'ring-2 ring-offset-1 ring-current' : ''
+            } ${s.key !== 'total' ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+          >
+            <p className="text-xl font-bold">{stats[s.key as keyof Stats] ?? 0}</p>
+            <p className="text-xs font-medium mt-0.5">{s.label}</p>
+          </button>
+        ))}
+      </div>
+
+      {/* Filters */}
+      <div className="bg-white rounded-xl border p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row gap-3">
+          {/* Search */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search by name, phone, or template…"
+              value={search}
+              onChange={handleSearch}
+              className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+            />
+          </div>
+
+          {/* Status filter */}
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-gray-400 shrink-0" />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
+            >
+              <option value="all">All Statuses</option>
+              <option value="sent">Sent</option>
+              <option value="delivered">Delivered</option>
+              <option value="read">Read</option>
+              <option value="pending">Pending</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+
+          {/* Entity type filter */}
+          <select
+            value={entityFilter}
+            onChange={(e) => setEntityFilter(e.target.value)}
+            className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
+          >
+            <option value="all">All Types</option>
+            <option value="booking">Booking</option>
+            <option value="payment">Payment</option>
+            <option value="expense">Expense</option>
+            <option value="salary">Salary</option>
+            <option value="report">Report</option>
+            <option value="photo_selection">Photo Selection</option>
+            <option value="general">General</option>
+          </select>
+        </div>
+
+        {/* Date range */}
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-xs text-gray-500">Date range:</span>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="text-sm border rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500"
+          />
+          <span className="text-xs text-gray-400">to</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="text-sm border rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500"
+          />
+          {(startDate || endDate) && (
+            <button
+              onClick={() => { setStartDate(''); setEndDate(''); }}
+              className="text-xs text-gray-500 hover:text-gray-800 flex items-center gap-1"
+            >
+              <X className="w-3 h-3" /> Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center h-48 text-gray-400">
+            <RefreshCw className="w-5 h-5 animate-spin mr-2" />
+            Loading logs…
+          </div>
+        ) : logs.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 text-gray-400 gap-2">
+            <WhatsAppIcon className="w-8 h-8 text-gray-300" />
+            <p className="text-sm">No messages found</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Recipient</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Template</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Type</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Sent</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Delivered</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Read</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {logs.map((log) => (
+                  <tr key={log._id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-gray-900 text-sm">{log.recipientName || '—'}</p>
+                      <p className="text-xs text-gray-400 font-mono">{log.recipientPhone}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <code className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+                        {log.templateName}
+                      </code>
+                      {log.automationType && (
+                        <p className="text-xs text-gray-400 mt-0.5">auto</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-xs text-gray-600 capitalize">
+                        {ENTITY_LABELS[log.entityType] || log.entityType}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={log.status} />
+                      {log.status === 'failed' && log.errorMessage && (
+                        <p className="text-xs text-red-500 mt-0.5 max-w-[150px] truncate" title={log.errorMessage}>
+                          {log.errorMessage}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                      {fmt(log.sentAt || log.createdAt)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                      {fmt(log.deliveredAt)}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                      {fmt(log.readAt)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => setSelectedLog(log)}
+                        className="text-xs text-gray-500 hover:text-gray-900 px-2 py-1 rounded hover:bg-gray-100"
+                      >
+                        Details
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Pagination */}
+        {pagination.pages > 1 && (
+          <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50">
+            <p className="text-xs text-gray-500">
+              Showing {(pagination.page - 1) * pagination.limit + 1}–
+              {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total}
+            </p>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="p-1.5 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-gray-600 px-2">
+                {page} / {pagination.pages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(pagination.pages, p + 1))}
+                disabled={page === pagination.pages}
+                className="p-1.5 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Detail drawer / modal */}
+      {selectedLog && (
+        <div className="fixed inset-0 z-50 flex items-start justify-end p-4 bg-black/30" onClick={() => setSelectedLog(null)}>
+          <div
+            className="bg-white rounded-xl shadow-2xl w-full max-w-sm mt-16 mr-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 border-b">
+              <p className="font-semibold text-gray-900 text-sm">Message Details</p>
+              <button onClick={() => setSelectedLog(null)} className="p-1 rounded hover:bg-gray-100">
+                <X className="w-4 h-4 text-gray-500" />
+              </button>
+            </div>
+            <div className="px-5 py-4 space-y-4 text-sm">
+              <Row label="Recipient" value={`${selectedLog.recipientName} (${selectedLog.recipientPhone})`} />
+              <Row label="Template" value={selectedLog.templateName} mono />
+              <Row label="Entity" value={ENTITY_LABELS[selectedLog.entityType] || selectedLog.entityType} />
+              <Row label="Status">
+                <StatusBadge status={selectedLog.status} />
+              </Row>
+              {selectedLog.waMessageId && <Row label="WA Message ID" value={selectedLog.waMessageId} mono />}
+              {selectedLog.automationType && <Row label="Automation" value={selectedLog.automationType} />}
+              <Row label="Sent By" value={selectedLog.sentBy?.name || 'Automated'} />
+              <Row label="Branch" value={selectedLog.branch?.name || '—'} />
+              <div className="border-t pt-3 space-y-1.5">
+                <Row label="Created" value={fmt(selectedLog.createdAt)} />
+                <Row label="Sent At" value={fmt(selectedLog.sentAt)} />
+                <Row label="Delivered" value={fmt(selectedLog.deliveredAt)} />
+                <Row label="Read" value={fmt(selectedLog.readAt)} />
+                {selectedLog.failedAt && <Row label="Failed At" value={fmt(selectedLog.failedAt)} />}
+              </div>
+              {selectedLog.errorMessage && (
+                <div className="bg-red-50 text-red-700 text-xs rounded-lg p-3">
+                  <strong>Error:</strong> {selectedLog.errorMessage}
+                </div>
+              )}
+              {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 && (
+                <div className="border-t pt-3">
+                  <p className="text-xs font-medium text-gray-500 mb-2">METADATA</p>
+                  {Object.entries(selectedLog.metadata).map(([k, v]) => (
+                    <Row key={k} label={k} value={String(v)} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+function Row({
+  label,
+  value,
+  mono = false,
+  children,
+}: {
+  label: string;
+  value?: string;
+  mono?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <span className="text-xs text-gray-400 min-w-[90px] mt-0.5">{label}</span>
+      {children ?? (
+        <span className={`text-xs text-gray-800 ${mono ? 'font-mono bg-gray-100 px-1.5 py-0.5 rounded' : 'font-medium'}`}>
+          {value || '—'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export default WhatsAppLogs;

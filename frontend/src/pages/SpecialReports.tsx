@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import WhatsAppButton from "../components/whatsapp/WhatsAppButton";
 import { useAuth } from "../contexts/AuthContext";
 import { useNotification } from "../contexts/NotificationContext";
 import html2canvas from "html2canvas";
@@ -3261,6 +3262,65 @@ const SpecialReports = () => {
                 >
                   Download Report
                 </button>
+                {/* Send report via WhatsApp — available for staff and client reports */}
+                {(activeReport === "staff" && selectedStaffId) && (() => {
+                  const staffObj = staffList.find((s: any) => s._id === selectedStaffId);
+                  const phone = staffObj?.whatsapp || staffObj?.phone || "";
+                  const period = `${startDate} to ${endDate}`;
+                  return phone ? (
+                    <WhatsAppButton
+                      entityType="report"
+                      templateName="send_report"
+                      templateDisplayName="Staff Report"
+                      recipientPhone={phone}
+                      recipientName={staffObj?.name || "Staff"}
+                      recipientType="staff"
+                      size="md"
+                      label="Send via WhatsApp"
+                      variablePreview={[
+                        { label: "Recipient", value: staffObj?.name || "" },
+                        { label: "Report", value: "Crew Member Statement" },
+                        { label: "Period", value: period },
+                      ]}
+                      components={[
+                        { type: "body", parameters: [
+                          { type: "text", text: staffObj?.name || "" },
+                          { type: "text", text: "Crew Member Statement" },
+                          { type: "text", text: period },
+                        ]},
+                      ]}
+                    />
+                  ) : null;
+                })()}
+                {(activeReport === "client" && selectedClientId) && (() => {
+                  const clientObj = clientList.find((c: any) => c._id === selectedClientId) || selectedClient;
+                  const phone = clientObj?.whatsapp || clientObj?.phone || "";
+                  const period = `${startDate} to ${endDate}`;
+                  return phone ? (
+                    <WhatsAppButton
+                      entityType="report"
+                      templateName="send_report"
+                      templateDisplayName="Client Report"
+                      recipientPhone={phone}
+                      recipientName={clientObj?.name || "Client"}
+                      recipientType="client"
+                      size="md"
+                      label="Send via WhatsApp"
+                      variablePreview={[
+                        { label: "Recipient", value: clientObj?.name || "" },
+                        { label: "Report", value: "Client Report" },
+                        { label: "Period", value: period },
+                      ]}
+                      components={[
+                        { type: "body", parameters: [
+                          { type: "text", text: clientObj?.name || "" },
+                          { type: "text", text: "Client Report" },
+                          { type: "text", text: period },
+                        ]},
+                      ]}
+                    />
+                  ) : null;
+                })()}
               </div>
             </div>
 

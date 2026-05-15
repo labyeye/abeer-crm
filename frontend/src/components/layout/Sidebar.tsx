@@ -15,6 +15,7 @@ import {
   HandCoins,
   Wallet,
   MapPin,
+  MessageCircle,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import logo from "../../images/abeer-mobile.png";
@@ -234,7 +235,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
-    
+
     {
       id: "special-reports",
       name: "Reports",
@@ -242,6 +243,16 @@ const Sidebar: React.FC<SidebarProps> = ({
       permission: "special_reports",
       roles: ["chairman", "admin", "staff", "client"],
       color: "purple",
+    },
+
+
+    {
+      id: "whatsapp-logs",
+      name: "WhatsApp Logs",
+      icon: MessageCircle,
+      permission: "whatsapp_logs",
+      roles: ["chairman", "admin"],
+      color: "success",
     },
   ];
 

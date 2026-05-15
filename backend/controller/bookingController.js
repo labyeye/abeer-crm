@@ -541,14 +541,25 @@ async function allocateBookingNumber({ status, functionDate, applyGST }) {
   const prefix = getBookingPrefix({ status, applyGST });
   const counterKey = getCounterKey(prefix, financialYear);
 
-  
-  
-  const counter = await Counter.findOneAndUpdate(
-    { _id: counterKey },
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true },
-  );
-  const seq = counter.seq || 1;
+  // Reuse the lowest deleted (gap-fill) number if available; otherwise increment
+  let counter = await Counter.findOne({ _id: counterKey });
+  let seq;
+
+  if (counter && counter.deletedNumbers && counter.deletedNumbers.length > 0) {
+    counter.deletedNumbers.sort((a, b) => a - b);
+    seq = counter.deletedNumbers[0];
+    await Counter.findOneAndUpdate(
+      { _id: counterKey },
+      { $pull: { deletedNumbers: seq } },
+    );
+  } else {
+    counter = await Counter.findOneAndUpdate(
+      { _id: counterKey },
+      { $inc: { seq: 1 } },
+      { new: true, upsert: true },
+    );
+    seq = counter.seq || 1;
+  }
 
   return {
     prefix,
@@ -562,11 +573,33 @@ async function releaseBookingNumber(bookingNumber) {
   const parsed = parseBookingNumber(bookingNumber);
   if (!parsed) return false;
 
-  await Counter.findOneAndUpdate(
+  // Add deleted seq to deletedNumbers and get latest counter state
+  const counter = await Counter.findOneAndUpdate(
     { _id: parsed.counterKey },
     { $addToSet: { deletedNumbers: parsed.seq } },
-    { upsert: true },
+    { upsert: true, new: true },
   );
+
+  if (!counter) return true;
+
+  // Cascading decrement: if the deleted number is at the top of the counter,
+  // pull the counter back so the next create reuses this freed number.
+  const deleted = new Set(counter.deletedNumbers || []);
+  let currentSeq = counter.seq;
+  const toRemove = [];
+
+  while (currentSeq > 0 && deleted.has(currentSeq)) {
+    toRemove.push(currentSeq);
+    deleted.delete(currentSeq);
+    currentSeq--;
+  }
+
+  if (toRemove.length > 0) {
+    await Counter.findOneAndUpdate(
+      { _id: parsed.counterKey },
+      { $set: { seq: currentSeq }, $pullAll: { deletedNumbers: toRemove } },
+    );
+  }
 
   return true;
 }

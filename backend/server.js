@@ -34,6 +34,7 @@ const mobile = require("./routes/mobileRoutes");
 const automation = require("./routes/automationRoutes");
 const integrations = require("./routes/integrationRoutes");
 const bookings = require("./routes/bookingRoutes");
+const whatsapp = require("./routes/whatsappRoutes");
 
 const cookieParser = require("cookie-parser");
 const app = express();
@@ -124,6 +125,7 @@ app.use("/api/ai", ai);
 app.use("/api/mobile", mobile);
 app.use("/api/automation", automation);
 app.use("/api/integrations", integrations);
+app.use("/api/whatsapp", whatsapp);
 
 app.use(errorHandler);
 
@@ -153,6 +155,10 @@ const server = app.listen(
 
 const { initializeSocketIO } = require('./config/socket');
 initializeSocketIO(server);
+
+// Start WhatsApp automated reminder scheduler
+const waScheduler = require('./services/whatsappScheduler');
+waScheduler.start();
 
 process.on("unhandledRejection", (err, promise) => {
   console.log(`Error: ${err.message}`.red);

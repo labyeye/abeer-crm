@@ -24,6 +24,7 @@ import LoanManagement from "../loans/LoanManagement";
 import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
 import StaffLocationTracking from "../../pages/StaffLocationTracking";
 import ProfilePage from "../profile/ProfilePage";
+import WhatsAppLogs from "../whatsapp/WhatsAppLogs";
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -56,6 +57,7 @@ const DashboardLayout = () => {
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
       "/profile": "profile",
+      "/whatsapp-logs": "whatsapp-logs",
     };
     return map[path] || "dashboard";
   };
@@ -176,6 +178,10 @@ const DashboardLayout = () => {
       case "profile":
         return <ProfilePage />;
 
+      case "whatsapp-logs":
+        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        return <WhatsAppLogs />;
+
       default:
         return <Dashboard />;
     }
@@ -209,6 +215,7 @@ const DashboardLayout = () => {
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
       "/profile": "profile",
+      "/whatsapp-logs": "whatsapp-logs",
     };
     if (map[path]) setActiveTab(map[path]);
   }, []);
@@ -238,6 +245,7 @@ const DashboardLayout = () => {
       "special-reports": "/special-reports",
       "location-tracking": "/location-tracking",
       "profile": "/profile",
+      "whatsapp-logs": "/whatsapp-logs",
     };
     const next = reverseMap[activeTab] || "/";
     try {

@@ -8,6 +8,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { dailyExpensesAPI, branchAPI, clientAPI } from "../../services/api";
+import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import FixedExpenses from "../finance/FixedExpenses";
@@ -65,7 +66,6 @@ const DailyExpenses = () => {
 
   const { user } = useAuth();
 
-  
   const pdfRef = useRef<HTMLDivElement>(null);
   const [selectedExpenseForPDF, setSelectedExpenseForPDF] = useState<any>(null);
 
@@ -120,9 +120,7 @@ const DailyExpenses = () => {
         );
       }
       setPurposes(list);
-    } catch (err) {
-      
-    }
+    } catch (err) {}
   };
 
   const fetchExpenses = async () => {
@@ -1596,7 +1594,7 @@ const DailyExpenses = () => {
                         {exp.notes || <span className="text-gray-400">-</span>}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center space-x-2">
+                        <div className="flex items-center space-x-2 flex-nowrap gap-1">
                           <button
                             onClick={() => {
                               setSelectedExpenseForPDF(exp);
@@ -1607,6 +1605,68 @@ const DailyExpenses = () => {
                           >
                             <Download className="w-4 h-4" />
                           </button>
+                          {/* WhatsApp expense confirmation — sent to the client/staff associated */}
+                          {(() => {
+                            const clientObj =
+                              typeof exp.client === "object"
+                                ? exp.client
+                                : null;
+                            const phone =
+                              clientObj?.whatsapp ||
+                              clientObj?.phone ||
+                              exp.clientPhone ||
+                              "";
+                            const recipientName =
+                              clientObj?.name || exp.paidBy?.name || "Staff";
+                            const dateStr = exp.date
+                              ? new Date(exp.date).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  year: "numeric",
+                                })
+                              : "";
+                            return phone ? (
+                              <WhatsAppButton
+                                entityType="expense"
+                                entityId={exp._id}
+                                templateName="expense_confirmation"
+                                templateDisplayName="Expense Confirmation"
+                                recipientPhone={phone}
+                                recipientName={recipientName}
+                                recipientType="client"
+                                size="sm"
+                                label=""
+                                variablePreview={[
+                                  { label: "Recipient", value: recipientName },
+                                  {
+                                    label: "Expense",
+                                    value: exp.purpose || "",
+                                  },
+                                  {
+                                    label: "Amount",
+                                    value: `₹${exp.amount || 0}`,
+                                  },
+                                  { label: "Date", value: dateStr },
+                                  { label: "Status", value: "Confirmed" },
+                                ]}
+                                components={[
+                                  {
+                                    type: "body",
+                                    parameters: [
+                                      { type: "text", text: recipientName },
+                                      { type: "text", text: exp.purpose || "" },
+                                      {
+                                        type: "text",
+                                        text: `₹${exp.amount || 0}`,
+                                      },
+                                      { type: "text", text: dateStr },
+                                      { type: "text", text: "Confirmed" },
+                                    ],
+                                  },
+                                ]}
+                              />
+                            ) : null;
+                          })()}
                           <button
                             onClick={() => handleEdit(exp)}
                             className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"

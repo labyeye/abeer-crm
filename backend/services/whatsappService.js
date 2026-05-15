@@ -1,0 +1,524 @@
+/**
+ * WhatsApp Cloud API Service
+ * Uses Meta WhatsApp Cloud API (no external npm dependencies)
+ * Templates are created in Meta WhatsApp Manager.
+ *
+ * Required env vars:
+ *   WA_PHONE_NUMBER_ID   — your WhatsApp Business phone number ID
+ *   WA_ACCESS_TOKEN      — permanent or temporary access token
+ *   WA_API_VERSION       — e.g. v18.0 (optional, defaults to v18.0)
+ */
+
+const https = require('https');
+const WhatsAppLog = require('../models/WhatsAppLog');
+
+class WhatsAppService {
+  constructor() {
+    this.phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
+    this.accessToken = process.env.WA_ACCESS_TOKEN;
+    this.apiVersion = process.env.WA_API_VERSION || 'v18.0';
+    this.enabled = !!(this.phoneNumberId && this.accessToken);
+
+    if (!this.enabled) {
+      console.warn(
+        '[WhatsApp] WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set — ' +
+          'messages will be logged but NOT sent to WhatsApp API.'
+      );
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Internal HTTP helper (no axios needed)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  _request(payload) {
+    return new Promise((resolve, reject) => {
+      const body = JSON.stringify(payload);
+      const options = {
+        hostname: 'graph.facebook.com',
+        path: `/${this.apiVersion}/${this.phoneNumberId}/messages`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Length': Buffer.byteLength(body),
+        },
+      };
+
+      const req = https.request(options, (res) => {
+        let raw = '';
+        res.on('data', (chunk) => (raw += chunk));
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(raw);
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              resolve(parsed);
+            } else {
+              const msg =
+                parsed?.error?.message || `HTTP ${res.statusCode}`;
+              reject(new Error(msg));
+            }
+          } catch {
+            reject(new Error('Failed to parse WhatsApp API response'));
+          }
+        });
+      });
+
+      req.on('error', reject);
+      req.write(body);
+      req.end();
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Build components helper
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Build a body component from an array of text parameter values.
+   * @param {string[]} params  — array of text strings for {{1}}, {{2}} … slots
+   */
+  static buildBodyComponent(params = []) {
+    return {
+      type: 'body',
+      parameters: params.map((p) => ({ type: 'text', text: String(p) })),
+    };
+  }
+
+  /**
+   * Build a header component for document sending.
+   * @param {string} documentUrl  — public URL of the PDF
+   * @param {string} filename     — filename shown in WhatsApp
+   */
+  static buildDocumentHeaderComponent(documentUrl, filename = 'document.pdf') {
+    return {
+      type: 'header',
+      parameters: [
+        {
+          type: 'document',
+          document: { link: documentUrl, filename },
+        },
+      ],
+    };
+  }
+
+  /**
+   * Build a quick-reply button component.
+   * @param {number} index    — 0-based button index
+   * @param {string} payload  — button payload string
+   */
+  static buildButtonComponent(index, payload) {
+    return {
+      type: 'button',
+      sub_type: 'quick_reply',
+      index: String(index),
+      parameters: [{ type: 'payload', payload }],
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Core send function — creates log + calls API
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Send a WhatsApp template message and log it.
+   *
+   * @param {object} opts
+   * @param {string}  opts.to               — recipient phone (digits only, with country code, e.g. "919876543210")
+   * @param {string}  opts.recipientName    — display name for logs
+   * @param {string}  opts.recipientType    — 'client' | 'staff' | 'admin' | 'custom'
+   * @param {string}  opts.entityType       — 'booking' | 'payment' | 'expense' | 'salary' | 'report' | 'photo_selection' | 'general'
+   * @param {string}  [opts.entityId]       — MongoDB ObjectId string of the related entity
+   * @param {string}  opts.templateName     — exact template name as approved in Meta
+   * @param {string}  [opts.languageCode]   — default 'en'
+   * @param {Array}   [opts.components]     — array of component objects (header/body/button)
+   * @param {string}  [opts.messageType]    — default 'template'
+   * @param {string}  [opts.sentBy]         — User ObjectId of sender
+   * @param {string}  [opts.branch]         — Branch ObjectId
+   * @param {object}  [opts.metadata]       — arbitrary extra data stored in log
+   * @param {string}  [opts.automationType] — e.g. 'event_reminder' for dedup
+   *
+   * @returns {{ success: boolean, logId: string, waMessageId?: string }}
+   */
+  async sendTemplate(opts) {
+    const {
+      to,
+      recipientName,
+      recipientType,
+      entityType,
+      entityId,
+      templateName,
+      languageCode = 'en',
+      components = [],
+      messageType = 'template',
+      sentBy,
+      branch,
+      metadata = {},
+      automationType,
+    } = opts;
+
+    const phone = String(to).replace(/[^0-9]/g, '');
+
+    // 1. Create a pending log entry first
+    const log = await WhatsAppLog.create({
+      entityType,
+      entityId: entityId || undefined,
+      recipientType,
+      recipientName,
+      recipientPhone: phone,
+      templateName,
+      languageCode,
+      messageType,
+      status: 'pending',
+      sentBy: sentBy || undefined,
+      branch: branch || undefined,
+      metadata,
+      automationType: automationType || undefined,
+    });
+
+    // 2. If WhatsApp API is not configured, mark failed and return
+    if (!this.enabled) {
+      await WhatsAppLog.findByIdAndUpdate(log._id, {
+        status: 'failed',
+        failedAt: new Date(),
+        errorMessage: 'WhatsApp API not configured (missing env vars)',
+      });
+      return {
+        success: false,
+        logId: log._id.toString(),
+        error: 'WhatsApp API not configured',
+      };
+    }
+
+    // 3. Build request payload
+    const payload = {
+      messaging_product: 'whatsapp',
+      to: phone,
+      type: 'template',
+      template: {
+        name: templateName,
+        language: { code: languageCode },
+        components,
+      },
+    };
+
+    try {
+      const response = await this._request(payload);
+      const waMessageId = response?.messages?.[0]?.id;
+
+      await WhatsAppLog.findByIdAndUpdate(log._id, {
+        status: 'sent',
+        sentAt: new Date(),
+        waMessageId: waMessageId || undefined,
+      });
+
+      return { success: true, logId: log._id.toString(), waMessageId };
+    } catch (err) {
+      const errorMessage = err?.message || 'Unknown WhatsApp API error';
+      await WhatsAppLog.findByIdAndUpdate(log._id, {
+        status: 'failed',
+        failedAt: new Date(),
+        errorMessage,
+      });
+      // Don't throw — caller decides how to handle
+      return { success: false, logId: log._id.toString(), error: errorMessage };
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Convenience wrappers for common CRM actions
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Send booking quotation with Accept / Deny quick-reply buttons.
+   * Template: booking_quotation
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate
+   *         {{4}} venue       {{5}} totalAmount
+   */
+  async sendBookingQuotation({ to, recipientName, clientName, bookingNumber, eventDate, venue, totalAmount, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([
+        clientName, bookingNumber, eventDate, venue, totalAmount,
+      ]),
+      WhatsAppService.buildButtonComponent(0, 'ACCEPT_QUOTATION'),
+      WhatsAppService.buildButtonComponent(1, 'DENY_QUOTATION'),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'booking', entityId,
+      templateName: 'booking_quotation',
+      components, sentBy, branch,
+      metadata: { clientName, bookingNumber, eventDate, venue, totalAmount },
+    });
+  }
+
+  /**
+   * Send booking confirmation (with optional PDF URL in header).
+   * Template: booking_confirmation
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate
+   *         {{4}} venue       {{5}} totalAmount     {{6}} dueAmount
+   */
+  async sendBookingConfirmation({ to, recipientName, clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount, pdfUrl, sentBy, branch, entityId }) {
+    const components = [];
+    if (pdfUrl) {
+      components.push(WhatsAppService.buildDocumentHeaderComponent(pdfUrl, `Invoice-${bookingNumber}.pdf`));
+    }
+    components.push(
+      WhatsAppService.buildBodyComponent([
+        clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount,
+      ])
+    );
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'booking', entityId,
+      templateName: 'booking_confirmation',
+      components, sentBy, branch,
+      metadata: { clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount },
+    });
+  }
+
+  /**
+   * Send staff assignment notification.
+   * Template: staff_assignment
+   * Params: {{1}} staffName  {{2}} clientName  {{3}} eventDate  {{4}} venue  {{5}} role
+   */
+  async sendStaffAssignment({ to, recipientName, staffName, clientName, eventDate, venue, role, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([staffName, clientName, eventDate, venue, role]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'staff',
+      entityType: 'booking', entityId,
+      templateName: 'staff_assignment',
+      components, sentBy, branch,
+      metadata: { staffName, clientName, eventDate, venue, role },
+    });
+  }
+
+  /**
+   * Send event reminder 2 days before event (to client).
+   * Template: event_reminder_client
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} time
+   */
+  async sendEventReminderClient({ to, recipientName, clientName, bookingNumber, eventDate, venue, time, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDate, venue, time]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'booking', entityId,
+      templateName: 'event_reminder_client',
+      components, sentBy, branch,
+      automationType: 'event_reminder_client',
+      metadata: { clientName, bookingNumber, eventDate, venue, time },
+    });
+  }
+
+  /**
+   * Send event reminder 2 days before event (to staff).
+   * Template: event_reminder_staff
+   * Params: {{1}} staffName  {{2}} clientName  {{3}} bookingNumber  {{4}} eventDate  {{5}} venue  {{6}} time
+   */
+  async sendEventReminderStaff({ to, recipientName, staffName, clientName, bookingNumber, eventDate, venue, time, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([staffName, clientName, bookingNumber, eventDate, venue, time]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'staff',
+      entityType: 'booking', entityId,
+      templateName: 'event_reminder_staff',
+      components, sentBy, branch,
+      automationType: 'event_reminder_staff',
+      metadata: { staffName, clientName, bookingNumber, eventDate, venue, time },
+    });
+  }
+
+  /**
+   * Send quotation follow-up reminder.
+   * Template: quotation_followup
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} totalAmount
+   */
+  async sendQuotationFollowUp({ to, recipientName, clientName, bookingNumber, eventDate, totalAmount, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDate, totalAmount]),
+      WhatsAppService.buildButtonComponent(0, 'ACCEPT_QUOTATION'),
+      WhatsAppService.buildButtonComponent(1, 'DENY_QUOTATION'),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'booking', entityId,
+      templateName: 'quotation_followup',
+      components, sentBy, branch,
+      automationType: 'quotation_followup',
+      metadata: { clientName, bookingNumber, eventDate, totalAmount },
+    });
+  }
+
+  /**
+   * Send payment follow-up reminder.
+   * Template: payment_followup
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} dueAmount  {{4}} dueDate
+   */
+  async sendPaymentFollowUp({ to, recipientName, clientName, bookingNumber, dueAmount, dueDate, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([clientName, bookingNumber, dueAmount, dueDate || 'soon']),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'booking', entityId,
+      templateName: 'payment_followup',
+      components, sentBy, branch,
+      automationType: 'payment_followup',
+      metadata: { clientName, bookingNumber, dueAmount, dueDate },
+    });
+  }
+
+  /**
+   * Send payment confirmation.
+   * Template: payment_confirmation
+   * Params: {{1}} clientName  {{2}} receiptNumber  {{3}} paidAmount  {{4}} remainingAmount  {{5}} date
+   */
+  async sendPaymentConfirmation({ to, recipientName, clientName, receiptNumber, paidAmount, remainingAmount, date, pdfUrl, sentBy, branch, entityId }) {
+    const components = [];
+    if (pdfUrl) {
+      components.push(WhatsAppService.buildDocumentHeaderComponent(pdfUrl, `Receipt-${receiptNumber}.pdf`));
+    }
+    components.push(
+      WhatsAppService.buildBodyComponent([
+        clientName, receiptNumber, paidAmount, remainingAmount, date,
+      ])
+    );
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'payment', entityId,
+      templateName: 'payment_confirmation',
+      components, sentBy, branch,
+      metadata: { clientName, receiptNumber, paidAmount, remainingAmount, date },
+    });
+  }
+
+  /**
+   * Send salary paid notification to staff.
+   * Template: salary_paid
+   * Params: {{1}} staffName  {{2}} period  {{3}} netSalary  {{4}} paymentMethod  {{5}} paymentType
+   */
+  async sendSalaryPaid({ to, recipientName, staffName, period, netSalary, paymentMethod, paymentType, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([staffName, period, netSalary, paymentMethod, paymentType]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'staff',
+      entityType: 'salary', entityId,
+      templateName: 'salary_paid',
+      components, sentBy, branch,
+      metadata: { staffName, period, netSalary, paymentMethod, paymentType },
+    });
+  }
+
+  /**
+   * Send salary advance notification.
+   * Template: salary_advance
+   * Params: {{1}} staffName  {{2}} advanceAmount  {{3}} date  {{4}} status
+   */
+  async sendSalaryAdvance({ to, recipientName, staffName, advanceAmount, date, status, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([staffName, advanceAmount, date, status]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'staff',
+      entityType: 'salary', entityId,
+      templateName: 'salary_advance',
+      components, sentBy, branch,
+      metadata: { staffName, advanceAmount, date, status },
+    });
+  }
+
+  /**
+   * Send expense confirmation.
+   * Template: expense_confirmation
+   * Params: {{1}} recipientName  {{2}} expenseTitle  {{3}} amount  {{4}} date  {{5}} status
+   */
+  async sendExpenseConfirmation({ to, recipientName, expenseTitle, amount, date, status, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([recipientName, expenseTitle, amount, date, status]),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'staff',
+      entityType: 'expense', entityId,
+      templateName: 'expense_confirmation',
+      components, sentBy, branch,
+      metadata: { recipientName, expenseTitle, amount, date, status },
+    });
+  }
+
+  /**
+   * Send photo selection gallery link.
+   * Template: photo_selection
+   * Params: {{1}} clientName  {{2}} galleryLink  {{3}} accessCode  {{4}} expiryDate
+   */
+  async sendPhotoSelection({ to, recipientName, clientName, galleryLink, accessCode, expiryDate, sentBy, branch, entityId }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([clientName, galleryLink, accessCode, expiryDate || 'No expiry']),
+    ];
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'photo_selection', entityId,
+      templateName: 'photo_selection',
+      components, sentBy, branch,
+      metadata: { clientName, galleryLink, accessCode, expiryDate },
+    });
+  }
+
+  /**
+   * Send a document/report via WhatsApp.
+   * Template: send_report
+   * Params: {{1}} recipientName  {{2}} reportTitle  {{3}} period
+   */
+  async sendReport({ to, recipientName, reportTitle, period, documentUrl, filename, sentBy, branch, entityId }) {
+    const components = [];
+    if (documentUrl) {
+      components.push(WhatsAppService.buildDocumentHeaderComponent(documentUrl, filename || 'Report.pdf'));
+    }
+    components.push(
+      WhatsAppService.buildBodyComponent([recipientName, reportTitle, period])
+    );
+    return this.sendTemplate({
+      to, recipientName, recipientType: 'client',
+      entityType: 'report', entityId,
+      templateName: 'send_report',
+      components, sentBy, branch,
+      metadata: { recipientName, reportTitle, period },
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Admin notification helper (text-style, uses a simple notify template)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Notify admin about a system event.
+   * Template: admin_notification
+   * Params: {{1}} eventTitle  {{2}} details
+   */
+  async notifyAdmin({ eventTitle, details, sentBy, branch }) {
+    const adminPhone = process.env.WA_ADMIN_PHONE;
+    if (!adminPhone) return { success: false, error: 'WA_ADMIN_PHONE not set' };
+
+    const components = [
+      WhatsAppService.buildBodyComponent([eventTitle, details]),
+    ];
+    return this.sendTemplate({
+      to: adminPhone,
+      recipientName: 'Admin',
+      recipientType: 'admin',
+      entityType: 'general',
+      templateName: 'admin_notification',
+      components, sentBy, branch,
+      metadata: { eventTitle, details },
+    });
+  }
+}
+
+// Export a singleton
+const whatsappService = new WhatsAppService();
+module.exports = whatsappService;

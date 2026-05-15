@@ -1,0 +1,220 @@
+const asyncHandler = require('../utils/asyncHandler');
+const ErrorResponse = require('../utils/ErrorResponse');
+const WhatsAppLog = require('../models/WhatsAppLog');
+const whatsapp = require('../services/whatsappService');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/whatsapp/webhook  — Meta webhook verification
+// ─────────────────────────────────────────────────────────────────────────────
+exports.verifyWebhook = (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  if (mode === 'subscribe' && token === process.env.WA_WEBHOOK_VERIFY_TOKEN) {
+    console.log('[WhatsApp Webhook] Verified successfully');
+    return res.status(200).send(challenge);
+  }
+  console.warn('[WhatsApp Webhook] Verification failed — token mismatch');
+  return res.sendStatus(403);
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/whatsapp/webhook  — Receive delivery status updates from Meta
+// ─────────────────────────────────────────────────────────────────────────────
+exports.handleWebhook = asyncHandler(async (req, res) => {
+  const body = req.body;
+
+  if (body.object !== 'whatsapp_business_account') {
+    return res.sendStatus(404);
+  }
+
+  for (const entry of body.entry || []) {
+    for (const change of entry.changes || []) {
+      const value = change.value;
+      if (!value) continue;
+
+      // Process message status updates (sent → delivered → read / failed)
+      for (const status of value.statuses || []) {
+        const { id: waMessageId, status: statusValue, timestamp, errors } = status;
+        if (!waMessageId) continue;
+
+        const ts = new Date(parseInt(timestamp, 10) * 1000);
+        const update = {};
+
+        switch (statusValue) {
+          case 'sent':
+            // Usually already set, but update just in case
+            update.status = 'sent';
+            update.sentAt = ts;
+            break;
+          case 'delivered':
+            update.status = 'delivered';
+            update.deliveredAt = ts;
+            break;
+          case 'read':
+            update.status = 'read';
+            update.readAt = ts;
+            break;
+          case 'failed':
+            update.status = 'failed';
+            update.failedAt = ts;
+            update.errorMessage = errors?.[0]?.message || 'Delivery failed';
+            break;
+          default:
+            break;
+        }
+
+        if (Object.keys(update).length > 0) {
+          await WhatsAppLog.findOneAndUpdate({ waMessageId }, update);
+        }
+      }
+    }
+  }
+
+  res.sendStatus(200);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/whatsapp/send  — Send a WhatsApp message from a CRM module
+// ─────────────────────────────────────────────────────────────────────────────
+exports.sendMessage = asyncHandler(async (req, res, next) => {
+  const {
+    to,
+    recipientName,
+    recipientType,
+    entityType,
+    entityId,
+    templateName,
+    languageCode,
+    components,
+    messageType,
+    metadata,
+  } = req.body;
+
+  if (!to) return next(new ErrorResponse('Recipient phone number is required', 400));
+  if (!templateName) return next(new ErrorResponse('templateName is required', 400));
+  if (!entityType) return next(new ErrorResponse('entityType is required', 400));
+
+  const result = await whatsapp.sendTemplate({
+    to,
+    recipientName: recipientName || '',
+    recipientType: recipientType || 'custom',
+    entityType,
+    entityId: entityId || undefined,
+    templateName,
+    languageCode: languageCode || 'en',
+    components: components || [],
+    messageType: messageType || 'template',
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
+    metadata: metadata || {},
+  });
+
+  if (result.success) {
+    return res.status(200).json({ success: true, data: result });
+  }
+  // Message failed (API error) — return 200 with error flag so frontend shows it
+  return res.status(200).json({ success: false, data: result });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/whatsapp/logs  — Paginated log list with filters
+// ─────────────────────────────────────────────────────────────────────────────
+exports.getLogs = asyncHandler(async (req, res) => {
+  const {
+    status,
+    entityType,
+    recipientType,
+    search,
+    startDate,
+    endDate,
+    page = 1,
+    limit = 50,
+  } = req.query;
+
+  const query = {};
+
+  if (status && status !== 'all') query.status = status;
+  if (entityType && entityType !== 'all') query.entityType = entityType;
+  if (recipientType && recipientType !== 'all') query.recipientType = recipientType;
+
+  if (search) {
+    query.$or = [
+      { recipientName: { $regex: search, $options: 'i' } },
+      { recipientPhone: { $regex: search, $options: 'i' } },
+      { templateName: { $regex: search, $options: 'i' } },
+    ];
+  }
+
+  if (startDate || endDate) {
+    query.createdAt = {};
+    if (startDate) query.createdAt.$gte = new Date(startDate);
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      query.createdAt.$lte = end;
+    }
+  }
+
+  const pageNum = Math.max(1, parseInt(page, 10));
+  const limitNum = Math.min(200, parseInt(limit, 10));
+  const skip = (pageNum - 1) * limitNum;
+
+  const [logs, total] = await Promise.all([
+    WhatsAppLog.find(query)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum)
+      .populate('sentBy', 'name email')
+      .populate('branch', 'name code')
+      .lean(),
+    WhatsAppLog.countDocuments(query),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: logs,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      pages: Math.ceil(total / limitNum),
+    },
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/whatsapp/logs/:id  — Single log
+// ─────────────────────────────────────────────────────────────────────────────
+exports.getLog = asyncHandler(async (req, res, next) => {
+  const log = await WhatsAppLog.findById(req.params.id)
+    .populate('sentBy', 'name email')
+    .populate('branch', 'name code');
+
+  if (!log) return next(new ErrorResponse('Log not found', 404));
+
+  res.status(200).json({ success: true, data: log });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/whatsapp/stats  — Quick summary stats for dashboard
+// ─────────────────────────────────────────────────────────────────────────────
+exports.getStats = asyncHandler(async (req, res) => {
+  const stats = await WhatsAppLog.aggregate([
+    {
+      $group: {
+        _id: '$status',
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const summary = { pending: 0, sent: 0, delivered: 0, read: 0, failed: 0, total: 0 };
+  for (const s of stats) {
+    summary[s._id] = s.count;
+    summary.total += s.count;
+  }
+
+  res.status(200).json({ success: true, data: summary });
+});

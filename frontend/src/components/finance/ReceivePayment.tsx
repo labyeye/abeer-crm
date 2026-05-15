@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
+import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
 import StatCard from "../ui/StatCard";
 import {
@@ -829,6 +830,41 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                 >
                                   <Download className="w-4.5 h-4.5" />
                                 </button>
+                                {/* WhatsApp payment confirmation */}
+                                {user?.role !== "client" && (() => {
+                                  const clientObj = typeof p.client === "object" ? p.client : clients.find((c: any) => c._id === (p.client?._id || p.client));
+                                  const phone = clientObj?.whatsapp || clientObj?.phone || "";
+                                  const dateStr = p.date ? new Date(p.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN");
+                                  return phone ? (
+                                    <WhatsAppButton
+                                      entityType="payment"
+                                      entityId={p._id}
+                                      templateName="payment_confirmation"
+                                      templateDisplayName="Payment Confirmation"
+                                      recipientPhone={phone}
+                                      recipientName={clientObj?.name || ""}
+                                      recipientType="client"
+                                      size="sm"
+                                      label=""
+                                      variablePreview={[
+                                        { label: "Client", value: clientObj?.name || "" },
+                                        { label: "Receipt No.", value: p.receiptNumber || "" },
+                                        { label: "Paid Amount", value: `₹${p.amount || 0}` },
+                                        { label: "Remaining", value: `₹${p.remainingAmount ?? (p.booking?.pricing?.remainingAmount) ?? 0}` },
+                                        { label: "Date", value: dateStr },
+                                      ]}
+                                      components={[
+                                        { type: "body", parameters: [
+                                          { type: "text", text: clientObj?.name || "" },
+                                          { type: "text", text: p.receiptNumber || "" },
+                                          { type: "text", text: `₹${p.amount || 0}` },
+                                          { type: "text", text: `₹${p.remainingAmount ?? (p.booking?.pricing?.remainingAmount) ?? 0}` },
+                                          { type: "text", text: dateStr },
+                                        ]},
+                                      ]}
+                                    />
+                                  ) : null;
+                                })()}
                                 {user?.role !== "client" && (
                                   <>
                                     <button

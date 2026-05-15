@@ -1525,77 +1525,22 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       });
     }
 
-    salaryDoc = await Salary.create(salaryData);
-  } catch (err) {
-    console.error("Salary.create failed:", err.message || err);
-    console.error(err.stack || err);
-
-    
-    if (
-      err.code === 11000 ||
-      err.message?.includes("E11000") ||
-      err.message?.includes("duplicate key")
-    ) {
-      console.log(
-        "WARN: Caught Duplicate Key Error, attempting recovery update...",
-      );
-      
-      
-      const recoveryQuery = { staff: staffId };
-      if (isDaily) {
-        
-        recoveryQuery.date = new Date(payload.date);
-      } else {
-        recoveryQuery.month = month;
-        recoveryQuery.year = year;
-      }
-
-      try {
-        const conflictingSalary = await Salary.findOne(recoveryQuery);
-        if (conflictingSalary) {
-          console.log(
-            "INFO: Found conflicting salary record, updating it...",
-            conflictingSalary._id,
-          );
-          
-          Object.assign(conflictingSalary, salaryData);
-          conflictingSalary.isDeleted = false; 
-          if (!isPerTask) conflictingSalary.paymentStatus = "pending"; 
-
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-          
-
-          
-          
-          
-          
-
-          await conflictingSalary.save();
-          return res
-            .status(200)
-            .json({ success: true, data: conflictingSalary, recovered: true });
-        }
-      } catch (recoveryErr) {
-        console.error("Recovery failed:", recoveryErr);
-      }
-
-      return res.status(409).json({
-        success: false,
-        message:
-          "A salary record already exists for this staff member for the specified period. Please update the existing record instead.",
-        code: "DUPLICATE_SALARY_RECORD",
-        details: err.message,
-      });
+    // Use upsert so duplicate period always overrides the existing record
+    const upsertQuery = { staff: staffId };
+    if (isDaily) {
+      upsertQuery.date = new Date(payload.date);
+    } else {
+      upsertQuery.month = month;
+      upsertQuery.year = year;
     }
+
+    salaryDoc = await Salary.findOneAndUpdate(
+      upsertQuery,
+      { $set: { ...salaryData, isDeleted: false } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    );
+  } catch (err) {
+    console.error("Salary upsert failed:", err.message || err);
 
     if (err.name === "ValidationError") {
       const details = Object.keys(err.errors || {}).reduce((acc, k) => {

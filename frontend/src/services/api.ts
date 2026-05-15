@@ -1081,4 +1081,50 @@ export const reimbursementAPI = {
   },
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// WhatsApp API
+// ─────────────────────────────────────────────────────────────────────────────
+export const whatsappAPI = {
+  send: async (data: {
+    to: string;
+    recipientName?: string;
+    recipientType?: string;
+    entityType: string;
+    entityId?: string;
+    templateName: string;
+    languageCode?: string;
+    components?: Array<Record<string, unknown>>;
+    messageType?: string;
+    metadata?: Record<string, unknown>;
+  }) => {
+    const response = await api.post("/whatsapp/send", data);
+    return response.data;
+  },
+
+  getLogs: async (params?: {
+    status?: string;
+    entityType?: string;
+    recipientType?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+    startDate?: string;
+    endDate?: string;
+    [key: string]: unknown;
+  }) => {
+    const response = await api.get("/whatsapp/logs", { params });
+    return response.data;
+  },
+
+  getLog: async (id: string) => {
+    const response = await api.get(`/whatsapp/logs/${id}`);
+    return response.data;
+  },
+
+  getStats: async () => {
+    const response = await api.get("/whatsapp/stats");
+    return response.data;
+  },
+};
+
 export default api;

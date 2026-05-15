@@ -34,6 +34,7 @@ import {
   branchAPI,
   serviceCategoryAPI,
 } from "../../services/api";
+import WhatsAppButton, { BookingWhatsAppMenu, buildBookingOptions } from "../whatsapp/WhatsAppButton";
 import StatCard from "../ui/StatCard";
 
 interface Booking {
@@ -2449,6 +2450,15 @@ const BookingManagement = () => {
                             >
                               <FileText className="w-4 h-4" />
                             </button>
+                            {/* WhatsApp dropdown — always visible on every booking row */}
+                            <span className="mr-2">
+                              <BookingWhatsAppMenu
+                                entityId={booking._id}
+                                recipientPhone={(booking.client as any)?.whatsapp || booking.client?.phone || ""}
+                                recipientName={booking.client?.name || ""}
+                                options={buildBookingOptions(booking as any)}
+                              />
+                            </span>
                             <button
                               onClick={() =>
                                 handleDeleteBooking(
@@ -4922,6 +4932,70 @@ const BookingManagement = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Photo Selection WhatsApp — send gallery link to client */}
+                {selectedBooking && (
+                  <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl">
+                    <p className="text-sm font-semibold text-green-800 mb-3">Send Photo Selection Link via WhatsApp</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Gallery Link</label>
+                        <input
+                          type="text"
+                          id="wa_gallery_link"
+                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                          placeholder="https://gallery.example.com/abc"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Access Code</label>
+                        <input
+                          type="text"
+                          id="wa_access_code"
+                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                          placeholder="XY7K29"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">Expiry Date (optional)</label>
+                        <input
+                          type="text"
+                          id="wa_expiry"
+                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500"
+                          placeholder="31 Dec 2024"
+                        />
+                      </div>
+                    </div>
+                    <WhatsAppButton
+                      entityType="photo_selection"
+                      entityId={selectedBooking._id}
+                      templateName="photo_selection"
+                      templateDisplayName="Photo Selection Link"
+                      recipientPhone={(selectedBooking.client as any)?.whatsapp || selectedBooking.client?.phone || ""}
+                      recipientName={selectedBooking.client?.name || ""}
+                      recipientType="client"
+                      size="md"
+                      label="Send Gallery Link"
+                      variablePreview={[
+                        { label: "Client", value: selectedBooking.client?.name || "" },
+                        { label: "Gallery Link", value: "(from Gallery Link field above)" },
+                        { label: "Access Code", value: "(from Access Code field above)" },
+                        { label: "Expiry", value: "(from Expiry Date field above)" },
+                      ]}
+                      components={(() => {
+                        const link = (document.getElementById("wa_gallery_link") as HTMLInputElement)?.value || "See gallery link";
+                        const code = (document.getElementById("wa_access_code") as HTMLInputElement)?.value || "N/A";
+                        const expiry = (document.getElementById("wa_expiry") as HTMLInputElement)?.value || "No expiry";
+                        return [{ type: "body", parameters: [
+                          { type: "text", text: selectedBooking.client?.name || "" },
+                          { type: "text", text: link },
+                          { type: "text", text: code },
+                          { type: "text", text: expiry },
+                        ]}];
+                      })()}
+                    />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mt-4 sm:mt-6">
                   <div>

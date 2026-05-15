@@ -44,7 +44,7 @@ const LocationContext = createContext<LocationContextType | undefined>(
   undefined,
 );
 
-const SOCKET_URL = "https://backend.abeerobserver.in";
+const SOCKET_URL = "https://abeer-crm-backend-render.onrender.com";
 const LOCATION_UPDATE_INTERVAL = 10000;
 
 export const useLocation = () => {

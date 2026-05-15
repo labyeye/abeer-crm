@@ -7,6 +7,7 @@ import {
   bookingAPI,
   fixedExpenseAPI,
 } from "../../services/api";
+import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import {
   IndianRupee,
   Loader2,
@@ -2443,7 +2444,50 @@ const SalaryManagement = () => {
                                 </td>
                                 {user?.role !== "staff" && (
                                   <td className="py-2 text-right">
-                                    <div className="flex justify-end gap-2">
+                                    <div className="flex justify-end gap-2 flex-wrap">
+                                      {/* WhatsApp salary paid notification */}
+                                      {(() => {
+                                        const st = s.staff;
+                                        const staffId = st && (st._id || (typeof st === "string" ? st : null));
+                                        const staffObj = staffId ? staffList.find((x: any) => x._id === staffId) : null;
+                                        const phone = staffObj?.whatsapp || staffObj?.phone || st?.phone || "";
+                                        const staffName = st?.name || staffObj?.name || "";
+                                        const m = Number(s.month);
+                                        const y = Number(s.year);
+                                        const period = m && y && !Number.isNaN(m) && !Number.isNaN(y)
+                                          ? new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+                                          : `${s.month || ""}/${s.year || ""}`;
+                                        const netSalary = s.netSalary || s.basicSalary || 0;
+                                        return phone ? (
+                                          <WhatsAppButton
+                                            entityType="salary"
+                                            entityId={s._id}
+                                            templateName="salary_paid"
+                                            templateDisplayName="Salary Paid"
+                                            recipientPhone={phone}
+                                            recipientName={staffName}
+                                            recipientType="staff"
+                                            size="sm"
+                                            label=""
+                                            variablePreview={[
+                                              { label: "Staff", value: staffName },
+                                              { label: "Period", value: period },
+                                              { label: "Net Salary", value: `₹${netSalary.toLocaleString()}` },
+                                              { label: "Method", value: s.paymentMethod || "Bank Transfer" },
+                                              { label: "Type", value: "Monthly" },
+                                            ]}
+                                            components={[
+                                              { type: "body", parameters: [
+                                                { type: "text", text: staffName },
+                                                { type: "text", text: period },
+                                                { type: "text", text: `₹${netSalary.toLocaleString()}` },
+                                                { type: "text", text: s.paymentMethod || "Bank Transfer" },
+                                                { type: "text", text: "Monthly" },
+                                              ]},
+                                            ]}
+                                          />
+                                        ) : null;
+                                      })()}
                                       <button
                                         onClick={() => openEditSalaryModal(s)}
                                         className="p-1 text-blue-600 hover:bg-blue-50 rounded"

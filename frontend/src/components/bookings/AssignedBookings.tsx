@@ -476,6 +476,7 @@ const AssignedBookings: React.FC = () => {
                       </div>
                     </div>
 
+                    {user?.role !== "staff" && (
                     <div className="flex flex-col items-end gap-2">
                       <button
                         onClick={() => generatePDF(b)}
@@ -490,6 +491,7 @@ const AssignedBookings: React.FC = () => {
                         <Download className="w-4 h-4" /> Download
                       </button>
                     </div>
+                    )}
                   </div>
                 </div>
               );
