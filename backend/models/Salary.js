@@ -4,8 +4,7 @@ const salarySchema = new mongoose.Schema({
   company: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Company",
-    
-    
+
     required: false,
   },
   branch: {
@@ -22,19 +21,19 @@ const salarySchema = new mongoose.Schema({
     type: Number,
     required: function () {
       return !this.date;
-    }, 
+    },
   },
   year: {
     type: Number,
     required: function () {
       return !this.date;
-    }, 
+    },
   },
   date: {
-    type: Date, 
+    type: Date,
     required: false,
   },
-  
+
   paidTasks: [
     {
       taskKey: String,
@@ -53,7 +52,7 @@ const salarySchema = new mongoose.Schema({
         default: 1,
       },
       amount: Number,
-      paymentDate: Date, 
+      paymentDate: Date,
       transactionId: String,
       paymentMethod: String,
       paymentReference: String,
@@ -143,7 +142,7 @@ const salarySchema = new mongoose.Schema({
     type: Number,
     required: true,
   },
-  
+
   period: {
     type: String,
   },
@@ -174,7 +173,6 @@ const salarySchema = new mongoose.Schema({
 });
 
 salarySchema.pre("validate", function (next) {
-  
   if (this.paymentMethod === "upi" && !this.transactionId) {
     this.invalidate(
       "transactionId",
@@ -206,5 +204,12 @@ salarySchema.index(
   { unique: true, sparse: true },
 );
 salarySchema.index({ staff: 1, date: 1 }, { unique: true, sparse: true });
-
+salarySchema.index(
+  { staff: 1, date: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { date: { $exists: true, $type: "+date" } },
+    name: "staff_date_partial_unique",
+  },
+);
 module.exports = mongoose.model("Salary", salarySchema);

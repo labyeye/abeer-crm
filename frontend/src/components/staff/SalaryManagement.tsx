@@ -3066,8 +3066,8 @@ const SalaryManagement = () => {
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-          <div className="bg-white shadow-2xl rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center z-50 p-4 pt-8 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white shadow-2xl rounded-2xl w-full max-w-4xl my-auto">
             <div className="sticky top-0 bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4 border-b-2 border-green-700">
               <h3 className="text-xl font-bold text-white">
                 {editSalaryId ? "Edit Salary" : "Record Salary Payment"}
