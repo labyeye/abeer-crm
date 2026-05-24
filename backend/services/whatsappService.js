@@ -45,6 +45,8 @@ class WhatsAppService {
         },
       };
 
+      console.log('[WhatsApp] Sending payload:', JSON.stringify(payload, null, 2));
+
       const req = https.request(options, (res) => {
         let raw = '';
         res.on('data', (chunk) => (raw += chunk));
@@ -54,8 +56,11 @@ class WhatsAppService {
             if (res.statusCode >= 200 && res.statusCode < 300) {
               resolve(parsed);
             } else {
-              const msg =
-                parsed?.error?.message || `HTTP ${res.statusCode}`;
+              console.error('[WhatsApp] API error response:', JSON.stringify(parsed, null, 2));
+              const err = parsed?.error;
+              const msg = err
+                ? `(#${err.code}) ${err.message}${err.error_data ? ' | ' + JSON.stringify(err.error_data) : ''}`
+                : `HTTP ${res.statusCode}`;
               reject(new Error(msg));
             }
           } catch {
@@ -157,7 +162,9 @@ class WhatsAppService {
       automationType,
     } = opts;
 
-    const phone = String(to).replace(/[^0-9]/g, '');
+    const raw = String(to).replace(/[^0-9]/g, '');
+    // Auto-prefix country code 91 for bare 10-digit Indian numbers
+    const phone = raw.length === 10 ? `91${raw}` : raw;
 
     // 1. Create a pending log entry first
     const log = await WhatsAppLog.create({
@@ -226,19 +233,39 @@ class WhatsAppService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // Plain text reply (used for button-click auto-responses)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async sendTextReply(to, text) {
+    if (!this.enabled) return;
+    const raw = String(to).replace(/[^0-9]/g, '');
+    const phone = raw.length === 10 ? `91${raw}` : raw;
+    const payload = {
+      messaging_product: 'whatsapp',
+      to: phone,
+      type: 'text',
+      text: { body: text },
+    };
+    try {
+      await this._request(payload);
+    } catch (err) {
+      console.error('[WhatsApp] Failed to send text reply:', err.message);
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // Convenience wrappers for common CRM actions
   // ─────────────────────────────────────────────────────────────────────────────
 
   /**
    * Send booking quotation with Accept / Deny quick-reply buttons.
    * Template: booking_quotation
-   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate
-   *         {{4}} venue       {{5}} totalAmount
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} totalAmount
    */
-  async sendBookingQuotation({ to, recipientName, clientName, bookingNumber, eventDate, venue, totalAmount, sentBy, branch, entityId }) {
+  async sendBookingQuotation({ to, recipientName, clientName, bookingNumber, totalAmount, sentBy, branch, entityId }) {
     const components = [
       WhatsAppService.buildBodyComponent([
-        clientName, bookingNumber, eventDate, venue, totalAmount,
+        clientName, bookingNumber, totalAmount,
       ]),
       WhatsAppService.buildButtonComponent(0, 'ACCEPT_QUOTATION'),
       WhatsAppService.buildButtonComponent(1, 'DENY_QUOTATION'),
@@ -248,7 +275,7 @@ class WhatsAppService {
       entityType: 'booking', entityId,
       templateName: 'booking_quotation',
       components, sentBy, branch,
-      metadata: { clientName, bookingNumber, eventDate, venue, totalAmount },
+      metadata: { clientName, bookingNumber, totalAmount },
     });
   }
 

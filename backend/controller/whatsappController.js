@@ -34,7 +34,7 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
       const value = change.value;
       if (!value) continue;
 
-      // Process message status updates (sent → delivered → read / failed)
+      // Process delivery status updates (sent → delivered → read / failed)
       for (const status of value.statuses || []) {
         const { id: waMessageId, status: statusValue, timestamp, errors } = status;
         if (!waMessageId) continue;
@@ -44,7 +44,6 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
 
         switch (statusValue) {
           case 'sent':
-            // Usually already set, but update just in case
             update.status = 'sent';
             update.sentAt = ts;
             break;
@@ -67,6 +66,28 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
 
         if (Object.keys(update).length > 0) {
           await WhatsAppLog.findOneAndUpdate({ waMessageId }, update);
+        }
+      }
+
+      // Process incoming messages (button replies from clients)
+      for (const message of value.messages || []) {
+        const from = message.from;
+        if (!from) continue;
+
+        if (message.type === 'interactive' && message.interactive?.type === 'button_reply') {
+          const buttonId = message.interactive.button_reply?.id;
+
+          if (buttonId === 'ACCEPT_QUOTATION') {
+            await whatsapp.sendTextReply(
+              from,
+              'Thank you for accepting! 🎉 We will share the booking invoice and confirmation shortly. Looking forward to capturing your special moments!'
+            );
+          } else if (buttonId === 'DENY_QUOTATION') {
+            await whatsapp.sendTextReply(
+              from,
+              'We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏'
+            );
+          }
         }
       }
     }

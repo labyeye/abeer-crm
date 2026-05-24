@@ -478,6 +478,40 @@ const getPublicBookingPdfData = asyncHandler(async (req, res) => {
   });
 });
 
+const { generateBookingPdf } = require("../utils/bookingPdfGenerator");
+
+// GET /api/bookings/public/:id/pdf-file?token=xxx  — stream PDF (used by WhatsApp document header)
+const getBookingPdfFile = asyncHandler(async (req, res) => {
+  const { token } = req.query;
+
+  if (!token) {
+    return res.status(400).json({ success: false, message: "Token is required" });
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ success: false, message: "Invalid or expired token" });
+  }
+
+  if (!decoded || decoded.purpose !== "booking_pdf" || String(decoded.bookingId) !== String(req.params.id)) {
+    return res.status(401).json({ success: false, message: "Invalid token payload" });
+  }
+
+  const booking = await Booking.findById(req.params.id)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone email address gstin")
+    .lean();
+
+  if (!booking || booking.isDeleted) {
+    return res.status(404).json({ success: false, message: "Booking not found" });
+  }
+
+  generateBookingPdf(booking, res);
+});
+
 const Counter = require("../models/Counter");
 
 const INVOICE_PREFIX = "INV/AMP";
@@ -1426,4 +1460,5 @@ module.exports = {
   getBookingOutputs,
   getBookingPdfShareLink,
   getPublicBookingPdfData,
+  getBookingPdfFile,
 };

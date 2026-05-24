@@ -9,9 +9,11 @@ const {
   deleteBooking,
   getBookingPdfShareLink,
   getPublicBookingPdfData,
+  getBookingPdfFile,
 } = require("../controller/bookingController");
 
 router.get("/public/:id/pdf-data", getPublicBookingPdfData);
+router.get("/public/:id/pdf-file", getBookingPdfFile);
 
 router.get(
   "/:id/pdf-share-link",

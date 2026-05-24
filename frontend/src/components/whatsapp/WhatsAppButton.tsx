@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Send, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
-import { whatsappAPI } from '../../services/api';
+import { whatsappAPI, bookingAPI } from '../../services/api';
 
 // ─── Official WhatsApp SVG Icon ───────────────────────────────────────────────
 export const WhatsAppIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -268,11 +268,29 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
     setSending(true);
     setResult(null);
     try {
+      let components = selected.components;
+
+      // For booking_quotation, attach the PDF as a document header
+      if (selected.templateName === 'booking_quotation' && entityId) {
+        try {
+          const linkRes = await bookingAPI.getBookingPdfShareLink(entityId);
+          const { token } = linkRes.data;
+          const backendBase = (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env?.VITE_API_URL || 'https://abeerobserver.in/api';
+          const pdfUrl = `${backendBase}/bookings/public/${entityId}/pdf-file?token=${token}`;
+          components = [
+            { type: 'header', parameters: [{ type: 'document', document: { link: pdfUrl, filename: `Booking-Quotation-${entityId}.pdf` } }] },
+            ...components,
+          ];
+        } catch {
+          // proceed without PDF if fetch fails
+        }
+      }
+
       const res = await whatsappAPI.send({
         to: recipientPhone, recipientName, recipientType: 'client',
         entityType: 'booking', entityId,
         templateName: selected.templateName,
-        components: selected.components,
+        components,
       });
       if (res.success) {
         setResult({ success: true, message: 'Message sent successfully!' });
@@ -360,8 +378,8 @@ export function buildBookingOptions(booking: {
     : 'TBD';
   const venue = booking.functionDetails?.venue?.name || 'TBD';
   const time = booking.functionDetails?.time?.start || 'TBD';
-  const total = `₹${(booking.pricing?.totalAmount || 0).toLocaleString()}`;
-  const due = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString()}`;
+  const total = `₹${(booking.pricing?.totalAmount || 0).toLocaleString('en-IN')}`;
+  const due = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString('en-IN')}`;
   const bn = booking.bookingNumber;
 
   const options: BookingOption[] = [
@@ -372,16 +390,12 @@ export function buildBookingOptions(booking: {
       variablePreview: [
         { label: 'Client', value: clientName },
         { label: 'Booking No.', value: bn },
-        { label: 'Event Date', value: date },
-        { label: 'Venue', value: venue },
         { label: 'Total Amount', value: total },
       ],
       components: [
         { type: 'body', parameters: [
           { type: 'text', text: clientName },
           { type: 'text', text: bn },
-          { type: 'text', text: date },
-          { type: 'text', text: venue },
           { type: 'text', text: total },
         ]},
         { type: 'button', sub_type: 'quick_reply', index: '0', parameters: [{ type: 'payload', payload: 'ACCEPT_QUOTATION' }] },
