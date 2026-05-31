@@ -198,21 +198,17 @@ exports.changePassword = asyncHandler(async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
 
   if (!currentPassword || !newPassword) {
-    return res
-      .status(400)
-      .json({
-        success: false,
-        message: "Please provide current and new password",
-      });
+    return res.status(400).json({
+      success: false,
+      message: "Please provide current and new password",
+    });
   }
 
   if (newPassword.length < 6) {
-    return res
-      .status(400)
-      .json({
-        success: false,
-        message: "New password must be at least 6 characters",
-      });
+    return res.status(400).json({
+      success: false,
+      message: "New password must be at least 6 characters",
+    });
   }
 
   let account = await User.findById(req.user.id).select("+password");

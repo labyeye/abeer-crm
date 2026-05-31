@@ -122,12 +122,10 @@ exports.updateCategory = async (req, res, next) => {
         !userBranch ||
         category.company?.toString() !== userBranch._id.toString()
       ) {
-        return res
-          .status(403)
-          .json({
-            message:
-              "Access denied: You can only update categories in your branch",
-          });
+        return res.status(403).json({
+          message:
+            "Access denied: You can only update categories in your branch",
+        });
       }
     }
 
@@ -183,12 +181,10 @@ exports.deleteCategory = async (req, res, next) => {
         !userBranch ||
         category.company?.toString() !== userBranch._id.toString()
       ) {
-        return res
-          .status(403)
-          .json({
-            message:
-              "Access denied: You can only delete categories in your branch",
-          });
+        return res.status(403).json({
+          message:
+            "Access denied: You can only delete categories in your branch",
+        });
       }
     }
 

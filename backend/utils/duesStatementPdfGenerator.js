@@ -129,12 +129,10 @@ function _fillDuesStatement(doc, { client, bookings, totalOutstanding }) {
     x += cols.total;
     doc.text(formatAmount(paid), x, rowY, { width: cols.paid, align: "right" });
     x += cols.paid;
-    doc
-      .font("Helvetica-Bold")
-      .text(formatAmount(b.remainingAmount), x, rowY, {
-        width: cols.due,
-        align: "right",
-      });
+    doc.font("Helvetica-Bold").text(formatAmount(b.remainingAmount), x, rowY, {
+      width: cols.due,
+      align: "right",
+    });
     x += cols.due;
     doc
       .font("Helvetica")

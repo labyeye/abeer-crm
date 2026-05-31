@@ -411,12 +411,10 @@ router.post(
 
     const phone = expense.client?.whatsapp || expense.client?.phone;
     if (!phone) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Professional client has no phone number",
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Professional client has no phone number",
+      });
     }
 
     const pdfBuffer = await generateExpensePdfBuffer(expense);
