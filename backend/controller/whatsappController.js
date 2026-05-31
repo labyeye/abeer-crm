@@ -140,6 +140,80 @@ exports.sendMessage = asyncHandler(async (req, res, next) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// POST /api/whatsapp/general-notice  — Send general_notice template to any phone
+// Body: { to, recipientName, recipientType, noticeText }
+// ─────────────────────────────────────────────────────────────────────────────
+exports.sendGeneralNotice = asyncHandler(async (req, res, next) => {
+  const { to, recipientName, recipientType, noticeText } = req.body;
+  if (!to) return next(new ErrorResponse('Recipient phone is required', 400));
+  if (!noticeText) return next(new ErrorResponse('noticeText is required', 400));
+
+  const result = await whatsapp.sendTemplate({
+    to,
+    recipientName: recipientName || '',
+    recipientType: recipientType || 'custom',
+    entityType: 'general',
+    templateName: 'general_notice',
+    components: [{ type: 'body', parameters: [
+      { type: 'text', text: recipientName || 'Sir/Madam' },
+      { type: 'text', text: noticeText },
+    ]}],
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
+    metadata: { recipientName, noticeText },
+  });
+
+  if (result.success) return res.status(200).json({ success: true, data: result });
+  return res.status(200).json({ success: false, data: result });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/whatsapp/send-with-pdf  — Upload PDF blob + send template
+// Accepts multipart/form-data: pdf (file), to, recipientName, recipientType,
+// entityType, entityId, templateName, languageCode, bodyParams (JSON array of strings)
+// ─────────────────────────────────────────────────────────────────────────────
+exports.sendWithPdf = asyncHandler(async (req, res, next) => {
+  if (!req.file) return next(new ErrorResponse('PDF file is required', 400));
+
+  const { to, recipientName, recipientType, entityType, entityId, templateName, languageCode, bodyParams } = req.body;
+
+  if (!to) return next(new ErrorResponse('Recipient phone number is required', 400));
+  if (!templateName) return next(new ErrorResponse('templateName is required', 400));
+
+  const mediaId = await whatsapp.uploadMedia(req.file.buffer, 'application/pdf', req.file.originalname || 'document.pdf');
+
+  const parsedBodyParams = bodyParams ? JSON.parse(bodyParams) : [];
+
+  const components = [
+    {
+      type: 'header',
+      parameters: [{ type: 'document', document: { id: mediaId, filename: req.file.originalname || 'document.pdf' } }],
+    },
+    {
+      type: 'body',
+      parameters: parsedBodyParams.map((t) => ({ type: 'text', text: String(t) })),
+    },
+  ];
+
+  const result = await whatsapp.sendTemplate({
+    to,
+    recipientName: recipientName || '',
+    recipientType: recipientType || 'custom',
+    entityType: entityType || 'report',
+    entityId: entityId || undefined,
+    templateName,
+    languageCode: languageCode || 'en',
+    components,
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
+    metadata: { to, recipientName, templateName },
+  });
+
+  if (result.success) return res.status(200).json({ success: true, data: result });
+  return res.status(200).json({ success: false, data: result });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 // GET /api/whatsapp/logs  — Paginated log list with filters
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getLogs = asyncHandler(async (req, res) => {

@@ -33,6 +33,8 @@ export interface WhatsAppButtonProps {
   iconOnly?: boolean;
   disabled?: boolean;
   onSuccess?: (logId: string) => void;
+  /** When provided, replaces the default whatsappAPI.send() call entirely. */
+  sendFn?: () => Promise<{ success: boolean; data?: { logId?: string; error?: string } }>;
 }
 
 // ─── Send Modal (shared) ──────────────────────────────────────────────────────
@@ -155,7 +157,7 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   recipientPhone, recipientName, recipientType = 'custom',
   languageCode = 'en', variablePreview = [], components = [],
   className = '', size = 'sm', label, iconOnly = false,
-  disabled = false, onSuccess,
+  disabled = false, onSuccess, sendFn,
 }) => {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -168,13 +170,15 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
     setSending(true);
     setResult(null);
     try {
-      const res = await whatsappAPI.send({
-        to: recipientPhone, recipientName, recipientType,
-        entityType, entityId, templateName, languageCode, components,
-      });
+      const res = sendFn
+        ? await sendFn()
+        : await whatsappAPI.send({
+            to: recipientPhone, recipientName, recipientType,
+            entityType, entityId, templateName, languageCode, components,
+          });
       if (res.success) {
         setResult({ success: true, message: 'Message sent successfully!' });
-        onSuccess?.(res.data?.logId);
+        onSuccess?.(res.data?.logId || '');
         setTimeout(() => { setOpen(false); setResult(null); }, 1800);
       } else {
         setResult({ success: false, message: res.data?.error || 'Failed to send. Check WhatsApp API config.' });
@@ -268,29 +272,31 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
     setSending(true);
     setResult(null);
     try {
-      let components = selected.components;
+      // Booking templates that go through dedicated backend endpoints
+      const bookingEndpointTemplates: Record<string, () => Promise<unknown>> = {
+        booking_quotation: () => bookingAPI.sendWhatsAppQuotation(entityId!),
+        booking_confirmation: () => bookingAPI.sendWhatsAppConfirmation(entityId!),
+        data_collection_reminder: () => bookingAPI.sendWhatsAppDataCollection(entityId!),
+        work_complete: () => bookingAPI.sendWhatsAppWorkComplete(entityId!),
+        work_deliver: () => bookingAPI.sendWhatsAppWorkDeliver(entityId!),
+      };
 
-      // For booking_quotation, attach the PDF as a document header
-      if (selected.templateName === 'booking_quotation' && entityId) {
-        try {
-          const linkRes = await bookingAPI.getBookingPdfShareLink(entityId);
-          const { token } = linkRes.data;
-          const backendBase = (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env?.VITE_API_URL || 'https://abeerobserver.in/api';
-          const pdfUrl = `${backendBase}/bookings/public/${entityId}/pdf-file?token=${token}`;
-          components = [
-            { type: 'header', parameters: [{ type: 'document', document: { link: pdfUrl, filename: `Booking-Quotation-${entityId}.pdf` } }] },
-            ...components,
-          ];
-        } catch {
-          // proceed without PDF if fetch fails
+      if (entityId && bookingEndpointTemplates[selected.templateName]) {
+        const res = await bookingEndpointTemplates[selected.templateName]() as { success: boolean; data?: { error?: string } };
+        if (res.success) {
+          setResult({ success: true, message: 'Message sent successfully!' });
+          setTimeout(() => { setSelected(null); setResult(null); }, 1800);
+        } else {
+          setResult({ success: false, message: res.data?.error || 'Failed to send. Check WhatsApp API config.' });
         }
+        return;
       }
 
       const res = await whatsappAPI.send({
         to: recipientPhone, recipientName, recipientType: 'client',
         entityType: 'booking', entityId,
         templateName: selected.templateName,
-        components,
+        components: selected.components,
       });
       if (res.success) {
         setResult({ success: true, message: 'Message sent successfully!' });
@@ -369,18 +375,41 @@ export function buildBookingOptions(booking: {
     time?: { start?: string };
     venue?: { name?: string };
   };
+  functionDetailsList?: Array<{
+    date?: string;
+    time?: { start?: string };
+    venue?: { name?: string; address?: string };
+    service?: string;
+    event?: string;
+    serviceType?: string | string[];
+  }>;
   pricing?: { totalAmount?: number; remainingAmount?: number };
   client?: { name?: string; phone?: string; whatsapp?: string };
+  staffAssignment?: Array<{ staff?: { name?: string; phone?: string } }>;
+  inventorySelection?: Array<{ name?: string }>;
 }): BookingOption[] {
   const clientName = booking.client?.name || '';
-  const date = booking.functionDetails?.date
-    ? new Date(booking.functionDetails.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+  const fd = (booking.functionDetails || booking.functionDetailsList?.[0] || {}) as {
+    date?: string; time?: { start?: string };
+    venue?: { name?: string; address?: string };
+    service?: string; event?: string; serviceType?: string | string[];
+  };
+  const date = fd.date
+    ? new Date(fd.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
     : 'TBD';
-  const venue = booking.functionDetails?.venue?.name || 'TBD';
-  const time = booking.functionDetails?.time?.start || 'TBD';
+  const venue = fd.venue?.name || 'TBD';
+  const venueAndAddress = fd.venue?.address ? `${fd.venue.name}, ${fd.venue.address}` : venue;
+  const time = fd.time?.start || 'TBD';
+  const eventDateTime = `${date}, ${time}`;
+  const serviceTypeRaw = fd.serviceType;
+  const serviceTypes = Array.isArray(serviceTypeRaw) ? serviceTypeRaw.join(', ') : (serviceTypeRaw || '');
+  const service = [fd.service || fd.event || '', serviceTypes].filter(Boolean).join(' - ') || 'Photography';
+  const inventory = (booking.inventorySelection || []).map((i: any) => i.name).filter(Boolean).join(', ') || '-';
+  const clientPhone = booking.client?.phone || booking.client?.whatsapp || '';
+  const clientContact = `${clientName}${clientPhone ? ' - ' + clientPhone : ''}`;
   const total = `₹${(booking.pricing?.totalAmount || 0).toLocaleString('en-IN')}`;
   const due = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString('en-IN')}`;
-  const bn = booking.bookingNumber;
+  const bn = booking.bookingNumber || '';
 
   const options: BookingOption[] = [
     {
@@ -408,41 +437,36 @@ export function buildBookingOptions(booking: {
       templateDisplayName: 'Booking Confirmation',
       variablePreview: [
         { label: 'Client', value: clientName },
-        { label: 'Booking No.', value: bn },
-        { label: 'Event Date', value: date },
-        { label: 'Venue', value: venue },
+        { label: 'Invoice No.', value: bn },
         { label: 'Total Amount', value: total },
-        { label: 'Due Amount', value: due },
+        { label: 'Outstanding', value: due },
       ],
-      components: [
-        { type: 'body', parameters: [
-          { type: 'text', text: clientName },
-          { type: 'text', text: bn },
-          { type: 'text', text: date },
-          { type: 'text', text: venue },
-          { type: 'text', text: total },
-          { type: 'text', text: due },
-        ]},
-      ],
+      components: [],
     },
     {
-      label: 'Send Event Reminder',
-      templateName: 'event_reminder_client',
-      templateDisplayName: 'Event Reminder',
+      label: 'Send Event Reminder (Professional)',
+      templateName: 'event_reminder_professional',
+      templateDisplayName: 'Event Reminder — Professional',
       variablePreview: [
-        { label: 'Client', value: clientName },
+        { label: 'Name', value: clientName },
         { label: 'Booking No.', value: bn },
-        { label: 'Event Date', value: date },
-        { label: 'Venue', value: venue },
-        { label: 'Time', value: time },
+        { label: 'Date & Time', value: eventDateTime },
+        { label: 'Service', value: service },
+        { label: 'Venue', value: venueAndAddress },
+        { label: 'Client Contact', value: clientContact },
+        { label: 'Inventory', value: inventory },
+        { label: 'Event', value: fd.event || 'Event' },
       ],
       components: [
         { type: 'body', parameters: [
           { type: 'text', text: clientName },
           { type: 'text', text: bn },
-          { type: 'text', text: date },
-          { type: 'text', text: venue },
-          { type: 'text', text: time },
+          { type: 'text', text: eventDateTime },
+          { type: 'text', text: service },
+          { type: 'text', text: venueAndAddress },
+          { type: 'text', text: clientContact },
+          { type: 'text', text: inventory },
+          { type: 'text', text: fd.event || 'Event' },
         ]},
       ],
     },
@@ -453,7 +477,7 @@ export function buildBookingOptions(booking: {
       variablePreview: [
         { label: 'Client', value: clientName },
         { label: 'Booking No.', value: bn },
-        { label: 'Due Amount', value: due },
+        { label: 'Outstanding', value: due },
         { label: 'Due By', value: date },
       ],
       components: [
@@ -464,6 +488,39 @@ export function buildBookingOptions(booking: {
           { type: 'text', text: date },
         ]},
       ],
+    },
+    {
+      label: 'Data Collection Reminder',
+      templateName: 'data_collection_reminder',
+      templateDisplayName: 'Data Collection Reminder',
+      variablePreview: [
+        { label: 'Client', value: clientName },
+        { label: 'Booking No.', value: bn },
+        { label: 'Deadline', value: '1 week from today' },
+      ],
+      components: [],
+    },
+    {
+      label: 'Work Complete',
+      templateName: 'work_complete',
+      templateDisplayName: 'Work Complete',
+      variablePreview: [
+        { label: 'Client', value: clientName },
+        { label: 'Booking No.', value: bn },
+        { label: 'Outstanding', value: due },
+      ],
+      components: [],
+    },
+    {
+      label: 'Work Delivered',
+      templateName: 'work_deliver',
+      templateDisplayName: 'Work Delivered',
+      variablePreview: [
+        { label: 'Client', value: clientName },
+        { label: 'Booking No.', value: bn },
+        { label: 'Delivery Date', value: 'Today' },
+      ],
+      components: [],
     },
   ];
 
@@ -563,7 +620,7 @@ export function photoSelectionProps(data: {
   clientPhone: string;
   galleryLink: string;
   accessCode: string;
-  expiryDate?: string;
+  selectionDeadline?: string;
 }) {
   return {
     entityType: 'photo_selection' as const,
@@ -575,16 +632,16 @@ export function photoSelectionProps(data: {
     recipientType: 'client' as const,
     variablePreview: [
       { label: 'Client Name', value: data.clientName },
+      { label: 'Selection Deadline', value: data.selectionDeadline || 'As soon as possible' },
       { label: 'Gallery Link', value: data.galleryLink },
       { label: 'Access Code', value: data.accessCode },
-      { label: 'Expiry Date', value: data.expiryDate || 'No expiry' },
     ],
     components: [
       { type: 'body', parameters: [
         { type: 'text', text: data.clientName },
+        { type: 'text', text: data.selectionDeadline || 'As soon as possible' },
         { type: 'text', text: data.galleryLink },
         { type: 'text', text: data.accessCode },
-        { type: 'text', text: data.expiryDate || 'No expiry' },
       ]},
     ],
   };

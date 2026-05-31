@@ -233,6 +233,72 @@ class WhatsAppService {
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // Upload media to WhatsApp and return media_id
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Upload a file buffer to WhatsApp Media API.
+   * @param {Buffer} buffer
+   * @param {string} mimeType  e.g. 'application/pdf'
+   * @param {string} filename
+   * @returns {Promise<string>}  the media_id
+   */
+  uploadMedia(buffer, mimeType, filename) {
+    return new Promise((resolve, reject) => {
+      const boundary = `----WA${Date.now()}`;
+      const CRLF = '\r\n';
+      const headerPart = Buffer.from(
+        `--${boundary}${CRLF}` +
+        `Content-Disposition: form-data; name="messaging_product"${CRLF}${CRLF}` +
+        `whatsapp${CRLF}` +
+        `--${boundary}${CRLF}` +
+        `Content-Disposition: form-data; name="type"${CRLF}${CRLF}` +
+        `${mimeType}${CRLF}` +
+        `--${boundary}${CRLF}` +
+        `Content-Disposition: form-data; name="file"; filename="${filename}"${CRLF}` +
+        `Content-Type: ${mimeType}${CRLF}${CRLF}`,
+        'utf8'
+      );
+      const footerPart = Buffer.from(`${CRLF}--${boundary}--${CRLF}`, 'utf8');
+      const body = Buffer.concat([headerPart, buffer, footerPart]);
+
+      const options = {
+        hostname: 'graph.facebook.com',
+        path: `/${this.apiVersion}/${this.phoneNumberId}/media`,
+        method: 'POST',
+        headers: {
+          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Length': body.length,
+        },
+      };
+
+      const req = https.request(options, (res) => {
+        let raw = '';
+        res.on('data', (chunk) => (raw += chunk));
+        res.on('end', () => {
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed.id) {
+              resolve(parsed.id);
+            } else {
+              const msg = parsed?.error?.message || `Media upload failed: HTTP ${res.statusCode}`;
+              console.error('[WhatsApp] Media upload error:', parsed);
+              reject(new Error(msg));
+            }
+          } catch {
+            reject(new Error('Failed to parse media upload response'));
+          }
+        });
+      });
+
+      req.on('error', reject);
+      req.write(body);
+      req.end();
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // Plain text reply (used for button-click auto-responses)
   // ─────────────────────────────────────────────────────────────────────────────
 
@@ -309,16 +375,24 @@ class WhatsAppService {
    * Template: staff_assignment
    * Params: {{1}} staffName  {{2}} clientName  {{3}} eventDate  {{4}} venue  {{5}} role
    */
-  async sendStaffAssignment({ to, recipientName, staffName, clientName, eventDate, venue, role, sentBy, branch, entityId }) {
+  async sendStaffAssignment({ to, recipientName, staffName, bookingNumber, eventDateTime, service, venueAndAddress, clientContact, inventory, sentBy, branch, entityId }) {
     const components = [
-      WhatsAppService.buildBodyComponent([staffName, clientName, eventDate, venue, role]),
+      WhatsAppService.buildBodyComponent([
+        staffName,
+        bookingNumber,
+        eventDateTime,
+        service,
+        venueAndAddress,
+        clientContact,
+        inventory,
+      ]),
     ];
     return this.sendTemplate({
       to, recipientName, recipientType: 'staff',
       entityType: 'booking', entityId,
       templateName: 'staff_assignment',
       components, sentBy, branch,
-      metadata: { staffName, clientName, eventDate, venue, role },
+      metadata: { staffName, bookingNumber, eventDateTime, service, venueAndAddress, clientContact, inventory },
     });
   }
 
@@ -327,9 +401,9 @@ class WhatsAppService {
    * Template: event_reminder_client
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} time
    */
-  async sendEventReminderClient({ to, recipientName, clientName, bookingNumber, eventDate, venue, time, sentBy, branch, entityId }) {
+  async sendEventReminderClient({ to, recipientName, clientName, bookingNumber, eventDateTime, service, venueAndAddress, crewContacts, sentBy, branch, entityId }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDate, venue, time]),
+      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDateTime, service, venueAndAddress, crewContacts || '-']),
     ];
     return this.sendTemplate({
       to, recipientName, recipientType: 'client',
@@ -483,9 +557,9 @@ class WhatsAppService {
    * Template: photo_selection
    * Params: {{1}} clientName  {{2}} galleryLink  {{3}} accessCode  {{4}} expiryDate
    */
-  async sendPhotoSelection({ to, recipientName, clientName, galleryLink, accessCode, expiryDate, sentBy, branch, entityId }) {
+  async sendPhotoSelection({ to, recipientName, clientName, selectionDeadline, galleryLink, accessCode, sentBy, branch, entityId }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, galleryLink, accessCode, expiryDate || 'No expiry']),
+      WhatsAppService.buildBodyComponent([clientName, selectionDeadline || 'As soon as possible', galleryLink, accessCode]),
     ];
     return this.sendTemplate({
       to, recipientName, recipientType: 'client',

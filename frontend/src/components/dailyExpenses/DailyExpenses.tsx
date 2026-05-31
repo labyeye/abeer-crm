@@ -1649,21 +1649,7 @@ const DailyExpenses = () => {
                                   { label: "Date", value: dateStr },
                                   { label: "Status", value: "Confirmed" },
                                 ]}
-                                components={[
-                                  {
-                                    type: "body",
-                                    parameters: [
-                                      { type: "text", text: recipientName },
-                                      { type: "text", text: exp.purpose || "" },
-                                      {
-                                        type: "text",
-                                        text: `₹${exp.amount || 0}`,
-                                      },
-                                      { type: "text", text: dateStr },
-                                      { type: "text", text: "Confirmed" },
-                                    ],
-                                  },
-                                ]}
+                                sendFn={() => dailyExpensesAPI.sendWhatsAppPayout(exp._id)}
                               />
                             ) : null;
                           })()}

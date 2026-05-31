@@ -2217,6 +2217,32 @@ const SalaryManagement = () => {
                                       Edit
                                     </button>
 
+                                    {/* WhatsApp advance notification */}
+                                    {(() => {
+                                      const staffObj = staffList.find((s: any) => s._id === (a.staff?._id || a.staff));
+                                      const phone = staffObj?.whatsapp || staffObj?.phone || a.staff?.whatsapp || a.staff?.phone || "";
+                                      const name = staffObj?.name || a.staff?.name || "Staff";
+                                      return phone ? (
+                                        <WhatsAppButton
+                                          entityType="salary"
+                                          entityId={a._id}
+                                          templateName="salary_advance"
+                                          templateDisplayName="Salary Advance"
+                                          recipientPhone={phone}
+                                          recipientName={name}
+                                          recipientType="staff"
+                                          size="sm"
+                                          label=""
+                                          variablePreview={[
+                                            { label: "Staff", value: name },
+                                            { label: "Amount", value: `₹${a.amount || 0}` },
+                                            { label: "Status", value: a.repaymentStatus || "not_repaid" },
+                                          ]}
+                                          sendFn={() => advanceAPI.sendWhatsAppAdvance(a._id)}
+                                        />
+                                      ) : null;
+                                    })()}
+
                                     {/* Delete button */}
                                     <button
                                       type="button"
@@ -2471,20 +2497,11 @@ const SalaryManagement = () => {
                                             label=""
                                             variablePreview={[
                                               { label: "Staff", value: staffName },
-                                              { label: "Period", value: period },
                                               { label: "Net Salary", value: `₹${netSalary.toLocaleString()}` },
                                               { label: "Method", value: s.paymentMethod || "Bank Transfer" },
-                                              { label: "Type", value: "Monthly" },
+                                              { label: "Period", value: period },
                                             ]}
-                                            components={[
-                                              { type: "body", parameters: [
-                                                { type: "text", text: staffName },
-                                                { type: "text", text: period },
-                                                { type: "text", text: `₹${netSalary.toLocaleString()}` },
-                                                { type: "text", text: s.paymentMethod || "Bank Transfer" },
-                                                { type: "text", text: "Monthly" },
-                                              ]},
-                                            ]}
+                                            sendFn={() => staffAPI.sendWhatsAppSalary(s._id)}
                                           />
                                         ) : null;
                                       })()}

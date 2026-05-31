@@ -166,6 +166,88 @@ router.get(
   }),
 );
 
+// POST /api/payments/:id/whatsapp-confirmation
+// Generates receipt PDF, uploads to WhatsApp Media API, sends payment_confirmation template.
+const { generatePaymentPdfBuffer } = require("../utils/paymentPdfGenerator");
+const whatsappService = require("../services/whatsappService");
+
+router.post(
+  "/:id/whatsapp-confirmation",
+  protect,
+  authorize("chairman", "admin", "manager"),
+  asyncHandler(async (req, res) => {
+    const payment = await Payment.findById(req.params.id)
+      .populate("client", "name displayName phone whatsapp email address gstin")
+      .populate("booking", "bookingNumber pricing")
+      .populate("bookings", "bookingNumber pricing")
+      .populate("allocations.booking", "bookingNumber pricing");
+
+    if (!payment) {
+      return res.status(404).json({ success: false, message: "Payment not found" });
+    }
+
+    const phone = payment.client?.whatsapp || payment.client?.phone;
+    if (!phone) {
+      return res.status(400).json({ success: false, message: "Client has no phone number" });
+    }
+
+    const pdfBuffer = await generatePaymentPdfBuffer(payment);
+
+    const receiptNumber = payment.receiptNumber || String(payment._id);
+    const mediaId = await whatsappService.uploadMedia(
+      pdfBuffer,
+      "application/pdf",
+      `Receipt-${receiptNumber}.pdf`
+    );
+
+    const clientName = payment.client?.name || payment.client?.displayName || "";
+    const paidAmount = `₹${(payment.amount || 0).toLocaleString("en-IN")}`;
+    const paymentDate = payment.date
+      ? new Date(payment.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+      : new Date().toLocaleDateString("en-IN");
+
+    const primaryBooking = payment.booking || payment.bookings?.[0];
+    const invoiceNo = primaryBooking?.bookingNumber
+      || payment.allocations?.map(a => a.booking?.bookingNumber).filter(Boolean).join(", ")
+      || "-";
+    const remainingAmount = `₹${(primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+    const paymentMethod = (payment.method || "cash").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const txnId = payment.transactionId || payment.chequeNumber || payment.reference || "-";
+
+    const result = await whatsappService.sendTemplate({
+      to: phone,
+      recipientName: clientName,
+      recipientType: "client",
+      entityType: "payment",
+      entityId: String(payment._id),
+      templateName: "payment_confirmation",
+      components: [
+        {
+          type: "header",
+          parameters: [{ type: "document", document: { id: mediaId, filename: `Receipt-${receiptNumber}.pdf` } }],
+        },
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: clientName },
+            { type: "text", text: receiptNumber },
+            { type: "text", text: invoiceNo },
+            { type: "text", text: paidAmount },
+            { type: "text", text: remainingAmount },
+            { type: "text", text: paymentMethod },
+            { type: "text", text: txnId },
+            { type: "text", text: paymentDate },
+          ],
+        },
+      ],
+      sentBy: req.user?._id,
+      branch: req.user?.branch,
+      metadata: { clientName, receiptNumber, invoiceNo, paidAmount, remainingAmount, paymentMethod, txnId, paymentDate },
+    });
+
+    return res.status(200).json({ success: result.success, data: result });
+  })
+);
 
 router.post(
   "/",

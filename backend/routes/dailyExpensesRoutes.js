@@ -393,4 +393,80 @@ router.get(
   },
 );
 
+// POST /api/daily-expenses/:id/whatsapp-payout
+// Generate payout voucher PDF, upload to WhatsApp Media API, send expense_confirmation template.
+const { generateExpensePdfBuffer } = require("../utils/expensePdfGenerator");
+const whatsappService = require("../services/whatsappService");
+const asyncHandler = require("../utils/asyncHandler");
+
+router.post(
+  "/:id/whatsapp-payout",
+  protect,
+  authorize(["chairman", "company_admin", "branch_head", "admin"]),
+  asyncHandler(async (req, res) => {
+    const expense = await DailyExpense.findById(req.params.id)
+      .populate("client", "name displayName phone whatsapp email address")
+      .populate("paidBy", "name")
+      .populate("branch", "name");
+
+    if (!expense) {
+      return res.status(404).json({ success: false, message: "Expense not found" });
+    }
+
+    const phone = expense.client?.whatsapp || expense.client?.phone;
+    if (!phone) {
+      return res.status(400).json({ success: false, message: "Professional client has no phone number" });
+    }
+
+    const pdfBuffer = await generateExpensePdfBuffer(expense);
+
+    const voucherNumber = expense.voucherNumber || String(expense._id).slice(-8).toUpperCase();
+    const mediaId = await whatsappService.uploadMedia(
+      pdfBuffer,
+      "application/pdf",
+      `Payout-${voucherNumber}.pdf`
+    );
+
+    const recipientName = expense.client?.name || expense.client?.displayName || "";
+    const purpose = expense.purpose || "";
+    const amount = `₹${(expense.amount || 0).toLocaleString("en-IN")}`;
+    const dateStr = expense.date
+      ? new Date(expense.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+      : new Date().toLocaleDateString("en-IN");
+    const paymentMethod = (expense.paymentMethod || "cash").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const txnId = expense.transactionId || expense.chequeNumber || "-";
+
+    const result = await whatsappService.sendTemplate({
+      to: phone,
+      recipientName,
+      recipientType: "client",
+      entityType: "expense",
+      entityId: String(expense._id),
+      templateName: "expense_confirmation",
+      components: [
+        {
+          type: "header",
+          parameters: [{ type: "document", document: { id: mediaId, filename: `Payout-${voucherNumber}.pdf` } }],
+        },
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: recipientName },
+            { type: "text", text: purpose },
+            { type: "text", text: amount },
+            { type: "text", text: dateStr },
+            { type: "text", text: paymentMethod },
+            { type: "text", text: txnId },
+          ],
+        },
+      ],
+      sentBy: req.user?._id,
+      branch: req.user?.branch,
+      metadata: { recipientName, purpose, amount, dateStr, paymentMethod, txnId, voucherNumber },
+    });
+
+    return res.status(200).json({ success: result.success, data: result });
+  })
+);
+
 module.exports = router;

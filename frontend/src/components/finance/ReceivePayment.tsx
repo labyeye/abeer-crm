@@ -853,15 +853,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                         { label: "Remaining", value: `₹${p.remainingAmount ?? (p.booking?.pricing?.remainingAmount) ?? 0}` },
                                         { label: "Date", value: dateStr },
                                       ]}
-                                      components={[
-                                        { type: "body", parameters: [
-                                          { type: "text", text: clientObj?.name || "" },
-                                          { type: "text", text: p.receiptNumber || "" },
-                                          { type: "text", text: `₹${p.amount || 0}` },
-                                          { type: "text", text: `₹${p.remainingAmount ?? (p.booking?.pricing?.remainingAmount) ?? 0}` },
-                                          { type: "text", text: dateStr },
-                                        ]},
-                                      ]}
+                                      sendFn={() => paymentAPI.sendWhatsAppConfirmation(p._id)}
                                     />
                                   ) : null;
                                 })()}

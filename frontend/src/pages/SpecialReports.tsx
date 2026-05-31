@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import WhatsAppButton from "../components/whatsapp/WhatsAppButton";
+import { whatsappAPI } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import { useNotification } from "../contexts/NotificationContext";
 import html2canvas from "html2canvas";
@@ -253,9 +254,9 @@ const SpecialReports = () => {
     }
   };
 
-  const handleDownloadReport = async () => {
+  const handleDownloadReport = async (returnBlob = false): Promise<Blob | undefined> => {
     const r = getActiveRef();
-    if (!r?.current) return;
+    if (!r?.current) return undefined;
 
     const node = r.current as HTMLElement;
 
@@ -347,10 +348,9 @@ const SpecialReports = () => {
       }
     });
 
-    if (!canvases || canvases.length === 0) return;
+    if (!canvases || canvases.length === 0) return undefined;
 
     try {
-      
       const orientation =
         activeReport === "staff" ||
         activeReport === "loan" ||
@@ -361,7 +361,7 @@ const SpecialReports = () => {
         orientation: orientation as any,
         unit: "mm",
         format: "a4",
-        compress: true, 
+        compress: true,
       });
 
       const pdfWidth = pdf.internal.pageSize.getWidth();
@@ -379,47 +379,31 @@ const SpecialReports = () => {
         let yOffset = 0;
         if (canvasAspect > pageAspect) {
           finalHeight = pdfWidth / canvasAspect;
-          yOffset = (pdfHeight - finalHeight) / 2; 
+          yOffset = (pdfHeight - finalHeight) / 2;
         } else {
           finalWidth = pdfHeight * canvasAspect;
-          xOffset = (pdfWidth - finalWidth) / 2; 
+          xOffset = (pdfWidth - finalWidth) / 2;
         }
-        pdf.addImage(
-          imgData,
-          "JPEG",
-          xOffset,
-          yOffset,
-          finalWidth,
-          finalHeight,
-          undefined,
-          "FAST",
-        );
+        pdf.addImage(imgData, "JPEG", xOffset, yOffset, finalWidth, finalHeight, undefined, "FAST");
+      }
+
+      if (returnBlob) {
+        return pdf.output('blob');
       }
 
       const filename = `${activeReport}_report_${startDate}_to_${endDate}.pdf`;
       try {
         pdf.save(filename);
-        addNotification({
-          type: "success",
-          title: "Downloaded",
-          message: `Report downloaded as ${filename}`,
-        });
+        addNotification({ type: "success", title: "Downloaded", message: `Report downloaded as ${filename}` });
       } catch (err: any) {
         console.error("PDF save error:", err);
-        addNotification({
-          type: "error",
-          title: "Download Failed",
-          message: "Failed to save PDF. Check console for details.",
-        });
+        addNotification({ type: "error", title: "Download Failed", message: "Failed to save PDF. Check console for details." });
       }
     } catch (errMain: any) {
       console.error("handleDownloadReport error:", errMain);
-      addNotification({
-        type: "error",
-        title: "Download Error",
-        message: errMain?.message || "Failed to generate report",
-      });
+      addNotification({ type: "error", title: "Download Error", message: errMain?.message || "Failed to generate report" });
     }
+    return undefined;
   };
 
   const handlePreviewReport = async () => {
@@ -3282,13 +3266,20 @@ const SpecialReports = () => {
                         { label: "Report", value: "Crew Member Statement" },
                         { label: "Period", value: period },
                       ]}
-                      components={[
-                        { type: "body", parameters: [
-                          { type: "text", text: staffObj?.name || "" },
-                          { type: "text", text: "Crew Member Statement" },
-                          { type: "text", text: period },
-                        ]},
-                      ]}
+                      sendFn={async () => {
+                        const blob = await handleDownloadReport(true);
+                        if (!blob) throw new Error("Failed to generate report PDF");
+                        return whatsappAPI.sendWithPdf({
+                          pdfBlob: blob,
+                          filename: `staff_report_${period}.pdf`,
+                          to: phone,
+                          recipientName: staffObj?.name || "Staff",
+                          recipientType: "staff",
+                          entityType: "report",
+                          templateName: "send_report",
+                          bodyParams: [staffObj?.name || "", "Crew Member Statement", period],
+                        });
+                      }}
                     />
                   ) : null;
                 })()}
@@ -3311,13 +3302,20 @@ const SpecialReports = () => {
                         { label: "Report", value: "Client Report" },
                         { label: "Period", value: period },
                       ]}
-                      components={[
-                        { type: "body", parameters: [
-                          { type: "text", text: clientObj?.name || "" },
-                          { type: "text", text: "Client Report" },
-                          { type: "text", text: period },
-                        ]},
-                      ]}
+                      sendFn={async () => {
+                        const blob = await handleDownloadReport(true);
+                        if (!blob) throw new Error("Failed to generate report PDF");
+                        return whatsappAPI.sendWithPdf({
+                          pdfBlob: blob,
+                          filename: `client_report_${period}.pdf`,
+                          to: phone,
+                          recipientName: clientObj?.name || "Client",
+                          recipientType: "client",
+                          entityType: "report",
+                          templateName: "send_report",
+                          bodyParams: [clientObj?.name || "", "Client Report", period],
+                        });
+                      }}
                     />
                   ) : null;
                 })()}

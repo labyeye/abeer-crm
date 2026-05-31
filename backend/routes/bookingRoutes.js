@@ -10,6 +10,11 @@ const {
   getBookingPdfShareLink,
   getPublicBookingPdfData,
   getBookingPdfFile,
+  sendBookingWhatsAppQuotation,
+  sendBookingWhatsAppConfirmation,
+  sendDataCollectionReminder,
+  sendWorkComplete,
+  sendWorkDeliver,
 } = require("../controller/bookingController");
 
 router.get("/public/:id/pdf-data", getPublicBookingPdfData);
@@ -21,6 +26,18 @@ router.get(
   authorize("chairman", "admin", "staff", "client"),
   getBookingPdfShareLink,
 );
+
+router.post(
+  "/:id/whatsapp-quotation",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendBookingWhatsAppQuotation,
+);
+
+router.post("/:id/whatsapp-confirmation", protect, authorize("chairman", "admin", "staff"), sendBookingWhatsAppConfirmation);
+router.post("/:id/whatsapp-data-collection", protect, authorize("chairman", "admin", "staff"), sendDataCollectionReminder);
+router.post("/:id/whatsapp-work-complete", protect, authorize("chairman", "admin", "staff"), sendWorkComplete);
+router.post("/:id/whatsapp-work-deliver", protect, authorize("chairman", "admin", "staff"), sendWorkDeliver);
 
 router
   .route("/")

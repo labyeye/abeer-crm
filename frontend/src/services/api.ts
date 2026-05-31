@@ -277,6 +277,14 @@ export const staffAPI = {
     const response = await api.delete(`/staff/salary/${salaryId}`);
     return response.data;
   },
+  sendWhatsAppSalary: async (salaryId: string) => {
+    const response = await api.post(`/staff/salary/${salaryId}/whatsapp`);
+    return response.data;
+  },
+  sendWhatsAppSalaryAdvance: async (salaryId: string) => {
+    const response = await api.post(`/staff/salary/${salaryId}/whatsapp-advance`);
+    return response.data;
+  },
   payBookings: async (id: string, payload?: QueryParams) => {
     const response = await api.post(`/staff/${id}/pay-bookings`, payload);
     return response.data;
@@ -318,6 +326,10 @@ export const advanceAPI = {
   },
   deleteAdvance: async (advanceId: string) => {
     const response = await api.delete(`/advances/${advanceId}`);
+    return response.data;
+  },
+  sendWhatsAppAdvance: async (advanceId: string) => {
+    const response = await api.post(`/advances/${advanceId}/whatsapp`);
     return response.data;
   },
 };
@@ -447,6 +459,26 @@ export const bookingAPI = {
     const response = await api.get(`/bookings/${id}/pdf-share-link`);
     return response.data;
   },
+  sendWhatsAppQuotation: async (id: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-quotation`);
+    return response.data;
+  },
+  sendWhatsAppConfirmation: async (id: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-confirmation`);
+    return response.data;
+  },
+  sendWhatsAppDataCollection: async (id: string, deletionDeadline?: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-data-collection`, { deletionDeadline });
+    return response.data;
+  },
+  sendWhatsAppWorkComplete: async (id: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-work-complete`);
+    return response.data;
+  },
+  sendWhatsAppWorkDeliver: async (id: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-work-deliver`);
+    return response.data;
+  },
   createBooking: async (bookingData: APIData) => {
     const response = await api.post("/bookings", bookingData);
     return response.data;
@@ -520,6 +552,10 @@ export const paymentAPI = {
   },
   deletePayment: async (id: string) => {
     const response = await api.delete(`/payments/${id}`);
+    return response.data;
+  },
+  sendWhatsAppConfirmation: async (id: string) => {
+    const response = await api.post(`/payments/${id}/whatsapp-confirmation`);
     return response.data;
   },
 };
@@ -688,6 +724,10 @@ export const dailyExpensesAPI = {
   },
   updatePurpose: async (id: string, payload: { name: string }) => {
     const response = await api.put(`/daily-expenses/purposes/${id}`, payload);
+    return response.data;
+  },
+  sendWhatsAppPayout: async (id: string) => {
+    const response = await api.post(`/daily-expenses/${id}/whatsapp-payout`);
     return response.data;
   },
 };
@@ -1123,6 +1163,39 @@ export const whatsappAPI = {
 
   getStats: async () => {
     const response = await api.get("/whatsapp/stats");
+    return response.data;
+  },
+
+  sendGeneralNotice: async (opts: { to: string; recipientName?: string; recipientType?: string; noticeText: string }) => {
+    const response = await api.post('/whatsapp/general-notice', opts);
+    return response.data;
+  },
+
+  sendWithPdf: async (opts: {
+    pdfBlob: Blob;
+    filename: string;
+    to: string;
+    recipientName?: string;
+    recipientType?: string;
+    entityType?: string;
+    entityId?: string;
+    templateName: string;
+    languageCode?: string;
+    bodyParams: string[];
+  }) => {
+    const form = new FormData();
+    form.append('pdf', opts.pdfBlob, opts.filename);
+    form.append('to', opts.to);
+    form.append('recipientName', opts.recipientName || '');
+    form.append('recipientType', opts.recipientType || 'custom');
+    form.append('entityType', opts.entityType || 'report');
+    if (opts.entityId) form.append('entityId', opts.entityId);
+    form.append('templateName', opts.templateName);
+    form.append('languageCode', opts.languageCode || 'en');
+    form.append('bodyParams', JSON.stringify(opts.bodyParams));
+    const response = await api.post('/whatsapp/send-with-pdf', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     return response.data;
   },
 };

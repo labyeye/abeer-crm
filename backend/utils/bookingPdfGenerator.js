@@ -51,11 +51,10 @@ function formatClientAddress(addr) {
 }
 
 /**
- * Generate the booking quotation/invoice PDF and pipe it into the response stream.
- * @param {object} booking  — populated Booking mongoose document (lean)
- * @param {object} res      — Express response object
+ * Shared: fill PDF content into an already-created PDFDocument.
+ * Call doc.end() after this returns.
  */
-function generateBookingPdf(booking, res) {
+function _fillBookingPdfContent(doc, booking) {
   const isInvoice = ['completed', 'confirmed', 'invoice'].includes(booking.status);
   const docTitle = isInvoice ? 'INVOICE' : 'QUOTATION';
   const docNumber = booking.bookingNumber || '';
@@ -68,7 +67,6 @@ function generateBookingPdf(booking, res) {
   const clientEmail = client.email || '-';
   const clientGstin = client.gstin || '-';
 
-  // Build schedule rows from services + functionDetailsList
   const functionEntries = (booking.functionDetailsList && booking.functionDetailsList.length > 0)
     ? booking.functionDetailsList
     : booking.functionDetails ? [booking.functionDetails] : [];
@@ -91,13 +89,6 @@ function generateBookingPdf(booking, res) {
   const totalAmount = booking.pricing?.totalAmount
     ?? rows.reduce((sum, r) => sum + r.amount, 0);
   const amountWords = toWords(totalAmount) + ' Only';
-
-  // ── Build PDF ──────────────────────────────────────────────────────────────
-  const doc = new PDFDocument({ margin: 40, size: 'A4', bufferPages: true });
-
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="${docTitle}-${docNumber}.pdf"`);
-  doc.pipe(res);
 
   const W = 515; // usable width
   const L = 40;  // left margin
@@ -198,8 +189,37 @@ function generateBookingPdf(booking, res) {
     .text('Terms & Conditions printed on the reverse are legally binding', L, rowY, { width: col.date + col.desc + col.rate });
   doc.font('Helvetica-Bold').fontSize(8).fillColor('#000000')
     .text('Authorized Signatory', L + col.date + col.desc + col.rate, rowY, { width: col.amount, align: 'center' });
+}
 
+/**
+ * Stream the booking PDF directly into an Express response.
+ */
+function generateBookingPdf(booking, res) {
+  const doc = new PDFDocument({ margin: 40, size: 'A4', bufferPages: true });
+  const isInvoice = ['completed', 'confirmed', 'invoice'].includes(booking.status);
+  const docTitle = isInvoice ? 'INVOICE' : 'QUOTATION';
+  const docNumber = booking.bookingNumber || '';
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${docTitle}-${docNumber}.pdf"`);
+  doc.pipe(res);
+  _fillBookingPdfContent(doc, booking);
   doc.end();
 }
 
-module.exports = { generateBookingPdf };
+/**
+ * Generate the booking PDF into a Buffer (for WhatsApp media upload).
+ * @returns {Promise<Buffer>}
+ */
+function generateBookingPdfBuffer(booking) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 40, size: 'A4', bufferPages: true });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    _fillBookingPdfContent(doc, booking);
+    doc.end();
+  });
+}
+
+module.exports = { generateBookingPdf, generateBookingPdfBuffer };

@@ -126,6 +126,14 @@ const WhatsAppLogs: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<WaLog | null>(null);
 
+  // General notice modal
+  const [showNoticeModal, setShowNoticeModal] = useState(false);
+  const [noticeTo, setNoticeTo] = useState('');
+  const [noticeName, setNoticeName] = useState('');
+  const [noticeText, setNoticeText] = useState('');
+  const [noticeSending, setNoticeSending] = useState(false);
+  const [noticeResult, setNoticeResult] = useState<{ success: boolean; msg: string } | null>(null);
+
   // Filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -193,14 +201,95 @@ const WhatsAppLogs: React.FC = () => {
             <p className="text-sm text-gray-500">Track all sent, delivered, read, and failed messages</p>
           </div>
         </div>
-        <button
-          onClick={() => { fetchLogs(); fetchStats(); }}
-          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
-        >
-          <RefreshCw className="w-4 h-4" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => { setShowNoticeModal(true); setNoticeResult(null); }}
+            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-[#25D366] rounded-lg hover:bg-[#20b858]"
+          >
+            <WhatsAppIcon className="w-4 h-4" />
+            Send Notice
+          </button>
+          <button
+            onClick={() => { fetchLogs(); fetchStats(); }}
+            className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Refresh
+          </button>
+        </div>
       </div>
+
+      {/* General Notice Modal */}
+      {showNoticeModal && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div className="flex items-center justify-between px-5 py-4 border-b">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-[#25D366] flex items-center justify-center">
+                  <WhatsAppIcon className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">Send General Notice</p>
+                  <p className="text-xs text-gray-500">Template: general_notice</p>
+                </div>
+              </div>
+              <button onClick={() => setShowNoticeModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
+            </div>
+            <div className="px-5 py-4 space-y-3">
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Phone Number (with country code)</label>
+                <input
+                  type="text" placeholder="e.g. 919876543210"
+                  value={noticeTo} onChange={e => setNoticeTo(e.target.value)}
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recipient Name</label>
+                <input
+                  type="text" placeholder="e.g. Rahul Sharma"
+                  value={noticeName} onChange={e => setNoticeName(e.target.value)}
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366]"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Notice / Message</label>
+                <textarea
+                  rows={4} placeholder="Type your notice or reminder here..."
+                  value={noticeText} onChange={e => setNoticeText(e.target.value)}
+                  className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366] resize-none"
+                />
+              </div>
+              {noticeResult && (
+                <div className={`flex items-center gap-2 p-3 rounded-xl text-sm font-medium ${noticeResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                  {noticeResult.msg}
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-4 border-t bg-gray-50 rounded-b-2xl">
+              <button onClick={() => setShowNoticeModal(false)} disabled={noticeSending} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 rounded-lg hover:bg-gray-100">Cancel</button>
+              <button
+                disabled={noticeSending || !noticeTo || !noticeText}
+                onClick={async () => {
+                  setNoticeSending(true);
+                  try {
+                    const res = await whatsappAPI.sendGeneralNotice({ to: noticeTo, recipientName: noticeName, noticeText });
+                    setNoticeResult({ success: res.success, msg: res.success ? 'Notice sent successfully!' : (res.data?.error || 'Failed to send') });
+                    if (res.success) { setTimeout(() => { setShowNoticeModal(false); fetchLogs(); }, 1800); }
+                  } catch (err: any) {
+                    setNoticeResult({ success: false, msg: err?.response?.data?.message || 'Network error' });
+                  } finally {
+                    setNoticeSending(false);
+                  }
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] text-white text-sm font-semibold rounded-xl hover:bg-[#20b858] disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {noticeSending ? 'Sending…' : 'Send Notice'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

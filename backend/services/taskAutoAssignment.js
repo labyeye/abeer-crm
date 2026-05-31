@@ -319,7 +319,7 @@ class TaskAutoAssignmentService {
 
       if (allAssignedStaff.length > 0) {
         const equipmentList = booking.equipmentAssignment?.map(eq => ({ name: eq.equipment?.name || 'Equipment' })) || [];
-        
+
         await automatedMessaging.sendStaffAssignment({
           client: booking.client,
           booking: booking,
@@ -328,6 +328,45 @@ class TaskAutoAssignmentService {
           company: booking.company,
           branch: booking.branch
         });
+
+        // WhatsApp notification to each assigned staff member
+        try {
+          const whatsapp = require('./whatsappService');
+          const fd = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+          const eventDate = fd.date ? new Date(fd.date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBD';
+          const eventTime = fd.time?.start || 'TBD';
+          const eventDateTime = `${eventDate}, ${eventTime}`;
+          const serviceTypes = Array.isArray(fd.serviceType) ? fd.serviceType.join(', ') : (fd.serviceType || '');
+          const service = [fd.service || fd.event || '', serviceTypes].filter(Boolean).join(' - ') || 'Photography';
+          const venueName = fd.venue?.name || 'TBD';
+          const venueAddr = fd.venue?.address || '';
+          const venueAndAddress = venueAddr ? `${venueName}, ${venueAddr}` : venueName;
+          const clientName = booking.client?.name || 'Client';
+          const clientPhone = booking.client?.phone || booking.client?.whatsapp || '';
+          const clientContact = `${clientName}${clientPhone ? ' - ' + clientPhone : ''}`;
+          const inventory = equipmentList.map(e => e.name).filter(Boolean).join(', ') || '-';
+
+          for (const staffMember of allAssignedStaff) {
+            const staff = staffMember.user || staffMember;
+            const phone = staff.whatsapp || staff.phone;
+            if (!phone) continue;
+            await whatsapp.sendStaffAssignment({
+              to: phone,
+              recipientName: staff.name,
+              staffName: staff.name,
+              bookingNumber: booking.bookingNumber || '-',
+              eventDateTime,
+              service,
+              venueAndAddress,
+              clientContact,
+              inventory,
+              entityId: booking._id,
+              branch: booking.branch,
+            });
+          }
+        } catch (waErr) {
+          console.error('[WA] Staff assignment WhatsApp error:', waErr.message);
+        }
       }
     } catch (error) {
       console.error('Error sending task assignment notifications:', error);

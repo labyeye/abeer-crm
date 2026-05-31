@@ -4978,19 +4978,19 @@ const BookingManagement = () => {
                       label="Send Gallery Link"
                       variablePreview={[
                         { label: "Client", value: selectedBooking.client?.name || "" },
+                        { label: "Selection Deadline", value: "(from Deadline field above)" },
                         { label: "Gallery Link", value: "(from Gallery Link field above)" },
                         { label: "Access Code", value: "(from Access Code field above)" },
-                        { label: "Expiry", value: "(from Expiry Date field above)" },
                       ]}
                       components={(() => {
                         const link = (document.getElementById("wa_gallery_link") as HTMLInputElement)?.value || "See gallery link";
                         const code = (document.getElementById("wa_access_code") as HTMLInputElement)?.value || "N/A";
-                        const expiry = (document.getElementById("wa_expiry") as HTMLInputElement)?.value || "No expiry";
+                        const deadline = (document.getElementById("wa_expiry") as HTMLInputElement)?.value || "As soon as possible";
                         return [{ type: "body", parameters: [
                           { type: "text", text: selectedBooking.client?.name || "" },
+                          { type: "text", text: deadline },
                           { type: "text", text: link },
                           { type: "text", text: code },
-                          { type: "text", text: expiry },
                         ]}];
                       })()}
                     />
