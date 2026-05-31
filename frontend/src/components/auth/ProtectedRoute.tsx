@@ -9,10 +9,6 @@ interface ProtectedRouteProps {
   fallback?: string;
 }
 
-
-
-
-
 export default function ProtectedRoute({
   children,
   allowedRoles = [],
@@ -21,17 +17,14 @@ export default function ProtectedRoute({
 }: ProtectedRouteProps) {
   const { user, hasPermission } = useAuth();
 
-  
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  
   if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
     return <Navigate to={fallback} replace />;
   }
 
-  
   if (requirePermission && !hasPermission(requirePermission)) {
     return <Navigate to={fallback} replace />;
   }

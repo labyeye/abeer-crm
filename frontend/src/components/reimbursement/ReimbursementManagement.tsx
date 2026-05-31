@@ -106,7 +106,6 @@ const ReimbursementManagement: React.FC = () => {
   const [pdfReimbursementData, setPdfReimbursementData] =
     useState<Reimbursement | null>(null);
 
-  
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterTypeOpen, setIsFilterTypeOpen] = useState(false);
   const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
@@ -174,7 +173,6 @@ const ReimbursementManagement: React.FC = () => {
     fetchData();
   }, []);
 
-  
   useEffect(() => {
     if (!showModal || selectedReimbursement) return;
 
@@ -236,7 +234,7 @@ const ReimbursementManagement: React.FC = () => {
             ? staffRes.data
             : staffRes.data?.data || [],
       );
-      
+
       const clientList = Array.isArray(clientsRes)
         ? clientsRes
         : Array.isArray(clientsRes.data)
@@ -391,7 +389,6 @@ const ReimbursementManagement: React.FC = () => {
       return;
     }
 
-    
     for (let i = 0; i < formData.items.length; i++) {
       const item = formData.items[i];
       if (!item.purpose || !item.amount) {
@@ -564,7 +561,7 @@ const ReimbursementManagement: React.FC = () => {
         message: "Status updated successfully",
       });
       fetchData();
-      
+
       if (showViewModal && selectedReimbursement) {
         const updated =
           await reimbursementAPI.getReimbursementById(reimbursementId);
@@ -834,7 +831,9 @@ const ReimbursementManagement: React.FC = () => {
               <div className="py-12 text-center text-gray-500">
                 <Wallet className="w-10 h-10 mx-auto mb-3 text-gray-400" />
                 <p className="font-medium">No reimbursements found</p>
-                <p className="text-sm">Click "Add Reimbursement" to create one</p>
+                <p className="text-sm">
+                  Click "Add Reimbursement" to create one
+                </p>
               </div>
             ) : (
               filteredReimbursements.map((reimbursement) => (
@@ -843,15 +842,23 @@ const ReimbursementManagement: React.FC = () => {
                   <div className="bg-primary px-4 py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-white text-sm">
-                        {reimbursement.staff?.name || reimbursement.client?.name}
+                        {reimbursement.staff?.name ||
+                          reimbursement.client?.name}
                       </p>
                       <p className="text-xs text-white/70">
-                        {reimbursement.staff?.employeeId || (reimbursement.client ? "(Client)" : "")} · ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
+                        {reimbursement.staff?.employeeId ||
+                          (reimbursement.client ? "(Client)" : "")}{" "}
+                        · ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1 justify-end">
-                      {Array.from(new Set(reimbursement.items.map((i) => i.status))).map((status) => (
-                        <span key={status} className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(status)}`}>
+                      {Array.from(
+                        new Set(reimbursement.items.map((i) => i.status)),
+                      ).map((status) => (
+                        <span
+                          key={status}
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(status)}`}
+                        >
                           {status}
                         </span>
                       ))}
@@ -859,42 +866,71 @@ const ReimbursementManagement: React.FC = () => {
                   </div>
                   {}
                   <div className="p-4 hover:bg-gray-50 transition">
-                  <div className="space-y-1 mb-3 text-xs text-gray-600">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Booking</span>
-                      <span>{reimbursement.booking?.bookingNumber || "-"}</span>
+                    <div className="space-y-1 mb-3 text-xs text-gray-600">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Booking</span>
+                        <span>
+                          {reimbursement.booking?.bookingNumber || "-"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Items</span>
+                        <span>
+                          {reimbursement.items.length} item
+                          {reimbursement.items.length !== 1 ? "s" : ""} ·{" "}
+                          {reimbursement.items[0]?.purpose}
+                          {reimbursement.items.length > 1 ? "..." : ""}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Total Amount</span>
+                        <span className="font-medium text-gray-900">
+                          ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Date</span>
+                        <span>
+                          {new Date(
+                            reimbursement.createdAt,
+                          ).toLocaleDateString()}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Items</span>
-                      <span>{reimbursement.items.length} item{reimbursement.items.length !== 1 ? "s" : ""} · {reimbursement.items[0]?.purpose}{reimbursement.items.length > 1 ? "..." : ""}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleView(reimbursement)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        title="View"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handlePrintVoucher(reimbursement)}
+                        className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition"
+                        title="Print"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+                      {user?.role !== "staff" && (
+                        <>
+                          <button
+                            onClick={() => handleEdit(reimbursement)}
+                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition"
+                            title="Edit"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(reimbursement._id)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Total Amount</span>
-                      <span className="font-medium text-gray-900">₹{reimbursement.totalAmount.toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Date</span>
-                      <span>{new Date(reimbursement.createdAt).toLocaleDateString()}</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => handleView(reimbursement)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="View">
-                      <Eye className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handlePrintVoucher(reimbursement)} className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition" title="Print">
-                      <Printer className="w-4 h-4" />
-                    </button>
-                    {user?.role !== "staff" && (
-                      <>
-                        <button onClick={() => handleEdit(reimbursement)} className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition" title="Edit">
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button onClick={() => handleDelete(reimbursement._id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </>
-                    )}
-                  </div>
                   </div>
                 </div>
               ))
@@ -1599,16 +1635,16 @@ const ReimbursementManagement: React.FC = () => {
                             </button>
                             {bookings
                               .filter((b) => {
-                                
                                 if (
                                   formData.branch &&
                                   b.branch?._id !== formData.branch
                                 )
                                   return false;
 
-                                
                                 if (formData.staff) {
-                                  const selectedStaffId = String(formData.staff);
+                                  const selectedStaffId = String(
+                                    formData.staff,
+                                  );
                                   const getId = (value: any) =>
                                     value && typeof value === "object"
                                       ? String(
@@ -1649,8 +1685,7 @@ const ReimbursementManagement: React.FC = () => {
                                       b.functionDetails?.assignedStaff,
                                     ) &&
                                     b.functionDetails.assignedStaff.some(
-                                      (s: any) =>
-                                        getId(s) === selectedStaffId,
+                                      (s: any) => getId(s) === selectedStaffId,
                                     );
 
                                   if (
@@ -1661,7 +1696,6 @@ const ReimbursementManagement: React.FC = () => {
                                     return false;
                                   }
                                 } else if (formData.client) {
-                                  
                                   const clientData = clients.find(
                                     (c) => c._id === formData.client,
                                   );
@@ -1689,7 +1723,6 @@ const ReimbursementManagement: React.FC = () => {
                                       );
                                     if (!isAssignedToService) return false;
                                   } else {
-                                    
                                     if (
                                       (b.client?._id || b.client) !==
                                       formData.client

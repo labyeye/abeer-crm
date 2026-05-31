@@ -1,9 +1,9 @@
-const cron = require('node-cron');
-const Notification = require('../models/Notification');
-const Quotation = require('../models/Quotation');
-const Booking = require('../models/Booking');
-const Invoice = require('../models/Invoice');
-const automatedMessaging = require('./automatedMessaging');
+const cron = require("node-cron");
+const Notification = require("../models/Notification");
+const Quotation = require("../models/Quotation");
+const Booking = require("../models/Booking");
+const Invoice = require("../models/Invoice");
+const automatedMessaging = require("./automatedMessaging");
 
 class FollowUpSchedulerService {
   constructor() {
@@ -11,33 +11,42 @@ class FollowUpSchedulerService {
     this.scheduledJobs = new Map();
   }
 
-  
-
-
   start() {
     if (this.isRunning) return;
-    
-    console.log('Starting Follow-up Scheduler...');
-    
-    
-    this.mainJob = cron.schedule('0 * * * *', async () => {
-      await this.processScheduledFollowUps();
-    }, { scheduled: false });
 
-    
-    this.quotationFollowUpJob = cron.schedule('0 9 * * *', async () => {
-      await this.processQuotationFollowUps();
-    }, { scheduled: false });
+    console.log("Starting Follow-up Scheduler...");
 
-    
-    this.paymentReminderJob = cron.schedule('0 11 * * *', async () => {
-      await this.processPaymentReminders();
-    }, { scheduled: false });
+    this.mainJob = cron.schedule(
+      "0 * * * *",
+      async () => {
+        await this.processScheduledFollowUps();
+      },
+      { scheduled: false },
+    );
 
-    
-    this.photoReminderJob = cron.schedule('0 10 * * 1', async () => {
-      await this.processPhotoSelectionReminders();
-    }, { scheduled: false });
+    this.quotationFollowUpJob = cron.schedule(
+      "0 9 * * *",
+      async () => {
+        await this.processQuotationFollowUps();
+      },
+      { scheduled: false },
+    );
+
+    this.paymentReminderJob = cron.schedule(
+      "0 11 * * *",
+      async () => {
+        await this.processPaymentReminders();
+      },
+      { scheduled: false },
+    );
+
+    this.photoReminderJob = cron.schedule(
+      "0 10 * * 1",
+      async () => {
+        await this.processPhotoSelectionReminders();
+      },
+      { scheduled: false },
+    );
 
     this.mainJob.start();
     this.quotationFollowUpJob.start();
@@ -45,140 +54,126 @@ class FollowUpSchedulerService {
     this.photoReminderJob.start();
 
     this.isRunning = true;
-    console.log('Follow-up Scheduler started successfully!');
+    console.log("Follow-up Scheduler started successfully!");
   }
-
-  
-
 
   stop() {
     if (!this.isRunning) return;
-    
+
     this.mainJob?.stop();
     this.quotationFollowUpJob?.stop();
     this.paymentReminderJob?.stop();
     this.photoReminderJob?.stop();
-    
-    
-    this.scheduledJobs.forEach(job => job.destroy());
+
+    this.scheduledJobs.forEach((job) => job.destroy());
     this.scheduledJobs.clear();
-    
+
     this.isRunning = false;
-    console.log('Follow-up Scheduler stopped.');
+    console.log("Follow-up Scheduler stopped.");
   }
-
-  
-
 
   async processScheduledFollowUps() {
     try {
       const now = new Date();
-      
-      
+
       const pendingFollowUps = await Notification.find({
-        'automation.isAutomated': true,
-        'automation.nextFollowUp': { $lte: now },
-        status: { $nin: ['delivered', 'read', 'failed'] },
-        isDeleted: false
+        "automation.isAutomated": true,
+        "automation.nextFollowUp": { $lte: now },
+        status: { $nin: ["delivered", "read", "failed"] },
+        isDeleted: false,
       });
 
-      console.log(`Processing ${pendingFollowUps.length} scheduled follow-ups...`);
+      console.log(
+        `Processing ${pendingFollowUps.length} scheduled follow-ups...`,
+      );
 
       for (const notification of pendingFollowUps) {
         await this.processIndividualFollowUp(notification);
       }
     } catch (error) {
-      console.error('Error processing scheduled follow-ups:', error);
+      console.error("Error processing scheduled follow-ups:", error);
     }
   }
-
-  
-
 
   async processIndividualFollowUp(notification) {
     try {
       switch (notification.automation.trigger) {
-        case 'quotation_created':
+        case "quotation_created":
           await this.handleQuotationFollowUp(notification);
           break;
-        case 'payment_due':
+        case "payment_due":
           await this.handlePaymentReminder(notification);
           break;
-        case 'photo_selection':
+        case "photo_selection":
           await this.handlePhotoSelectionReminder(notification);
           break;
         default:
-          console.log(`Unknown follow-up trigger: ${notification.automation.trigger}`);
+          console.log(
+            `Unknown follow-up trigger: ${notification.automation.trigger}`,
+          );
       }
     } catch (error) {
-      console.error(`Error processing follow-up for notification ${notification._id}:`, error);
+      console.error(
+        `Error processing follow-up for notification ${notification._id}:`,
+        error,
+      );
     }
   }
 
-  
-
-
   async handleQuotationFollowUp(notification) {
     try {
-      
-      const quotation = await Quotation.findById(notification.relatedTo.quotation)
-        .populate('client company branch');
+      const quotation = await Quotation.findById(
+        notification.relatedTo.quotation,
+      ).populate("client company branch");
 
-      if (!quotation || quotation.status !== 'pending') {
-        
-        notification.status = 'completed';
+      if (!quotation || quotation.status !== "pending") {
+        notification.status = "completed";
         await notification.save();
         return;
       }
 
-      
       await automatedMessaging.sendQuotationFollowUp({
         client: quotation.client,
         quotation: quotation,
         company: quotation.company,
-        branch: quotation.branch
+        branch: quotation.branch,
       });
 
-      
       const nextFollowUp = new Date();
       nextFollowUp.setDate(nextFollowUp.getDate() + 7);
-      
+
       notification.automation.nextFollowUp = nextFollowUp;
-      notification.status = 'sent';
+      notification.status = "sent";
       await notification.save();
 
       console.log(`Quotation follow-up sent for: ${quotation.quotationNumber}`);
     } catch (error) {
-      console.error('Error handling quotation follow-up:', error);
+      console.error("Error handling quotation follow-up:", error);
     }
   }
-
-  
-
 
   async processQuotationFollowUps() {
     try {
       const sevenDaysAgo = new Date();
       sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-      
       const quotationsNeedingFollowUp = await Quotation.find({
         createdAt: {
           $gte: new Date(sevenDaysAgo.setHours(0, 0, 0, 0)),
-          $lt: new Date(sevenDaysAgo.setHours(23, 59, 59, 999))
+          $lt: new Date(sevenDaysAgo.setHours(23, 59, 59, 999)),
         },
-        status: 'pending',
-        isDeleted: false
-      })
-      .populate('client company branch');
+        status: "pending",
+        isDeleted: false,
+      }).populate("client company branch");
 
-      console.log(`Found ${quotationsNeedingFollowUp.length} quotations needing 7-day follow-up`);
+      console.log(
+        `Found ${quotationsNeedingFollowUp.length} quotations needing 7-day follow-up`,
+      );
 
       for (const quotation of quotationsNeedingFollowUp) {
-        
         const existingFollowUp = await Notification.findOne({
-          'relatedTo.quotation': quotation._id,
-          type: 'quotation_followup_7days'
+          "relatedTo.quotation": quotation._id,
+          type: "quotation_followup_7days",
         });
 
         if (!existingFollowUp) {
@@ -186,45 +181,41 @@ class FollowUpSchedulerService {
             client: quotation.client,
             quotation: quotation,
             company: quotation.company,
-            branch: quotation.branch
+            branch: quotation.branch,
           });
         }
       }
     } catch (error) {
-      console.error('Error processing quotation follow-ups:', error);
+      console.error("Error processing quotation follow-ups:", error);
     }
   }
-
-  
-
 
   async processPaymentReminders() {
     try {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      
-      const Invoice = require('../models/Invoice');
+      const Invoice = require("../models/Invoice");
       const overdueInvoices = await Invoice.find({
         dueDate: { $lte: today },
-        status: { $nin: ['paid', 'cancelled'] },
-        isDeleted: false
-      })
-      .populate('client company branch');
+        status: { $nin: ["paid", "cancelled"] },
+        isDeleted: false,
+      }).populate("client company branch");
 
-      console.log(`Found ${overdueInvoices.length} invoices needing payment reminders`);
+      console.log(
+        `Found ${overdueInvoices.length} invoices needing payment reminders`,
+      );
 
       for (const invoice of overdueInvoices) {
-        
         const todayStart = new Date();
         todayStart.setHours(0, 0, 0, 0);
         const todayEnd = new Date();
         todayEnd.setHours(23, 59, 59, 999);
 
         const existingReminder = await Notification.findOne({
-          'relatedTo.invoice': invoice._id,
-          type: 'payment_reminder',
-          createdAt: { $gte: todayStart, $lte: todayEnd }
+          "relatedTo.invoice": invoice._id,
+          type: "payment_reminder",
+          createdAt: { $gte: todayStart, $lte: todayEnd },
         });
 
         if (!existingReminder) {
@@ -233,36 +224,36 @@ class FollowUpSchedulerService {
             invoice: invoice,
             company: invoice.company,
             branch: invoice.branch,
-            dueTime: '6:00 PM'
+            dueTime: "6:00 PM",
           });
         }
       }
     } catch (error) {
-      console.error('Error processing payment reminders:', error);
+      console.error("Error processing payment reminders:", error);
     }
   }
 
-  
-
-
   async processPhotoSelectionReminders() {
     try {
-      
       const bookingsNeedingPhotoSelection = await Booking.find({
-        status: 'delivered',
-        'photoSelection.isCompleted': false,
-        'photoSelection.reminderSent': { $lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) }, 
-        isDeleted: false
-      })
-      .populate('client company branch');
+        status: "delivered",
+        "photoSelection.isCompleted": false,
+        "photoSelection.reminderSent": {
+          $lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+        },
+        isDeleted: false,
+      }).populate("client company branch");
 
-      console.log(`Found ${bookingsNeedingPhotoSelection.length} bookings needing photo selection reminders`);
+      console.log(
+        `Found ${bookingsNeedingPhotoSelection.length} bookings needing photo selection reminders`,
+      );
 
       for (const booking of bookingsNeedingPhotoSelection) {
-        
-        const smartLink = automatedMessaging.createSmartLink('photo_selection', { bookingId: booking._id });
-        
-        
+        const smartLink = automatedMessaging.createSmartLink(
+          "photo_selection",
+          { bookingId: booking._id },
+        );
+
         await automatedMessaging.sendPhotoSelectionReminder({
           client: booking.client,
           booking: booking,
@@ -270,56 +261,53 @@ class FollowUpSchedulerService {
           branch: booking.branch,
           link: smartLink.url,
           pageCount: booking.photoSelection?.totalPages || 50,
-          lastDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString('hi-IN')
+          lastDate: new Date(
+            Date.now() + 7 * 24 * 60 * 60 * 1000,
+          ).toLocaleDateString("hi-IN"),
         });
 
-        
         booking.photoSelection = booking.photoSelection || {};
         booking.photoSelection.reminderSent = new Date();
         await booking.save();
       }
     } catch (error) {
-      console.error('Error processing photo selection reminders:', error);
+      console.error("Error processing photo selection reminders:", error);
     }
   }
 
-  
-
-
   scheduleCustomFollowUp(notificationId, followUpDate, callback) {
     const jobId = `followup_${notificationId}`;
-    
-    
+
     if (this.scheduledJobs.has(jobId)) {
       this.scheduledJobs.get(jobId).destroy();
     }
 
-    
-    const job = cron.schedule('* * * * *', async () => {
-      const now = new Date();
-      if (now >= followUpDate) {
-        try {
-          await callback();
-          job.destroy();
-          this.scheduledJobs.delete(jobId);
-        } catch (error) {
-          console.error(`Error in custom follow-up ${jobId}:`, error);
+    const job = cron.schedule(
+      "* * * * *",
+      async () => {
+        const now = new Date();
+        if (now >= followUpDate) {
+          try {
+            await callback();
+            job.destroy();
+            this.scheduledJobs.delete(jobId);
+          } catch (error) {
+            console.error(`Error in custom follow-up ${jobId}:`, error);
+          }
         }
-      }
-    }, { scheduled: false });
+      },
+      { scheduled: false },
+    );
 
     this.scheduledJobs.set(jobId, job);
     job.start();
   }
 
-  
-
-
   getStatus() {
     return {
       isRunning: this.isRunning,
       activeJobs: this.scheduledJobs.size,
-      uptime: this.isRunning ? process.uptime() : 0
+      uptime: this.isRunning ? process.uptime() : 0,
     };
   }
 }

@@ -11,12 +11,10 @@ exports.getExpenses = asyncHandler(async (req, res) => {
   const { company, branch, startDate, endDate } = req.query;
   let query = { isDeleted: false };
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -28,7 +26,6 @@ exports.getExpenses = asyncHandler(async (req, res) => {
       query.branch = userBranch._id;
     }
   } else if (userRole === "chairman") {
-    
     if (company) query.company = company;
     if (branch) query.branch = branch;
   }
@@ -58,21 +55,16 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     { $group: { _id: "$branch", totalExpenses: { $sum: "$amount" } } },
   ]);
 
-  
-  
   const dailyMatch = {};
-  
+
   if (startDate && endDate)
     dailyMatch.date = { $gte: new Date(startDate), $lte: new Date(endDate) };
-  
-  
 
   const dailyAgg = await DailyExpense.aggregate([
     { $match: dailyMatch },
     { $group: { _id: "$branch", totalDailyExpenses: { $sum: "$amount" } } },
   ]);
 
-  
   const reimbursementMatch = {};
   if (startDate && endDate) {
     reimbursementMatch.createdAt = {
@@ -93,7 +85,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     },
   ]);
 
-  
   const mergedMap = new Map();
   (expensesAgg || []).forEach((e) => {
     const key = e._id ? String(e._id) : "null";
@@ -173,9 +164,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
 
   const bookingsAgg = await Booking.aggregate(pipeline);
 
-  
-
-  
   let inventoryList = [];
   try {
     const invQuery = {};
@@ -189,7 +177,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     inventoryList = [];
   }
 
-  
   let fixedList = [];
   try {
     const fixedQuery = {};
@@ -202,8 +189,8 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
             p && p.paidAt
               ? new Date(p.paidAt)
               : p && p.month
-              ? new Date(p.month)
-              : null;
+                ? new Date(p.month)
+                : null;
           if (
             !dateFilter ||
             (paidAt && paidAt >= dateFilter.start && paidAt <= dateFilter.end)
@@ -223,7 +210,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     fixedList = [];
   }
 
-  
   let loanList = [];
   try {
     const loanQuery = { isDeleted: false };
@@ -254,7 +240,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     loanList = [];
   }
 
-  
   let outsourceList = [];
   try {
     const bookingQuery = { isDeleted: false };
@@ -272,7 +257,6 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
         ? b.functionDetailsList
         : [];
       fdl.forEach((svc) => {
-        
         const svcDate = svc && svc.date ? new Date(svc.date) : null;
         if (
           dateFilter &&
@@ -308,14 +292,13 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     outsourceList = [];
   }
 
-  
   let dailyList = [];
   try {
     const dailyQuery = {};
     if (req.query.branch) dailyQuery.branch = req.query.branch;
     if (dateFilter)
       dailyQuery.date = { $gte: dateFilter.start, $lte: dateFilter.end };
-    
+
     dailyList = await DailyExpense.find(dailyQuery)
       .select("date purpose amount notes paidBy branch")
       .populate("paidBy", "name")
@@ -325,10 +308,8 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     dailyList = [];
   }
 
-  
   let salaryList = [];
 
-  
   const ensurePlaceholder = (arr) =>
     Array.isArray(arr) && arr.length ? arr : [{ _placeholder: true }];
 
@@ -341,14 +322,12 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
     salary: ensurePlaceholder(salaryList),
   };
 
-  res
-    .status(200)
-    .json({
-      success: true,
-      data: {
-        expenses: combinedExpensesAgg,
-        revenue: bookingsAgg,
-        expenseCategories,
-      },
-    });
+  res.status(200).json({
+    success: true,
+    data: {
+      expenses: combinedExpensesAgg,
+      revenue: bookingsAgg,
+      expenseCategories,
+    },
+  });
 });

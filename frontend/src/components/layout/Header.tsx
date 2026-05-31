@@ -1,10 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  Menu,
-  LogOut,
-  User,
-  ChevronDown,
-} from "lucide-react";
+import { Menu, LogOut, User, ChevronDown } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { staffAPI, clientAPI } from "../../services/api";
@@ -57,7 +52,7 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
         } else if (user.role === "client") {
           const res = await clientAPI.getClient(user.id);
           const client = res.data || res;
-          
+
           if (client?.avatar || client?.logo || client?.image) {
             setProfileImage(client.avatar || client.logo || client.image);
           }
@@ -128,13 +123,16 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
               <div className="absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-neutral-200 z-50">
                 <div className="p-2">
                   <button
-                    onClick={() => { setActiveTab('profile'); setShowUserMenu(false); }}
+                    onClick={() => {
+                      setActiveTab("profile");
+                      setShowUserMenu(false);
+                    }}
                     className="w-full flex items-center px-3 py-2.5 text-sm text-neutral-700 hover:bg-neutral-100 rounded-lg transition-colors"
                   >
                     <User className="w-4 h-4 mr-3 flex-shrink-0 text-neutral-500" />
                     <span className="font-medium">Profile</span>
                   </button>
-                  
+
                   <hr className="my-2 border-neutral-200" />
                   <button
                     onClick={handleLogout}

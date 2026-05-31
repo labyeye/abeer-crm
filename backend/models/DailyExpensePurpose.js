@@ -1,20 +1,23 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const DailyExpensePurposeSchema = new mongoose.Schema({
   name: {
     type: String,
     required: true,
     unique: true,
-    trim: true
+    trim: true,
   },
   createdBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User'
+    ref: "User",
   },
   createdAt: {
     type: Date,
-    default: Date.now
-  }
+    default: Date.now,
+  },
 });
 
-module.exports = mongoose.model('DailyExpensePurpose', DailyExpensePurposeSchema);
+module.exports = mongoose.model(
+  "DailyExpensePurpose",
+  DailyExpensePurposeSchema,
+);

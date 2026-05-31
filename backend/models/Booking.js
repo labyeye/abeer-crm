@@ -18,13 +18,12 @@ const bookingSchema = new mongoose.Schema(
       unique: true,
     },
     functionDetails: {
-
       event: String,
       service: String,
       serviceType: [String],
       serviceCategory: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'ServiceCategory'
+        ref: "ServiceCategory",
       },
       startDate: {
         type: Date,
@@ -58,7 +57,7 @@ const bookingSchema = new mongoose.Schema(
         serviceType: [String],
         serviceCategory: {
           type: mongoose.Schema.Types.ObjectId,
-          ref: 'ServiceCategory'
+          ref: "ServiceCategory",
         },
         startDate: {
           type: Date,
@@ -96,8 +95,7 @@ const bookingSchema = new mongoose.Schema(
             ref: "Inventory",
           },
         ],
-        
-        
+
         outsourceStaff: [
           {
             personId: {
@@ -112,8 +110,7 @@ const bookingSchema = new mongoose.Schema(
             },
           },
         ],
-        
-        
+
         outsourceEquipment: [
           {
             sku: String,
@@ -147,7 +144,7 @@ const bookingSchema = new mongoose.Schema(
           type: String,
           required: true,
         },
-        
+
         serviceType: {
           type: [String],
           default: [],
@@ -175,8 +172,7 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    
-    
+
     bookingBranch: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Branch",
@@ -259,7 +255,7 @@ const bookingSchema = new mongoose.Schema(
         },
       },
     ],
-    
+
     staffPayments: [
       {
         staff: {
@@ -348,7 +344,7 @@ const bookingSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 bookingSchema.index({ company: 1, branch: 1 });

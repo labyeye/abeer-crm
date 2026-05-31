@@ -55,7 +55,7 @@ const branchSchema = new mongoose.Schema(
       default: 0,
       min: [0, "Employee count cannot be negative"],
     },
-    
+
     revenue: {
       total: {
         type: Number,
@@ -149,7 +149,7 @@ const branchSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 branchSchema.index({ code: 1 });

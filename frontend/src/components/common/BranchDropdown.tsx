@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { branchAPI } from '../../services/api';
-import { useAuth } from '../../contexts/AuthContext';
-import { useBranchFilter } from '../../hooks/useBranchFilter';
+import { useEffect, useState } from "react";
+import { branchAPI } from "../../services/api";
+import { useAuth } from "../../contexts/AuthContext";
+import { useBranchFilter } from "../../hooks/useBranchFilter";
 
 interface BranchDropdownProps {
   value: string;
@@ -13,19 +13,14 @@ interface BranchDropdownProps {
   placeholder?: string;
 }
 
-
-
-
-
-
 export const BranchDropdown = ({
   value,
   onChange,
-  name = 'branchId',
+  name = "branchId",
   required = false,
   disabled = false,
-  className = '',
-  placeholder = 'Select Branch',
+  className = "",
+  placeholder = "Select Branch",
 }: BranchDropdownProps) => {
   const { user } = useAuth();
   const { canSelectBranch, branchId } = useBranchFilter();
@@ -34,17 +29,16 @@ export const BranchDropdown = ({
 
   useEffect(() => {
     const fetchBranches = async () => {
-      
       if (!canSelectBranch()) return;
-      
+
       setLoading(true);
       try {
         const response = await branchAPI.getBranches();
-        
+
         const branchData = response?.data || response || [];
         setBranches(Array.isArray(branchData) ? branchData : []);
       } catch (error) {
-        console.error('Error fetching branches:', error);
+        console.error("Error fetching branches:", error);
         setBranches([]);
       } finally {
         setLoading(false);
@@ -56,9 +50,8 @@ export const BranchDropdown = ({
     }
   }, [user?.role]);
 
-  
   if (!canSelectBranch()) {
-    return <input type="hidden" name={name} value={branchId || ''} />;
+    return <input type="hidden" name={name} value={branchId || ""} />;
   }
 
   return (
@@ -68,16 +61,20 @@ export const BranchDropdown = ({
       onChange={onChange}
       required={required}
       disabled={disabled || loading}
-      className={className || 'w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500'}
+      className={
+        className ||
+        "w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
+      }
     >
-      <option value="">{loading ? 'Loading...' : placeholder}</option>
-      {Array.isArray(branches) && branches.map((b) => (
-        <option key={b._id} value={b._id}>
-          {b.name}
-          {b.code && ` (${b.code})`}
-          {b.city && ` - ${b.city}`}
-        </option>
-      ))}
+      <option value="">{loading ? "Loading..." : placeholder}</option>
+      {Array.isArray(branches) &&
+        branches.map((b) => (
+          <option key={b._id} value={b._id}>
+            {b.name}
+            {b.code && ` (${b.code})`}
+            {b.city && ` - ${b.city}`}
+          </option>
+        ))}
     </select>
   );
 };

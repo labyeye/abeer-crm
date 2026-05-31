@@ -10,9 +10,7 @@ const {
 } = require("../controller/reimbursementController");
 const { protect } = require("../middleware/auth");
 
-
 router.use(protect);
-
 
 router.route("/").post(createReimbursement).get(getReimbursements);
 
@@ -21,7 +19,6 @@ router
   .get(getReimbursementById)
   .put(updateReimbursement)
   .delete(deleteReimbursement);
-
 
 router.patch("/:id/item/:itemId/status", updateItemStatus);
 

@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode } from "react";
 
 interface TableCardProps {
   title: string;
@@ -7,7 +7,12 @@ interface TableCardProps {
   action?: ReactNode;
 }
 
-const TableCard: React.FC<TableCardProps> = ({ title, subtitle, children, action }) => {
+const TableCard: React.FC<TableCardProps> = ({
+  title,
+  subtitle,
+  children,
+  action,
+}) => {
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-6 border-b border-gray-100">
@@ -21,9 +26,7 @@ const TableCard: React.FC<TableCardProps> = ({ title, subtitle, children, action
           {action && <div>{action}</div>}
         </div>
       </div>
-      <div className="overflow-x-auto">
-        {children}
-      </div>
+      <div className="overflow-x-auto">{children}</div>
     </div>
   );
 };

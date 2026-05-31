@@ -20,7 +20,7 @@ const StatCard: React.FC<StatCardProps> = ({
   changeType = "neutral",
   icon: Icon,
   color,
-  iconColor = "text-white", 
+  iconColor = "text-white",
   iconBg,
 }) => {
   const numericValue =
@@ -42,9 +42,8 @@ const StatCard: React.FC<StatCardProps> = ({
     return <>{value}</>;
   };
 
-  
   const iconBgClass = iconBg || color || "bg-primary";
-  const iconColorClass = iconColor; 
+  const iconColorClass = iconColor;
 
   const changeColors = {
     increase: "text-green-600 bg-green-50",

@@ -42,12 +42,10 @@ const PublicBookingPdfPage = () => {
           },
         );
 
-        
         const responseText = await res.text();
         console.log("Response status:", res.status);
         console.log("Response text:", responseText.substring(0, 300));
 
-        
         if (!res.ok) {
           const contentType = res.headers.get("content-type");
           if (contentType?.includes("application/json")) {
@@ -67,7 +65,6 @@ const PublicBookingPdfPage = () => {
           }
         }
 
-        
         let payload;
         try {
           payload = JSON.parse(responseText);

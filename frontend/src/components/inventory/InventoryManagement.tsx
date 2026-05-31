@@ -138,7 +138,6 @@ const InventoryManagement = () => {
   const [, setAllInventory] = useState<InventoryItem[]>([]);
   const printRef = useRef<HTMLDivElement | null>(null);
 
-  
   const [isFilterCategoryOpen, setIsFilterCategoryOpen] = useState(false);
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterBranchOpen, setIsFilterBranchOpen] = useState(false);
@@ -197,12 +196,11 @@ const InventoryManagement = () => {
         (a.name || "").localeCompare(b.name || ""),
       );
       setInventory(inventoryItems);
-      
+
       setTotalPages(invData.totalPages || invData.pages || 1);
 
       setBranches(branchesRes.data?.data || branchesRes.data || []);
 
-      
       try {
         const statsRes = await inventoryAPI.getInventoryStats();
         const statsData = statsRes.data || statsRes;
@@ -227,7 +225,6 @@ const InventoryManagement = () => {
     if (hasAccess) {
       fetchData();
     }
-    
   }, [
     hasAccess,
     page,
@@ -238,7 +235,6 @@ const InventoryManagement = () => {
     searchTerm,
   ]);
 
-  
   useEffect(() => {
     setPage(1);
   }, [filterBranch, filterCategory, filterStatus, searchTerm, limit]);
@@ -287,7 +283,7 @@ const InventoryManagement = () => {
 
   const handleCreateItem = () => {
     resetForm();
-    
+
     if (user && user.role !== "chairman") {
       setFormData((fd) => ({ ...fd, branch: user.branchId || "" }));
     }
@@ -296,7 +292,6 @@ const InventoryManagement = () => {
 
   const handleExportData = async () => {
     try {
-      
       const params: any = { page: 1, limit: 100000 };
       if (user && user.role !== "chairman") {
         if (user.branchId) params.branch = user.branchId;
@@ -311,9 +306,7 @@ const InventoryManagement = () => {
       const items = Array.isArray(docs) ? docs : [];
       setAllInventory(items);
       setSelectedInventoryForPDF(items);
-      
-      
-      
+
       console.log("[Inventory Export] items fetched:", items.length);
     } catch (err) {
       addNotification({
@@ -324,11 +317,6 @@ const InventoryManagement = () => {
       });
     }
   };
-
-  
-  
-  
-  
 
   const handleEditItem = (item: InventoryItem) => {
     setSelectedItem(item);
@@ -908,7 +896,9 @@ const InventoryManagement = () => {
             <div className="text-center py-12">
               <Package className="w-12 h-12 text-gray-400 mx-auto mb-3" />
               <p className="font-medium text-gray-900">No items found</p>
-              <p className="text-sm text-gray-600">Add your first inventory item to get started.</p>
+              <p className="text-sm text-gray-600">
+                Add your first inventory item to get started.
+              </p>
             </div>
           ) : (
             filteredInventory.map((item) => {
@@ -921,65 +911,101 @@ const InventoryManagement = () => {
                       {getCategoryIcon(item.category)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-bold text-white text-sm truncate">{item.name}</p>
-                      <p className="text-xs text-white/70">{item.brand} {item.model} · SKU: {item.sku}</p>
+                      <p className="font-bold text-white text-sm truncate">
+                        {item.name}
+                      </p>
+                      <p className="text-xs text-white/70">
+                        {item.brand} {item.model} · SKU: {item.sku}
+                      </p>
                     </div>
-                    <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full flex-shrink-0 ${stockStatus.color}`}>
+                    <span
+                      className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full flex-shrink-0 ${stockStatus.color}`}
+                    >
                       {stockStatus.status}
                     </span>
                   </div>
                   {/* Body */}
                   <div className="p-4 hover:bg-gray-50 transition">
-                  <div className="space-y-1 mb-3 text-xs text-gray-600">
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Branch</span>
-                      <span>{item.branch ? `${item.branch.name}` : "No Branch"}</span>
+                    <div className="space-y-1 mb-3 text-xs text-gray-600">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Branch</span>
+                        <span>
+                          {item.branch ? `${item.branch.name}` : "No Branch"}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Stock</span>
+                        <span className="font-medium">
+                          {item.quantity} {item.unit} (min: {item.minQuantity})
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Price</span>
+                        <span className="font-medium text-gray-900">
+                          ₹{Number(item.purchasePrice).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Method</span>
+                        <span className="flex items-center gap-1">
+                          {item.buyingMethod === "emi" ? (
+                            <CreditCard className="w-3 h-3 text-blue-500" />
+                          ) : (
+                            <Banknote className="w-3 h-3 text-green-500" />
+                          )}
+                          {item.buyingMethod.toUpperCase()}
+                          {item.buyingMethod === "emi" &&
+                            item.emiDetails &&
+                            ` · ${item.emiDetails.months}mo`}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Stock</span>
-                      <span className="font-medium">{item.quantity} {item.unit} (min: {item.minQuantity})</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleEditItem(item)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        title="Edit"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteItem(item._id, item.name)}
+                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          const newVal = !item.forBooking;
+                          try {
+                            const payload = {
+                              ...item,
+                              forBooking: newVal,
+                            } as any;
+                            await inventoryAPI.updateInventoryItem(
+                              item._id,
+                              payload,
+                            );
+                            addNotification({
+                              type: "success",
+                              title: "Updated",
+                              message: `Visibility for booking set to ${newVal ? "Yes" : "No"}`,
+                            });
+                            fetchData();
+                          } catch (err) {
+                            addNotification({
+                              type: "error",
+                              title: "Error",
+                              message: "Failed to update visibility",
+                            });
+                          }
+                        }}
+                        className={`text-xs px-3 py-1.5 rounded-lg font-medium ${item.forBooking ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}`}
+                      >
+                        {item.forBooking ? "For Booking" : "Hidden"}
+                      </button>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Price</span>
-                      <span className="font-medium text-gray-900">₹{Number(item.purchasePrice).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-500">Method</span>
-                      <span className="flex items-center gap-1">
-                        {item.buyingMethod === "emi" ? (
-                          <CreditCard className="w-3 h-3 text-blue-500" />
-                        ) : (
-                          <Banknote className="w-3 h-3 text-green-500" />
-                        )}
-                        {item.buyingMethod.toUpperCase()}
-                        {item.buyingMethod === "emi" && item.emiDetails && ` · ${item.emiDetails.months}mo`}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => handleEditItem(item)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDeleteItem(item._id, item.name)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={async () => {
-                        const newVal = !item.forBooking;
-                        try {
-                          const payload = { ...item, forBooking: newVal } as any;
-                          await inventoryAPI.updateInventoryItem(item._id, payload);
-                          addNotification({ type: "success", title: "Updated", message: `Visibility for booking set to ${newVal ? "Yes" : "No"}` });
-                          fetchData();
-                        } catch (err) {
-                          addNotification({ type: "error", title: "Error", message: "Failed to update visibility" });
-                        }
-                      }}
-                      className={`text-xs px-3 py-1.5 rounded-lg font-medium ${item.forBooking ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"}`}
-                    >
-                      {item.forBooking ? "For Booking" : "Hidden"}
-                    </button>
-                  </div>
                   </div>
                 </div>
               );

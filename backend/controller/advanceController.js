@@ -46,7 +46,6 @@ const createAdvance = asyncHandler(async (req, res) => {
     }
   }
 
-  
   const targetMonth = req.body.targetMonth
     ? Number(req.body.targetMonth)
     : new Date().getMonth() + 1;
@@ -70,7 +69,6 @@ const createAdvance = asyncHandler(async (req, res) => {
     date: req.body.date ? new Date(req.body.date) : undefined,
     createdBy: req.user.id,
 
-    
     status,
     targetMonth,
     targetYear,
@@ -114,8 +112,6 @@ const createAdvance = asyncHandler(async (req, res) => {
         appliedSalary = salary;
       } catch (err) {
         console.error("Failed to apply advance to existing salary:", err);
-        
-        
       }
     } else {
       const basic = Number(req.body.basicSalary ?? staff.salary ?? 0);
@@ -240,12 +236,10 @@ const updateAdvance = asyncHandler(async (req, res) => {
   else if (adv.remaining < adv.amount) adv.repaymentStatus = "partial";
   else adv.repaymentStatus = adv.repaymentStatus || "not_repaid";
 
-  
   if (req.body.status && req.body.status !== adv.status) {
     const oldStatus = adv.status;
     const newStatus = req.body.status;
 
-    
     if (!adv.history) adv.history = [];
     adv.history.push({
       status: newStatus,
@@ -257,14 +251,10 @@ const updateAdvance = asyncHandler(async (req, res) => {
 
     adv.status = newStatus;
 
-    
     if (newStatus === "returned") {
-      
       adv.remaining = 0;
       adv.repaymentStatus = "paid";
 
-      
-      
       const Salary = require("../models/Salary");
       let salaryRecord = null;
 
@@ -272,7 +262,6 @@ const updateAdvance = asyncHandler(async (req, res) => {
         salaryRecord = await Salary.findById(adv.salary);
       }
 
-      
       if (!salaryRecord && (adv.targetMonth || adv.date)) {
         const m = adv.targetMonth || new Date(adv.date).getMonth() + 1;
         const y = adv.targetYear || new Date(adv.date).getFullYear();
@@ -286,8 +275,6 @@ const updateAdvance = asyncHandler(async (req, res) => {
       }
 
       if (salaryRecord) {
-        
-        
         const amountToReverse = adv.amount;
         const currentDeduction = Number(salaryRecord.deductions?.advance || 0);
         const finalDeduction = Math.max(0, currentDeduction - amountToReverse);

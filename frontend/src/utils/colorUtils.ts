@@ -1,7 +1,4 @@
-
-export type StatCardColor =
-  | "primary"    
-  | "secondary"; 
+export type StatCardColor = "primary" | "secondary";
 
 const paletteColors: StatCardColor[] = [
   "primary",

@@ -5,7 +5,6 @@ const notificationSchema = new mongoose.Schema(
     company: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Company",
-      
     },
     branch: {
       type: mongoose.Schema.Types.ObjectId,

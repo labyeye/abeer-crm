@@ -39,12 +39,10 @@ const whatsapp = require("./routes/whatsappRoutes");
 const cookieParser = require("cookie-parser");
 const app = express();
 
-
 app.use(express.json({ limit: "10mb" }));
 
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(cookieParser());
-
 
 app.post("/api/staff", (req, res, next) => {
   try {
@@ -87,13 +85,9 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-
-
-
 app.options("*", cors(corsOptions));
 app.use((req, res, next) => {
   if (req.method === "OPTIONS") {
-    
     return res.sendStatus(200);
   }
   next();
@@ -129,9 +123,6 @@ app.use("/api/whatsapp", whatsapp);
 
 app.use(errorHandler);
 
-
-
-
 if (process.env.NODE_ENV === "production") {
   const path = require("path");
   const frontendDist = path.join(__dirname, "../frontend/dist");
@@ -152,12 +143,11 @@ const server = app.listen(
   ),
 );
 
-
-const { initializeSocketIO } = require('./config/socket');
+const { initializeSocketIO } = require("./config/socket");
 initializeSocketIO(server);
 
 // Start WhatsApp automated reminder scheduler
-const waScheduler = require('./services/whatsappScheduler');
+const waScheduler = require("./services/whatsappScheduler");
 waScheduler.start();
 
 process.on("unhandledRejection", (err, promise) => {

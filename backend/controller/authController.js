@@ -61,9 +61,7 @@ exports.login = asyncHandler(async (req, res, next) => {
     staffRecord = await Staff.findOne({ user: user._id });
     if (staffRecord && user.role === "staff") {
       const addRoles = Array.isArray(staffRecord.additionalRoles)
-        ? staffRecord.additionalRoles.map((r) =>
-            String(r || "").toLowerCase(),
-          )
+        ? staffRecord.additionalRoles.map((r) => String(r || "").toLowerCase())
         : [];
       if (addRoles.length > 0) {
         if (addRoles.includes("chairman")) {
@@ -77,15 +75,10 @@ exports.login = asyncHandler(async (req, res, next) => {
           ...addRoles.filter((r) => r !== effectiveRole),
         ];
       } else {
-        const designation = String(
-          staffRecord.designation || "",
-        ).toLowerCase();
+        const designation = String(staffRecord.designation || "").toLowerCase();
         if (designation.includes("chairman")) {
           effectiveRole = "chairman";
-          availableRoles = [
-            "chairman",
-            ...(staffRecord.additionalRoles || []),
-          ];
+          availableRoles = ["chairman", ...(staffRecord.additionalRoles || [])];
         }
       }
     }
@@ -205,41 +198,60 @@ exports.changePassword = asyncHandler(async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
 
   if (!currentPassword || !newPassword) {
-    return res.status(400).json({ success: false, message: 'Please provide current and new password' });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "Please provide current and new password",
+      });
   }
 
   if (newPassword.length < 6) {
-    return res.status(400).json({ success: false, message: 'New password must be at least 6 characters' });
+    return res
+      .status(400)
+      .json({
+        success: false,
+        message: "New password must be at least 6 characters",
+      });
   }
 
-  
-  let account = await User.findById(req.user.id).select('+password');
+  let account = await User.findById(req.user.id).select("+password");
 
   if (!account) {
-    account = await Client.findById(req.user.id).select('+password');
+    account = await Client.findById(req.user.id).select("+password");
     if (!account) {
-      return res.status(404).json({ success: false, message: 'Account not found' });
+      return res
+        .status(404)
+        .json({ success: false, message: "Account not found" });
     }
 
     const isMatch = await bcrypt.compare(currentPassword, account.password);
     if (!isMatch) {
-      return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+      return res
+        .status(401)
+        .json({ success: false, message: "Current password is incorrect" });
     }
 
     account.password = await bcrypt.hash(newPassword, 10);
     await account.save();
-    return res.status(200).json({ success: true, message: 'Password updated successfully' });
+    return res
+      .status(200)
+      .json({ success: true, message: "Password updated successfully" });
   }
 
   const isMatch = await account.comparePassword(currentPassword);
   if (!isMatch) {
-    return res.status(401).json({ success: false, message: 'Current password is incorrect' });
+    return res
+      .status(401)
+      .json({ success: false, message: "Current password is incorrect" });
   }
 
-  account.password = newPassword; 
+  account.password = newPassword;
   await account.save();
 
-  res.status(200).json({ success: true, message: 'Password updated successfully' });
+  res
+    .status(200)
+    .json({ success: true, message: "Password updated successfully" });
 });
 
 exports.switchRole = asyncHandler(async (req, res, next) => {

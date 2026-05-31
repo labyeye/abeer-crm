@@ -1,203 +1,213 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const staffSchema = new mongoose.Schema({
   user: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
+    ref: "User",
+    required: true,
   },
   branch: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: 'Branch',
-    required: true
+    ref: "Branch",
+    required: true,
   },
   name: {
     type: String,
-    required: true
+    required: true,
   },
   phone: {
     type: String,
-    required: true
+    required: true,
   },
   address: {
     street: String,
     city: String,
     state: String,
-    pincode: String
+    pincode: String,
   },
   fatherName: {
     type: String,
-    required: true
+    required: true,
   },
   motherName: {
     type: String,
-    required: true
+    required: true,
   },
   aadharNumbers: {
     staff: {
       type: String,
-      required: true
+      required: true,
     },
     father: {
       type: String,
-      required: true
+      required: true,
     },
     mother: {
       type: String,
-      required: true
-    }
+      required: true,
+    },
   },
   contacts: {
     staff: {
       type: String,
-      required: true
+      required: true,
     },
     father: {
       type: String,
-      required: true
+      required: true,
     },
     mother: {
       type: String,
-      required: true
-    }
+      required: true,
+    },
   },
   referredBy: {
-    type: String
+    type: String,
   },
   employeeId: {
     type: String,
     required: true,
-    unique: true
+    unique: true,
   },
   staffType: {
     type: String,
-    enum: ['monthly', 'per_day', 'per_task'],
-    default: 'monthly'
+    enum: ["monthly", "per_day", "per_task"],
+    default: "monthly",
   },
   designation: {
     type: String,
-    required: true
+    required: true,
   },
   department: {
     type: String,
-    required: true
+    required: true,
   },
   joiningDate: {
     type: Date,
-    required: true
+    required: true,
   },
   salary: {
     type: Number,
-    required: true
+    required: true,
   },
-  
+
   maritalStatus: {
     type: String,
-    enum: ['married', 'unmarried'],
-    default: 'unmarried'
+    enum: ["married", "unmarried"],
+    default: "unmarried",
   },
   children: {
     boys: {
       count: {
         type: Number,
-        default: 0
+        default: 0,
       },
-      names: [{
-        type: String,
-        trim: true
-      }]
+      names: [
+        {
+          type: String,
+          trim: true,
+        },
+      ],
     },
     girls: {
       count: {
         type: Number,
-        default: 0
+        default: 0,
       },
-      names: [{
-        type: String,
-        trim: true
-      }]
-    }
+      names: [
+        {
+          type: String,
+          trim: true,
+        },
+      ],
+    },
   },
   grandfatherName: {
     type: String,
-    trim: true
+    trim: true,
   },
-  education: [{
-    institution: {
-      type: String,
-      required: true,
-      trim: true
+  education: [
+    {
+      institution: {
+        type: String,
+        required: true,
+        trim: true,
+      },
+      type: {
+        type: String,
+        enum: ["school", "college", "university"],
+        required: true,
+      },
+      passingYear: {
+        type: Number,
+        min: 1900,
+        max: new Date().getFullYear(),
+      },
+
+      subjects: [
+        {
+          name: { type: String, trim: true },
+          marks: { type: Number, min: 0, max: 100 },
+        },
+      ],
+      division: {
+        type: String,
+        enum: ["first", "second", "third", "pass"],
+      },
     },
-    type: {
-      type: String,
-      enum: ['school', 'college', 'university'],
-      required: true
-    },
-    passingYear: {
-      type: Number,
-      min: 1900,
-      max: new Date().getFullYear()
-    },
-    
-    subjects: [{
-      name: { type: String, trim: true },
-      marks: { type: Number, min: 0, max: 100 }
-    }],
-    division: {
-      type: String,
-      enum: ['first', 'second', 'third', 'pass']
-    }
-  }],
+  ],
   educationClassSubject: {
     type: String,
     trim: true,
-    default: ''
+    default: "",
   },
-  experience: [{
-    company: { type: String, trim: true },
-    role: { type: String, trim: true },
-    location: { type: String, trim: true },
-    startDate: { type: Date },
-    endDate: { type: Date },
-    description: { type: String, trim: true }
-  }],
-  additionalRoles: [{
-    type: String,
-    enum: ['chairman', 'company_admin', 'branch_head', 'admin'],
-    trim: true
-  }],
+  experience: [
+    {
+      company: { type: String, trim: true },
+      role: { type: String, trim: true },
+      location: { type: String, trim: true },
+      startDate: { type: Date },
+      endDate: { type: Date },
+      description: { type: String, trim: true },
+    },
+  ],
+  additionalRoles: [
+    {
+      type: String,
+      enum: ["chairman", "company_admin", "branch_head", "admin"],
+      trim: true,
+    },
+  ],
   isActive: {
     type: Boolean,
-    default: true
+    default: true,
   },
   avatarUrl: {
     type: String,
-    default: ''
+    default: "",
   },
   createdAt: {
     type: Date,
-    default: Date.now
-  }
-  ,
+    default: Date.now,
+  },
   performance: {
     score: {
       type: Number,
-      default: 100
+      default: 100,
     },
     lateArrivals: {
       type: Number,
-      default: 0
+      default: 0,
     },
     completedTasks: {
       type: Number,
-      default: 0
-    }
-  }
+      default: 0,
+    },
+  },
 });
-
 
 staffSchema.index({ branch: 1 });
 staffSchema.index({ employeeId: 1 });
 staffSchema.index({ userId: 1 });
 
-module.exports = mongoose.model('Staff', staffSchema); 
+module.exports = mongoose.model("Staff", staffSchema);

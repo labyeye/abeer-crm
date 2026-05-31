@@ -11,7 +11,6 @@ router.get(
       const { startDate, endDate } = req.query;
       const userRole = String(req.user.role || "").toLowerCase();
 
-      
       let analyticsData = {
         overview: {
           totalRevenue: 2850000,
@@ -157,9 +156,7 @@ router.get(
         },
       };
 
-      
       if (userRole === "staff") {
-        
         analyticsData = {
           overview: {
             tasksCompleted: 15,
@@ -174,7 +171,6 @@ router.get(
         };
       }
 
-      
       if (userRole === "client") {
         analyticsData = {
           overview: {

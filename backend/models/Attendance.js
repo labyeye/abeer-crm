@@ -120,11 +120,9 @@ const attendanceSchema = new mongoose.Schema(
   },
 );
 
-
 attendanceSchema.index({ company: 1, branch: 1, date: 1 });
 
 attendanceSchema.index({ date: 1 });
-
 
 attendanceSchema.index(
   { staff: 1, date: 1 },

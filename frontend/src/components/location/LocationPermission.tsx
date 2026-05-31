@@ -1,13 +1,3 @@
-
-
-
-
-
-
-
-
-
-
 import React, { useState } from "react";
 import { MapPin, X, AlertCircle, Notebook } from "lucide-react";
 
@@ -32,7 +22,6 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
         throw new Error("Geolocation is not supported by your browser");
       }
 
-      
       navigator.geolocation.getCurrentPosition(
         (position) => {
           console.log("✅ Location permission granted");
@@ -113,7 +102,7 @@ const LocationPermission: React.FC<LocationPermissionProps> = ({
                   • 70–80% of total project amount must be paid in advance
                 </li>
                 <li>
-                  • Remaining   balance must be cleared before final delivery
+                  • Remaining balance must be cleared before final delivery
                 </li>
                 <li>
                   • Client cancellation: Advance payment will NOT be refunded

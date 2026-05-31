@@ -3,12 +3,10 @@ const asyncHandler = require("../utils/asyncHandler");
 const fixedExpenseHelper = require("./fixedExpenseController");
 
 exports.getInventory = asyncHandler(async (req, res, next) => {
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  
   if (userRole === "staff") {
     return res.status(403).json({
       success: false,
@@ -37,7 +35,6 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
 
   let query = {};
 
-  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -49,7 +46,6 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
       query.branch = userBranch._id;
     }
   } else if (userRole === "chairman") {
-    
     if (branch) {
       query.branch = branch;
     }
@@ -71,7 +67,6 @@ exports.getInventory = asyncHandler(async (req, res, next) => {
     query.$expr = { $lte: ["$quantity", "$minQuantity"] };
   }
 
-  
   if (startDate && endDate) {
     const sd = new Date(startDate);
     const ed = new Date(endDate);
@@ -134,7 +129,6 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
 
   req.body.createdBy = req.user.id;
 
-  
   if (req.user.role === "admin" || req.user.role === "manager") {
     if (!req.user.branch) {
       return res
@@ -143,7 +137,6 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
     }
     req.body.branch = req.user.branch;
   } else if (req.user.role === "chairman") {
-    
     if (
       req.body.branch &&
       req.body.branch.length &&
@@ -159,7 +152,6 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
       req.body.branch = branchDoc._id;
     }
   } else if (!req.body.branch) {
-    
     return res
       .status(400)
       .json({ success: false, message: "Branch is required" });
@@ -167,10 +159,8 @@ exports.createInventoryItem = asyncHandler(async (req, res, next) => {
 
   const inventory = await Inventory.create(req.body);
 
-  
   try {
     if (inventory && inventory.buyingMethod === "emi") {
-      
       await fixedExpenseHelper.createFromInventoryIfEMI(inventory._id);
     }
   } catch (err) {
@@ -204,18 +194,15 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
     });
   }
 
-  
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === "" || v === undefined) return; 
+    if (v === "" || v === undefined) return;
     payload[k] = v;
   });
 
-  
   if (req.user.role !== "chairman" && payload.branch) delete payload.branch;
 
-  
   if (payload.quantity !== undefined)
     payload.quantity = Number(payload.quantity);
   if (payload.minQuantity !== undefined)
@@ -227,7 +214,6 @@ exports.updateInventoryItem = asyncHandler(async (req, res, next) => {
   if (payload.sellingPrice !== undefined)
     payload.sellingPrice = Number(payload.sellingPrice);
 
-  
   Object.assign(inventory, payload);
   inventory = await inventory.save();
 
@@ -274,7 +260,6 @@ exports.updateQuantity = asyncHandler(async (req, res, next) => {
 
   let { quantity, operation, reason } = req.body;
 
-  
   quantity = Number(quantity);
 
   if (!quantity || !operation) {
@@ -343,9 +328,9 @@ exports.getInventoryStats = asyncHandler(async (req, res, next) => {
       $group: {
         _id: null,
         totalItems: { $sum: 1 },
-        
+
         totalQuantity: { $sum: { $toDouble: { $ifNull: ["$quantity", 0] } } },
-        
+
         totalValue: {
           $sum: {
             $multiply: [

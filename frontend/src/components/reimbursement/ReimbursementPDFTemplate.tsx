@@ -61,7 +61,6 @@ const ReimbursementPDFTemplate = forwardRef<
   HTMLDivElement,
   ReimbursementPDFTemplateProps
 >(({ data }, ref) => {
-  
   const numberToWords = (num: number): string => {
     if (num === 0) return "Zero";
 
@@ -148,7 +147,6 @@ const ReimbursementPDFTemplate = forwardRef<
 
   const amountInWords = numberToWords(Math.floor(data.totalAmount)) + " Only";
 
-  
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return "-";
     const date = new Date(dateStr);
@@ -169,7 +167,6 @@ const ReimbursementPDFTemplate = forwardRef<
     return `${day}.${month}.${year} ${hours}:${minutes}`;
   };
 
-  
   const getPaymentMethodDisplay = (method: string) => {
     const methods: Record<string, string> = {
       cash: "💵 Cash",
@@ -188,7 +185,6 @@ const ReimbursementPDFTemplate = forwardRef<
     return statuses[status] || status;
   };
 
-  
   const approvedAmount = data.items
     .filter((item) => item.status === "approved")
     .reduce((sum, item) => sum + item.amount, 0);

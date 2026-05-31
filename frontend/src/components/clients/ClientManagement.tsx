@@ -27,7 +27,7 @@ interface Branch {
 interface Client {
   _id: string;
   name: string;
-  email: string; 
+  email: string;
   phone: string;
   address: {
     street: string;
@@ -535,42 +535,64 @@ const ClientManagement = () => {
         {}
         <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
           {filteredClients.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">No clients found</div>
+            <div className="text-center py-8 text-gray-500">
+              No clients found
+            </div>
           ) : (
             filteredClients.map((client) => (
               <div key={client._id} className="overflow-hidden">
                 {}
                 <div className="bg-primary px-4 py-3 flex items-center justify-between">
                   <div>
-                    <p className="font-bold text-white text-sm">{client.name}</p>
+                    <p className="font-bold text-white text-sm">
+                      {client.name}
+                    </p>
                     <p className="text-xs text-white/70">{client.phone}</p>
                   </div>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusBadgeClasses(client.status)}`}>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusBadgeClasses(client.status)}`}
+                  >
                     {client.status}
                   </span>
                 </div>
                 {}
                 <div className="p-4 hover:bg-gray-50 transition">
-                <div className="flex flex-wrap gap-2 mb-2">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}>
-                    {client.category}
-                  </span>
-                  {client.branch?.name && (
-                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{client.branch.name}</span>
-                  )}
-                  {client.address.city && (
-                    <span className="text-xs text-gray-500">{client.address.city}</span>
-                  )}
-                </div>
-                <p className="text-xs text-gray-400 mb-2">{client.email}</p>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => handleEditClient(client)} className="p-2 text-primary hover:bg-primary/10 rounded-lg transition" title="Edit Client">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => handleDeleteClient(client._id, client.name)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete Client">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                  <div className="flex flex-wrap gap-2 mb-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}
+                    >
+                      {client.category}
+                    </span>
+                    {client.branch?.name && (
+                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                        {client.branch.name}
+                      </span>
+                    )}
+                    {client.address.city && (
+                      <span className="text-xs text-gray-500">
+                        {client.address.city}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-400 mb-2">{client.email}</p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleEditClient(client)}
+                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      title="Edit Client"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleDeleteClient(client._id, client.name)
+                      }
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      title="Delete Client"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))
@@ -582,45 +604,87 @@ const ClientManagement = () => {
           <table className="min-w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Name</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Phone</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Email</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Category</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">City</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Name
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Phone
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Email
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Category
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Branch
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  City
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
               {filteredClients.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-8 text-gray-500">No clients found</td>
+                  <td colSpan={8} className="text-center py-8 text-gray-500">
+                    No clients found
+                  </td>
                 </tr>
               ) : (
                 filteredClients.map((client) => (
                   <tr key={client._id} className="hover:bg-gray-50 transition">
-                    <td className="px-4 py-3 text-sm font-medium text-gray-900">{client.name}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{client.phone}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{client.email}</td>
+                    <td className="px-4 py-3 text-sm font-medium text-gray-900">
+                      {client.name}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {client.phone}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {client.email}
+                    </td>
                     <td className="px-4 py-3 text-sm">
-                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}>
+                      <span
+                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}
+                      >
                         {client.category}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm">
-                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(client.status)}`}>
+                      <span
+                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusBadgeClasses(client.status)}`}
+                      >
                         {client.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{client.branch?.name || "-"}</td>
-                    <td className="px-4 py-3 text-sm text-gray-600">{client.address.city}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {client.branch?.name || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {client.address.city}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
-                        <button onClick={() => handleEditClient(client)} className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition" title="Edit Client">
+                        <button
+                          onClick={() => handleEditClient(client)}
+                          className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition"
+                          title="Edit Client"
+                        >
                           <Edit className="w-4 h-4" />
                         </button>
-                        <button onClick={() => handleDeleteClient(client._id, client.name)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete Client">
+                        <button
+                          onClick={() =>
+                            handleDeleteClient(client._id, client.name)
+                          }
+                          className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          title="Delete Client"
+                        >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>

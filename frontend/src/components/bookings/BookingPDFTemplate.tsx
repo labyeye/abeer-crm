@@ -256,7 +256,6 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
             ) : (
               <div className="w-24 h-24 border border-black" />
             )}
-            
           </div>
           <div className="text-center flex-1 mt-10">
             Terms & Conditions printed on the reverse are legally binding

@@ -79,17 +79,21 @@ const AssignedBookings: React.FC = () => {
           fallbackFunc.startDate ||
           "-",
         startTime:
-          func.time?.start || fallbackFunc.time?.start || b.functionDetails?.time?.start || "-",
+          func.time?.start ||
+          fallbackFunc.time?.start ||
+          b.functionDetails?.time?.start ||
+          "-",
         endTime:
-          func.time?.end || fallbackFunc.time?.end || b.functionDetails?.time?.end || "-",
+          func.time?.end ||
+          fallbackFunc.time?.end ||
+          b.functionDetails?.time?.end ||
+          "-",
         quantity: s.quantity ?? 1,
         price: s.rate ?? 0,
         amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
         venue: {
           name:
-            func.venue?.name ||
-            serviceVenue?.name ||
-            fallbackFunc.venue?.name,
+            func.venue?.name || serviceVenue?.name || fallbackFunc.venue?.name,
           address:
             func.venue?.address ||
             serviceVenue?.address ||
@@ -477,20 +481,20 @@ const AssignedBookings: React.FC = () => {
                     </div>
 
                     {user?.role !== "staff" && (
-                    <div className="flex flex-col items-end gap-2">
-                      <button
-                        onClick={() => generatePDF(b)}
-                        className="text-primary hover:text-blue-900 flex items-center gap-2 text-sm"
-                      >
-                        <Eye className="w-4 h-4" /> Preview
-                      </button>
-                      <button
-                        onClick={() => generatePDF(b)}
-                        className="text-green-600 hover:text-green-900 flex items-center gap-2 text-sm"
-                      >
-                        <Download className="w-4 h-4" /> Download
-                      </button>
-                    </div>
+                      <div className="flex flex-col items-end gap-2">
+                        <button
+                          onClick={() => generatePDF(b)}
+                          className="text-primary hover:text-blue-900 flex items-center gap-2 text-sm"
+                        >
+                          <Eye className="w-4 h-4" /> Preview
+                        </button>
+                        <button
+                          onClick={() => generatePDF(b)}
+                          className="text-green-600 hover:text-green-900 flex items-center gap-2 text-sm"
+                        >
+                          <Download className="w-4 h-4" /> Download
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>

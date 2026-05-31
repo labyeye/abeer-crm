@@ -1,16 +1,4 @@
-
-
-
-
-
-
-
-
-
-
-
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   MapPin,
   Clock,
@@ -20,13 +8,13 @@ import {
   Radio,
   AlertCircle,
   Loader2,
-  Briefcase
-} from 'lucide-react';
-import { useLocation } from '../contexts/LocationContext';
-import { staffAPI, clientAPI } from '../services/api';
-import LiveLocationMap from '../components/location/LiveLocationMap';
-import TimelineMap from '../components/location/TimelineMap';
-import { format, subDays } from 'date-fns';
+  Briefcase,
+} from "lucide-react";
+import { useLocation } from "../contexts/LocationContext";
+import { staffAPI, clientAPI } from "../services/api";
+import LiveLocationMap from "../components/location/LiveLocationMap";
+import TimelineMap from "../components/location/TimelineMap";
+import { format, subDays } from "date-fns";
 
 interface Staff {
   _id: string;
@@ -43,15 +31,17 @@ interface ProfessionalClient {
   category: string;
 }
 
-type ViewMode = 'live' | 'timeline';
+type ViewMode = "live" | "timeline";
 
 const StaffLocationTracking: React.FC = () => {
   const { connected, allLocations, getTimeline } = useLocation();
 
   const [staffList, setStaffList] = useState<Staff[]>([]);
-  const [professionalClients, setProfessionalClients] = useState<ProfessionalClient[]>([]);
+  const [professionalClients, setProfessionalClients] = useState<
+    ProfessionalClient[]
+  >([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('live');
+  const [viewMode, setViewMode] = useState<ViewMode>("live");
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [timeline, setTimeline] = useState<any[]>([]);
   const [availableDates, setAvailableDates] = useState<string[]>([]);
@@ -65,7 +55,7 @@ const StaffLocationTracking: React.FC = () => {
         setLoadingStaff(true);
         const [staffResponse, clientResponse] = await Promise.all([
           staffAPI.getStaff(),
-          clientAPI.getClients({ category: 'professional' })
+          clientAPI.getClients({ category: "professional" }),
         ]);
 
         const staffData: Staff[] = Array.isArray(staffResponse)
@@ -77,7 +67,7 @@ const StaffLocationTracking: React.FC = () => {
           ? clientResponse
           : clientResponse?.data || clientResponse?.clients || [];
         const profClients: ProfessionalClient[] = clientData.filter(
-          (c: any) => c.category === 'professional'
+          (c: any) => c.category === "professional",
         );
         setProfessionalClients(profClients);
 
@@ -85,8 +75,8 @@ const StaffLocationTracking: React.FC = () => {
           setSelectedId(staffData[0]._id);
         }
       } catch (err) {
-        console.error('Failed to fetch data:', err);
-        setError('Failed to load list');
+        console.error("Failed to fetch data:", err);
+        setError("Failed to load list");
       } finally {
         setLoadingStaff(false);
       }
@@ -96,7 +86,7 @@ const StaffLocationTracking: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (viewMode === 'timeline' && selectedId) {
+    if (viewMode === "timeline" && selectedId) {
       loadTimeline(selectedId, selectedDate);
     }
   }, [viewMode, selectedId, selectedDate]);
@@ -108,21 +98,22 @@ const StaffLocationTracking: React.FC = () => {
       setTimeline(result.timeline);
       setAvailableDates(result.availableDates);
     } catch (err) {
-      console.error('Failed to load timeline:', err);
+      console.error("Failed to load timeline:", err);
       setTimeline([]);
     } finally {
       setLoadingTimeline(false);
     }
   };
 
-  const selectedStaff = staffList.find(s => s._id === selectedId);
-  const selectedClient = professionalClients.find(c => c._id === selectedId);
-  const selectedName = selectedStaff?.name || selectedClient?.name || 'Member';
+  const selectedStaff = staffList.find((s) => s._id === selectedId);
+  const selectedClient = professionalClients.find((c) => c._id === selectedId);
+  const selectedName = selectedStaff?.name || selectedClient?.name || "Member";
 
-  const currentLocation = allLocations.find(loc =>
-    loc.staffId === selectedId ||
-    (selectedStaff?.email && loc.staffEmail === selectedStaff.email) ||
-    (selectedClient?.email && loc.staffEmail === selectedClient.email)
+  const currentLocation = allLocations.find(
+    (loc) =>
+      loc.staffId === selectedId ||
+      (selectedStaff?.email && loc.staffEmail === selectedStaff.email) ||
+      (selectedClient?.email && loc.staffEmail === selectedClient.email),
   );
 
   const handleSelect = (id: string) => {
@@ -135,18 +126,15 @@ const StaffLocationTracking: React.FC = () => {
     setError(null);
   };
 
-  
-
-
   const handlePreviousDay = () => {
-    setSelectedDate(prev => subDays(prev, 1));
+    setSelectedDate((prev) => subDays(prev, 1));
   };
 
   const handleNextDay = () => {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     if (selectedDate < tomorrow) {
-      setSelectedDate(prev => {
+      setSelectedDate((prev) => {
         const next = new Date(prev);
         next.setDate(next.getDate() + 1);
         return next;
@@ -154,7 +142,8 @@ const StaffLocationTracking: React.FC = () => {
     }
   };
 
-  const isToday = format(selectedDate, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+  const isToday =
+    format(selectedDate, "yyyy-MM-dd") === format(new Date(), "yyyy-MM-dd");
   const isFutureDate = selectedDate > new Date();
 
   return (
@@ -167,8 +156,12 @@ const StaffLocationTracking: React.FC = () => {
               <MapPin className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-800">Location Tracking</h1>
-              <p className="text-sm text-gray-500">Monitor staff & professional clients in real-time</p>
+              <h1 className="text-2xl font-bold text-gray-800">
+                Location Tracking
+              </h1>
+              <p className="text-sm text-gray-500">
+                Monitor staff & professional clients in real-time
+              </p>
             </div>
           </div>
 
@@ -180,12 +173,16 @@ const StaffLocationTracking: React.FC = () => {
                   <div className="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
                   <div className="absolute inset-0 w-3 h-3 bg-green-500 rounded-full animate-ping opacity-75"></div>
                 </div>
-                <span className="text-sm font-medium text-green-600">Connected</span>
+                <span className="text-sm font-medium text-green-600">
+                  Connected
+                </span>
               </>
             ) : (
               <>
                 <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                <span className="text-sm font-medium text-red-600">Disconnected</span>
+                <span className="text-sm font-medium text-red-600">
+                  Disconnected
+                </span>
               </>
             )}
           </div>
@@ -199,22 +196,22 @@ const StaffLocationTracking: React.FC = () => {
           <div className="p-4 border-b border-gray-200">
             <div className="bg-gray-100 rounded-lg p-1 flex">
               <button
-                onClick={() => handleViewModeChange('live')}
+                onClick={() => handleViewModeChange("live")}
                 className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
-                  viewMode === 'live'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800'
+                  viewMode === "live"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-gray-600 hover:text-gray-800"
                 }`}
               >
                 <Radio className="w-4 h-4" />
                 <span>Live View</span>
               </button>
               <button
-                onClick={() => handleViewModeChange('timeline')}
+                onClick={() => handleViewModeChange("timeline")}
                 className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
-                  viewMode === 'timeline'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-600 hover:text-gray-800'
+                  viewMode === "timeline"
+                    ? "bg-white text-blue-600 shadow-sm"
+                    : "text-gray-600 hover:text-gray-800"
                 }`}
               >
                 <Clock className="w-4 h-4" />
@@ -224,7 +221,7 @@ const StaffLocationTracking: React.FC = () => {
           </div>
 
           {}
-          {viewMode === 'timeline' && (
+          {viewMode === "timeline" && (
             <div className="p-4 border-b border-gray-200 bg-gray-50">
               <label className="text-xs font-semibold text-gray-600 uppercase mb-2 block">
                 Select Date
@@ -238,10 +235,10 @@ const StaffLocationTracking: React.FC = () => {
                 </button>
                 <div className="flex-1 bg-white border border-gray-300 rounded-lg px-3 py-2 text-center">
                   <div className="text-sm font-semibold text-gray-800">
-                    {isToday ? 'Today' : format(selectedDate, 'MMM dd, yyyy')}
+                    {isToday ? "Today" : format(selectedDate, "MMM dd, yyyy")}
                   </div>
                   <div className="text-xs text-gray-500">
-                    {format(selectedDate, 'EEEE')}
+                    {format(selectedDate, "EEEE")}
                   </div>
                 </div>
                 <button
@@ -276,7 +273,9 @@ const StaffLocationTracking: React.FC = () => {
                     <label className="text-xs font-semibold text-gray-600 uppercase flex items-center gap-1">
                       <Users className="w-3 h-3" /> Staff
                     </label>
-                    <span className="text-xs text-gray-400">{staffList.length}</span>
+                    <span className="text-xs text-gray-400">
+                      {staffList.length}
+                    </span>
                   </div>
                   {staffList.length === 0 ? (
                     <p className="text-xs text-gray-400 px-1">No staff found</p>
@@ -284,25 +283,31 @@ const StaffLocationTracking: React.FC = () => {
                     <div className="space-y-2">
                       {staffList.map((staff) => {
                         const isActive = staff._id === selectedId;
-                        const hasLocation = allLocations.some(loc => loc.staffId === staff._id);
+                        const hasLocation = allLocations.some(
+                          (loc) => loc.staffId === staff._id,
+                        );
                         return (
                           <button
                             key={staff._id}
                             onClick={() => handleSelect(staff._id)}
                             className={`w-full text-left p-3 rounded-lg border-2 transition-all duration-200 ${
                               isActive
-                                ? 'border-blue-500 bg-blue-50 shadow-sm'
-                                : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                                ? "border-blue-500 bg-blue-50 shadow-sm"
+                                : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                             }`}
                           >
                             <div className="flex items-start justify-between">
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-800 truncate">{staff.name}</div>
+                                <div className="font-semibold text-gray-800 truncate">
+                                  {staff.name}
+                                </div>
                                 {staff.designation && (
-                                  <div className="text-xs text-gray-500 truncate mt-0.5">{staff.designation}</div>
+                                  <div className="text-xs text-gray-500 truncate mt-0.5">
+                                    {staff.designation}
+                                  </div>
                                 )}
                               </div>
-                              {viewMode === 'live' && hasLocation && (
+                              {viewMode === "live" && hasLocation && (
                                 <div className="flex-shrink-0 ml-2 mt-1">
                                   <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                                 </div>
@@ -321,31 +326,41 @@ const StaffLocationTracking: React.FC = () => {
                     <label className="text-xs font-semibold text-gray-600 uppercase flex items-center gap-1">
                       <Briefcase className="w-3 h-3" /> Professional Clients
                     </label>
-                    <span className="text-xs text-gray-400">{professionalClients.length}</span>
+                    <span className="text-xs text-gray-400">
+                      {professionalClients.length}
+                    </span>
                   </div>
                   {professionalClients.length === 0 ? (
-                    <p className="text-xs text-gray-400 px-1">No professional clients found</p>
+                    <p className="text-xs text-gray-400 px-1">
+                      No professional clients found
+                    </p>
                   ) : (
                     <div className="space-y-2">
                       {professionalClients.map((client) => {
                         const isActive = client._id === selectedId;
-                        const hasLocation = allLocations.some(loc => loc.staffId === client._id);
+                        const hasLocation = allLocations.some(
+                          (loc) => loc.staffId === client._id,
+                        );
                         return (
                           <button
                             key={client._id}
                             onClick={() => handleSelect(client._id)}
                             className={`w-full text-left p-3 rounded-lg border-2 transition-all duration-200 ${
                               isActive
-                                ? 'border-purple-500 bg-purple-50 shadow-sm'
-                                : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+                                ? "border-purple-500 bg-purple-50 shadow-sm"
+                                : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                             }`}
                           >
                             <div className="flex items-start justify-between">
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-800 truncate">{client.name}</div>
-                                <div className="text-xs text-gray-400 truncate mt-0.5">{client.email}</div>
+                                <div className="font-semibold text-gray-800 truncate">
+                                  {client.name}
+                                </div>
+                                <div className="text-xs text-gray-400 truncate mt-0.5">
+                                  {client.email}
+                                </div>
                               </div>
-                              {viewMode === 'live' && hasLocation && (
+                              {viewMode === "live" && hasLocation && (
                                 <div className="flex-shrink-0 ml-2 mt-1">
                                   <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                                 </div>
@@ -362,12 +377,14 @@ const StaffLocationTracking: React.FC = () => {
           </div>
 
           {}
-          {viewMode === 'live' && (
+          {viewMode === "live" && (
             <div className="p-4 border-t border-gray-200 bg-gray-50">
               <div className="text-xs text-gray-600">
                 <div className="flex items-center justify-between mb-1">
                   <span>Active Locations:</span>
-                  <span className="font-semibold text-green-600">{allLocations.length}</span>
+                  <span className="font-semibold text-green-600">
+                    {allLocations.length}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between mb-1">
                   <span>Total Staff:</span>
@@ -375,7 +392,9 @@ const StaffLocationTracking: React.FC = () => {
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Pro Clients:</span>
-                  <span className="font-semibold">{professionalClients.length}</span>
+                  <span className="font-semibold">
+                    {professionalClients.length}
+                  </span>
                 </div>
               </div>
             </div>
@@ -392,7 +411,8 @@ const StaffLocationTracking: React.FC = () => {
                   Connection Lost
                 </h3>
                 <p className="text-gray-600">
-                  Unable to connect to location tracking server. Please check your connection.
+                  Unable to connect to location tracking server. Please check
+                  your connection.
                 </p>
               </div>
             </div>
@@ -408,8 +428,7 @@ const StaffLocationTracking: React.FC = () => {
                 </p>
               </div>
             </div>
-          ) : viewMode === 'live' ? (
-            
+          ) : viewMode === "live" ? (
             currentLocation ? (
               <LiveLocationMap location={currentLocation} autoCenter={true} />
             ) : (
@@ -423,27 +442,25 @@ const StaffLocationTracking: React.FC = () => {
                     {selectedName} is not currently sharing location
                   </p>
                   <p className="text-sm text-gray-500">
-                    Location will appear here once they log in and grant permission
+                    Location will appear here once they log in and grant
+                    permission
                   </p>
                 </div>
               </div>
             )
-          ) : (
-            
-            loadingTimeline ? (
-              <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
-                <div className="text-center">
-                  <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
-                  <p className="text-gray-600">Loading timeline...</p>
-                </div>
+          ) : loadingTimeline ? (
+            <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
+              <div className="text-center">
+                <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
+                <p className="text-gray-600">Loading timeline...</p>
               </div>
-            ) : (
-              <TimelineMap
-                timeline={timeline}
-                staffName={selectedName}
-                selectedDate={selectedDate}
-              />
-            )
+            </div>
+          ) : (
+            <TimelineMap
+              timeline={timeline}
+              staffName={selectedName}
+              selectedDate={selectedDate}
+            />
           )}
         </div>
       </div>

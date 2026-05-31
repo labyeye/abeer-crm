@@ -13,13 +13,11 @@ const getAllClients = asyncHandler(async (req, res) => {
 
   let query = { isDeleted: false };
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
   const Branch = require("../models/Branch");
 
-  
   if (userRole === "staff") {
     const Staff = require("../models/Staff");
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -31,7 +29,6 @@ const getAllClients = asyncHandler(async (req, res) => {
     query.branch = staffRecord.branch;
   }
 
-  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({
       email: req.user.email,
@@ -49,7 +46,6 @@ const getAllClients = asyncHandler(async (req, res) => {
     });
   }
 
-  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -64,7 +60,6 @@ const getAllClients = asyncHandler(async (req, res) => {
     query.branch = userBranch._id;
   }
 
-  
   if (userRole === "chairman") {
     if (branch) query.branch = branch;
   }
@@ -102,13 +97,11 @@ const getClient = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Client not found", 404));
   }
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
   const Branch = require("../models/Branch");
 
-  
   if (userRole === "staff") {
     const Staff = require("../models/Staff");
     const staffRecord = await Staff.findOne({ user: req.user._id });
@@ -127,7 +120,6 @@ const getClient = asyncHandler(async (req, res, next) => {
     }
   }
 
-  
   if (userRole === "client") {
     if (client.email !== req.user.email) {
       return next(
@@ -139,7 +131,6 @@ const getClient = asyncHandler(async (req, res, next) => {
     }
   }
 
-  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -183,7 +174,6 @@ const createClient = asyncHandler(async (req, res, next) => {
     password,
   } = req.body;
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
@@ -206,7 +196,6 @@ const createClient = asyncHandler(async (req, res, next) => {
   let branchToUse = req.body.branch;
   const Branch = require("../models/Branch");
 
-  
   if (
     userRole === "admin" ||
     userRole === "branch_admin" ||
@@ -218,7 +207,6 @@ const createClient = asyncHandler(async (req, res, next) => {
     }
     branchToUse = userBranch._id;
   } else if (userRole === "chairman") {
-    
     if (branchToUse && !mongoose.Types.ObjectId.isValid(branchToUse)) {
       const branchDoc = await Branch.findOne({ code: branchToUse });
       if (!branchDoc)
@@ -262,7 +250,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     aadharNumber,
     panNumber,
     userId,
-    
+
     password: password ? await bcrypt.hash(String(password), 12) : undefined,
     branch: branchToUse,
   };
@@ -282,7 +270,6 @@ const updateClient = asyncHandler(async (req, res) => {
     return next(new ErrorResponse("Client not found", 404));
   }
 
-  
   if (req.body.phone && req.body.phone !== client.phone) {
     const existingClient = await Client.findOne({
       phone: req.body.phone,
@@ -296,18 +283,15 @@ const updateClient = asyncHandler(async (req, res) => {
     }
   }
 
-  
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === "" || v === undefined) return; 
+    if (v === "" || v === undefined) return;
     payload[k] = v;
   });
 
-  
   if (req.user.role !== "chairman" && payload.branch) delete payload.branch;
 
-  
   if (
     payload.branch &&
     !mongoose.Types.ObjectId.isValid(String(payload.branch))
@@ -319,12 +303,10 @@ const updateClient = asyncHandler(async (req, res) => {
     payload.branch = branchDoc._id;
   }
 
-  
   if (payload.password) {
     payload.password = await bcrypt.hash(String(payload.password), 12);
   }
 
-  
   Object.assign(client, payload);
   const saved = await client.save();
 
@@ -365,7 +347,6 @@ const getClientBookings = asyncHandler(async (req, res) => {
     isDeleted: false,
   };
 
-  
   const userBranchForBookingCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)
@@ -388,7 +369,6 @@ const getClientBookings = asyncHandler(async (req, res) => {
   }
 
   if (status) {
-    
     query = {
       $and: [{ $or: query.$or }, { status, isDeleted: false }],
     };
@@ -427,7 +407,6 @@ const getClientQuotations = asyncHandler(async (req, res) => {
 
   let query = { client: req.params.id, isDeleted: false };
 
-  
   const userBranchForQuotationCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)
@@ -468,7 +447,6 @@ const getClientInvoices = asyncHandler(async (req, res) => {
 
   let query = { client: req.params.id, isDeleted: false };
 
-  
   const userBranchForInvoiceCheck =
     req.user && (req.user.branchId || req.user.branch)
       ? String(req.user.branchId || req.user.branch)

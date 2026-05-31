@@ -41,7 +41,6 @@ const CategoryManagement: React.FC = () => {
         message: "Name required",
       });
     try {
-      
       const normalized = types.map((t) => t.trim()).filter(Boolean);
       const deduped = Array.from(new Set(normalized));
       const payload = { name: name.trim(), types: deduped };
@@ -67,9 +66,7 @@ const CategoryManagement: React.FC = () => {
       fetchCategories();
       try {
         window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
-      } catch (e) {
-        
-      }
+      } catch (e) {}
     } catch (err: any) {
       addNotification({
         type: "error",
@@ -91,9 +88,7 @@ const CategoryManagement: React.FC = () => {
       fetchCategories();
       try {
         window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
-      } catch (e) {
-        
-      }
+      } catch (e) {}
     } catch (err: any) {
       addNotification({
         type: "error",

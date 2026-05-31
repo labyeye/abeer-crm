@@ -61,7 +61,7 @@ interface StaffStat {
 const Dashboard = () => {
   const { user } = useAuth();
   const [inventoryStats, setInventoryStats] = useState<any>(null);
-  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]); 
+  const [bookingStats, setBookingStats] = useState<BookingStat[]>([]);
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -140,7 +140,6 @@ const Dashboard = () => {
     const staffEarnings: Record<string, number> = {};
     const staffPaidTaskCount: Record<string, number> = {};
 
-    
     const staffRateMap: Record<string, number> = {};
     (staffStats || []).forEach((st: any) => {
       const rate =
@@ -192,7 +191,6 @@ const Dashboard = () => {
               0,
           ) || 0;
 
-        
         const isCompleted = !!(
           svc.status === "completed" ||
           svc.completed === true ||
@@ -500,8 +498,11 @@ const Dashboard = () => {
             const rawRate = Number(loan?.interestRate || 0);
             if (!rawRate || rawRate <= 0) return 0;
 
-            const unit = String(loan?.interestPeriodUnit || "yearly").toLowerCase();
-            const looksAnnualButMarkedMonthly = unit === "monthly" && rawRate > 3;
+            const unit = String(
+              loan?.interestPeriodUnit || "yearly",
+            ).toLowerCase();
+            const looksAnnualButMarkedMonthly =
+              unit === "monthly" && rawRate > 3;
 
             if (unit === "monthly" && !looksAnnualButMarkedMonthly) {
               return rawRate / 100;
@@ -529,7 +530,8 @@ const Dashboard = () => {
             let emi = 0;
             if (monthlyRate > 0) {
               const factor = Math.pow(1 + monthlyRate, tenureMonths);
-              emi = factor > 1 ? (amount * monthlyRate * factor) / (factor - 1) : 0;
+              emi =
+                factor > 1 ? (amount * monthlyRate * factor) / (factor - 1) : 0;
             } else {
               emi = amount / tenureMonths;
             }
@@ -678,7 +680,6 @@ const Dashboard = () => {
       bookingStats.forEach((b: any) => {
         if (b.functionDetailsList) {
           b.functionDetailsList.forEach((fd: any) => {
-            
             if (fd.outsourceStaff) {
               fd.outsourceStaff.forEach((os: any) => {
                 const personId = os.personId?._id || os.personId;
@@ -687,7 +688,7 @@ const Dashboard = () => {
                 }
               });
             }
-            
+
             if (fd.outsourceEquipment) {
               fd.outsourceEquipment.forEach((oe: any) => {
                 const vendorId =
@@ -1316,7 +1317,6 @@ const Dashboard = () => {
                 {bookingStats && bookingStats.length > 0 ? (
                   bookingStats
                     .flatMap((b: any) => {
-                      
                       const bStatus = String(b.status || "").toLowerCase();
                       if (bStatus === "enquiry" || bStatus === "cancelled") {
                         return [];
@@ -1339,7 +1339,6 @@ const Dashboard = () => {
                       ).filter((svc: any) => {
                         if (!svc) return false;
 
-                        
                         if (
                           svc.deleted ||
                           svc._deleted ||
@@ -1361,7 +1360,6 @@ const Dashboard = () => {
                         )
                           return false;
 
-                        
                         const qtyVal =
                           Number(svc.quantity || svc.qty || svc.count || 1) ||
                           0;
@@ -1395,7 +1393,6 @@ const Dashboard = () => {
                           svc.serviceRate ||
                           svc.totalAmount;
 
-                        
                         return hasStaff || hasInv || hasTiming || !!hasPrice;
                       });
 
@@ -1852,7 +1849,6 @@ const Dashboard = () => {
                               const userPhone = userAny.phone || userAny.mobile;
                               const userId = String(user.id || "");
 
-                              
                               const outsourceStaffList =
                                 svc.outsourceStaff || [];
                               const isStaffMatch =
@@ -1886,7 +1882,6 @@ const Dashboard = () => {
 
                               if (isStaffMatch) return true;
 
-                              
                               const outsourceEquipmentList =
                                 svc.outsourceEquipment || [];
                               const isEquipmentMatch =
@@ -2454,7 +2449,7 @@ const Dashboard = () => {
                       }
                     });
                   }
-                  
+
                   if (
                     Array.isArray(serviceEntry.outsourceStaff) &&
                     serviceEntry.outsourceStaff.length > 0
@@ -2485,7 +2480,7 @@ const Dashboard = () => {
                       }
                     });
                   }
-                  
+
                   if (
                     Array.isArray(serviceEntry.outsourceEquipment) &&
                     serviceEntry.outsourceEquipment.length > 0

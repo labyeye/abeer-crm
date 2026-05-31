@@ -1,22 +1,10 @@
+import React, { useEffect, useRef, useState } from "react";
+import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
-
-
-
-
-
-
-
-
-
-
-import React, { useEffect, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-
-
-import icon from 'leaflet/dist/images/marker-icon.png';
-import iconShadow from 'leaflet/dist/images/marker-shadow.png';
+import icon from "leaflet/dist/images/marker-icon.png";
+import iconShadow from "leaflet/dist/images/marker-shadow.png";
 
 let DefaultIcon = L.icon({
   iconUrl: icon,
@@ -24,7 +12,7 @@ let DefaultIcon = L.icon({
   iconSize: [25, 41],
   iconAnchor: [12, 41],
   popupAnchor: [1, -34],
-  shadowSize: [41, 41]
+  shadowSize: [41, 41],
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
@@ -45,10 +33,10 @@ interface LiveLocationMapProps {
   trailPoints?: Array<{ lat: number; lng: number; timestamp: string }>;
 }
 
-
-
-
-const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
+const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({
+  center,
+  zoom,
+}) => {
   const map = useMap();
 
   useEffect(() => {
@@ -58,12 +46,9 @@ const MapController: React.FC<{ center: [number, number]; zoom: number }> = ({ c
   return null;
 };
 
-
-
-
-const createPulseMarker = (color: string = '#3b82f6') => {
+const createPulseMarker = (color: string = "#3b82f6") => {
   return L.divIcon({
-    className: 'custom-pulse-marker',
+    className: "custom-pulse-marker",
     html: `
       <div style="position: relative;">
         <div style="
@@ -107,24 +92,18 @@ const createPulseMarker = (color: string = '#3b82f6') => {
     `,
     iconSize: [40, 40],
     iconAnchor: [20, 20],
-    popupAnchor: [0, -20]
+    popupAnchor: [0, -20],
   });
 };
-
-
-
 
 const formatTime = (timestamp: string): string => {
   const date = new Date(timestamp);
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
 };
-
-
-
 
 const getTimeAgo = (timestamp: string): string => {
   const now = new Date();
@@ -141,9 +120,12 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
   location,
   autoCenter = true,
   showTrail = false,
-  trailPoints = []
+  trailPoints = [],
 }) => {
-  const [mapCenter, setMapCenter] = useState<[number, number]>([location.lat, location.lng]);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([
+    location.lat,
+    location.lng,
+  ]);
   const [mapZoom, setMapZoom] = useState(15);
   const markerRef = useRef<L.Marker>(null);
 
@@ -153,14 +135,14 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
     }
   }, [location, autoCenter]);
 
-  const pulseMarker = createPulseMarker('#10b981');
+  const pulseMarker = createPulseMarker("#10b981");
 
   return (
     <div className="relative w-full h-full rounded-lg overflow-hidden shadow-lg">
       <MapContainer
         center={mapCenter}
         zoom={mapZoom}
-        style={{ height: '100%', width: '100%' }}
+        style={{ height: "100%", width: "100%" }}
         className="z-0"
       >
         <TileLayer
@@ -171,11 +153,7 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
         <MapController center={mapCenter} zoom={mapZoom} />
 
         {}
-        {showTrail && trailPoints.length > 0 && (
-          <>
-            {}
-          </>
-        )}
+        {showTrail && trailPoints.length > 0 && <>{}</>}
 
         {}
         {location && (
@@ -186,12 +164,18 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           >
             <Popup>
               <div className="text-sm">
-                <div className="font-bold text-lg mb-2">{location.staffName}</div>
+                <div className="font-bold text-lg mb-2">
+                  {location.staffName}
+                </div>
                 <div className="text-gray-600 mb-1">{location.staffEmail}</div>
                 <div className="border-t pt-2 mt-2">
                   <div className="text-xs text-gray-500">Last Updated:</div>
-                  <div className="font-medium">{formatTime(location.timestamp)}</div>
-                  <div className="text-xs text-gray-400">{getTimeAgo(location.timestamp)}</div>
+                  <div className="font-medium">
+                    {formatTime(location.timestamp)}
+                  </div>
+                  <div className="text-xs text-gray-400">
+                    {getTimeAgo(location.timestamp)}
+                  </div>
                 </div>
                 <div className="border-t pt-2 mt-2 text-xs text-gray-500">
                   <div>Lat: {location.lat.toFixed(6)}</div>
@@ -221,7 +205,9 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
           </div>
           <div className="text-right">
             <div className="text-xs text-gray-500">Last Update</div>
-            <div className="font-medium text-sm">{getTimeAgo(location.timestamp)}</div>
+            <div className="font-medium text-sm">
+              {getTimeAgo(location.timestamp)}
+            </div>
           </div>
         </div>
       </div>

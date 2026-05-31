@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { Shield, ChevronDown, Check } from 'lucide-react';
+import React, { useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { Shield, ChevronDown, Check } from "lucide-react";
 
 const RoleSwitcher: React.FC = () => {
   const { user, switchRole } = useAuth();
@@ -8,7 +8,7 @@ const RoleSwitcher: React.FC = () => {
   const [loading, setLoading] = useState(false);
 
   if (!user || !user.availableRoles || user.availableRoles.length <= 1) {
-    return null; 
+    return null;
   }
 
   const handleRoleSwitch = async (newRole: string) => {
@@ -21,11 +21,11 @@ const RoleSwitcher: React.FC = () => {
       setLoading(true);
       await switchRole(newRole);
       setIsOpen(false);
-      
+
       window.location.reload();
     } catch (error) {
-      console.error('Failed to switch role:', error);
-      alert('Failed to switch role. Please try again.');
+      console.error("Failed to switch role:", error);
+      alert("Failed to switch role. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -33,24 +33,24 @@ const RoleSwitcher: React.FC = () => {
 
   const getRoleLabel = (role: string) => {
     const labels: Record<string, string> = {
-      staff: 'Staff',
-      chairman: 'Chairman',
-      company_admin: 'Company Admin',
-      branch_head: 'Branch Head',
-      admin: 'Admin',
+      staff: "Staff",
+      chairman: "Chairman",
+      company_admin: "Company Admin",
+      branch_head: "Branch Head",
+      admin: "Admin",
     };
     return labels[role] || role;
   };
 
   const getRoleColor = (role: string) => {
     const colors: Record<string, string> = {
-      staff: 'bg-blue-500',
-      chairman: 'bg-purple-600',
-      company_admin: 'bg-indigo-600',
-      branch_head: 'bg-teal-600',
-      admin: 'bg-orange-500',
+      staff: "bg-blue-500",
+      chairman: "bg-purple-600",
+      company_admin: "bg-indigo-600",
+      branch_head: "bg-teal-600",
+      admin: "bg-orange-500",
     };
-    return colors[role] || 'bg-gray-500';
+    return colors[role] || "bg-gray-500";
   };
 
   return (
@@ -59,16 +59,16 @@ const RoleSwitcher: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         disabled={loading}
         className={`flex items-center gap-2 px-4 py-2 rounded-lg ${getRoleColor(
-          user.role
+          user.role,
         )} text-white hover:opacity-90 transition-all shadow-md ${
-          loading ? 'opacity-50 cursor-not-allowed' : ''
+          loading ? "opacity-50 cursor-not-allowed" : ""
         }`}
       >
         <Shield className="w-4 h-4" />
         <span className="font-medium">{getRoleLabel(user.role)}</span>
         <ChevronDown
           className={`w-4 h-4 transition-transform ${
-            isOpen ? 'rotate-180' : ''
+            isOpen ? "rotate-180" : ""
           }`}
         />
       </button>
@@ -94,11 +94,13 @@ const RoleSwitcher: React.FC = () => {
                 onClick={() => handleRoleSwitch(role)}
                 disabled={loading}
                 className={`w-full flex items-center justify-between px-4 py-2.5 text-left hover:bg-gray-50 transition-colors ${
-                  loading ? 'opacity-50 cursor-not-allowed' : ''
+                  loading ? "opacity-50 cursor-not-allowed" : ""
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className={`w-3 h-3 rounded-full ${getRoleColor(role)}`} />
+                  <div
+                    className={`w-3 h-3 rounded-full ${getRoleColor(role)}`}
+                  />
                   <span className="text-sm font-medium text-gray-700">
                     {getRoleLabel(role)}
                   </span>

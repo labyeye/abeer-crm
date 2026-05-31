@@ -1649,7 +1649,9 @@ const DailyExpenses = () => {
                                   { label: "Date", value: dateStr },
                                   { label: "Status", value: "Confirmed" },
                                 ]}
-                                sendFn={() => dailyExpensesAPI.sendWhatsAppPayout(exp._id)}
+                                sendFn={() =>
+                                  dailyExpensesAPI.sendWhatsAppPayout(exp._id)
+                                }
                               />
                             ) : null;
                           })()}

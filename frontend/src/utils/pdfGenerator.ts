@@ -89,15 +89,15 @@ export const generateDocumentPDF = async (
       callback: function (doc) {
         doc.save(filename);
       },
-      x: 0, 
+      x: 0,
       y: 0,
       // Landscape ke liye width ko full (297mm approx) karein
-      width: orientation === "landscape" ? 287 : 200, 
+      width: orientation === "landscape" ? 287 : 200,
       // windowWidth ko content ke hisaab se set karein taaki right side space fill ho jaye
-      windowWidth: orientation === "landscape" ? 1120 : 800, 
+      windowWidth: orientation === "landscape" ? 1120 : 800,
       html2canvas: {
         // Scale ko thoda badhayein taaki content bada dikhe
-        scale: orientation === "landscape" ? 0.256 : 0.25, 
+        scale: orientation === "landscape" ? 0.256 : 0.25,
         useCORS: true,
         letterRendering: true,
         backgroundColor: "#ffffff",

@@ -116,7 +116,6 @@ const SpecialReports = () => {
   const [loading, setLoading] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
-  
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
     useState(false);
@@ -158,8 +157,6 @@ const SpecialReports = () => {
     }
   };
 
-  
-  
   const capturePageCanvases = async (): Promise<HTMLCanvasElement[] | null> => {
     const r = getActiveRef();
     const node = r?.current as HTMLElement | null;
@@ -173,24 +170,22 @@ const SpecialReports = () => {
     }
 
     try {
-      
       const options: any = {
-        scale: 5, 
+        scale: 5,
         useCORS: true,
         allowTaint: false,
         backgroundColor: "#ffffff",
         logging: false,
-        
+
         windowWidth: node.scrollWidth,
         windowHeight: node.scrollHeight,
-        
+
         letterRendering: true,
-        
+
         scrollY: -window.scrollY,
         scrollX: -window.scrollX,
       };
 
-      
       const pageNodes = node.querySelectorAll?.(
         ".task-pdf, .staff-pdf-page, .loan-pdf-page, .dues-pdf-page, .client-pdf-page, .income-pdf-page, .expense-pdf-page, .balance-sheet-pdf-page",
       );
@@ -223,7 +218,6 @@ const SpecialReports = () => {
         return canvases;
       }
 
-      
       const prevWidth = node.style.width;
       const prevHeight = node.style.height;
       const prevBackground = node.style.backgroundColor;
@@ -254,33 +248,29 @@ const SpecialReports = () => {
     }
   };
 
-  const handleDownloadReport = async (returnBlob = false): Promise<Blob | undefined> => {
+  const handleDownloadReport = async (
+    returnBlob = false,
+  ): Promise<Blob | undefined> => {
     const r = getActiveRef();
     if (!r?.current) return undefined;
 
     const node = r.current as HTMLElement;
 
-    
-    
-
-    
     const allCells = node.querySelectorAll("td, th");
     const originalCellStyles: Array<{ el: HTMLElement; style: string }> = [];
 
     allCells.forEach((cell) => {
       const htmlCell = cell as HTMLElement;
-      
+
       originalCellStyles.push({
         el: htmlCell,
         style: htmlCell.getAttribute("style") || "",
       });
 
-      
       htmlCell.style.verticalAlign = "top";
       htmlCell.style.paddingTop = "6px";
       htmlCell.style.paddingBottom = "18px";
 
-      
       if (!htmlCell.querySelector(".top-align-wrapper")) {
         const wrapper = document.createElement("div");
         wrapper.className = "top-align-wrapper";
@@ -288,7 +278,6 @@ const SpecialReports = () => {
         wrapper.style.width = "100%";
         wrapper.style.textAlign = htmlCell.style.textAlign || "left";
 
-        
         while (htmlCell.firstChild) {
           wrapper.appendChild(htmlCell.firstChild);
         }
@@ -296,40 +285,34 @@ const SpecialReports = () => {
       }
     });
 
-    
     const textElements = node.querySelectorAll("div, p, span");
     const originalTextStyles: Array<{ el: HTMLElement; style: string }> = [];
 
     textElements.forEach((elem) => {
       const htmlElem = elem as HTMLElement;
-      
+
       if (htmlElem.classList.contains("top-align-wrapper")) return;
 
-      
       originalTextStyles.push({
         el: htmlElem,
         style: htmlElem.getAttribute("style") || "",
       });
 
-      
       htmlElem.style.verticalAlign = "top";
     });
 
-    
     node.offsetHeight;
     await new Promise((resolve) => setTimeout(resolve, 150));
 
-    
     const canvases = await capturePageCanvases();
 
-    
     originalCellStyles.forEach(({ el, style }) => {
       if (style) {
         el.setAttribute("style", style);
       } else {
         el.removeAttribute("style");
       }
-      
+
       const wrapper = el.querySelector(".top-align-wrapper");
       if (wrapper) {
         while (wrapper.firstChild) {
@@ -339,7 +322,6 @@ const SpecialReports = () => {
       }
     });
 
-    
     originalTextStyles.forEach(({ el, style }) => {
       if (style) {
         el.setAttribute("style", style);
@@ -384,24 +366,45 @@ const SpecialReports = () => {
           finalWidth = pdfHeight * canvasAspect;
           xOffset = (pdfWidth - finalWidth) / 2;
         }
-        pdf.addImage(imgData, "JPEG", xOffset, yOffset, finalWidth, finalHeight, undefined, "FAST");
+        pdf.addImage(
+          imgData,
+          "JPEG",
+          xOffset,
+          yOffset,
+          finalWidth,
+          finalHeight,
+          undefined,
+          "FAST",
+        );
       }
 
       if (returnBlob) {
-        return pdf.output('blob');
+        return pdf.output("blob");
       }
 
       const filename = `${activeReport}_report_${startDate}_to_${endDate}.pdf`;
       try {
         pdf.save(filename);
-        addNotification({ type: "success", title: "Downloaded", message: `Report downloaded as ${filename}` });
+        addNotification({
+          type: "success",
+          title: "Downloaded",
+          message: `Report downloaded as ${filename}`,
+        });
       } catch (err: any) {
         console.error("PDF save error:", err);
-        addNotification({ type: "error", title: "Download Failed", message: "Failed to save PDF. Check console for details." });
+        addNotification({
+          type: "error",
+          title: "Download Failed",
+          message: "Failed to save PDF. Check console for details.",
+        });
       }
     } catch (errMain: any) {
       console.error("handleDownloadReport error:", errMain);
-      addNotification({ type: "error", title: "Download Error", message: errMain?.message || "Failed to generate report" });
+      addNotification({
+        type: "error",
+        title: "Download Error",
+        message: errMain?.message || "Failed to generate report",
+      });
     }
     return undefined;
   };
@@ -416,7 +419,6 @@ const SpecialReports = () => {
         return;
       }
 
-      
       const totalHeight = canvases.reduce((s, c) => s + c.height, 0);
       const width = canvases[0].width;
       const combined = document.createElement("canvas");
@@ -676,7 +678,6 @@ const SpecialReports = () => {
             }
           });
 
-          
           tasks.sort((a: any, b: any) => {
             const dateA = new Date(a.date).getTime();
             const dateB = new Date(b.date).getTime();
@@ -1111,7 +1112,6 @@ const SpecialReports = () => {
                 ? booking.functionDetailsList
                 : [];
 
-              
               const totalBookingAmount = Number(
                 booking.pricing?.totalAmount ??
                   booking.pricing?.total ??
@@ -1124,7 +1124,6 @@ const SpecialReports = () => {
                   0,
               );
 
-              
               const servicesPool = servicesArray.map((s: any) => ({ ...s }));
 
               fdl.forEach((svc: any) => {
@@ -1135,8 +1134,6 @@ const SpecialReports = () => {
                   if (svcDate < sDate || svcDate > eDate) return;
                 }
 
-                
-                
                 const matchIndex = servicesPool.findIndex((it: any) => {
                   const svcName = String(
                     svc.service || booking.serviceNeeded || "",
@@ -1157,10 +1154,8 @@ const SpecialReports = () => {
 
                 let matchItem: any = null;
                 if (matchIndex >= 0) {
-                  
                   matchItem = servicesPool.splice(matchIndex, 1)[0];
                 } else {
-                  
                   matchItem = servicesArray.find((it: any) => {
                     const svcName = String(
                       svc.service || booking.serviceNeeded || "",
@@ -1175,15 +1170,12 @@ const SpecialReports = () => {
 
                 let finalServiceAmount = 0;
 
-                
                 if (pricingSubtotal > 0 && totalBookingAmount > 0) {
                   finalServiceAmount =
                     (serviceRate / pricingSubtotal) * totalBookingAmount;
                 } else if (serviceRate > 0) {
-                  
                   finalServiceAmount = serviceRate;
                 } else if (totalBookingAmount > 0 && servicesArray.length > 0) {
-                  
                   finalServiceAmount =
                     totalBookingAmount / servicesArray.length;
                 } else {
@@ -1270,7 +1262,6 @@ const SpecialReports = () => {
                 return paymentDate >= sDate && paymentDate <= eDate;
               });
 
-              
               let clientExpenses: any[] = [];
               try {
                 const expenseRes = await dailyExpensesAPI.getExpenses({
@@ -1562,20 +1553,14 @@ const SpecialReports = () => {
             const bookingRows: any[] = [];
             const serviceRows: any[] = [];
 
-            
-            
-            
-            
-
             rows.forEach((r: any) => {
               if (r.type === "own") {
-                
                 bookingRows.push({
                   booking: r.booking,
                   bookingNumber: r.bookingNumber,
                   bookingDate: r.bookingDate,
                   eventName: r.eventName || "",
-                  serviceNeeded: r.serviceName || "", 
+                  serviceNeeded: r.serviceName || "",
                   serviceType: r.serviceType || [],
                   venueName: r.venueName || r.venue?.name || "",
                   venueAddress: r.venueAddress || r.venue?.address || "",
@@ -1586,7 +1571,6 @@ const SpecialReports = () => {
                   amountForService: Number(r.amountForService) || 0,
                 });
               } else {
-                
                 serviceRows.push(r);
               }
             });
@@ -2597,7 +2581,6 @@ const SpecialReports = () => {
               }
             });
 
-            
             let dailyExpenses: any[] = [];
             try {
               const expRes = await dailyExpensesAPI.getExpenses({
@@ -2637,8 +2620,6 @@ const SpecialReports = () => {
               return clientDuesMap[cid];
             };
 
-            
-
             for (const booking of bookings) {
               const status = String(booking.status || "").toLowerCase();
               if (status === "enquiry" || status === "cancelled") continue;
@@ -2647,7 +2628,6 @@ const SpecialReports = () => {
               const totalAmount = Number(booking.pricing?.totalAmount) || 0;
               const paidAmount = paymentsByBooking[bookingId] || 0;
 
-              
               const pClientId = String(
                 booking.client?._id || booking.client || "",
               );
@@ -2664,10 +2644,8 @@ const SpecialReports = () => {
                 }
               }
 
-              
               if (Array.isArray(booking.functionDetailsList)) {
                 booking.functionDetailsList.forEach((fd: any) => {
-                  
                   if (Array.isArray(fd.outsourceStaff)) {
                     fd.outsourceStaff.forEach((os: any) => {
                       const sId = String(os.personId?._id || os.personId || "");
@@ -2685,7 +2663,7 @@ const SpecialReports = () => {
                       }
                     });
                   }
-                  
+
                   if (Array.isArray(fd.outsourceEquipment)) {
                     fd.outsourceEquipment.forEach((oe: any) => {
                       const eId = String(
@@ -2711,7 +2689,6 @@ const SpecialReports = () => {
               }
             }
 
-            
             dailyExpenses.forEach((exp: any) => {
               const clientId = String(exp.client?._id || exp.client || "");
               if (clientId) {
@@ -2726,7 +2703,6 @@ const SpecialReports = () => {
               }
             });
 
-            
             const duesRows = Object.values(clientDuesMap)
               .map((client: any) => {
                 const netBookingDue =
@@ -3247,78 +3223,96 @@ const SpecialReports = () => {
                   Download Report
                 </button>
                 {/* Send report via WhatsApp — available for staff and client reports */}
-                {(activeReport === "staff" && selectedStaffId) && (() => {
-                  const staffObj = staffList.find((s: any) => s._id === selectedStaffId);
-                  const phone = staffObj?.whatsapp || staffObj?.phone || "";
-                  const period = `${startDate} to ${endDate}`;
-                  return phone ? (
-                    <WhatsAppButton
-                      entityType="report"
-                      templateName="send_report"
-                      templateDisplayName="Staff Report"
-                      recipientPhone={phone}
-                      recipientName={staffObj?.name || "Staff"}
-                      recipientType="staff"
-                      size="md"
-                      label="Send via WhatsApp"
-                      variablePreview={[
-                        { label: "Recipient", value: staffObj?.name || "" },
-                        { label: "Report", value: "Crew Member Statement" },
-                        { label: "Period", value: period },
-                      ]}
-                      sendFn={async () => {
-                        const blob = await handleDownloadReport(true);
-                        if (!blob) throw new Error("Failed to generate report PDF");
-                        return whatsappAPI.sendWithPdf({
-                          pdfBlob: blob,
-                          filename: `staff_report_${period}.pdf`,
-                          to: phone,
-                          recipientName: staffObj?.name || "Staff",
-                          recipientType: "staff",
-                          entityType: "report",
-                          templateName: "send_report",
-                          bodyParams: [staffObj?.name || "", "Crew Member Statement", period],
-                        });
-                      }}
-                    />
-                  ) : null;
-                })()}
-                {(activeReport === "client" && selectedClientId) && (() => {
-                  const clientObj = clientList.find((c: any) => c._id === selectedClientId) || selectedClient;
-                  const phone = clientObj?.whatsapp || clientObj?.phone || "";
-                  const period = `${startDate} to ${endDate}`;
-                  return phone ? (
-                    <WhatsAppButton
-                      entityType="report"
-                      templateName="send_report"
-                      templateDisplayName="Client Report"
-                      recipientPhone={phone}
-                      recipientName={clientObj?.name || "Client"}
-                      recipientType="client"
-                      size="md"
-                      label="Send via WhatsApp"
-                      variablePreview={[
-                        { label: "Recipient", value: clientObj?.name || "" },
-                        { label: "Report", value: "Client Report" },
-                        { label: "Period", value: period },
-                      ]}
-                      sendFn={async () => {
-                        const blob = await handleDownloadReport(true);
-                        if (!blob) throw new Error("Failed to generate report PDF");
-                        return whatsappAPI.sendWithPdf({
-                          pdfBlob: blob,
-                          filename: `client_report_${period}.pdf`,
-                          to: phone,
-                          recipientName: clientObj?.name || "Client",
-                          recipientType: "client",
-                          entityType: "report",
-                          templateName: "send_report",
-                          bodyParams: [clientObj?.name || "", "Client Report", period],
-                        });
-                      }}
-                    />
-                  ) : null;
-                })()}
+                {activeReport === "staff" &&
+                  selectedStaffId &&
+                  (() => {
+                    const staffObj = staffList.find(
+                      (s: any) => s._id === selectedStaffId,
+                    );
+                    const phone = staffObj?.whatsapp || staffObj?.phone || "";
+                    const period = `${startDate} to ${endDate}`;
+                    return phone ? (
+                      <WhatsAppButton
+                        entityType="report"
+                        templateName="send_report"
+                        templateDisplayName="Staff Report"
+                        recipientPhone={phone}
+                        recipientName={staffObj?.name || "Staff"}
+                        recipientType="staff"
+                        size="md"
+                        label="Send via WhatsApp"
+                        variablePreview={[
+                          { label: "Recipient", value: staffObj?.name || "" },
+                          { label: "Report", value: "Crew Member Statement" },
+                          { label: "Period", value: period },
+                        ]}
+                        sendFn={async () => {
+                          const blob = await handleDownloadReport(true);
+                          if (!blob)
+                            throw new Error("Failed to generate report PDF");
+                          return whatsappAPI.sendWithPdf({
+                            pdfBlob: blob,
+                            filename: `staff_report_${period}.pdf`,
+                            to: phone,
+                            recipientName: staffObj?.name || "Staff",
+                            recipientType: "staff",
+                            entityType: "report",
+                            templateName: "send_report",
+                            bodyParams: [
+                              staffObj?.name || "",
+                              "Crew Member Statement",
+                              period,
+                            ],
+                          });
+                        }}
+                      />
+                    ) : null;
+                  })()}
+                {activeReport === "client" &&
+                  selectedClientId &&
+                  (() => {
+                    const clientObj =
+                      clientList.find((c: any) => c._id === selectedClientId) ||
+                      selectedClient;
+                    const phone = clientObj?.whatsapp || clientObj?.phone || "";
+                    const period = `${startDate} to ${endDate}`;
+                    return phone ? (
+                      <WhatsAppButton
+                        entityType="report"
+                        templateName="send_report"
+                        templateDisplayName="Client Report"
+                        recipientPhone={phone}
+                        recipientName={clientObj?.name || "Client"}
+                        recipientType="client"
+                        size="md"
+                        label="Send via WhatsApp"
+                        variablePreview={[
+                          { label: "Recipient", value: clientObj?.name || "" },
+                          { label: "Report", value: "Client Report" },
+                          { label: "Period", value: period },
+                        ]}
+                        sendFn={async () => {
+                          const blob = await handleDownloadReport(true);
+                          if (!blob)
+                            throw new Error("Failed to generate report PDF");
+                          return whatsappAPI.sendWithPdf({
+                            pdfBlob: blob,
+                            filename: `client_report_${period}.pdf`,
+                            to: phone,
+                            recipientName: clientObj?.name || "Client",
+                            recipientType: "client",
+                            entityType: "report",
+                            templateName: "send_report",
+                            bodyParams: [
+                              clientObj?.name || "",
+                              "Client Report",
+                              period,
+                            ],
+                          });
+                        }}
+                      />
+                    ) : null;
+                  })()}
               </div>
             </div>
 

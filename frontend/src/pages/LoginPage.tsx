@@ -19,11 +19,10 @@ const LoginPage = () => {
 
     try {
       const mappedUser = await login(email, password);
-      
+
       if (mappedUser && mappedUser.role === "chairman") {
         window.location.href = "/";
       } else {
-        
         window.location.href = "/";
       }
       addNotification({
@@ -51,11 +50,11 @@ const LoginPage = () => {
       <div
         className="absolute inset-0 z-0"
         style={{
-    backgroundImage: `url(${bgimage})`,
-    backgroundSize: "cover",
-    backgroundPosition: "center",
-    backgroundRepeat: "no-repeat",
-  }}
+          backgroundImage: `url(${bgimage})`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          backgroundRepeat: "no-repeat",
+        }}
       >
         {}
         <div className="absolute inset-0 bg-gradient-to-br from-black/70 via-black/60 to-black/70"></div>

@@ -44,7 +44,7 @@ const getBookings = asyncHandler(async (req, res) => {
         .status(403)
         .json({ success: false, message: "Client record not found" });
     }
-    
+
     query.$or = [
       { client: clientRecord._id },
       { "functionDetailsList.outsourceStaff.personId": clientRecord._id },
@@ -116,22 +116,16 @@ const getBookings = asyncHandler(async (req, res) => {
     ];
 
     if (query.$or) {
-      
-      
-      
       const existingOr = query.$or;
       delete query.$or;
 
-      
       query.$and = query.$and || [];
       query.$and.push({ $or: existingOr });
       query.$and.push({ $or: searchConditions });
     } else {
-      
       if (query.$and) {
         query.$and.push({ $or: searchConditions });
       } else {
-        
         query.$or = searchConditions;
       }
     }
@@ -277,7 +271,6 @@ const getBooking = asyncHandler(async (req, res) => {
           )),
     );
 
-    
     if (!isOwner && !isAssigned) {
       return res.status(403).json({
         success: false,
@@ -341,13 +334,17 @@ const ensureBookingReadAccess = async (user, booking) => {
       return { ok: false, message: "Client record not found" };
     }
 
-    const isOwner = String(booking.client?._id || booking.client) === String(clientRecord._id);
+    const isOwner =
+      String(booking.client?._id || booking.client) ===
+      String(clientRecord._id);
     const isAssigned = booking.functionDetailsList?.some(
       (fd) =>
         (fd.outsourceStaff &&
           fd.outsourceStaff.some(
             (os) =>
-              os.personId && String(os.personId._id || os.personId) === String(clientRecord._id),
+              os.personId &&
+              String(os.personId._id || os.personId) ===
+                String(clientRecord._id),
           )) ||
         (fd.outsourceEquipment &&
           fd.outsourceEquipment.some(
@@ -388,7 +385,9 @@ const ensureBookingReadAccess = async (user, booking) => {
 
 const getBookingPdfShareLink = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
-    .select("_id bookingNumber client branch functionDetailsList staffAssignment")
+    .select(
+      "_id bookingNumber client branch functionDetailsList staffAssignment",
+    )
     .populate("client", "_id name email")
     .populate("branch", "_id name code");
 
@@ -478,7 +477,10 @@ const getPublicBookingPdfData = asyncHandler(async (req, res) => {
   });
 });
 
-const { generateBookingPdf, generateBookingPdfBuffer } = require("../utils/bookingPdfGenerator");
+const {
+  generateBookingPdf,
+  generateBookingPdfBuffer,
+} = require("../utils/bookingPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 // GET /api/bookings/public/:id/pdf-file?token=xxx  — stream PDF (used by WhatsApp document header)
@@ -486,18 +488,28 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
   const { token } = req.query;
 
   if (!token) {
-    return res.status(400).json({ success: false, message: "Token is required" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Token is required" });
   }
 
   let decoded;
   try {
     decoded = jwt.verify(String(token), process.env.JWT_SECRET);
   } catch {
-    return res.status(401).json({ success: false, message: "Invalid or expired token" });
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid or expired token" });
   }
 
-  if (!decoded || decoded.purpose !== "booking_pdf" || String(decoded.bookingId) !== String(req.params.id)) {
-    return res.status(401).json({ success: false, message: "Invalid token payload" });
+  if (
+    !decoded ||
+    decoded.purpose !== "booking_pdf" ||
+    String(decoded.bookingId) !== String(req.params.id)
+  ) {
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid token payload" });
   }
 
   const booking = await Booking.findById(req.params.id)
@@ -507,7 +519,9 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
     .lean();
 
   if (!booking || booking.isDeleted) {
-    return res.status(404).json({ success: false, message: "Booking not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
   }
 
   generateBookingPdf(booking, res);
@@ -523,12 +537,16 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
     .lean();
 
   if (!booking || booking.isDeleted) {
-    return res.status(404).json({ success: false, message: "Booking not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
   }
 
   const phone = booking.client?.whatsapp || booking.client?.phone;
   if (!phone) {
-    return res.status(400).json({ success: false, message: "Client has no phone number" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
   }
 
   const pdfBuffer = await generateBookingPdfBuffer(booking);
@@ -536,7 +554,7 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
   const mediaId = await whatsappService.uploadMedia(
     pdfBuffer,
     "application/pdf",
-    `Booking-Quotation-${booking.bookingNumber || booking._id}.pdf`
+    `Booking-Quotation-${booking.bookingNumber || booking._id}.pdf`,
   );
 
   const clientName = booking.client?.name || "";
@@ -571,8 +589,18 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
           { type: "text", text: totalAmount },
         ],
       },
-      { type: "button", sub_type: "quick_reply", index: "0", parameters: [{ type: "payload", payload: "ACCEPT_QUOTATION" }] },
-      { type: "button", sub_type: "quick_reply", index: "1", parameters: [{ type: "payload", payload: "DENY_QUOTATION" }] },
+      {
+        type: "button",
+        sub_type: "quick_reply",
+        index: "0",
+        parameters: [{ type: "payload", payload: "ACCEPT_QUOTATION" }],
+      },
+      {
+        type: "button",
+        sub_type: "quick_reply",
+        index: "1",
+        parameters: [{ type: "payload", payload: "DENY_QUOTATION" }],
+      },
     ],
     sentBy: req.user?._id,
     branch: req.user?.branch,
@@ -591,12 +619,16 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     .lean();
 
   if (!booking || booking.isDeleted) {
-    return res.status(404).json({ success: false, message: "Booking not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
   }
 
   const phone = booking.client?.whatsapp || booking.client?.phone;
   if (!phone) {
-    return res.status(400).json({ success: false, message: "Client has no phone number" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
   }
 
   const pdfBuffer = await generateBookingPdfBuffer(booking);
@@ -604,7 +636,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
   const mediaId = await whatsappService.uploadMedia(
     pdfBuffer,
     "application/pdf",
-    `Booking-Invoice-${booking.bookingNumber || booking._id}.pdf`
+    `Booking-Invoice-${booking.bookingNumber || booking._id}.pdf`,
   );
 
   const clientName = booking.client?.name || "";
@@ -622,7 +654,15 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     components: [
       {
         type: "header",
-        parameters: [{ type: "document", document: { id: mediaId, filename: `Booking-Invoice-${bookingNumber || booking._id}.pdf` } }],
+        parameters: [
+          {
+            type: "document",
+            document: {
+              id: mediaId,
+              filename: `Booking-Invoice-${bookingNumber || booking._id}.pdf`,
+            },
+          },
+        ],
       },
       {
         type: "body",
@@ -652,27 +692,47 @@ async function _getBookingForWA(id) {
 // POST /api/bookings/:id/whatsapp-data-collection
 const sendDataCollectionReminder = asyncHandler(async (req, res) => {
   const booking = await _getBookingForWA(req.params.id);
-  if (!booking || booking.isDeleted) return res.status(404).json({ success: false, message: "Booking not found" });
+  if (!booking || booking.isDeleted)
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
 
   const phone = booking.client?.whatsapp || booking.client?.phone;
-  if (!phone) return res.status(400).json({ success: false, message: "Client has no phone number" });
+  if (!phone)
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const { deletionDeadline } = req.body;
-  const deadline = deletionDeadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    .toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const deadline =
+    deletionDeadline ||
+    new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
 
   const result = await whatsappService.sendTemplate({
-    to: phone, recipientName: clientName, recipientType: "client",
-    entityType: "booking", entityId: String(booking._id),
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(booking._id),
     templateName: "data_collection_reminder",
-    components: [{ type: "body", parameters: [
-      { type: "text", text: clientName },
-      { type: "text", text: bookingNumber },
-      { type: "text", text: deadline },
-    ]}],
-    sentBy: req.user?._id, branch: req.user?.branch,
+    components: [
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: deadline },
+        ],
+      },
+    ],
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
     metadata: { clientName, bookingNumber, deadline },
   });
   return res.status(200).json({ success: result.success, data: result });
@@ -681,33 +741,60 @@ const sendDataCollectionReminder = asyncHandler(async (req, res) => {
 // POST /api/bookings/:id/whatsapp-work-complete
 const sendWorkComplete = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
-    .populate("branch", "name code").populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin").lean();
-  if (!booking || booking.isDeleted) return res.status(404).json({ success: false, message: "Booking not found" });
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!booking || booking.isDeleted)
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
 
   const phone = booking.client?.whatsapp || booking.client?.phone;
-  if (!phone) return res.status(400).json({ success: false, message: "Client has no phone number" });
+  if (!phone)
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
 
   const pdfBuffer = await generateBookingPdfBuffer(booking);
-  const mediaId = await whatsappService.uploadMedia(pdfBuffer, "application/pdf", `Invoice-${booking.bookingNumber}.pdf`);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuffer,
+    "application/pdf",
+    `Invoice-${booking.bookingNumber}.pdf`,
+  );
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const outstanding = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
 
   const result = await whatsappService.sendTemplate({
-    to: phone, recipientName: clientName, recipientType: "client",
-    entityType: "booking", entityId: String(booking._id),
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(booking._id),
     templateName: "work_complete",
     components: [
-      { type: "header", parameters: [{ type: "document", document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` } }] },
-      { type: "body", parameters: [
-        { type: "text", text: clientName },
-        { type: "text", text: bookingNumber },
-        { type: "text", text: outstanding },
-      ]},
+      {
+        type: "header",
+        parameters: [
+          {
+            type: "document",
+            document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` },
+          },
+        ],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: outstanding },
+        ],
+      },
     ],
-    sentBy: req.user?._id, branch: req.user?.branch,
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
     metadata: { clientName, bookingNumber, outstanding },
   });
   return res.status(200).json({ success: result.success, data: result });
@@ -716,33 +803,64 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
 // POST /api/bookings/:id/whatsapp-work-deliver
 const sendWorkDeliver = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
-    .populate("branch", "name code").populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin").lean();
-  if (!booking || booking.isDeleted) return res.status(404).json({ success: false, message: "Booking not found" });
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!booking || booking.isDeleted)
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
 
   const phone = booking.client?.whatsapp || booking.client?.phone;
-  if (!phone) return res.status(400).json({ success: false, message: "Client has no phone number" });
+  if (!phone)
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
 
   const pdfBuffer = await generateBookingPdfBuffer(booking);
-  const mediaId = await whatsappService.uploadMedia(pdfBuffer, "application/pdf", `Invoice-${booking.bookingNumber}.pdf`);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuffer,
+    "application/pdf",
+    `Invoice-${booking.bookingNumber}.pdf`,
+  );
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
-  const deliveryDate = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const deliveryDate = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
 
   const result = await whatsappService.sendTemplate({
-    to: phone, recipientName: clientName, recipientType: "client",
-    entityType: "booking", entityId: String(booking._id),
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(booking._id),
     templateName: "work_deliver",
     components: [
-      { type: "header", parameters: [{ type: "document", document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` } }] },
-      { type: "body", parameters: [
-        { type: "text", text: clientName },
-        { type: "text", text: bookingNumber },
-        { type: "text", text: deliveryDate },
-      ]},
+      {
+        type: "header",
+        parameters: [
+          {
+            type: "document",
+            document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` },
+          },
+        ],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: deliveryDate },
+        ],
+      },
     ],
-    sentBy: req.user?._id, branch: req.user?.branch,
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
     metadata: { clientName, bookingNumber, deliveryDate },
   });
   return res.status(200).json({ success: result.success, data: result });
@@ -756,7 +874,7 @@ const NON_INVOICE_PREFIX = "QUT/AMP";
 
 function computeFinancialYear(date) {
   const d = date ? new Date(date) : new Date();
-  
+
   if (isNaN(d.getTime())) return computeFinancialYear(null);
   const year = d.getFullYear();
   const month = d.getMonth() + 1;
@@ -977,7 +1095,6 @@ const createBooking = asyncHandler(async (req, res) => {
   } catch (err) {}
   let allocatedBookingNumber = null;
   try {
-    
     const bookingCreationDate = new Date().toISOString();
     const statusForNumber = req.body.status || "enquiry";
     const applyGSTForNumber = !!req.body.pricing?.applyGST;

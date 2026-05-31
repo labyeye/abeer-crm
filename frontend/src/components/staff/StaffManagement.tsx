@@ -284,14 +284,12 @@ const StaffManagement = () => {
     try {
       setLoading(true);
 
-      
       let params: any = appendBranchFilter();
 
       console.log("👤 User role:", user?.role);
       console.log("📋 Initial params from appendBranchFilter:", params);
       console.log("🏢 Filter branch:", filterBranch);
 
-      
       if (user?.role === "chairman" && filterBranch !== "all") {
         params.branch = filterBranch;
       }
@@ -353,7 +351,6 @@ const StaffManagement = () => {
   };
 
   const resetForm = () => {
-    
     const defaultBranch = branchId || "";
 
     setFormData({
@@ -496,7 +493,7 @@ const StaffManagement = () => {
                 subjects: [{ name: "", marks: undefined }],
               },
             ],
-      
+
       experience:
         staff.experience && staff.experience.length > 0
           ? staff.experience.map((e: any) => ({
@@ -512,7 +509,7 @@ const StaffManagement = () => {
       isActive: staff.isActive !== undefined ? staff.isActive : true,
     });
     setShowEditModal(true);
-    
+
     setStaffPhoto((staff as any).avatarUrl || "");
   };
 
@@ -521,7 +518,6 @@ const StaffManagement = () => {
     setSubmitting(true);
 
     try {
-      
       const normalizedEducation = (formData.education || []).map((ed: any) => {
         const subjects = Array.isArray(ed.subjects)
           ? ed.subjects.map((s: any) => ({
@@ -533,11 +529,9 @@ const StaffManagement = () => {
             }))
           : [];
 
-        
         const allowedTypes = ["school", "college", "university"];
         let t = (ed.type || ed.degree || "").toString().toLowerCase();
         if (!allowedTypes.includes(t)) {
-          
           if (/school|class|ssc|hs|10th|12th/i.test(ed.degree || ""))
             t = "school";
           else if (/college|bachelor|bs|ba|bsc|btech|ba/i.test(ed.degree || ""))
@@ -559,12 +553,10 @@ const StaffManagement = () => {
         education: normalizedEducation,
       };
 
-      
       if (staffPhoto) {
         payload.avatarUrl = staffPhoto;
       }
 
-      
       const token = localStorage.getItem("token");
       if (!token) {
         addNotification({
@@ -592,12 +584,10 @@ const StaffManagement = () => {
         });
       }
       fetchStaff();
-      
+
       try {
         window.dispatchEvent(new Event("branchesUpdated"));
-      } catch (err) {
-        
-      }
+      } catch (err) {}
       setShowAddModal(false);
       setShowEditModal(false);
       setSelectedStaff(null);
@@ -614,7 +604,6 @@ const StaffManagement = () => {
     }
   };
 
-  
   const addExperienceEntry = () => {
     setFormData((prev) => ({
       ...prev,
@@ -656,7 +645,6 @@ const StaffManagement = () => {
     });
   };
 
-  
   const addEducationEntry = () => {
     setFormData((prev) => ({
       ...prev,
@@ -753,9 +741,7 @@ const StaffManagement = () => {
         fetchStaff();
         try {
           window.dispatchEvent(new Event("branchesUpdated"));
-        } catch (err) {
-          
-        }
+        } catch (err) {}
       } catch (error: any) {
         addNotification({
           type: "error",
@@ -766,7 +752,6 @@ const StaffManagement = () => {
     }
   };
 
-  
   const generateStaffPrintHtml = (staff: StaffMember) => {
     const avatar = staff.avatarUrl
       ? `<img src="${staff.avatarUrl}" alt="avatar" style="width:90px;height:90px;border-radius:50%;object-fit:cover;"/>`
@@ -802,7 +787,6 @@ const StaffManagement = () => {
       })
       .join("");
 
-    
     return `
       <!doctype html>
       <html>
@@ -965,7 +949,6 @@ const StaffManagement = () => {
     `;
   };
 
-  
   const printStaff = (staff: StaffMember) => {
     try {
       const html = generateStaffPrintHtml(staff);
@@ -986,7 +969,7 @@ const StaffManagement = () => {
       w.document.write(html);
       w.document.close();
       w.focus();
-      
+
       setTimeout(() => {
         try {
           w.print();
@@ -1043,7 +1026,7 @@ const StaffManagement = () => {
 
   const getSalaryTypebadgeClasses = (salariesType?: string) => {
     const raw = (salariesType || "").toString().trim().toLowerCase();
-    
+
     const t = raw.replace(/\s+/g, "_").replace(/-/g, "_");
     switch (t) {
       case "per_day":
@@ -1213,7 +1196,9 @@ const StaffManagement = () => {
           <div className="text-center py-12">
             <Users className="w-12 h-12 text-gray-400 mx-auto mb-3" />
             <p className="font-medium text-gray-900">No staff members found</p>
-            <p className="text-sm text-gray-600">Add your first staff member to get started.</p>
+            <p className="text-sm text-gray-600">
+              Add your first staff member to get started.
+            </p>
           </div>
         ) : (
           filteredStaff.map((staff) => (
@@ -1222,52 +1207,102 @@ const StaffManagement = () => {
               <div className="bg-primary px-4 py-3 flex items-center gap-3">
                 <div className="flex-shrink-0">
                   {staff.avatarUrl ? (
-                    <img src={staff.avatarUrl} alt={staff.name} className="h-9 w-9 rounded-full object-cover border-2 border-white/30" />
+                    <img
+                      src={staff.avatarUrl}
+                      alt={staff.name}
+                      className="h-9 w-9 rounded-full object-cover border-2 border-white/30"
+                    />
                   ) : (
                     <div className="h-9 w-9 rounded-full bg-white/20 flex items-center justify-center">
-                      <span className="text-white font-bold text-sm">{staff.name?.charAt(0).toUpperCase()}</span>
+                      <span className="text-white font-bold text-sm">
+                        {staff.name?.charAt(0).toUpperCase()}
+                      </span>
                     </div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-bold text-white text-sm truncate">{staff.name}</p>
-                  <p className="text-xs text-white/70 truncate">{staff.user?.email}</p>
+                  <p className="font-bold text-white text-sm truncate">
+                    {staff.name}
+                  </p>
+                  <p className="text-xs text-white/70 truncate">
+                    {staff.user?.email}
+                  </p>
                 </div>
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${staff.isActive ? "bg-emerald-400 text-white" : "bg-red-400 text-white"}`}>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${staff.isActive ? "bg-emerald-400 text-white" : "bg-red-400 text-white"}`}
+                >
                   {staff.isActive ? "Active" : "Inactive"}
                 </span>
               </div>
               {}
               <div className="p-4 hover:bg-gray-50 transition">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
-                <div><span className="text-gray-500">ID: </span><span className="font-medium">{staff.employeeId}</span></div>
-                <div><span className="text-gray-500">Phone: </span><span>{staff.phone}</span></div>
-                <div><span className="text-gray-500">Dept: </span><span>{staff.department}</span></div>
-                <div><span className="text-gray-500">Branch: </span><span>{staff.branch?.name || "-"}</span></div>
-                <div><span className="text-gray-500">Designation: </span><span>{staff.designation}</span></div>
-                <div><span className="text-gray-500">Salary: </span><span className="font-medium">₹{staff.salary?.toLocaleString() || "N/A"}</span></div>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(staff.staffType)}`}>
-                  {String(staff.staffType).replace(/_/g, " ")}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button onClick={() => handleEditStaff(staff)} className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition" title="Edit">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => printStaff(staff)} className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition" title="Print">
-                    <Printer className="w-4 h-4" />
-                  </button>
-                  {staff.staffType === "per_day" && (
-                    <button onClick={() => setAttendanceModalStaff(staff)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Attendance">
-                      <Calendar className="w-4 h-4" />
-                    </button>
-                  )}
-                  <button onClick={() => handleDeleteStaff(staff._id, staff.name)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
+                  <div>
+                    <span className="text-gray-500">ID: </span>
+                    <span className="font-medium">{staff.employeeId}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Phone: </span>
+                    <span>{staff.phone}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Dept: </span>
+                    <span>{staff.department}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Branch: </span>
+                    <span>{staff.branch?.name || "-"}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Designation: </span>
+                    <span>{staff.designation}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500">Salary: </span>
+                    <span className="font-medium">
+                      ₹{staff.salary?.toLocaleString() || "N/A"}
+                    </span>
+                  </div>
                 </div>
-              </div>
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(staff.staffType)}`}
+                  >
+                    {String(staff.staffType).replace(/_/g, " ")}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => handleEditStaff(staff)}
+                      className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => printStaff(staff)}
+                      className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition"
+                      title="Print"
+                    >
+                      <Printer className="w-4 h-4" />
+                    </button>
+                    {staff.staffType === "per_day" && (
+                      <button
+                        onClick={() => setAttendanceModalStaff(staff)}
+                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        title="Attendance"
+                      >
+                        <Calendar className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDeleteStaff(staff._id, staff.name)}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           ))
@@ -1280,16 +1315,36 @@ const StaffManagement = () => {
           <table className="w-full text-sm divide-y divide-gray-100">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Employee ID</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Designation</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Department</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contact</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Salary</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Type</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Staff
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Employee ID
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Designation
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Department
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Branch
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Contact
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Salary
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Type
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
@@ -1298,7 +1353,9 @@ const StaffManagement = () => {
                   <td colSpan={10} className="py-12 text-center text-gray-500">
                     <Users className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                     <p className="font-medium">No staff members found</p>
-                    <p className="text-sm">Get started by adding your first staff member.</p>
+                    <p className="text-sm">
+                      Get started by adding your first staff member.
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -1308,34 +1365,52 @@ const StaffManagement = () => {
                       <div className="flex items-center space-x-3">
                         <div className="flex-shrink-0 h-12 w-12">
                           {staff.avatarUrl ? (
-                            <img src={staff.avatarUrl} alt={staff.name} className="h-12 w-12 rounded-full object-cover border-2 border-gray-200" />
+                            <img
+                              src={staff.avatarUrl}
+                              alt={staff.name}
+                              className="h-12 w-12 rounded-full object-cover border-2 border-gray-200"
+                            />
                           ) : (
                             <div className="h-12 w-12 rounded-full bg-primary-100 flex items-center justify-center">
-                              <span className="text-primary-700 font-semibold text-lg">{staff.name?.charAt(0).toUpperCase()}</span>
+                              <span className="text-primary-700 font-semibold text-lg">
+                                {staff.name?.charAt(0).toUpperCase()}
+                              </span>
                             </div>
                           )}
                         </div>
                         <div>
-                          <div className="font-semibold text-gray-900">{staff.name}</div>
-                          <div className="text-xs text-gray-500">{staff.user?.email}</div>
+                          <div className="font-semibold text-gray-900">
+                            {staff.name}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {staff.user?.email}
+                          </div>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-gray-900 font-medium">{staff.employeeId}</span>
+                      <span className="text-gray-900 font-medium">
+                        {staff.employeeId}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex flex-col gap-1">
-                        <span className="text-gray-700">{staff.designation}</span>
-                        {staff.additionalRoles && staff.additionalRoles.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {staff.additionalRoles.map((role) => (
-                              <span key={role} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700">
-                                {role.replace(/_/g, " ")}
-                              </span>
-                            ))}
-                          </div>
-                        )}
+                        <span className="text-gray-700">
+                          {staff.designation}
+                        </span>
+                        {staff.additionalRoles &&
+                          staff.additionalRoles.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {staff.additionalRoles.map((role) => (
+                                <span
+                                  key={role}
+                                  className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700"
+                                >
+                                  {role.replace(/_/g, " ")}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -1343,40 +1418,72 @@ const StaffManagement = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">
-                        <div className="font-medium">{staff.branch?.name || "-"}</div>
-                        {staff.branch?.code && <div className="text-xs text-gray-500">{staff.branch.code}</div>}
+                        <div className="font-medium">
+                          {staff.branch?.name || "-"}
+                        </div>
+                        {staff.branch?.code && (
+                          <div className="text-xs text-gray-500">
+                            {staff.branch.code}
+                          </div>
+                        )}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700"><div>{staff.phone}</div></div>
+                      <div className="text-gray-700">
+                        <div>{staff.phone}</div>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-gray-900 font-medium">₹{staff.salary?.toLocaleString() || "N/A"}</span>
+                      <span className="text-gray-900 font-medium">
+                        ₹{staff.salary?.toLocaleString() || "N/A"}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(staff.staffType)}`}>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(staff.staffType)}`}
+                      >
                         {String(staff.staffType).replace(/_/g, " ")}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${staff.isActive ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${staff.isActive ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}
+                      >
                         {staff.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => handleEditStaff(staff)} className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition" title="Edit">
+                        <button
+                          onClick={() => handleEditStaff(staff)}
+                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                          title="Edit"
+                        >
                           <Edit className="w-4 h-4" />
                         </button>
-                        <button onClick={() => printStaff(staff)} className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition" title="Print/Download">
+                        <button
+                          onClick={() => printStaff(staff)}
+                          className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition"
+                          title="Print/Download"
+                        >
                           <Printer className="w-4 h-4" />
                         </button>
                         {staff.staffType === "per_day" && (
-                          <button onClick={() => setAttendanceModalStaff(staff)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Attendance">
+                          <button
+                            onClick={() => setAttendanceModalStaff(staff)}
+                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            title="Attendance"
+                          >
                             <Calendar className="w-4 h-4" />
                           </button>
                         )}
-                        <button onClick={() => handleDeleteStaff(staff._id, staff.name)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
+                        <button
+                          onClick={() =>
+                            handleDeleteStaff(staff._id, staff.name)
+                          }
+                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          title="Delete"
+                        >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -1564,7 +1671,6 @@ const StaffManagement = () => {
                         })()}
                       </div>
                     ) : selectedStaff ? (
-                      
                       canSelectBranch() ? (
                         <BranchDropdown
                           value={formData.branch}
@@ -1683,7 +1789,7 @@ const StaffManagement = () => {
                         })
                       }
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-base"
-                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      style={{ WebkitAppearance: "none", appearance: "none" }}
                     />
                   </div>
                   <div>
@@ -2292,7 +2398,10 @@ const StaffManagement = () => {
                             )
                           }
                           className="px-3 py-2 border rounded text-base"
-                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                          style={{
+                            WebkitAppearance: "none",
+                            appearance: "none",
+                          }}
                         />
                         <input
                           type="date"
@@ -2305,7 +2414,10 @@ const StaffManagement = () => {
                             )
                           }
                           className="px-3 py-2 border rounded text-base"
-                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                          style={{
+                            WebkitAppearance: "none",
+                            appearance: "none",
+                          }}
                         />
                         <button
                           type="button"

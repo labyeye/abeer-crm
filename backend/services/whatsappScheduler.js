@@ -8,22 +8,24 @@
  *  3. Confirmed bookings with pending/partial payment → send payment follow-up every 2 days
  */
 
-const WhatsAppLog = require('../models/WhatsAppLog');
-const whatsapp = require('./whatsappService');
+const WhatsAppLog = require("../models/WhatsAppLog");
+const whatsapp = require("./whatsappService");
 
 function buildBody(params) {
   return {
-    type: 'body',
-    parameters: params.map((p) => ({ type: 'text', text: String(p) })),
+    type: "body",
+    parameters: params.map((p) => ({ type: "text", text: String(p) })),
   };
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 function fmt(date) {
-  if (!date) return 'N/A';
-  return new Date(date).toLocaleDateString('en-IN', {
-    day: '2-digit', month: 'short', year: 'numeric',
+  if (!date) return "N/A";
+  return new Date(date).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   });
 }
 
@@ -41,7 +43,7 @@ async function wasRecentlySent(entityId, automationType, withinDays = 2) {
   const log = await WhatsAppLog.findOne({
     entityId,
     automationType,
-    status: { $in: ['sent', 'delivered', 'read'] },
+    status: { $in: ["sent", "delivered", "read"] },
     createdAt: { $gte: since },
   });
   return !!log;
@@ -51,8 +53,8 @@ async function wasRecentlySent(entityId, automationType, withinDays = 2) {
 
 async function processEventReminders() {
   try {
-    const Booking = require('../models/Booking');
-    const Staff = require('../models/Staff');
+    const Booking = require("../models/Booking");
+    const Staff = require("../models/Staff");
 
     // Target bookings where event date is 2 days from now (±12-hour window)
     const targetStart = new Date();
@@ -64,42 +66,57 @@ async function processEventReminders() {
     targetEnd.setHours(23, 59, 59, 999);
 
     const bookings = await Booking.find({
-      'functionDetails.date': { $gte: targetStart, $lte: targetEnd },
-      status: { $nin: ['completed', 'cancelled'] },
+      "functionDetails.date": { $gte: targetStart, $lte: targetEnd },
+      status: { $nin: ["completed", "cancelled"] },
       isDeleted: { $ne: true },
-    }).populate('client', 'name phone whatsapp')
-      .populate('staffAssignment.staff', 'name phone whatsapp');
+    })
+      .populate("client", "name phone whatsapp")
+      .populate("staffAssignment.staff", "name phone whatsapp");
 
     for (const booking of bookings) {
       const client = booking.client;
-      const fd = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+      const fd =
+        booking.functionDetailsList?.[0] || booking.functionDetails || {};
       const date = fmt(fd.date || booking.functionDetails?.date);
-      const venue = fd.venue?.name || booking.functionDetails?.venue?.name || 'Venue';
-      const venueAddr = fd.venue?.address || booking.functionDetails?.venue?.address || '';
+      const venue =
+        fd.venue?.name || booking.functionDetails?.venue?.name || "Venue";
+      const venueAddr =
+        fd.venue?.address || booking.functionDetails?.venue?.address || "";
       const venueAndAddress = venueAddr ? `${venue}, ${venueAddr}` : venue;
-      const time = fd.time?.start || booking.functionDetails?.time?.start || 'TBD';
+      const time =
+        fd.time?.start || booking.functionDetails?.time?.start || "TBD";
       const eventDateTime = `${date}, ${time}`;
-      const serviceTypes = Array.isArray(fd.serviceType) ? fd.serviceType.join(', ') : (fd.serviceType || '');
-      const service = [fd.service || fd.event || '', serviceTypes].filter(Boolean).join(' - ') || 'Photography';
+      const serviceTypes = Array.isArray(fd.serviceType)
+        ? fd.serviceType.join(", ")
+        : fd.serviceType || "";
+      const service =
+        [fd.service || fd.event || "", serviceTypes]
+          .filter(Boolean)
+          .join(" - ") || "Photography";
       const bookingNumber = booking.bookingNumber;
 
       // Crew contacts for client reminder
-      const crewContacts = (booking.staffAssignment || [])
-        .map(a => a.staff?.phone || a.staff?.whatsapp)
-        .filter(Boolean)
-        .join(', ') || '-';
+      const crewContacts =
+        (booking.staffAssignment || [])
+          .map((a) => a.staff?.phone || a.staff?.whatsapp)
+          .filter(Boolean)
+          .join(", ") || "-";
 
       // Client reminder — 6 vars
       if (client?.whatsapp || client?.phone) {
-        const alreadySent = await wasRecentlySent(booking._id, 'event_reminder_client', 1);
+        const alreadySent = await wasRecentlySent(
+          booking._id,
+          "event_reminder_client",
+          1,
+        );
         if (!alreadySent) {
           await whatsapp.sendTemplate({
             to: client.whatsapp || client.phone,
             recipientName: client.name,
-            recipientType: 'client',
-            entityType: 'booking',
+            recipientType: "client",
+            entityType: "booking",
             entityId: booking._id,
-            templateName: 'event_reminder_client',
+            templateName: "event_reminder_client",
             components: [
               buildBody([
                 client.name,
@@ -111,8 +128,15 @@ async function processEventReminders() {
               ]),
             ],
             branch: booking.branch,
-            automationType: 'event_reminder_client',
-            metadata: { clientName: client.name, bookingNumber, eventDateTime, service, venueAndAddress, crewContacts },
+            automationType: "event_reminder_client",
+            metadata: {
+              clientName: client.name,
+              bookingNumber,
+              eventDateTime,
+              service,
+              venueAndAddress,
+              crewContacts,
+            },
           });
         }
       }
@@ -122,46 +146,69 @@ async function processEventReminders() {
         const staff = assignment.staff;
         if (!staff?.whatsapp && !staff?.phone) continue;
 
-        const alreadySent = await wasRecentlySent(booking._id, `event_reminder_staff_${staff._id}`, 1);
+        const alreadySent = await wasRecentlySent(
+          booking._id,
+          `event_reminder_staff_${staff._id}`,
+          1,
+        );
         if (!alreadySent) {
           await whatsapp.sendTemplate({
             to: staff.whatsapp || staff.phone,
             recipientName: staff.name,
-            recipientType: 'staff',
-            entityType: 'booking',
+            recipientType: "staff",
+            entityType: "booking",
             entityId: booking._id,
-            templateName: 'event_reminder_staff',
+            templateName: "event_reminder_staff",
             components: [
-              buildBody([staff.name, client?.name || 'Client', bookingNumber, date, venueAndAddress, time]),
+              buildBody([
+                staff.name,
+                client?.name || "Client",
+                bookingNumber,
+                date,
+                venueAndAddress,
+                time,
+              ]),
             ],
             branch: booking.branch,
             automationType: `event_reminder_staff_${staff._id}`,
-            metadata: { staffName: staff.name, bookingNumber, eventDate: date, venue: venueAndAddress, time },
+            metadata: {
+              staffName: staff.name,
+              bookingNumber,
+              eventDate: date,
+              venue: venueAndAddress,
+              time,
+            },
           });
         }
       }
     }
 
-    console.log(`[WA Scheduler] Event reminders processed: ${bookings.length} bookings checked`);
+    console.log(
+      `[WA Scheduler] Event reminders processed: ${bookings.length} bookings checked`,
+    );
   } catch (err) {
-    console.error('[WA Scheduler] Event reminder error:', err.message);
+    console.error("[WA Scheduler] Event reminder error:", err.message);
   }
 }
 
 async function processQuotationFollowUps() {
   try {
-    const Booking = require('../models/Booking');
+    const Booking = require("../models/Booking");
 
     const bookings = await Booking.find({
-      status: { $in: ['enquiry', 'pending'] },
+      status: { $in: ["enquiry", "pending"] },
       isDeleted: { $ne: true },
-    }).populate('client', 'name phone whatsapp');
+    }).populate("client", "name phone whatsapp");
 
     for (const booking of bookings) {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
 
-      const alreadySent = await wasRecentlySent(booking._id, 'quotation_followup', 2);
+      const alreadySent = await wasRecentlySent(
+        booking._id,
+        "quotation_followup",
+        2,
+      );
       if (alreadySent) continue;
 
       await whatsapp.sendQuotationFollowUp({
@@ -176,23 +223,27 @@ async function processQuotationFollowUps() {
       });
     }
 
-    console.log(`[WA Scheduler] Quotation follow-ups: ${bookings.length} checked`);
+    console.log(
+      `[WA Scheduler] Quotation follow-ups: ${bookings.length} checked`,
+    );
   } catch (err) {
-    console.error('[WA Scheduler] Quotation follow-up error:', err.message);
+    console.error("[WA Scheduler] Quotation follow-up error:", err.message);
   }
 }
 
 async function processPaymentFollowUps() {
   try {
-    const Booking = require('../models/Booking');
-    const { generateDuesStatementPdfBuffer } = require('../utils/duesStatementPdfGenerator');
+    const Booking = require("../models/Booking");
+    const {
+      generateDuesStatementPdfBuffer,
+    } = require("../utils/duesStatementPdfGenerator");
 
     // Group all due bookings by client
     const bookings = await Booking.find({
-      status: { $in: ['confirmed', 'in_progress'] },
-      paymentStatus: { $in: ['pending', 'partial'] },
+      status: { $in: ["confirmed", "in_progress"] },
+      paymentStatus: { $in: ["pending", "partial"] },
       isDeleted: { $ne: true },
-    }).populate('client', 'name phone whatsapp email');
+    }).populate("client", "name phone whatsapp email");
 
     // Group by client
     const byClient = {};
@@ -203,24 +254,36 @@ async function processPaymentFollowUps() {
       byClient[cid].bookings.push(b);
     }
 
-    for (const { client, bookings: clientBookings } of Object.values(byClient)) {
+    for (const { client, bookings: clientBookings } of Object.values(
+      byClient,
+    )) {
       if (!client?.whatsapp && !client?.phone) continue;
 
       // Use first booking for dedup check
       const firstBooking = clientBookings[0];
-      const alreadySent = await wasRecentlySent(firstBooking._id, 'payment_followup', 2);
+      const alreadySent = await wasRecentlySent(
+        firstBooking._id,
+        "payment_followup",
+        2,
+      );
       if (alreadySent) continue;
 
-      const totalOutstanding = clientBookings.reduce((s, b) => s + (b.pricing?.remainingAmount || 0), 0);
+      const totalOutstanding = clientBookings.reduce(
+        (s, b) => s + (b.pricing?.remainingAmount || 0),
+        0,
+      );
       const dueDate = fmt(clientBookings[0].functionDetails?.date);
-      const bookingNumber = clientBookings.map(b => b.bookingNumber).join(', ');
+      const bookingNumber = clientBookings
+        .map((b) => b.bookingNumber)
+        .join(", ");
 
       // Generate dues statement PDF
       let mediaId = null;
       try {
-        const pdfData = clientBookings.map(b => ({
+        const pdfData = clientBookings.map((b) => ({
           bookingNumber: b.bookingNumber,
-          eventDate: b.functionDetails?.date || b.functionDetailsList?.[0]?.date,
+          eventDate:
+            b.functionDetails?.date || b.functionDetailsList?.[0]?.date,
           totalAmount: b.pricing?.totalAmount || 0,
           remainingAmount: b.pricing?.remainingAmount || 0,
           status: b.paymentStatus,
@@ -230,42 +293,60 @@ async function processPaymentFollowUps() {
           bookings: pdfData,
           totalOutstanding,
         });
-        mediaId = await whatsapp.uploadMedia(pdfBuffer, 'application/pdf', `Dues-Statement-${client.name?.replace(/\s+/g, '-')}.pdf`);
+        mediaId = await whatsapp.uploadMedia(
+          pdfBuffer,
+          "application/pdf",
+          `Dues-Statement-${client.name?.replace(/\s+/g, "-")}.pdf`,
+        );
       } catch (pdfErr) {
-        console.error('[WA Scheduler] Dues PDF error:', pdfErr.message);
+        console.error("[WA Scheduler] Dues PDF error:", pdfErr.message);
       }
 
       const components = [];
       if (mediaId) {
         components.push({
-          type: 'header',
-          parameters: [{ type: 'document', document: { id: mediaId, filename: `Dues-Statement.pdf` } }],
+          type: "header",
+          parameters: [
+            {
+              type: "document",
+              document: { id: mediaId, filename: `Dues-Statement.pdf` },
+            },
+          ],
         });
       }
-      components.push(buildBody([
-        client.name,
-        bookingNumber,
-        `₹${totalOutstanding.toLocaleString('en-IN')}`,
-        dueDate,
-      ]));
+      components.push(
+        buildBody([
+          client.name,
+          bookingNumber,
+          `₹${totalOutstanding.toLocaleString("en-IN")}`,
+          dueDate,
+        ]),
+      );
 
       await whatsapp.sendTemplate({
         to: client.whatsapp || client.phone,
         recipientName: client.name,
-        recipientType: 'client',
-        entityType: 'booking',
+        recipientType: "client",
+        entityType: "booking",
         entityId: firstBooking._id,
-        templateName: 'payment_followup',
+        templateName: "payment_followup",
         components,
         branch: firstBooking.branch,
-        automationType: 'payment_followup',
-        metadata: { clientName: client.name, bookingNumber, totalOutstanding, dueDate },
+        automationType: "payment_followup",
+        metadata: {
+          clientName: client.name,
+          bookingNumber,
+          totalOutstanding,
+          dueDate,
+        },
       });
     }
 
-    console.log(`[WA Scheduler] Payment follow-ups: ${Object.keys(byClient).length} clients checked`);
+    console.log(
+      `[WA Scheduler] Payment follow-ups: ${Object.keys(byClient).length} clients checked`,
+    );
   } catch (err) {
-    console.error('[WA Scheduler] Payment follow-up error:', err.message);
+    console.error("[WA Scheduler] Payment follow-up error:", err.message);
   }
 }
 
@@ -274,7 +355,7 @@ async function processPaymentFollowUps() {
 let _interval = null;
 
 async function runAllJobs() {
-  console.log('[WA Scheduler] Running scheduled jobs...');
+  console.log("[WA Scheduler] Running scheduled jobs...");
   await processEventReminders();
   await processQuotationFollowUps();
   await processPaymentFollowUps();
@@ -289,14 +370,14 @@ function start() {
   // Then every hour
   _interval = setInterval(runAllJobs, 60 * 60 * 1000);
 
-  console.log('[WA Scheduler] Started — running hourly');
+  console.log("[WA Scheduler] Started — running hourly");
 }
 
 function stop() {
   if (_interval) {
     clearInterval(_interval);
     _interval = null;
-    console.log('[WA Scheduler] Stopped');
+    console.log("[WA Scheduler] Stopped");
   }
 }
 

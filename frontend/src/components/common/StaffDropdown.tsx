@@ -13,12 +13,6 @@ interface StaffDropdownProps {
   placeholder?: string;
 }
 
-
-
-
-
-
-
 export const StaffDropdown = ({
   value,
   onChange,
@@ -37,7 +31,6 @@ export const StaffDropdown = ({
     const fetchStaff = async () => {
       setLoading(true);
       try {
-        
         const params = appendBranchFilter();
         console.log("🔍 StaffDropdown - User role:", user?.role);
         console.log("📋 StaffDropdown - Params:", params);
@@ -45,7 +38,6 @@ export const StaffDropdown = ({
         const response = await staffAPI.getStaff(params);
         console.log("📦 StaffDropdown - Response:", response);
 
-        
         const staffData = Array.isArray(response.data)
           ? response.data
           : response.data?.data || response.data || [];

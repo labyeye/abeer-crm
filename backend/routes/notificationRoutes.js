@@ -1,4 +1,4 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 const {
   accessSmartLink,
@@ -6,30 +6,27 @@ const {
   markAsRead,
   getNotificationStats,
   sendManualNotification,
-  previewSmartLink
-} = require('../controller/notificationController');
-const { protect, authorize } = require('../middleware/auth');
+  previewSmartLink,
+} = require("../controller/notificationController");
+const { protect, authorize } = require("../middleware/auth");
 
+router.route("/link/:token").get(accessSmartLink);
 
-router.route('/link/:token')
-  .get(accessSmartLink);
-
-router.route('/preview/:token')
-  .get(previewSmartLink);
-
+router.route("/preview/:token").get(previewSmartLink);
 
 router.use(protect);
 
-router.route('/')
-  .get(getAllNotifications);
+router.route("/").get(getAllNotifications);
 
-router.route('/stats')
-  .get(getNotificationStats);
+router.route("/stats").get(getNotificationStats);
 
-router.route('/send')
-  .post(authorize('chairman', 'company_admin', 'branch_admin'), sendManualNotification);
+router
+  .route("/send")
+  .post(
+    authorize("chairman", "company_admin", "branch_admin"),
+    sendManualNotification,
+  );
 
-router.route('/:id/read')
-  .put(markAsRead);
+router.route("/:id/read").put(markAsRead);
 
 module.exports = router;

@@ -9,7 +9,6 @@ const LoanManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
 
-  
   const getStatusBadgeClasses = (status: string) => {
     const baseClasses =
       "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
@@ -31,7 +30,7 @@ const LoanManagement: React.FC = () => {
   const getLoanStatus = (loan: any) => {
     const remaining = Number(loan.remainingAmount || 0);
     if (remaining <= 0) return "paid";
-    
+
     const dateReceived = new Date(loan.dateReceived);
     const now = new Date();
     let tenureInMonths = Number(loan.tenure || 0);
@@ -80,7 +79,6 @@ const LoanManagement: React.FC = () => {
     purpose: "",
   });
 
-  
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
@@ -89,7 +87,6 @@ const LoanManagement: React.FC = () => {
   const [isTenureUnitDropdownOpen, setIsTenureUnitDropdownOpen] =
     useState(false);
 
-  
   const [isEditTypeDropdownOpen, setIsEditTypeDropdownOpen] = useState(false);
   const [isEditBranchDropdownOpen, setIsEditBranchDropdownOpen] =
     useState(false);
@@ -107,13 +104,13 @@ const LoanManagement: React.FC = () => {
       try {
         const b: any = await branchAPI.getBranches();
         const allBranches = b.data || b || [];
-        
+
         if (user?.branchId && user?.role !== "chairman") {
           const only = allBranches.filter(
             (br: any) => String(br._id) === String(user.branchId),
           );
           setBranches(only);
-          
+
           setForm((f: any) => ({ ...f, branch: f.branch || user.branchId }));
         } else {
           setBranches(allBranches);
@@ -141,7 +138,7 @@ const LoanManagement: React.FC = () => {
     try {
       const res: any = await loanAPI.listLoans();
       const loansList = res.data || res || [];
-      
+
       const visibleLoans =
         user?.branchId && user?.role !== "chairman"
           ? (Array.isArray(loansList) ? loansList : []).filter((ln: any) => {
@@ -157,7 +154,7 @@ const LoanManagement: React.FC = () => {
             ? loansList
             : [];
       setLoans(visibleLoans);
-      
+
       try {
         let totalTaken = 0,
           totalPaid = 0,
@@ -171,7 +168,7 @@ const LoanManagement: React.FC = () => {
             (s: number, r: any) => s + Number(r.amount || 0),
             0,
           );
-          
+
           (ln.repayments || []).forEach((r: any) => {
             try {
               const rd = r.date
@@ -186,14 +183,12 @@ const LoanManagement: React.FC = () => {
               ) {
                 thisMonthEMI += Number(r.amount || 0);
               }
-            } catch (e) {
-              
-            }
+            } catch (e) {}
           });
           totalPaid += paid;
           const principalRemaining = Number(ln.remainingAmount || 0);
           totalRemaining += principalRemaining;
-          
+
           const msDiff = now.getTime() - new Date(ln.dateReceived).getTime();
           const daysSince = Math.floor(msDiff / (1000 * 60 * 60 * 24));
           let accrued = 0;
@@ -213,9 +208,7 @@ const LoanManagement: React.FC = () => {
             Math.round(totalRemainingWithInterest * 100) / 100,
           thisMonthEMI: Math.round(thisMonthEMI * 100) / 100,
         });
-      } catch (err) {
-        
-      }
+      } catch (err) {}
     } catch (e: any) {
       addNotification({
         type: "error",
@@ -226,7 +219,6 @@ const LoanManagement: React.FC = () => {
   };
 
   const getBranchName = (loan: any) => {
-    
     const branchObj = loan.branch;
     if (branchObj && typeof branchObj === "object")
       return branchObj.name || "-";
@@ -238,7 +230,7 @@ const LoanManagement: React.FC = () => {
     if (!possibleId) return "-";
     const found = branches.find((b) => String(b._id) === String(possibleId));
     if (found) return found.name;
-    
+
     return typeof possibleId === "string" ? possibleId : "-";
   };
 
@@ -342,7 +334,7 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${res.paidAmount} (interest ₹${res.appliedInterest})`,
       });
       fetchLoans();
-      
+
       try {
         window.dispatchEvent(new Event("loan:repay"));
         window.dispatchEvent(new Event("loan:updated"));
@@ -372,7 +364,7 @@ const LoanManagement: React.FC = () => {
         message: `Paid ₹${repayAmount}`,
       });
       fetchLoans();
-      
+
       try {
         window.dispatchEvent(new Event("loan:repay"));
         window.dispatchEvent(new Event("loan:updated"));
@@ -387,7 +379,6 @@ const LoanManagement: React.FC = () => {
     }
   };
 
-  
   const generateEMISchedule = (loan: any) => {
     const principal = Number(loan.amount || 0);
     let months = Number(loan.tenure || 0);
@@ -429,7 +420,6 @@ const LoanManagement: React.FC = () => {
     return scheduleArr;
   };
 
-  
   const computeScheduleTotals = (scheduleArr: any[]) => {
     const totalPrincipal = scheduleArr.reduce(
       (s, it) => s + (it.principalPart || 0),

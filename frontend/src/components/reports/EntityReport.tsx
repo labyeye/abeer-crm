@@ -72,7 +72,6 @@ const EntityReport: React.FC = () => {
     const loadOptions = async () => {
       try {
         if (entityType === "client") {
-          
           let res;
           if (user?.branchId && user?.role !== "chairman") {
             res = await clientAPI.getClients({ branch: user.branchId });
@@ -87,7 +86,6 @@ const EntityReport: React.FC = () => {
             })),
           );
         } else if (entityType === "branch") {
-          
           if (user?.branchId && user?.role !== "chairman") {
             try {
               const single: any = await branchAPI.getBranch(user.branchId);
@@ -105,7 +103,6 @@ const EntityReport: React.FC = () => {
                 setSelectedEntityId("");
               }
             } catch (err) {
-              
               const res = await branchAPI.getBranches();
               const list = getArrayFromResponse(res);
               setOptions(
@@ -126,7 +123,6 @@ const EntityReport: React.FC = () => {
             );
           }
         } else if (entityType === "staff") {
-          
           let res;
           if (user?.branchId && user?.role !== "chairman") {
             res = await staffAPI.getStaff({ branch: user.branchId });
@@ -191,7 +187,6 @@ const EntityReport: React.FC = () => {
         const staffRes = await staffAPI.getStaff({ branch: selectedEntityId });
         setBranchStaff(getArrayFromResponse(staffRes));
         try {
-          
           console.log("Fetching inventory for branch:", selectedEntityId);
           const inventoryRes = await inventoryAPI.getInventory({
             branch: selectedEntityId,
@@ -201,7 +196,6 @@ const EntityReport: React.FC = () => {
           console.log("Processed Inventory Data:", inventoryData);
           console.log("Inventory Data Length:", inventoryData.length);
 
-          
           if (inventoryData.length === 0) {
             console.log(
               "No inventory found with branch filter, trying to fetch all inventory...",
@@ -215,7 +209,6 @@ const EntityReport: React.FC = () => {
               allInventoryData.length,
             );
 
-            
             const manuallyFiltered = allInventoryData.filter(
               (item: any) =>
                 item.branch === selectedEntityId ||
@@ -238,7 +231,7 @@ const EntityReport: React.FC = () => {
           } else {
             setBranchInventory(inventoryData);
           }
-          
+
           try {
             const invForCalc = (inventoryData || []).length
               ? inventoryData
@@ -272,7 +265,6 @@ const EntityReport: React.FC = () => {
         const bookingsList = getArrayFromResponse(bookingsRes);
         setBranchBookings(bookingsList);
 
-        
         try {
           const clientsRes = await clientAPI.getClients({
             branch: selectedEntityId,
@@ -284,11 +276,10 @@ const EntityReport: React.FC = () => {
           setBranchClients([]);
         }
 
-        
         try {
           const statsRes = await branchAPI.getBranchStats();
           const statsData = (statsRes && (statsRes.data || statsRes)) || null;
-          
+
           if (
             statsData &&
             statsData.data &&
@@ -324,7 +315,6 @@ const EntityReport: React.FC = () => {
             setBranchProfit(null);
           }
         } catch (err) {
-          
           try {
             const allBookings = bookingsList || [];
             const revenueFromBookings = allBookings.reduce(
@@ -377,7 +367,7 @@ const EntityReport: React.FC = () => {
     if (Array.isArray(res.data)) return res.data;
     if (Array.isArray(res.items)) return res.items;
     if (Array.isArray(res.docs)) return res.docs;
-    
+
     if (res.data && Array.isArray(res.data.docs)) return res.data.docs;
     if (res.data && Array.isArray(res.data.data)) return res.data.data;
     if (res.data && Array.isArray(res.data.items)) return res.data.items;
@@ -485,7 +475,7 @@ const EntityReport: React.FC = () => {
 
   const getAvatarUrl = () => {
     if (!entityDetails) return null;
-    
+
     return (
       entityDetails.avatarUrl ||
       entityDetails.avatar ||

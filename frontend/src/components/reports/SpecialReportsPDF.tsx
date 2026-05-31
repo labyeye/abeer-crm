@@ -222,18 +222,15 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
       0,
     );
 
-    
     const isLandscape = false;
     const width = isLandscape ? "297mm" : "210mm";
-    const height = isLandscape ? "210mm" : "297mm"; 
+    const height = isLandscape ? "210mm" : "297mm";
     const minHeight = isLandscape ? "210mm" : "297mm";
     const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }`;
 
-    
-    
     const pages: Loan[][] = [];
     let currentPage: Loan[] = [];
-    const LARGE_REPAYMENT_THRESHOLD = 8; 
+    const LARGE_REPAYMENT_THRESHOLD = 8;
     for (const loan of loans) {
       const repaymentsLen = Array.isArray(loan.repayments)
         ? loan.repayments.length
@@ -264,18 +261,18 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
             className="bg-white pdf-page loan-pdf-page"
             style={{
               width,
-              height, 
+              height,
               minHeight,
               fontSize: "9px",
               boxSizing: "border-box",
               position: "relative",
               padding: "10mm",
-              
+
               paddingBottom: "120px",
-              backgroundColor: "white", 
-              overflow: "hidden", 
+              backgroundColor: "white",
+              overflow: "hidden",
               marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
-              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto", 
+              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
             }}
           >
             <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
@@ -318,7 +315,10 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                     key={loan._id}
                     className="avoid-break border border-gray-300 mb-4 p-2"
                   >
-                    <table className="w-full mb-3" style={{ tableLayout: "fixed" }}>
+                    <table
+                      className="w-full mb-3"
+                      style={{ tableLayout: "fixed" }}
+                    >
                       <tbody>
                         <tr>
                           <td
@@ -329,7 +329,11 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                           </td>
                           <td
                             className="text-xs"
-                            style={{ width: "27%", whiteSpace: "normal", wordBreak: "break-word" }}
+                            style={{
+                              width: "27%",
+                              whiteSpace: "normal",
+                              wordBreak: "break-word",
+                            }}
                           >
                             {loanName}
                           </td>
@@ -343,7 +347,8 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                             className="text-xs"
                             style={{ width: "10%", whiteSpace: "nowrap" }}
                           >
-                            {(loan.amount || 0).toLocaleString("en-IN") + "\u00A0/-"}
+                            {(loan.amount || 0).toLocaleString("en-IN") +
+                              "\u00A0/-"}
                           </td>
                           <td
                             className="text-xs font-semibold"
@@ -365,7 +370,10 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                           >
                             Interest Rate:
                           </td>
-                          <td className="text-xs" style={{ whiteSpace: "nowrap" }}>
+                          <td
+                            className="text-xs"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
                             {loan.interestRate || 0}%
                           </td>
                           <td
@@ -374,7 +382,10 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                           >
                             Tenure:
                           </td>
-                          <td className="text-xs" style={{ whiteSpace: "nowrap" }}>
+                          <td
+                            className="text-xs"
+                            style={{ whiteSpace: "nowrap" }}
+                          >
                             {totalMonths} months
                           </td>
                           <td
@@ -635,8 +646,8 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
     const contentDivStyle: React.CSSProperties = {
       display: "flex",
       flexDirection: "column",
-      justifyContent: "center", 
-      minHeight: "28px", 
+      justifyContent: "center",
+      minHeight: "28px",
       padding: "4px",
       lineHeight: "1.4",
     };
@@ -1210,7 +1221,6 @@ export const StaffStatementPDF = forwardRef<
       });
     }
 
-    
     if (adv.status === "returned") {
       let returnDate = adv.updatedAt || adv.date;
       if (Array.isArray(adv.history)) {
@@ -1235,111 +1245,114 @@ export const StaffStatementPDF = forwardRef<
   });
 
   if (isPerTask && Array.isArray(data?.tasks)) {
-  const staffSalaryPerTask =
-    data?.staff?.salary ||
-    data?.staff?.perTaskSalary ||
-    data?.staff?.salaryPerTask ||
-    0;
+    const staffSalaryPerTask =
+      data?.staff?.salary ||
+      data?.staff?.perTaskSalary ||
+      data?.staff?.salaryPerTask ||
+      0;
 
-  
-  const salaryPaidByDay: Map<
-    string,
-    {
-      dateRaw: string;
-      credit: number;
-      paymentMethods: Set<string>;
-      transactionIds: Set<string>;
-    }
-  > = new Map();
-
-  data.tasks.forEach((task: any) => {
-    const taskDate = task.scheduledDate || task.date;
-    const grossSalary =
-      task.grossSalary ||
-      task.taskRate ||
-      task.salaryPaid ||
-      staffSalaryPerTask;
-    const netPaid = Number(task.salaryPaid || 0);
-
-    
-    let deduction = 0;
-    if (task.paymentStatus === "paid") {
-      deduction = Math.max(0, Number(grossSalary || 0) - netPaid);
-    }
-
-    
-    ledgerTransactions.push({
-      date: taskDate,
-      particulars: `${task.title || task.bookingService || "Service"} - ${
-        Array.isArray(task.serviceType) ? task.serviceType.join(", ") : task.serviceType || ""
-      }`,
-      voucherType: "Salary",
-      voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
-      debit: Number(grossSalary) || 0,
-      credit: 0,
-      type: "salary_earned",
-      paymentStatus: task.paymentStatus || "unpaid",
-      eventName: task.eventName || "-",
-      venueName: task.venueName || task.venue?.name || task.venue?.venueName,
-      venueAddress: task.venueAddress || (task.venue && (task.venue.address || "")),
-    });
-
-    
-    if (task.paymentStatus === "paid" && task.paymentDate) {
-      const raw = String(task.paymentDate);
-      const d = new Date(raw);
-      const dayKey = !isNaN(d.getTime()) ? d.toISOString().split("T")[0] : raw.split("T")[0];
-
-      const existing = salaryPaidByDay.get(dayKey) || {
-        dateRaw: raw,
-        credit: 0,
-        paymentMethods: new Set<string>(),
-        transactionIds: new Set<string>(),
-      };
-
-      existing.credit += netPaid;
-
-      const method = task.paymentMethod || task.paymentMethodName || "-";
-      if (method) existing.paymentMethods.add(String(method));
-
-      const txId = task.transactionId || task.paymentId || task.paymentRef;
-      if (txId) existing.transactionIds.add(String(txId));
-
-      salaryPaidByDay.set(dayKey, existing);
-
-      
-      if (deduction > 0) {
-        ledgerTransactions.push({
-          date: task.paymentDate,
-          particulars: `Advance Repayment (Salary Deduction)`,
-          voucherType: "Adjustment",
-          voucherNo: "-",
-          debit: 0,
-          credit: 0,
-          deduction: deduction,
-          type: "repayment_auto",
-        });
+    const salaryPaidByDay: Map<
+      string,
+      {
+        dateRaw: string;
+        credit: number;
+        paymentMethods: Set<string>;
+        transactionIds: Set<string>;
       }
-    }
-  });
+    > = new Map();
 
-  
-  salaryPaidByDay.forEach((item) => {
-    ledgerTransactions.push({
-      date: item.dateRaw || undefined,
-      particulars: `Salary Payment`,
-      voucherType: "Payment",
-      voucherNo: "-", 
-      debit: 0,
-      credit: item.credit,
-      type: "salary_paid",
-      transactionId:
-        item.transactionIds.size > 0 ? Array.from(item.transactionIds).join(", ") : "-",
-      paymentMethod:
-        item.paymentMethods.size > 0 ? Array.from(item.paymentMethods).join(", ") : "-",
+    data.tasks.forEach((task: any) => {
+      const taskDate = task.scheduledDate || task.date;
+      const grossSalary =
+        task.grossSalary ||
+        task.taskRate ||
+        task.salaryPaid ||
+        staffSalaryPerTask;
+      const netPaid = Number(task.salaryPaid || 0);
+
+      let deduction = 0;
+      if (task.paymentStatus === "paid") {
+        deduction = Math.max(0, Number(grossSalary || 0) - netPaid);
+      }
+
+      ledgerTransactions.push({
+        date: taskDate,
+        particulars: `${task.title || task.bookingService || "Service"} - ${
+          Array.isArray(task.serviceType)
+            ? task.serviceType.join(", ")
+            : task.serviceType || ""
+        }`,
+        voucherType: "Salary",
+        voucherNo: task.booking?.bookingId || task.bookingNumber || "-",
+        debit: Number(grossSalary) || 0,
+        credit: 0,
+        type: "salary_earned",
+        paymentStatus: task.paymentStatus || "unpaid",
+        eventName: task.eventName || "-",
+        venueName: task.venueName || task.venue?.name || task.venue?.venueName,
+        venueAddress:
+          task.venueAddress || (task.venue && (task.venue.address || "")),
+      });
+
+      if (task.paymentStatus === "paid" && task.paymentDate) {
+        const raw = String(task.paymentDate);
+        const d = new Date(raw);
+        const dayKey = !isNaN(d.getTime())
+          ? d.toISOString().split("T")[0]
+          : raw.split("T")[0];
+
+        const existing = salaryPaidByDay.get(dayKey) || {
+          dateRaw: raw,
+          credit: 0,
+          paymentMethods: new Set<string>(),
+          transactionIds: new Set<string>(),
+        };
+
+        existing.credit += netPaid;
+
+        const method = task.paymentMethod || task.paymentMethodName || "-";
+        if (method) existing.paymentMethods.add(String(method));
+
+        const txId = task.transactionId || task.paymentId || task.paymentRef;
+        if (txId) existing.transactionIds.add(String(txId));
+
+        salaryPaidByDay.set(dayKey, existing);
+
+        if (deduction > 0) {
+          ledgerTransactions.push({
+            date: task.paymentDate,
+            particulars: `Advance Repayment (Salary Deduction)`,
+            voucherType: "Adjustment",
+            voucherNo: "-",
+            debit: 0,
+            credit: 0,
+            deduction: deduction,
+            type: "repayment_auto",
+          });
+        }
+      }
     });
-  });
-}
+
+    salaryPaidByDay.forEach((item) => {
+      ledgerTransactions.push({
+        date: item.dateRaw || undefined,
+        particulars: `Salary Payment`,
+        voucherType: "Payment",
+        voucherNo: "-",
+        debit: 0,
+        credit: item.credit,
+        type: "salary_paid",
+        transactionId:
+          item.transactionIds.size > 0
+            ? Array.from(item.transactionIds).join(", ")
+            : "-",
+        paymentMethod:
+          item.paymentMethods.size > 0
+            ? Array.from(item.paymentMethods).join(", ")
+            : "-",
+      });
+    });
+  }
 
   ledgerTransactions.sort((a, b) => {
     const dateA = new Date(a.date || "1900-01-01").getTime();
@@ -1362,13 +1375,13 @@ export const StaffStatementPDF = forwardRef<
     (sum, txn) => sum + txn.credit,
     0,
   );
-  
+
   const rowsPerPage = 8;
   const ledgerRows = ledgerWithBalance;
   const pages: any[] = [];
 
   let idx = 0;
-  
+
   if (ledgerRows.length === 0) {
     pages.push([]);
   } else {
@@ -1384,7 +1397,6 @@ export const StaffStatementPDF = forwardRef<
     }
   }
 
-  
   if (pages.length === 0) pages.push([]);
 
   return (
@@ -1546,9 +1558,9 @@ export const StaffStatementPDF = forwardRef<
                           ? "bg-green-50"
                           : txn.type === "salary_earned"
                             ? "bg-yellow-50"
-                        : txn.type === "repayment"
-                          ? "bg-green-50"
-                          : ""
+                            : txn.type === "repayment"
+                              ? "bg-green-50"
+                              : ""
                     }
                   >
                     <td className="border border-gray-600 p-2">
@@ -1992,7 +2004,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       0,
     );
 
-    
     const rowsPerPage = 6;
     const pages: any[][] = [];
     for (let i = 0; i < ledgerWithBalance.length; i += rowsPerPage) {
@@ -2515,7 +2526,6 @@ export const IncomeStatementPDF = forwardRef<
     };
   });
 
-  
   const pages: (typeof data)[] = [];
   for (let i = 0; i < data.length; i += rowsPerPage) {
     pages.push(data.slice(i, i + rowsPerPage));
@@ -2840,40 +2850,42 @@ export const ExpenseStatementPDF = forwardRef<
   };
 
   const mergedSalaryRows = Array.from(
-    (data.salary || []).reduce((acc: Map<string, any>, item: any) => {
-      const rawDate = item.taskDate || item.paymentDate || "";
-      const parsedDate = rawDate ? new Date(rawDate) : null;
-      const groupDate =
-        parsedDate && !isNaN(parsedDate.getTime())
-          ? parsedDate.toISOString().split("T")[0]
-          : "";
-      const groupKey = `${item.staffName || "-"}__${groupDate}`;
+    (data.salary || [])
+      .reduce((acc: Map<string, any>, item: any) => {
+        const rawDate = item.taskDate || item.paymentDate || "";
+        const parsedDate = rawDate ? new Date(rawDate) : null;
+        const groupDate =
+          parsedDate && !isNaN(parsedDate.getTime())
+            ? parsedDate.toISOString().split("T")[0]
+            : "";
+        const groupKey = `${item.staffName || "-"}__${groupDate}`;
 
-      if (!acc.has(groupKey)) {
-        acc.set(groupKey, {
-          staffName: item.staffName || "-",
-          staffType: item.staffType || "",
-          taskDate: rawDate,
-          amount: 0,
-          taskCount: 0,
-          bookingNumbers: new Set<string>(),
-          services: new Set<string>(),
-        });
-      }
+        if (!acc.has(groupKey)) {
+          acc.set(groupKey, {
+            staffName: item.staffName || "-",
+            staffType: item.staffType || "",
+            taskDate: rawDate,
+            amount: 0,
+            taskCount: 0,
+            bookingNumbers: new Set<string>(),
+            services: new Set<string>(),
+          });
+        }
 
-      const group = acc.get(groupKey);
-      group.amount += Number(item.amount) || 0;
-      group.taskCount += 1;
+        const group = acc.get(groupKey);
+        group.amount += Number(item.amount) || 0;
+        group.taskCount += 1;
 
-      if (item.bookingNumber && item.bookingNumber !== "-") {
-        group.bookingNumbers.add(item.bookingNumber);
-      }
-      if (item.service && item.service !== "-") {
-        group.services.add(item.service);
-      }
+        if (item.bookingNumber && item.bookingNumber !== "-") {
+          group.bookingNumbers.add(item.bookingNumber);
+        }
+        if (item.service && item.service !== "-") {
+          group.services.add(item.service);
+        }
 
-      return acc;
-    }, new Map<string, any>()).values(),
+        return acc;
+      }, new Map<string, any>())
+      .values(),
   ).map((group: any) => ({
     category: "SALARY",
     date: group.taskDate ? formatDate(group.taskDate) : "-",
@@ -3223,7 +3235,6 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
       })}`;
     };
 
-    
     type FlatTransaction = {
       type: "expense" | "income";
       category: string;
@@ -3242,9 +3253,13 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
       })),
       ...(() => {
         const items = data.expense.categories.salary || [];
-        const map = new Map<string, { dateRaw?: string; amount: number; staffNames: Set<string> }>();
+        const map = new Map<
+          string,
+          { dateRaw?: string; amount: number; staffNames: Set<string> }
+        >();
         items.forEach((item: any) => {
-          const raw = item.taskDate || item.paidDate || item.date || item.createdAt || "";
+          const raw =
+            item.taskDate || item.paidDate || item.date || item.createdAt || "";
           let dayKey = "";
           try {
             const d = new Date(raw);
@@ -3253,7 +3268,11 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
           } catch (e) {
             dayKey = String(raw || "");
           }
-          const existing = map.get(dayKey) || { dateRaw: raw, amount: 0, staffNames: new Set<string>() };
+          const existing = map.get(dayKey) || {
+            dateRaw: raw,
+            amount: 0,
+            staffNames: new Set<string>(),
+          };
           existing.amount += Number(item.amount) || 0;
           if (item.staffName) existing.staffNames.add(String(item.staffName));
           map.set(dayKey, existing);
@@ -3264,7 +3283,8 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
           category: "Salary",
           description:
             value.staffNames.size > 0
-              ? Array.from(value.staffNames).slice(0, 3).join(", ") + (value.staffNames.size > 3 ? ", ..." : "")
+              ? Array.from(value.staffNames).slice(0, 3).join(", ") +
+                (value.staffNames.size > 3 ? ", ..." : "")
               : "Salary",
           amount: Number(value.amount) || 0,
           date: value.dateRaw || dayKey || undefined,

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { WhatsAppIcon } from './WhatsAppButton';
+import React, { useState, useEffect, useCallback } from "react";
+import { WhatsAppIcon } from "./WhatsAppButton";
 import {
   Search,
   Filter,
@@ -12,8 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
-} from 'lucide-react';
-import { whatsappAPI } from '../../services/api';
+} from "lucide-react";
+import { whatsappAPI } from "../../services/api";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,7 +27,7 @@ interface WaLog {
   templateName: string;
   messageType: string;
   waMessageId?: string;
-  status: 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
+  status: "pending" | "sent" | "delivered" | "read" | "failed";
   sentAt?: string;
   deliveredAt?: string;
   readAt?: string;
@@ -59,58 +59,63 @@ interface Stats {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(date?: string) {
-  if (!date) return '—';
-  return new Date(date).toLocaleString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  if (!date) return "—";
+  return new Date(date).toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+const STATUS_CONFIG: Record<
+  string,
+  { label: string; color: string; icon: React.ReactNode }
+> = {
   pending: {
-    label: 'Pending',
-    color: 'bg-yellow-100 text-yellow-700',
+    label: "Pending",
+    color: "bg-yellow-100 text-yellow-700",
     icon: <Clock className="w-3 h-3" />,
   },
   sent: {
-    label: 'Sent',
-    color: 'bg-blue-100 text-blue-700',
+    label: "Sent",
+    color: "bg-blue-100 text-blue-700",
     icon: <Send className="w-3 h-3" />,
   },
   delivered: {
-    label: 'Delivered',
-    color: 'bg-teal-100 text-teal-700',
+    label: "Delivered",
+    color: "bg-teal-100 text-teal-700",
     icon: <CheckCircle className="w-3 h-3" />,
   },
   read: {
-    label: 'Read',
-    color: 'bg-green-100 text-green-700',
+    label: "Read",
+    color: "bg-green-100 text-green-700",
     icon: <Eye className="w-3 h-3" />,
   },
   failed: {
-    label: 'Failed',
-    color: 'bg-red-100 text-red-700',
+    label: "Failed",
+    color: "bg-red-100 text-red-700",
     icon: <AlertCircle className="w-3 h-3" />,
   },
 };
 
 const ENTITY_LABELS: Record<string, string> = {
-  booking: 'Booking',
-  payment: 'Payment',
-  expense: 'Expense',
-  salary: 'Salary',
-  report: 'Report',
-  photo_selection: 'Photo Selection',
-  general: 'General',
+  booking: "Booking",
+  payment: "Payment",
+  expense: "Expense",
+  salary: "Salary",
+  report: "Report",
+  photo_selection: "Photo Selection",
+  general: "General",
 };
 
 function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}>
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}
+    >
       {cfg.icon}
       {cfg.label}
     </span>
@@ -121,25 +126,40 @@ function StatusBadge({ status }: { status: string }) {
 
 const WhatsAppLogs: React.FC = () => {
   const [logs, setLogs] = useState<WaLog[]>([]);
-  const [pagination, setPagination] = useState<Pagination>({ total: 0, page: 1, limit: 50, pages: 1 });
-  const [stats, setStats] = useState<Stats>({ pending: 0, sent: 0, delivered: 0, read: 0, failed: 0, total: 0 });
+  const [pagination, setPagination] = useState<Pagination>({
+    total: 0,
+    page: 1,
+    limit: 50,
+    pages: 1,
+  });
+  const [stats, setStats] = useState<Stats>({
+    pending: 0,
+    sent: 0,
+    delivered: 0,
+    read: 0,
+    failed: 0,
+    total: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [selectedLog, setSelectedLog] = useState<WaLog | null>(null);
 
   // General notice modal
   const [showNoticeModal, setShowNoticeModal] = useState(false);
-  const [noticeTo, setNoticeTo] = useState('');
-  const [noticeName, setNoticeName] = useState('');
-  const [noticeText, setNoticeText] = useState('');
+  const [noticeTo, setNoticeTo] = useState("");
+  const [noticeName, setNoticeName] = useState("");
+  const [noticeText, setNoticeText] = useState("");
   const [noticeSending, setNoticeSending] = useState(false);
-  const [noticeResult, setNoticeResult] = useState<{ success: boolean; msg: string } | null>(null);
+  const [noticeResult, setNoticeResult] = useState<{
+    success: boolean;
+    msg: string;
+  } | null>(null);
 
   // Filters
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [entityFilter, setEntityFilter] = useState('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [entityFilter, setEntityFilter] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
 
   const fetchLogs = useCallback(async () => {
@@ -147,16 +167,18 @@ const WhatsAppLogs: React.FC = () => {
     try {
       const params: Record<string, unknown> = { page, limit: 50 };
       if (search) params.search = search;
-      if (statusFilter !== 'all') params.status = statusFilter;
-      if (entityFilter !== 'all') params.entityType = entityFilter;
+      if (statusFilter !== "all") params.status = statusFilter;
+      if (entityFilter !== "all") params.entityType = entityFilter;
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
 
       const res = await whatsappAPI.getLogs(params);
       setLogs(res.data || []);
-      setPagination(res.pagination || { total: 0, page: 1, limit: 50, pages: 1 });
+      setPagination(
+        res.pagination || { total: 0, page: 1, limit: 50, pages: 1 },
+      );
     } catch (err) {
-      console.error('Failed to fetch WhatsApp logs', err);
+      console.error("Failed to fetch WhatsApp logs", err);
     } finally {
       setLoading(false);
     }
@@ -198,19 +220,27 @@ const WhatsAppLogs: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold text-gray-900">WhatsApp Logs</h1>
-            <p className="text-sm text-gray-500">Track all sent, delivered, read, and failed messages</p>
+            <p className="text-sm text-gray-500">
+              Track all sent, delivered, read, and failed messages
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={() => { setShowNoticeModal(true); setNoticeResult(null); }}
+            onClick={() => {
+              setShowNoticeModal(true);
+              setNoticeResult(null);
+            }}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-[#25D366] rounded-lg hover:bg-[#20b858]"
           >
             <WhatsAppIcon className="w-4 h-4" />
             Send Notice
           </button>
           <button
-            onClick={() => { fetchLogs(); fetchStats(); }}
+            onClick={() => {
+              fetchLogs();
+              fetchStats();
+            }}
             className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
           >
             <RefreshCw className="w-4 h-4" />
@@ -229,62 +259,108 @@ const WhatsAppLogs: React.FC = () => {
                   <WhatsAppIcon className="w-5 h-5 text-white" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-900">Send General Notice</p>
-                  <p className="text-xs text-gray-500">Template: general_notice</p>
+                  <p className="text-sm font-semibold text-gray-900">
+                    Send General Notice
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Template: general_notice
+                  </p>
                 </div>
               </div>
-              <button onClick={() => setShowNoticeModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500">✕</button>
+              <button
+                onClick={() => setShowNoticeModal(false)}
+                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500"
+              >
+                ✕
+              </button>
             </div>
             <div className="px-5 py-4 space-y-3">
               <div>
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Phone Number (with country code)</label>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Phone Number (with country code)
+                </label>
                 <input
-                  type="text" placeholder="e.g. 919876543210"
-                  value={noticeTo} onChange={e => setNoticeTo(e.target.value)}
+                  type="text"
+                  placeholder="e.g. 919876543210"
+                  value={noticeTo}
+                  onChange={(e) => setNoticeTo(e.target.value)}
                   className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366]"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Recipient Name</label>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Recipient Name
+                </label>
                 <input
-                  type="text" placeholder="e.g. Rahul Sharma"
-                  value={noticeName} onChange={e => setNoticeName(e.target.value)}
+                  type="text"
+                  placeholder="e.g. Rahul Sharma"
+                  value={noticeName}
+                  onChange={(e) => setNoticeName(e.target.value)}
                   className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366]"
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Notice / Message</label>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                  Notice / Message
+                </label>
                 <textarea
-                  rows={4} placeholder="Type your notice or reminder here..."
-                  value={noticeText} onChange={e => setNoticeText(e.target.value)}
+                  rows={4}
+                  placeholder="Type your notice or reminder here..."
+                  value={noticeText}
+                  onChange={(e) => setNoticeText(e.target.value)}
                   className="mt-1 w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#25D366] resize-none"
                 />
               </div>
               {noticeResult && (
-                <div className={`flex items-center gap-2 p-3 rounded-xl text-sm font-medium ${noticeResult.success ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                <div
+                  className={`flex items-center gap-2 p-3 rounded-xl text-sm font-medium ${noticeResult.success ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}
+                >
                   {noticeResult.msg}
                 </div>
               )}
             </div>
             <div className="flex items-center justify-end gap-2 px-5 py-4 border-t bg-gray-50 rounded-b-2xl">
-              <button onClick={() => setShowNoticeModal(false)} disabled={noticeSending} className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 rounded-lg hover:bg-gray-100">Cancel</button>
+              <button
+                onClick={() => setShowNoticeModal(false)}
+                disabled={noticeSending}
+                className="px-4 py-2 text-sm text-gray-600 hover:text-gray-800 rounded-lg hover:bg-gray-100"
+              >
+                Cancel
+              </button>
               <button
                 disabled={noticeSending || !noticeTo || !noticeText}
                 onClick={async () => {
                   setNoticeSending(true);
                   try {
-                    const res = await whatsappAPI.sendGeneralNotice({ to: noticeTo, recipientName: noticeName, noticeText });
-                    setNoticeResult({ success: res.success, msg: res.success ? 'Notice sent successfully!' : (res.data?.error || 'Failed to send') });
-                    if (res.success) { setTimeout(() => { setShowNoticeModal(false); fetchLogs(); }, 1800); }
+                    const res = await whatsappAPI.sendGeneralNotice({
+                      to: noticeTo,
+                      recipientName: noticeName,
+                      noticeText,
+                    });
+                    setNoticeResult({
+                      success: res.success,
+                      msg: res.success
+                        ? "Notice sent successfully!"
+                        : res.data?.error || "Failed to send",
+                    });
+                    if (res.success) {
+                      setTimeout(() => {
+                        setShowNoticeModal(false);
+                        fetchLogs();
+                      }, 1800);
+                    }
                   } catch (err: any) {
-                    setNoticeResult({ success: false, msg: err?.response?.data?.message || 'Network error' });
+                    setNoticeResult({
+                      success: false,
+                      msg: err?.response?.data?.message || "Network error",
+                    });
                   } finally {
                     setNoticeSending(false);
                   }
                 }}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-[#25D366] text-white text-sm font-semibold rounded-xl hover:bg-[#20b858] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {noticeSending ? 'Sending…' : 'Send Notice'}
+                {noticeSending ? "Sending…" : "Send Notice"}
               </button>
             </div>
           </div>
@@ -294,21 +370,34 @@ const WhatsAppLogs: React.FC = () => {
       {/* Stats cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { key: 'total', label: 'Total', color: 'bg-gray-50 text-gray-700' },
-          { key: 'sent', label: 'Sent', color: 'bg-blue-50 text-blue-700' },
-          { key: 'delivered', label: 'Delivered', color: 'bg-teal-50 text-teal-700' },
-          { key: 'read', label: 'Read', color: 'bg-green-50 text-green-700' },
-          { key: 'pending', label: 'Pending', color: 'bg-yellow-50 text-yellow-700' },
-          { key: 'failed', label: 'Failed', color: 'bg-red-50 text-red-700' },
+          { key: "total", label: "Total", color: "bg-gray-50 text-gray-700" },
+          { key: "sent", label: "Sent", color: "bg-blue-50 text-blue-700" },
+          {
+            key: "delivered",
+            label: "Delivered",
+            color: "bg-teal-50 text-teal-700",
+          },
+          { key: "read", label: "Read", color: "bg-green-50 text-green-700" },
+          {
+            key: "pending",
+            label: "Pending",
+            color: "bg-yellow-50 text-yellow-700",
+          },
+          { key: "failed", label: "Failed", color: "bg-red-50 text-red-700" },
         ].map((s) => (
           <button
             key={s.key}
-            onClick={() => s.key !== 'total' && setStatusFilter(statusFilter === s.key ? 'all' : s.key)}
+            onClick={() =>
+              s.key !== "total" &&
+              setStatusFilter(statusFilter === s.key ? "all" : s.key)
+            }
             className={`p-3 rounded-xl text-left transition-all ${s.color} ${
-              statusFilter === s.key ? 'ring-2 ring-offset-1 ring-current' : ''
-            } ${s.key !== 'total' ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+              statusFilter === s.key ? "ring-2 ring-offset-1 ring-current" : ""
+            } ${s.key !== "total" ? "cursor-pointer hover:opacity-80" : "cursor-default"}`}
           >
-            <p className="text-xl font-bold">{stats[s.key as keyof Stats] ?? 0}</p>
+            <p className="text-xl font-bold">
+              {stats[s.key as keyof Stats] ?? 0}
+            </p>
             <p className="text-xs font-medium mt-0.5">{s.label}</p>
           </button>
         ))}
@@ -381,7 +470,10 @@ const WhatsAppLogs: React.FC = () => {
           />
           {(startDate || endDate) && (
             <button
-              onClick={() => { setStartDate(''); setEndDate(''); }}
+              onClick={() => {
+                setStartDate("");
+                setEndDate("");
+              }}
               className="text-xs text-gray-500 hover:text-gray-800 flex items-center gap-1"
             >
               <X className="w-3 h-3" /> Clear
@@ -407,22 +499,43 @@ const WhatsAppLogs: React.FC = () => {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Recipient</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Template</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Type</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Sent</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Delivered</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">Read</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Recipient
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Template
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Type
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Sent
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Delivered
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Read
+                  </th>
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {logs.map((log) => (
-                  <tr key={log._id} className="hover:bg-gray-50 transition-colors">
+                  <tr
+                    key={log._id}
+                    className="hover:bg-gray-50 transition-colors"
+                  >
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900 text-sm">{log.recipientName || '—'}</p>
-                      <p className="text-xs text-gray-400 font-mono">{log.recipientPhone}</p>
+                      <p className="font-medium text-gray-900 text-sm">
+                        {log.recipientName || "—"}
+                      </p>
+                      <p className="text-xs text-gray-400 font-mono">
+                        {log.recipientPhone}
+                      </p>
                     </td>
                     <td className="px-4 py-3">
                       <code className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
@@ -439,8 +552,11 @@ const WhatsAppLogs: React.FC = () => {
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={log.status} />
-                      {log.status === 'failed' && log.errorMessage && (
-                        <p className="text-xs text-red-500 mt-0.5 max-w-[150px] truncate" title={log.errorMessage}>
+                      {log.status === "failed" && log.errorMessage && (
+                        <p
+                          className="text-xs text-red-500 mt-0.5 max-w-[150px] truncate"
+                          title={log.errorMessage}
+                        >
                           {log.errorMessage}
                         </p>
                       )}
@@ -474,7 +590,8 @@ const WhatsAppLogs: React.FC = () => {
           <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50">
             <p className="text-xs text-gray-500">
               Showing {(pagination.page - 1) * pagination.limit + 1}–
-              {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total}
+              {Math.min(pagination.page * pagination.limit, pagination.total)}{" "}
+              of {pagination.total}
             </p>
             <div className="flex items-center gap-1">
               <button
@@ -488,7 +605,9 @@ const WhatsAppLogs: React.FC = () => {
                 {page} / {pagination.pages}
               </span>
               <button
-                onClick={() => setPage((p) => Math.min(pagination.pages, p + 1))}
+                onClick={() =>
+                  setPage((p) => Math.min(pagination.pages, p + 1))
+                }
                 disabled={page === pagination.pages}
                 className="p-1.5 rounded hover:bg-gray-200 disabled:opacity-40 disabled:cursor-not-allowed"
               >
@@ -501,48 +620,81 @@ const WhatsAppLogs: React.FC = () => {
 
       {/* Detail drawer / modal */}
       {selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-start justify-end p-4 bg-black/30" onClick={() => setSelectedLog(null)}>
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-end p-4 bg-black/30"
+          onClick={() => setSelectedLog(null)}
+        >
           <div
             className="bg-white rounded-xl shadow-2xl w-full max-w-sm mt-16 mr-2"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b">
-              <p className="font-semibold text-gray-900 text-sm">Message Details</p>
-              <button onClick={() => setSelectedLog(null)} className="p-1 rounded hover:bg-gray-100">
+              <p className="font-semibold text-gray-900 text-sm">
+                Message Details
+              </p>
+              <button
+                onClick={() => setSelectedLog(null)}
+                className="p-1 rounded hover:bg-gray-100"
+              >
                 <X className="w-4 h-4 text-gray-500" />
               </button>
             </div>
             <div className="px-5 py-4 space-y-4 text-sm">
-              <Row label="Recipient" value={`${selectedLog.recipientName} (${selectedLog.recipientPhone})`} />
+              <Row
+                label="Recipient"
+                value={`${selectedLog.recipientName} (${selectedLog.recipientPhone})`}
+              />
               <Row label="Template" value={selectedLog.templateName} mono />
-              <Row label="Entity" value={ENTITY_LABELS[selectedLog.entityType] || selectedLog.entityType} />
+              <Row
+                label="Entity"
+                value={
+                  ENTITY_LABELS[selectedLog.entityType] ||
+                  selectedLog.entityType
+                }
+              />
               <Row label="Status">
                 <StatusBadge status={selectedLog.status} />
               </Row>
-              {selectedLog.waMessageId && <Row label="WA Message ID" value={selectedLog.waMessageId} mono />}
-              {selectedLog.automationType && <Row label="Automation" value={selectedLog.automationType} />}
-              <Row label="Sent By" value={selectedLog.sentBy?.name || 'Automated'} />
-              <Row label="Branch" value={selectedLog.branch?.name || '—'} />
+              {selectedLog.waMessageId && (
+                <Row
+                  label="WA Message ID"
+                  value={selectedLog.waMessageId}
+                  mono
+                />
+              )}
+              {selectedLog.automationType && (
+                <Row label="Automation" value={selectedLog.automationType} />
+              )}
+              <Row
+                label="Sent By"
+                value={selectedLog.sentBy?.name || "Automated"}
+              />
+              <Row label="Branch" value={selectedLog.branch?.name || "—"} />
               <div className="border-t pt-3 space-y-1.5">
                 <Row label="Created" value={fmt(selectedLog.createdAt)} />
                 <Row label="Sent At" value={fmt(selectedLog.sentAt)} />
                 <Row label="Delivered" value={fmt(selectedLog.deliveredAt)} />
                 <Row label="Read" value={fmt(selectedLog.readAt)} />
-                {selectedLog.failedAt && <Row label="Failed At" value={fmt(selectedLog.failedAt)} />}
+                {selectedLog.failedAt && (
+                  <Row label="Failed At" value={fmt(selectedLog.failedAt)} />
+                )}
               </div>
               {selectedLog.errorMessage && (
                 <div className="bg-red-50 text-red-700 text-xs rounded-lg p-3">
                   <strong>Error:</strong> {selectedLog.errorMessage}
                 </div>
               )}
-              {selectedLog.metadata && Object.keys(selectedLog.metadata).length > 0 && (
-                <div className="border-t pt-3">
-                  <p className="text-xs font-medium text-gray-500 mb-2">METADATA</p>
-                  {Object.entries(selectedLog.metadata).map(([k, v]) => (
-                    <Row key={k} label={k} value={String(v)} />
-                  ))}
-                </div>
-              )}
+              {selectedLog.metadata &&
+                Object.keys(selectedLog.metadata).length > 0 && (
+                  <div className="border-t pt-3">
+                    <p className="text-xs font-medium text-gray-500 mb-2">
+                      METADATA
+                    </p>
+                    {Object.entries(selectedLog.metadata).map(([k, v]) => (
+                      <Row key={k} label={k} value={String(v)} />
+                    ))}
+                  </div>
+                )}
             </div>
           </div>
         </div>
@@ -566,8 +718,10 @@ function Row({
     <div className="flex items-start gap-2">
       <span className="text-xs text-gray-400 min-w-[90px] mt-0.5">{label}</span>
       {children ?? (
-        <span className={`text-xs text-gray-800 ${mono ? 'font-mono bg-gray-100 px-1.5 py-0.5 rounded' : 'font-medium'}`}>
-          {value || '—'}
+        <span
+          className={`text-xs text-gray-800 ${mono ? "font-mono bg-gray-100 px-1.5 py-0.5 rounded" : "font-medium"}`}
+        >
+          {value || "—"}
         </span>
       )}
     </div>

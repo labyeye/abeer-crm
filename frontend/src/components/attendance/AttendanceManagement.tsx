@@ -162,7 +162,7 @@ const AttendanceManagement = () => {
       if (params?.startDate) p.startDate = params.startDate;
       if (params?.endDate) p.endDate = params.endDate;
       const res = await attendanceAPI.getAttendance(p);
-      
+
       const data = res.data?.data || res.data || res;
       setEmergencyLeaves(data || []);
     } catch (err) {
@@ -170,11 +170,9 @@ const AttendanceManagement = () => {
     }
   };
 
-  
   const groupEmergencyLeaves = (leaves: any[]) => {
     if (!leaves || leaves.length === 0) return [];
 
-    
     const items = leaves.map((l) => ({
       _id: l._id,
       staffId:
@@ -189,7 +187,6 @@ const AttendanceManagement = () => {
       dateObj: new Date(l.date),
     }));
 
-    
     items.sort((a, b) => {
       if (a.staffId !== b.staffId)
         return (a.staffName || "").localeCompare(b.staffName || "");
@@ -217,7 +214,6 @@ const AttendanceManagement = () => {
           ids: [it._id],
         });
       } else {
-        
         const prevTo = new Date(last.to);
         prevTo.setDate(prevTo.getDate() + 1);
         const curDate = it.dateObj;
@@ -285,12 +281,11 @@ const AttendanceManagement = () => {
         title: "Check In",
         message: "Check-in marked successfully.",
       });
-      
+
       await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
       }
-      
     } catch (error: unknown) {
       addNotification({
         type: "error",
@@ -314,7 +309,7 @@ const AttendanceManagement = () => {
         title: "Check Out",
         message: "Check-out marked successfully.",
       });
-      
+
       await fetchTodayAttendance();
       if (user?.role === "staff") {
         fetchMyAttendance();
@@ -332,7 +327,6 @@ const AttendanceManagement = () => {
     }
   };
 
-  
   const getCurrentLocation = (): Promise<{
     latitude: number;
     longitude: number;
@@ -353,7 +347,6 @@ const AttendanceManagement = () => {
           resolve({ latitude: coords.latitude, longitude: coords.longitude });
         },
         (err) => {
-          
           if (err.code === err.PERMISSION_DENIED) {
             addNotification({
               type: "error",
@@ -375,13 +368,11 @@ const AttendanceManagement = () => {
     });
   };
 
-  
   const datesBetween = (start: string, end: string) => {
     const s = new Date(start);
     const e = new Date(end);
     const dates: string[] = [];
     for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) {
-      
       const copy = new Date(d);
       copy.setHours(0, 0, 0, 0);
       dates.push(copy.toISOString());
@@ -441,7 +432,7 @@ const AttendanceManagement = () => {
           message: "Emergency leave saved.",
         });
       }
-      
+
       fetchEmergencyLeaves();
     } catch (err) {
       addNotification({
@@ -460,7 +451,6 @@ const AttendanceManagement = () => {
     }
   };
 
-  
   const handleSaveEdit = async () => {
     if (!editingGroup) return;
     if (!editToDate) {
@@ -477,21 +467,17 @@ const AttendanceManagement = () => {
       const newTo = new Date(editToDate);
       newTo.setHours(0, 0, 0, 0);
 
-      
       const ids: string[] = editingGroup.ids || [];
-      
+
       const records: any[] = [];
       for (const id of ids) {
         try {
           const res = await attendanceAPI.getAttendanceRecord(id);
           const rec = res.data?.data || res.data || res;
           records.push(rec);
-        } catch (err) {
-          
-        }
+        } catch (err) {}
       }
 
-      
       const prefix =
         editingGroup.notes &&
         typeof editingGroup.notes === "string" &&
@@ -510,7 +496,6 @@ const AttendanceManagement = () => {
         if (rDate.getTime() > newTo.getTime()) {
           ops.push(attendanceAPI.deleteAttendance(r._id));
         } else {
-          
           if ((r.notes || "") !== newNotes) {
             ops.push(
               attendanceAPI.updateAttendance(r._id, { notes: newNotes }),
@@ -535,7 +520,6 @@ const AttendanceManagement = () => {
         });
       }
 
-      
       fetchEmergencyLeaves();
     } catch (err) {
       addNotification({
@@ -806,7 +790,7 @@ const AttendanceManagement = () => {
                     value={leaveFromDate}
                     onChange={(e) => setLeaveFromDate(e.target.value)}
                     className="mt-1 block w-full border border-gray-200 rounded p-2 text-base"
-                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                    style={{ WebkitAppearance: "none", appearance: "none" }}
                   />
                 </div>
                 <div>
@@ -818,7 +802,7 @@ const AttendanceManagement = () => {
                     value={leaveToDate}
                     onChange={(e) => setLeaveToDate(e.target.value)}
                     className="mt-1 block w-full border border-gray-200 rounded p-2 text-base"
-                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                    style={{ WebkitAppearance: "none", appearance: "none" }}
                   />
                 </div>
                 <div>
@@ -980,7 +964,6 @@ const AttendanceManagement = () => {
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                         {staff.avatarUrl ? (
-                          
                           <img
                             src={staff.avatarUrl}
                             alt={staff.name}
@@ -1056,7 +1039,6 @@ const AttendanceManagement = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                             {staff.avatarUrl ? (
-                              
                               <img
                                 src={staff.avatarUrl}
                                 alt={staff.name}
@@ -1129,7 +1111,7 @@ const AttendanceManagement = () => {
                   <input
                     type="date"
                     className="w-full border p-2 rounded text-base"
-                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                    style={{ WebkitAppearance: "none", appearance: "none" }}
                     value={
                       editingGroup.from
                         ? new Date(editingGroup.from).toISOString().slice(0, 10)
@@ -1143,7 +1125,7 @@ const AttendanceManagement = () => {
                   <input
                     type="date"
                     className="w-full border p-2 rounded text-base"
-                    style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                    style={{ WebkitAppearance: "none", appearance: "none" }}
                     value={editToDate}
                     onChange={(e) => setEditToDate(e.target.value)}
                   />
@@ -1206,7 +1188,6 @@ const AttendanceManagement = () => {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
                             {staff.avatarUrl ? (
-                              
                               <img
                                 src={staff.avatarUrl}
                                 alt={staff.name}
@@ -1279,7 +1260,7 @@ const AttendanceManagement = () => {
                 <input
                   type="date"
                   className="border p-1 rounded text-base"
-                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                  style={{ WebkitAppearance: "none", appearance: "none" }}
                   value={historyStartDate}
                   onChange={(e) => setHistoryStartDate(e.target.value)}
                 />
@@ -1287,7 +1268,7 @@ const AttendanceManagement = () => {
                 <input
                   type="date"
                   className="border p-1 rounded text-base"
-                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                  style={{ WebkitAppearance: "none", appearance: "none" }}
                   value={historyEndDate}
                   onChange={(e) => setHistoryEndDate(e.target.value)}
                 />
@@ -1637,7 +1618,7 @@ const AttendanceManagement = () => {
                     <input
                       type="date"
                       className="w-full border p-2 rounded text-base"
-                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      style={{ WebkitAppearance: "none", appearance: "none" }}
                       value={emergencyFrom}
                       onChange={(e) => setEmergencyFrom(e.target.value)}
                     />
@@ -1647,7 +1628,7 @@ const AttendanceManagement = () => {
                     <input
                       type="date"
                       className="w-full border p-2 rounded text-base"
-                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      style={{ WebkitAppearance: "none", appearance: "none" }}
                       value={emergencyTo}
                       onChange={(e) => setEmergencyTo(e.target.value)}
                     />
@@ -1737,7 +1718,6 @@ const AttendanceManagement = () => {
                             <button
                               className="px-2 py-1 bg-blue-600 text-white rounded text-sm"
                               onClick={() => {
-                                
                                 setEditingGroup(g);
                                 setEditToDate(
                                   g.to
@@ -1759,7 +1739,6 @@ const AttendanceManagement = () => {
                                 )
                                   return;
                                 try {
-                                  
                                   const ops = (g.ids || []).map((id: string) =>
                                     attendanceAPI.cancelLeave(id),
                                   );
@@ -1843,7 +1822,6 @@ const AttendanceManagement = () => {
 
               {}
               {!isLeaveMode ? (
-                
                 <div className="p-4">
                   <div className="flex items-center gap-2 text-primary font-semibold mb-4">
                     <Clock className="w-5 h-5" />
@@ -1927,7 +1905,6 @@ const AttendanceManagement = () => {
                   </div>
                 </div>
               ) : (
-                
                 <div className="p-4">
                   <div className="flex items-center gap-2 text-amber-600 font-semibold mb-4">
                     <AlertTriangle className="w-5 h-5" />
@@ -2068,7 +2045,10 @@ const AttendanceManagement = () => {
                         <input
                           type="date"
                           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-base"
-                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                          style={{
+                            WebkitAppearance: "none",
+                            appearance: "none",
+                          }}
                           value={emergencyFrom}
                           onChange={(e) => setEmergencyFrom(e.target.value)}
                         />
@@ -2080,7 +2060,10 @@ const AttendanceManagement = () => {
                         <input
                           type="date"
                           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent text-base"
-                          style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                          style={{
+                            WebkitAppearance: "none",
+                            appearance: "none",
+                          }}
                           value={emergencyTo}
                           onChange={(e) => setEmergencyTo(e.target.value)}
                         />

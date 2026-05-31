@@ -1,43 +1,43 @@
-import { Calendar, IndianRupee, Users, Camera } from 'lucide-react';
+import { Calendar, IndianRupee, Users, Camera } from "lucide-react";
 
 const RecentActivity = () => {
   const activities = [
     {
       id: 1,
-      type: 'booking',
-      title: 'New booking received',
-      description: 'Wedding photography - Sarah & Mike',
-      time: '2 hours ago',
+      type: "booking",
+      title: "New booking received",
+      description: "Wedding photography - Sarah & Mike",
+      time: "2 hours ago",
       icon: Calendar,
-      color: 'text-blue-600 bg-blue-50'
+      color: "text-blue-600 bg-blue-50",
     },
     {
       id: 2,
-      type: 'payment',
-      title: 'Payment received',
-      description: '$2,500 from Johnson Family',
-      time: '4 hours ago',
+      type: "payment",
+      title: "Payment received",
+      description: "$2,500 from Johnson Family",
+      time: "4 hours ago",
       icon: IndianRupee,
-      color: 'text-emerald-600 bg-emerald-50'
+      color: "text-emerald-600 bg-emerald-50",
     },
     {
       id: 3,
-      type: 'staff',
-      title: 'New staff member',
-      description: 'Alex joined as photographer',
-      time: '1 day ago',
+      type: "staff",
+      title: "New staff member",
+      description: "Alex joined as photographer",
+      time: "1 day ago",
       icon: Users,
-      color: 'text-purple-600 bg-purple-50'
+      color: "text-purple-600 bg-purple-50",
     },
     {
       id: 4,
-      type: 'project',
-      title: 'Project completed',
-      description: 'Corporate event photos delivered',
-      time: '2 days ago',
+      type: "project",
+      title: "Project completed",
+      description: "Corporate event photos delivered",
+      time: "2 days ago",
       icon: Camera,
-      color: 'text-amber-600 bg-amber-50'
-    }
+      color: "text-amber-600 bg-amber-50",
+    },
   ];
 
   return (
@@ -48,7 +48,7 @@ const RecentActivity = () => {
           View All
         </button>
       </div>
-      
+
       <div className="space-y-4">
         {activities.map((activity) => {
           const Icon = activity.icon;
@@ -58,7 +58,9 @@ const RecentActivity = () => {
                 <Icon className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 text-sm">{activity.title}</p>
+                <p className="font-medium text-gray-900 text-sm">
+                  {activity.title}
+                </p>
                 <p className="text-gray-600 text-sm">{activity.description}</p>
                 <span className="text-xs text-gray-500">{activity.time}</span>
               </div>

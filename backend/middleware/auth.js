@@ -4,17 +4,15 @@ const ErrorResponse = require("../utils/ErrorResponse");
 
 exports.protect = async (req, res, next) => {
   let token;
-  
+
   try {
     if (req.headers.authorization) {
-      
       const parts = req.headers.authorization.split(/\s+/);
       if (parts.length === 2 && /^bearer$/i.test(parts[0])) {
         token = parts[1];
       }
     }
 
-    
     if (!token && req.headers["x-access-token"])
       token = req.headers["x-access-token"];
     if (!token && req.query && req.query.token) token = req.query.token;
@@ -40,25 +38,19 @@ exports.protect = async (req, res, next) => {
     req.user = await User.findById(decoded.id);
 
     if (!req.user) {
-      
       const Client = require("../models/Client");
       const client = await Client.findById(decoded.id);
       if (client) {
         req.user = client;
-        
+
         if (!req.user.role) req.user.role = "client";
       }
     }
 
-    
-    
-    
     if (decoded.role && String(decoded.role).trim() !== "") {
       try {
         req.user.role = String(decoded.role).trim();
-      } catch (e) {
-        
-      }
+      } catch (e) {}
     }
 
     if (!req.user) {
@@ -91,9 +83,6 @@ exports.authorize = (...roles) => {
       return next(new ErrorResponse("User not found", 401));
     }
 
-    
-    
-    
     const runtimeRoleSource =
       req.user && req.user.role ? req.user.role : freshUser.role;
 
@@ -113,7 +102,6 @@ exports.authorize = (...roles) => {
 
     const allowedInput = flattenRoles(roles.length === 1 ? roles[0] : roles);
 
-    
     let normalizedRoles = Array.from(
       new Set(
         allowedInput.map((role) =>
@@ -124,7 +112,6 @@ exports.authorize = (...roles) => {
       ),
     );
 
-    
     let userRoles = [];
     if (Array.isArray(runtimeRoleSource)) {
       userRoles = runtimeRoleSource
@@ -145,10 +132,10 @@ exports.authorize = (...roles) => {
             .filter(Boolean)
         : [];
     }
-    
+
     const aliasMap = {
       company_admin: "admin",
-      companny_admin: "admin", 
+      companny_admin: "admin",
       branch_head: "admin",
       branch_admin: "admin",
       manager: "admin",
@@ -168,7 +155,6 @@ exports.authorize = (...roles) => {
       return acc;
     }, new Set());
 
-    
     const userEquivalents = new Set();
     userRoles.forEach((ur) => {
       userEquivalents.add(ur);
@@ -203,7 +189,6 @@ exports.authorize = (...roles) => {
   };
 };
 
-
 exports.isBranchAdmin = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -216,14 +201,12 @@ exports.isBranchAdmin = (req) => {
   );
 };
 
-
 exports.isStaff = (req) => {
   const role = String(req.user.role || "")
     .trim()
     .toLowerCase();
   return role === "staff" || role === "branch_staff";
 };
-
 
 exports.isClient = (req) => {
   const role = String(req.user.role || "")
@@ -232,7 +215,6 @@ exports.isClient = (req) => {
   return role === "client";
 };
 
-
 exports.isChairman = (req) => {
   const role = String(req.user.role || "")
     .trim()
@@ -240,22 +222,18 @@ exports.isChairman = (req) => {
   return role === "chairman";
 };
 
-
 exports.getUserBranchId = async (req) => {
   const Branch = require("../models/Branch");
 
-  
   if (exports.isChairman(req)) {
-    return null; 
+    return null;
   }
 
-  
   if (exports.isBranchAdmin(req)) {
     const branch = await Branch.findOne({ admin: req.user._id });
     return branch ? branch._id : null;
   }
 
-  
   if (req.user.branch) {
     return req.user.branch;
   }
@@ -263,12 +241,10 @@ exports.getUserBranchId = async (req) => {
   return null;
 };
 
-
 exports.enforceBranchAccess = async (req, res, next) => {
   try {
     const branchId = await exports.getUserBranchId(req);
 
-    
     if (exports.isChairman(req)) {
       req.userBranchId = null;
       return next();
@@ -280,7 +256,6 @@ exports.enforceBranchAccess = async (req, res, next) => {
       );
     }
 
-    
     req.userBranchId = branchId;
     next();
   } catch (err) {

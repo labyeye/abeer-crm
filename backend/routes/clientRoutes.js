@@ -57,7 +57,6 @@ router
     getClientSummary,
   );
 
-
 router
   .route("/:id/advance")
   .get(

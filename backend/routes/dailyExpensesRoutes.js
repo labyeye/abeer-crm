@@ -35,7 +35,6 @@ router.get(
         .trim()
         .toLowerCase();
 
-      
       if (userRole === "client") {
         query.client = req.user._id;
       } else if (userRole !== "chairman") {
@@ -65,7 +64,6 @@ router.get(
     }
   },
 );
-
 
 router.get(
   "/purposes",
@@ -191,7 +189,6 @@ router.post(
         expenseBranch = req.user.branchId || null;
       }
 
-      
       let voucherNumber;
       try {
         const financialYear = computeFinancialYear(date || new Date());
@@ -249,7 +246,6 @@ router.post(
         .populate("client", "name email phone")
         .populate("branch", "name code");
 
-      
       try {
         if (expenseBranch) await updateBranchStats(expenseBranch);
       } catch (err) {
@@ -283,7 +279,6 @@ router.put(
         .populate("client", "name email phone")
         .populate("branch", "name code");
 
-      
       try {
         if (updated && updated.branch)
           await updateBranchStats(updated.branch._id || updated.branch);
@@ -352,7 +347,6 @@ router.delete(
 
       await DailyExpense.findByIdAndDelete(id);
 
-      
       try {
         if (branchId) await updateBranchStats(branchId);
       } catch (err) {
@@ -410,30 +404,45 @@ router.post(
       .populate("branch", "name");
 
     if (!expense) {
-      return res.status(404).json({ success: false, message: "Expense not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Expense not found" });
     }
 
     const phone = expense.client?.whatsapp || expense.client?.phone;
     if (!phone) {
-      return res.status(400).json({ success: false, message: "Professional client has no phone number" });
+      return res
+        .status(400)
+        .json({
+          success: false,
+          message: "Professional client has no phone number",
+        });
     }
 
     const pdfBuffer = await generateExpensePdfBuffer(expense);
 
-    const voucherNumber = expense.voucherNumber || String(expense._id).slice(-8).toUpperCase();
+    const voucherNumber =
+      expense.voucherNumber || String(expense._id).slice(-8).toUpperCase();
     const mediaId = await whatsappService.uploadMedia(
       pdfBuffer,
       "application/pdf",
-      `Payout-${voucherNumber}.pdf`
+      `Payout-${voucherNumber}.pdf`,
     );
 
-    const recipientName = expense.client?.name || expense.client?.displayName || "";
+    const recipientName =
+      expense.client?.name || expense.client?.displayName || "";
     const purpose = expense.purpose || "";
     const amount = `₹${(expense.amount || 0).toLocaleString("en-IN")}`;
     const dateStr = expense.date
-      ? new Date(expense.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+      ? new Date(expense.date).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
       : new Date().toLocaleDateString("en-IN");
-    const paymentMethod = (expense.paymentMethod || "cash").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+    const paymentMethod = (expense.paymentMethod || "cash")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
     const txnId = expense.transactionId || expense.chequeNumber || "-";
 
     const result = await whatsappService.sendTemplate({
@@ -446,7 +455,15 @@ router.post(
       components: [
         {
           type: "header",
-          parameters: [{ type: "document", document: { id: mediaId, filename: `Payout-${voucherNumber}.pdf` } }],
+          parameters: [
+            {
+              type: "document",
+              document: {
+                id: mediaId,
+                filename: `Payout-${voucherNumber}.pdf`,
+              },
+            },
+          ],
         },
         {
           type: "body",
@@ -462,11 +479,19 @@ router.post(
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { recipientName, purpose, amount, dateStr, paymentMethod, txnId, voucherNumber },
+      metadata: {
+        recipientName,
+        purpose,
+        amount,
+        dateStr,
+        paymentMethod,
+        txnId,
+        voucherNumber,
+      },
     });
 
     return res.status(200).json({ success: result.success, data: result });
-  })
+  }),
 );
 
 module.exports = router;

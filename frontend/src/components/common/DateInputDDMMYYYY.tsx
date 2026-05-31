@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 
 type Props = {
   value?: string | null;
@@ -11,17 +11,26 @@ type Props = {
   disabled?: boolean;
 };
 
-const DateInputDDMMYYYY: React.FC<Props> = ({ value, onChange, className, id, name, min, max, disabled }) => {
+const DateInputDDMMYYYY: React.FC<Props> = ({
+  value,
+  onChange,
+  className,
+  id,
+  name,
+  min,
+  max,
+  disabled,
+}) => {
   return (
-    <div className={`w-full items-center gap-3 ${className || ''}`}>
+    <div className={`w-full items-center gap-3 ${className || ""}`}>
       <input
         id={id}
         name={name}
         type="date"
-        value={value || ''}
+        value={value || ""}
         onChange={(e) => onChange && onChange(e.target.value)}
         className="w-full px-3 py-2 border rounded bg-white text-base"
-        style={{ WebkitAppearance: 'none', appearance: 'none' }}
+        style={{ WebkitAppearance: "none", appearance: "none" }}
         min={min}
         max={max}
         disabled={disabled}

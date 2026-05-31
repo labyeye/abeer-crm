@@ -49,7 +49,11 @@ const ensurePaymentReadAccess = async (user, payment) => {
     const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: user._id });
     const paymentClientBranch = String(payment.client?.branch || "");
-    if (!userBranch || !paymentClientBranch || paymentClientBranch !== String(userBranch._id)) {
+    if (
+      !userBranch ||
+      !paymentClientBranch ||
+      paymentClientBranch !== String(userBranch._id)
+    ) {
       return {
         ok: false,
         message: "Access denied: You can only view branch receipts",
@@ -119,7 +123,6 @@ router.get(
   }),
 );
 
-
 router.use(protect);
 
 router.get(
@@ -150,7 +153,8 @@ router.get(
       { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || "30d" },
     );
 
-    const frontendBase = process.env.FRONTEND_PUBLIC_URL || "https://abeerobserver.in";
+    const frontendBase =
+      process.env.FRONTEND_PUBLIC_URL || "https://abeerobserver.in";
     const publicUrl = `${frontendBase}/public/receive-payment-pdf/${payment._id}?token=${token}`;
 
     return res.status(200).json({
@@ -183,12 +187,16 @@ router.post(
       .populate("allocations.booking", "bookingNumber pricing");
 
     if (!payment) {
-      return res.status(404).json({ success: false, message: "Payment not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Payment not found" });
     }
 
     const phone = payment.client?.whatsapp || payment.client?.phone;
     if (!phone) {
-      return res.status(400).json({ success: false, message: "Client has no phone number" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Client has no phone number" });
     }
 
     const pdfBuffer = await generatePaymentPdfBuffer(payment);
@@ -197,22 +205,34 @@ router.post(
     const mediaId = await whatsappService.uploadMedia(
       pdfBuffer,
       "application/pdf",
-      `Receipt-${receiptNumber}.pdf`
+      `Receipt-${receiptNumber}.pdf`,
     );
 
-    const clientName = payment.client?.name || payment.client?.displayName || "";
+    const clientName =
+      payment.client?.name || payment.client?.displayName || "";
     const paidAmount = `₹${(payment.amount || 0).toLocaleString("en-IN")}`;
     const paymentDate = payment.date
-      ? new Date(payment.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+      ? new Date(payment.date).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
       : new Date().toLocaleDateString("en-IN");
 
     const primaryBooking = payment.booking || payment.bookings?.[0];
-    const invoiceNo = primaryBooking?.bookingNumber
-      || payment.allocations?.map(a => a.booking?.bookingNumber).filter(Boolean).join(", ")
-      || "-";
+    const invoiceNo =
+      primaryBooking?.bookingNumber ||
+      payment.allocations
+        ?.map((a) => a.booking?.bookingNumber)
+        .filter(Boolean)
+        .join(", ") ||
+      "-";
     const remainingAmount = `₹${(primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
-    const paymentMethod = (payment.method || "cash").replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
-    const txnId = payment.transactionId || payment.chequeNumber || payment.reference || "-";
+    const paymentMethod = (payment.method || "cash")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const txnId =
+      payment.transactionId || payment.chequeNumber || payment.reference || "-";
 
     const result = await whatsappService.sendTemplate({
       to: phone,
@@ -224,7 +244,15 @@ router.post(
       components: [
         {
           type: "header",
-          parameters: [{ type: "document", document: { id: mediaId, filename: `Receipt-${receiptNumber}.pdf` } }],
+          parameters: [
+            {
+              type: "document",
+              document: {
+                id: mediaId,
+                filename: `Receipt-${receiptNumber}.pdf`,
+              },
+            },
+          ],
         },
         {
           type: "body",
@@ -242,11 +270,20 @@ router.post(
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { clientName, receiptNumber, invoiceNo, paidAmount, remainingAmount, paymentMethod, txnId, paymentDate },
+      metadata: {
+        clientName,
+        receiptNumber,
+        invoiceNo,
+        paidAmount,
+        remainingAmount,
+        paymentMethod,
+        txnId,
+        paymentDate,
+      },
     });
 
     return res.status(200).json({ success: result.success, data: result });
-  })
+  }),
 );
 
 router.post(
@@ -274,7 +311,6 @@ router.post(
       parsedAllocations = allocations;
     }
 
-    
     if (useAdvance && advanceAmount && client) {
       const Client = require("../models/Client");
       const clientDoc = await Client.findById(client);
@@ -293,13 +329,11 @@ router.post(
       }
     }
 
-    
     let receiptNumber;
     try {
       const financialYear = computeFinancialYear(date || new Date());
       const counterKey = `rcp_counter_${financialYear}`;
 
-      
       let counter = await Counter.findOne({ _id: counterKey });
       let seq;
       if (
@@ -342,7 +376,7 @@ router.post(
       method: method || "cash",
       notes: notes || "",
       allocations: parsedAllocations || [],
-      advanceCredit: 0, 
+      advanceCredit: 0,
       receiptNumber,
       transactionId: req.body.transactionId,
       chequeNumber: req.body.chequeNumber,
@@ -359,9 +393,6 @@ router.post(
           allocs = bookingArray.map((bId) => ({ booking: bId, amount: share }));
         }
 
-        
-        
-        
         let totalAppliedToBills = 0;
         const updatedAllocations = [];
 
@@ -383,17 +414,16 @@ router.post(
               const applied = Math.min(requested, currentRemaining);
               const advanced = Math.max(0, requested - applied);
 
-              
               b.pricing.totalReceived = currentTotalReceived + applied;
-              
+
               b.pricing.remainingAmount = Math.max(
                 0,
                 bookingTotal - b.pricing.totalReceived,
               );
-              
+
               b.pricing.advanceAmount =
                 (b.pricing.advanceAmount || 0) + advanced;
-              
+
               if (b.pricing.remainingAmount === 0)
                 b.paymentStatus = "completed";
               else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
@@ -408,7 +438,6 @@ router.post(
                 advancedAmount: advanced,
               });
             } else {
-              
               updatedAllocations.push({
                 booking: bId,
                 amount: requested,
@@ -424,11 +453,9 @@ router.post(
           }
         }
 
-        
         payment.allocations = updatedAllocations;
         await payment.save();
 
-        
         const excessAmount =
           Number(amount || 0) -
           totalAppliedToBills -
@@ -436,8 +463,7 @@ router.post(
             (s, a) => s + (a.advancedAmount || 0),
             0,
           ) || 0);
-        
-        
+
         const additionalExcess = excessAmount > 0 ? excessAmount : 0;
         if (
           (additionalExcess > 0 ||
@@ -459,12 +485,11 @@ router.post(
               (clientDoc.advanceBalance || 0) + totalAdvanced;
             await clientDoc.save();
           }
-          
+
           payment.advanceCredit = totalAdvanced;
           await payment.save();
         }
       } else if (booking) {
-        
         const b = await Booking.findById(booking);
         if (b && b.pricing) {
           const bookingTotal = b.pricing.totalAmount || 0;
@@ -477,21 +502,19 @@ router.post(
           const applied = Math.min(requested, currentRemaining);
           const advanced = Math.max(0, requested - applied);
 
-          
           b.pricing.totalReceived = currentTotalReceived + applied;
-          
+
           b.pricing.remainingAmount = Math.max(
             0,
             bookingTotal - b.pricing.totalReceived,
           );
-          
+
           b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
           else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";
           await b.save();
 
-          
           payment.allocations = [
             {
               booking: b._id,
@@ -513,7 +536,6 @@ router.post(
           await payment.save();
         }
       } else {
-        
         if (client) {
           advanceCreditAmount = Number(amount || 0);
           const Client = require("../models/Client");
@@ -523,7 +545,7 @@ router.post(
               (clientDoc.advanceBalance || 0) + Number(amount || 0);
             await clientDoc.save();
           }
-          
+
           payment.advanceCredit = Number(amount || 0);
           await payment.save();
         }
@@ -537,8 +559,14 @@ router.post(
 
     await payment.populate([
       { path: "client", select: "name displayName address phone email gstin" },
-      { path: "booking", select: "bookingNumber title functionDetails pricing" },
-      { path: "bookings", select: "bookingNumber title functionDetails pricing" },
+      {
+        path: "booking",
+        select: "bookingNumber title functionDetails pricing",
+      },
+      {
+        path: "bookings",
+        select: "bookingNumber title functionDetails pricing",
+      },
       {
         path: "allocations.booking",
         select: "bookingNumber title functionDetails pricing",
@@ -550,7 +578,6 @@ router.post(
   }),
 );
 
-
 router.get(
   "/",
   authorize("chairman", "admin", "manager", "client"),
@@ -558,12 +585,10 @@ router.get(
     const { client, limit = 100, branch, startDate, endDate } = req.query;
     const q = {};
 
-    
     const userRole = String(req.user.role || "")
       .trim()
       .toLowerCase();
 
-    
     if (
       userRole === "admin" ||
       userRole === "branch_admin" ||
@@ -572,7 +597,6 @@ router.get(
       const Branch = require("../models/Branch");
       const userBranch = await Branch.findOne({ admin: req.user._id });
       if (userBranch) {
-        
         const Client = require("../models/Client");
         const branchClients = await Client.find({
           branch: userBranch._id,
@@ -581,7 +605,6 @@ router.get(
         q.client = { $in: branchClients.map((c) => c._id) };
       }
     } else if (userRole === "chairman") {
-      
       if (branch) {
         const Client = require("../models/Client");
         const branchClients = await Client.find({
@@ -591,13 +614,11 @@ router.get(
         q.client = { $in: branchClients.map((c) => c._id) };
       }
     } else if (userRole === "client") {
-      
       q.client = req.user._id;
     }
 
     if (client && userRole !== "client") q.client = client;
 
-    
     if (startDate || endDate) {
       q.date = {};
       if (startDate) {
@@ -607,12 +628,11 @@ router.get(
       if (endDate) {
         const e = new Date(endDate);
         if (!isNaN(e.getTime())) {
-          
           e.setHours(23, 59, 59, 999);
           q.date.$lte = e;
         }
       }
-      
+
       if (Object.keys(q.date).length === 0) delete q.date;
     }
 
@@ -631,7 +651,6 @@ router.get(
   }),
 );
 
-
 router.get(
   "/client/:id/bookings",
   authorize("chairman", "admin", "manager"),
@@ -645,7 +664,6 @@ router.get(
   }),
 );
 
-
 router.put(
   "/:id",
   authorize("chairman", "admin", "manager"),
@@ -655,13 +673,12 @@ router.put(
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: "Payment not found" });
 
-    
     const prevAmount = payment.amount;
     const prevBooking = payment.booking ? String(payment.booking) : null;
     const prevBookings = Array.isArray(payment.bookings)
       ? payment.bookings.map((x) => String(x))
       : [];
-    
+
     const prevAllocations = Array.isArray(payment.allocations)
       ? payment.allocations.map((a) => ({
           booking: String(a.booking),
@@ -675,15 +692,12 @@ router.put(
     Object.assign(payment, updates);
     await payment.save();
 
-    
     try {
-      
       if (prevAllocations && prevAllocations.length > 0) {
         for (const a of prevAllocations) {
           try {
             const bPrev = await Booking.findById(a.booking);
             if (bPrev && bPrev.pricing) {
-              
               const appliedAmount = Number(a.applied || a.appliedAmount || 0);
               bPrev.pricing.totalReceived = Math.max(
                 0,
@@ -710,10 +724,8 @@ router.put(
           }
         }
       } else if (prevBooking) {
-        
         const bPrev = await Booking.findById(prevBooking);
         if (bPrev && bPrev.pricing) {
-          
           bPrev.pricing.totalReceived = Math.max(
             0,
             (bPrev.pricing.totalReceived || 0) - Number(prevAmount || 0),
@@ -731,13 +743,12 @@ router.put(
         }
       }
 
-      
       if (payment.allocations && payment.allocations.length > 0) {
         for (const a of payment.allocations) {
           try {
             const bId = a.booking || a;
             const b = await Booking.findById(bId);
-            
+
             const requested = Number(a.amount || 0);
             let applied = Number(a.appliedAmount || a.applied || 0);
             let advanced = Number(a.advancedAmount || a.advanced || 0);
@@ -778,7 +789,6 @@ router.put(
           }
         }
       } else if (payment.bookings && payment.bookings.length > 0) {
-        
         const share = Number(payment.amount || 0) / payment.bookings.length;
         for (const bId of payment.bookings) {
           try {
@@ -841,7 +851,6 @@ router.put(
       console.error("Failed to reconcile booking after payment update", e);
     }
 
-    
     if (prevInvoice || payment.invoice) {
       try {
         const Invoice = require("../models/Invoice");
@@ -884,8 +893,14 @@ router.put(
 
     await payment.populate([
       { path: "client", select: "name displayName address phone email gstin" },
-      { path: "booking", select: "bookingNumber title functionDetails pricing" },
-      { path: "bookings", select: "bookingNumber title functionDetails pricing" },
+      {
+        path: "booking",
+        select: "bookingNumber title functionDetails pricing",
+      },
+      {
+        path: "bookings",
+        select: "bookingNumber title functionDetails pricing",
+      },
       {
         path: "allocations.booking",
         select: "bookingNumber title functionDetails pricing",
@@ -897,7 +912,6 @@ router.put(
   }),
 );
 
-
 router.delete(
   "/:id",
   authorize("chairman", "admin"),
@@ -906,15 +920,12 @@ router.delete(
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: "Payment not found" });
 
-    
     try {
-      
       if (payment.allocations && payment.allocations.length > 0) {
         for (const a of payment.allocations) {
           try {
             const b = await Booking.findById(a.booking || a);
             if (b && b.pricing) {
-              
               const applied = Number(a.appliedAmount || a.applied || 0);
               const advanced = Number(a.advancedAmount || a.advanced || 0);
               b.pricing.totalReceived = Math.max(
@@ -944,7 +955,6 @@ router.delete(
           }
         }
       } else if (payment.bookings && payment.bookings.length > 0) {
-        
         const share = Number(payment.amount || 0) / payment.bookings.length;
         for (const bId of payment.bookings) {
           try {
@@ -979,7 +989,6 @@ router.delete(
       } else if (payment.booking) {
         const b = await Booking.findById(payment.booking);
         if (b && b.pricing) {
-          
           if (payment.allocations && payment.allocations.length === 1) {
             const a = payment.allocations[0];
             const applied = Number(a.appliedAmount || a.applied || 0);
@@ -1010,7 +1019,7 @@ router.delete(
               (b.pricing.advanceAmount || 0) - Number(payment.amount || 0),
             );
           }
-          
+
           if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
           else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
           else b.paymentStatus = "pending";

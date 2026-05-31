@@ -65,13 +65,11 @@ const CLEAN_QR_OPTIONS = {
   },
 };
 
-
 export const DEFAULT_RECEIPT_QR_POSITION_MM: QrPositionMm = {
   x: 10,
   y: 67,
   size: 23,
 };
-
 
 const POSITIONS = {
   receiptNo: { x: 86, y: 88 },
@@ -89,17 +87,12 @@ const POSITIONS = {
   qrCode: DEFAULT_RECEIPT_QR_POSITION_MM,
 };
 
-
-
 const mmToPt = (mm: number) => mm * 2.83464567;
 const yTopToBottom = (pageHeight: number, yMmFromTop: number) =>
   pageHeight - mmToPt(yMmFromTop);
 
-
-
-
 const formatIndianCurrency = (num: number): string => {
-  return new Intl.NumberFormat('en-IN', {
+  return new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num);
@@ -211,23 +204,56 @@ const resolveAllocationBookingLabel = (allocation: any): string => {
 };
 
 const convertAmountToWords = (amount: number): string => {
-  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
-  const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
-  
+  const ones = [
+    "",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+  ];
+  const teens = [
+    "Ten",
+    "Eleven",
+    "Twelve",
+    "Thirteen",
+    "Fourteen",
+    "Fifteen",
+    "Sixteen",
+    "Seventeen",
+    "Eighteen",
+    "Nineteen",
+  ];
+  const tens = [
+    "",
+    "",
+    "Twenty",
+    "Thirty",
+    "Forty",
+    "Fifty",
+    "Sixty",
+    "Seventy",
+    "Eighty",
+    "Ninety",
+  ];
+
   if (amount === 0) return "Zero";
   if (amount < 0) return "Minus " + convertAmountToWords(-amount);
-  
+
   const convertHundreds = (num: number): string => {
     let result = "";
     const hundreds = Math.floor(num / 100);
     const remainder = num % 100;
-    
+
     if (hundreds > 0) {
       result += ones[hundreds] + " Hundred";
       if (remainder > 0) result += " ";
     }
-    
+
     if (remainder >= 20) {
       result += tens[Math.floor(remainder / 10)];
       if (remainder % 10 > 0) {
@@ -238,16 +264,16 @@ const convertAmountToWords = (amount: number): string => {
     } else if (remainder > 0) {
       result += ones[remainder];
     }
-    
+
     return result;
   };
-  
+
   let crores = Math.floor(amount / 10000000);
   let lakhs = Math.floor((amount % 10000000) / 100000);
   let thousands = Math.floor((amount % 100000) / 1000);
   let hundreds = Math.floor(amount % 1000);
   let result = "";
-  
+
   if (crores > 0) {
     result += convertHundreds(crores) + " Crore ";
   }
@@ -260,7 +286,7 @@ const convertAmountToWords = (amount: number): string => {
   if (hundreds > 0) {
     result += convertHundreds(hundreds);
   }
-  
+
   return result.trim() + " Rupees only";
 };
 
@@ -270,8 +296,6 @@ const toArrayBuffer = (bytes: Uint8Array) => {
   return copy.buffer;
 };
 
-
-
 const buildReceiptPdfBytes = async (
   payment: PaymentData,
   options?: ReceiptPdfOptions,
@@ -279,54 +303,126 @@ const buildReceiptPdfBytes = async (
   try {
     const [templateBytes, fontBytes] = await Promise.all([
       fetch(moneyReceiptTemplateUrl).then((r) => r.arrayBuffer()),
-      fetch(customFont).then((res) => res.arrayBuffer())
+      fetch(customFont).then((res) => res.arrayBuffer()),
     ]);
 
     const doc = await PDFDocument.load(templateBytes);
     doc.registerFontkit(fontkit);
-    
+
     const shareTechFont = await doc.embedFont(fontBytes);
     const fontRegular = await doc.embedFont(StandardFonts.Helvetica);
     const page = doc.getPage(0);
     const pageHeight = page.getHeight();
 
-    
     const amount = Number(payment.amount || 0);
     const client = payment.client;
-    const clientName = typeof client === "object" ? client.name || client.displayName || "-" : "-";
-    const clientAddress = typeof client === "object" ? formatClientAddress(client.address) : "-";
+    const clientName =
+      typeof client === "object"
+        ? client.name || client.displayName || "-"
+        : "-";
+    const clientAddress =
+      typeof client === "object" ? formatClientAddress(client.address) : "-";
     const clientPhone = typeof client === "object" ? client.phone || "-" : "-";
-    const referenceValue = payment.transactionId || payment.reference || payment.chequeNumber || "-";
-    const receiptNo = payment.receiptNumber || (payment._id ? String(payment._id).slice(-8).toUpperCase() : "-");
+    const referenceValue =
+      payment.transactionId || payment.reference || payment.chequeNumber || "-";
+    const receiptNo =
+      payment.receiptNumber ||
+      (payment._id ? String(payment._id).slice(-8).toUpperCase() : "-");
 
-    
-    drawText(page, shareTechFont, pageHeight, receiptNo, POSITIONS.receiptNo, { size: 10 });
+    drawText(page, shareTechFont, pageHeight, receiptNo, POSITIONS.receiptNo, {
+      size: 10,
+    });
 
-    
-    drawSpacedText(page, fontRegular, pageHeight, formatDateChequeStyle(payment.date), POSITIONS.receiptDate, { size: 9, gapMm: 4.2 });
+    drawSpacedText(
+      page,
+      fontRegular,
+      pageHeight,
+      formatDateChequeStyle(payment.date),
+      POSITIONS.receiptDate,
+      { size: 9, gapMm: 4.2 },
+    );
 
-    
-    drawText(page, fontRegular, pageHeight, ` ${clientName}`, POSITIONS.clientName, { size: 9, maxWidthMm: 120 });
-    drawText(page, fontRegular, pageHeight, ` ${clientAddress}`, POSITIONS.clientAddress, { size: 8, maxWidthMm: 115 });
-    drawText(page, fontRegular, pageHeight, ` ${clientPhone}`, POSITIONS.clientPhone, { size: 9 });
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientName}`,
+      POSITIONS.clientName,
+      { size: 9, maxWidthMm: 120 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientAddress}`,
+      POSITIONS.clientAddress,
+      { size: 8, maxWidthMm: 115 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientPhone}`,
+      POSITIONS.clientPhone,
+      { size: 9 },
+    );
 
     const amountInWords = convertAmountToWords(amount);
-    drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      amountInWords,
+      POSITIONS.amountWords,
+      { size: 8 },
+    );
 
-    
     const formattedAmount = `${formatIndianCurrency(amount)}/-`;
-    drawText(page, shareTechFont, pageHeight, formattedAmount, POSITIONS.amount, { size: 12 });
-    drawText(page, fontRegular, pageHeight, amountInWords, POSITIONS.amountWords, { size: 8 });
+    drawText(
+      page,
+      shareTechFont,
+      pageHeight,
+      formattedAmount,
+      POSITIONS.amount,
+      { size: 12 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      amountInWords,
+      POSITIONS.amountWords,
+      { size: 8 },
+    );
 
-    
-    drawText(page, fontRegular, pageHeight, getPaymentMethodDisplay(payment.method), POSITIONS.method, { size: 9 });
-    drawText(page, fontRegular, pageHeight, referenceValue, POSITIONS.reference, { size: 9 });
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      getPaymentMethodDisplay(payment.method),
+      POSITIONS.method,
+      { size: 9 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      referenceValue,
+      POSITIONS.reference,
+      { size: 9 },
+    );
 
-    
     const allocations = payment.allocations || [];
     if (allocations.length > 0) {
       const firstLabel = resolveAllocationBookingLabel(allocations[0]);
-      drawText(page, fontRegular, pageHeight, firstLabel, POSITIONS.descriptionStart, { size: 9, maxWidthMm: 40 });
+      drawText(
+        page,
+        fontRegular,
+        pageHeight,
+        firstLabel,
+        POSITIONS.descriptionStart,
+        { size: 9, maxWidthMm: 40 },
+      );
 
       if (allocations.length > 1) {
         const others = allocations
@@ -335,21 +431,46 @@ const buildReceiptPdfBytes = async (
           .filter(Boolean)
           .join(", ");
         if (others) {
-          drawText(page, fontRegular, pageHeight, ` ${others}`, POSITIONS.extraRow, { size: 8, maxWidthMm: 180 });
+          drawText(
+            page,
+            fontRegular,
+            pageHeight,
+            ` ${others}`,
+            POSITIONS.extraRow,
+            { size: 8, maxWidthMm: 180 },
+          );
         }
       }
     } else if (payment.booking) {
-        const singleLabel = typeof payment.booking === 'string' ? payment.booking : (payment.booking.bookingNumber || payment.booking.title);
-        drawText(page, fontRegular, pageHeight, String(singleLabel || "-"), POSITIONS.descriptionStart, { size: 9 });
+      const singleLabel =
+        typeof payment.booking === "string"
+          ? payment.booking
+          : payment.booking.bookingNumber || payment.booking.title;
+      drawText(
+        page,
+        fontRegular,
+        pageHeight,
+        String(singleLabel || "-"),
+        POSITIONS.descriptionStart,
+        { size: 9 },
+      );
     }
 
-    
-    drawText(page, fontRegular, pageHeight, `${payment.notes || ""}`, POSITIONS.notes, { size: 9, maxWidthMm: 120 });
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      `${payment.notes || ""}`,
+      POSITIONS.notes,
+      { size: 9, maxWidthMm: 120 },
+    );
 
-    
     if (options?.qrPublicUrl) {
       try {
-        const qrDataUrl = await QRCode.toDataURL(options.qrPublicUrl, CLEAN_QR_OPTIONS);
+        const qrDataUrl = await QRCode.toDataURL(
+          options.qrPublicUrl,
+          CLEAN_QR_OPTIONS,
+        );
         const qrBytes = await fetch(qrDataUrl).then((r) => r.arrayBuffer());
         const qrImage = await doc.embedPng(qrBytes);
 

@@ -9,20 +9,20 @@
  *   WA_API_VERSION       — e.g. v18.0 (optional, defaults to v18.0)
  */
 
-const https = require('https');
-const WhatsAppLog = require('../models/WhatsAppLog');
+const https = require("https");
+const WhatsAppLog = require("../models/WhatsAppLog");
 
 class WhatsAppService {
   constructor() {
     this.phoneNumberId = process.env.WA_PHONE_NUMBER_ID;
     this.accessToken = process.env.WA_ACCESS_TOKEN;
-    this.apiVersion = process.env.WA_API_VERSION || 'v18.0';
+    this.apiVersion = process.env.WA_API_VERSION || "v18.0";
     this.enabled = !!(this.phoneNumberId && this.accessToken);
 
     if (!this.enabled) {
       console.warn(
-        '[WhatsApp] WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set — ' +
-          'messages will be logged but NOT sent to WhatsApp API.'
+        "[WhatsApp] WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set — " +
+          "messages will be logged but NOT sent to WhatsApp API.",
       );
     }
   }
@@ -35,41 +35,47 @@ class WhatsAppService {
     return new Promise((resolve, reject) => {
       const body = JSON.stringify(payload);
       const options = {
-        hostname: 'graph.facebook.com',
+        hostname: "graph.facebook.com",
         path: `/${this.apiVersion}/${this.phoneNumberId}/messages`,
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           Authorization: `Bearer ${this.accessToken}`,
-          'Content-Length': Buffer.byteLength(body),
+          "Content-Length": Buffer.byteLength(body),
         },
       };
 
-      console.log('[WhatsApp] Sending payload:', JSON.stringify(payload, null, 2));
+      console.log(
+        "[WhatsApp] Sending payload:",
+        JSON.stringify(payload, null, 2),
+      );
 
       const req = https.request(options, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
+        let raw = "";
+        res.on("data", (chunk) => (raw += chunk));
+        res.on("end", () => {
           try {
             const parsed = JSON.parse(raw);
             if (res.statusCode >= 200 && res.statusCode < 300) {
               resolve(parsed);
             } else {
-              console.error('[WhatsApp] API error response:', JSON.stringify(parsed, null, 2));
+              console.error(
+                "[WhatsApp] API error response:",
+                JSON.stringify(parsed, null, 2),
+              );
               const err = parsed?.error;
               const msg = err
-                ? `(#${err.code}) ${err.message}${err.error_data ? ' | ' + JSON.stringify(err.error_data) : ''}`
+                ? `(#${err.code}) ${err.message}${err.error_data ? " | " + JSON.stringify(err.error_data) : ""}`
                 : `HTTP ${res.statusCode}`;
               reject(new Error(msg));
             }
           } catch {
-            reject(new Error('Failed to parse WhatsApp API response'));
+            reject(new Error("Failed to parse WhatsApp API response"));
           }
         });
       });
 
-      req.on('error', reject);
+      req.on("error", reject);
       req.write(body);
       req.end();
     });
@@ -85,8 +91,8 @@ class WhatsAppService {
    */
   static buildBodyComponent(params = []) {
     return {
-      type: 'body',
-      parameters: params.map((p) => ({ type: 'text', text: String(p) })),
+      type: "body",
+      parameters: params.map((p) => ({ type: "text", text: String(p) })),
     };
   }
 
@@ -95,12 +101,12 @@ class WhatsAppService {
    * @param {string} documentUrl  — public URL of the PDF
    * @param {string} filename     — filename shown in WhatsApp
    */
-  static buildDocumentHeaderComponent(documentUrl, filename = 'document.pdf') {
+  static buildDocumentHeaderComponent(documentUrl, filename = "document.pdf") {
     return {
-      type: 'header',
+      type: "header",
       parameters: [
         {
-          type: 'document',
+          type: "document",
           document: { link: documentUrl, filename },
         },
       ],
@@ -114,10 +120,10 @@ class WhatsAppService {
    */
   static buildButtonComponent(index, payload) {
     return {
-      type: 'button',
-      sub_type: 'quick_reply',
+      type: "button",
+      sub_type: "quick_reply",
       index: String(index),
-      parameters: [{ type: 'payload', payload }],
+      parameters: [{ type: "payload", payload }],
     };
   }
 
@@ -153,16 +159,16 @@ class WhatsAppService {
       entityType,
       entityId,
       templateName,
-      languageCode = 'en',
+      languageCode = "en",
       components = [],
-      messageType = 'template',
+      messageType = "template",
       sentBy,
       branch,
       metadata = {},
       automationType,
     } = opts;
 
-    const raw = String(to).replace(/[^0-9]/g, '');
+    const raw = String(to).replace(/[^0-9]/g, "");
     // Auto-prefix country code 91 for bare 10-digit Indian numbers
     const phone = raw.length === 10 ? `91${raw}` : raw;
 
@@ -176,7 +182,7 @@ class WhatsAppService {
       templateName,
       languageCode,
       messageType,
-      status: 'pending',
+      status: "pending",
       sentBy: sentBy || undefined,
       branch: branch || undefined,
       metadata,
@@ -186,22 +192,22 @@ class WhatsAppService {
     // 2. If WhatsApp API is not configured, mark failed and return
     if (!this.enabled) {
       await WhatsAppLog.findByIdAndUpdate(log._id, {
-        status: 'failed',
+        status: "failed",
         failedAt: new Date(),
-        errorMessage: 'WhatsApp API not configured (missing env vars)',
+        errorMessage: "WhatsApp API not configured (missing env vars)",
       });
       return {
         success: false,
         logId: log._id.toString(),
-        error: 'WhatsApp API not configured',
+        error: "WhatsApp API not configured",
       };
     }
 
     // 3. Build request payload
     const payload = {
-      messaging_product: 'whatsapp',
+      messaging_product: "whatsapp",
       to: phone,
-      type: 'template',
+      type: "template",
       template: {
         name: templateName,
         language: { code: languageCode },
@@ -214,16 +220,16 @@ class WhatsAppService {
       const waMessageId = response?.messages?.[0]?.id;
 
       await WhatsAppLog.findByIdAndUpdate(log._id, {
-        status: 'sent',
+        status: "sent",
         sentAt: new Date(),
         waMessageId: waMessageId || undefined,
       });
 
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
-      const errorMessage = err?.message || 'Unknown WhatsApp API error';
+      const errorMessage = err?.message || "Unknown WhatsApp API error";
       await WhatsAppLog.findByIdAndUpdate(log._id, {
-        status: 'failed',
+        status: "failed",
         failedAt: new Date(),
         errorMessage,
       });
@@ -246,53 +252,55 @@ class WhatsAppService {
   uploadMedia(buffer, mimeType, filename) {
     return new Promise((resolve, reject) => {
       const boundary = `----WA${Date.now()}`;
-      const CRLF = '\r\n';
+      const CRLF = "\r\n";
       const headerPart = Buffer.from(
         `--${boundary}${CRLF}` +
-        `Content-Disposition: form-data; name="messaging_product"${CRLF}${CRLF}` +
-        `whatsapp${CRLF}` +
-        `--${boundary}${CRLF}` +
-        `Content-Disposition: form-data; name="type"${CRLF}${CRLF}` +
-        `${mimeType}${CRLF}` +
-        `--${boundary}${CRLF}` +
-        `Content-Disposition: form-data; name="file"; filename="${filename}"${CRLF}` +
-        `Content-Type: ${mimeType}${CRLF}${CRLF}`,
-        'utf8'
+          `Content-Disposition: form-data; name="messaging_product"${CRLF}${CRLF}` +
+          `whatsapp${CRLF}` +
+          `--${boundary}${CRLF}` +
+          `Content-Disposition: form-data; name="type"${CRLF}${CRLF}` +
+          `${mimeType}${CRLF}` +
+          `--${boundary}${CRLF}` +
+          `Content-Disposition: form-data; name="file"; filename="${filename}"${CRLF}` +
+          `Content-Type: ${mimeType}${CRLF}${CRLF}`,
+        "utf8",
       );
-      const footerPart = Buffer.from(`${CRLF}--${boundary}--${CRLF}`, 'utf8');
+      const footerPart = Buffer.from(`${CRLF}--${boundary}--${CRLF}`, "utf8");
       const body = Buffer.concat([headerPart, buffer, footerPart]);
 
       const options = {
-        hostname: 'graph.facebook.com',
+        hostname: "graph.facebook.com",
         path: `/${this.apiVersion}/${this.phoneNumberId}/media`,
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': `multipart/form-data; boundary=${boundary}`,
+          "Content-Type": `multipart/form-data; boundary=${boundary}`,
           Authorization: `Bearer ${this.accessToken}`,
-          'Content-Length': body.length,
+          "Content-Length": body.length,
         },
       };
 
       const req = https.request(options, (res) => {
-        let raw = '';
-        res.on('data', (chunk) => (raw += chunk));
-        res.on('end', () => {
+        let raw = "";
+        res.on("data", (chunk) => (raw += chunk));
+        res.on("end", () => {
           try {
             const parsed = JSON.parse(raw);
             if (parsed.id) {
               resolve(parsed.id);
             } else {
-              const msg = parsed?.error?.message || `Media upload failed: HTTP ${res.statusCode}`;
-              console.error('[WhatsApp] Media upload error:', parsed);
+              const msg =
+                parsed?.error?.message ||
+                `Media upload failed: HTTP ${res.statusCode}`;
+              console.error("[WhatsApp] Media upload error:", parsed);
               reject(new Error(msg));
             }
           } catch {
-            reject(new Error('Failed to parse media upload response'));
+            reject(new Error("Failed to parse media upload response"));
           }
         });
       });
 
-      req.on('error', reject);
+      req.on("error", reject);
       req.write(body);
       req.end();
     });
@@ -304,18 +312,18 @@ class WhatsAppService {
 
   async sendTextReply(to, text) {
     if (!this.enabled) return;
-    const raw = String(to).replace(/[^0-9]/g, '');
+    const raw = String(to).replace(/[^0-9]/g, "");
     const phone = raw.length === 10 ? `91${raw}` : raw;
     const payload = {
-      messaging_product: 'whatsapp',
+      messaging_product: "whatsapp",
       to: phone,
-      type: 'text',
+      type: "text",
       text: { body: text },
     };
     try {
       await this._request(payload);
     } catch (err) {
-      console.error('[WhatsApp] Failed to send text reply:', err.message);
+      console.error("[WhatsApp] Failed to send text reply:", err.message);
     }
   }
 
@@ -328,19 +336,35 @@ class WhatsAppService {
    * Template: booking_quotation
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} totalAmount
    */
-  async sendBookingQuotation({ to, recipientName, clientName, bookingNumber, totalAmount, sentBy, branch, entityId }) {
+  async sendBookingQuotation({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    totalAmount,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
       WhatsAppService.buildBodyComponent([
-        clientName, bookingNumber, totalAmount,
+        clientName,
+        bookingNumber,
+        totalAmount,
       ]),
-      WhatsAppService.buildButtonComponent(0, 'ACCEPT_QUOTATION'),
-      WhatsAppService.buildButtonComponent(1, 'DENY_QUOTATION'),
+      WhatsAppService.buildButtonComponent(0, "ACCEPT_QUOTATION"),
+      WhatsAppService.buildButtonComponent(1, "DENY_QUOTATION"),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'booking', entityId,
-      templateName: 'booking_quotation',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "booking_quotation",
+      components,
+      sentBy,
+      branch,
       metadata: { clientName, bookingNumber, totalAmount },
     });
   }
@@ -351,22 +375,57 @@ class WhatsAppService {
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate
    *         {{4}} venue       {{5}} totalAmount     {{6}} dueAmount
    */
-  async sendBookingConfirmation({ to, recipientName, clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount, pdfUrl, sentBy, branch, entityId }) {
+  async sendBookingConfirmation({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    eventDate,
+    venue,
+    totalAmount,
+    dueAmount,
+    pdfUrl,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [];
     if (pdfUrl) {
-      components.push(WhatsAppService.buildDocumentHeaderComponent(pdfUrl, `Invoice-${bookingNumber}.pdf`));
+      components.push(
+        WhatsAppService.buildDocumentHeaderComponent(
+          pdfUrl,
+          `Invoice-${bookingNumber}.pdf`,
+        ),
+      );
     }
     components.push(
       WhatsAppService.buildBodyComponent([
-        clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount,
-      ])
+        clientName,
+        bookingNumber,
+        eventDate,
+        venue,
+        totalAmount,
+        dueAmount,
+      ]),
     );
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'booking', entityId,
-      templateName: 'booking_confirmation',
-      components, sentBy, branch,
-      metadata: { clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount },
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "booking_confirmation",
+      components,
+      sentBy,
+      branch,
+      metadata: {
+        clientName,
+        bookingNumber,
+        eventDate,
+        venue,
+        totalAmount,
+        dueAmount,
+      },
     });
   }
 
@@ -375,7 +434,20 @@ class WhatsAppService {
    * Template: staff_assignment
    * Params: {{1}} staffName  {{2}} clientName  {{3}} eventDate  {{4}} venue  {{5}} role
    */
-  async sendStaffAssignment({ to, recipientName, staffName, bookingNumber, eventDateTime, service, venueAndAddress, clientContact, inventory, sentBy, branch, entityId }) {
+  async sendStaffAssignment({
+    to,
+    recipientName,
+    staffName,
+    bookingNumber,
+    eventDateTime,
+    service,
+    venueAndAddress,
+    clientContact,
+    inventory,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
       WhatsAppService.buildBodyComponent([
         staffName,
@@ -388,11 +460,24 @@ class WhatsAppService {
       ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'staff',
-      entityType: 'booking', entityId,
-      templateName: 'staff_assignment',
-      components, sentBy, branch,
-      metadata: { staffName, bookingNumber, eventDateTime, service, venueAndAddress, clientContact, inventory },
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "booking",
+      entityId,
+      templateName: "staff_assignment",
+      components,
+      sentBy,
+      branch,
+      metadata: {
+        staffName,
+        bookingNumber,
+        eventDateTime,
+        service,
+        venueAndAddress,
+        clientContact,
+        inventory,
+      },
     });
   }
 
@@ -401,16 +486,40 @@ class WhatsAppService {
    * Template: event_reminder_client
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} time
    */
-  async sendEventReminderClient({ to, recipientName, clientName, bookingNumber, eventDateTime, service, venueAndAddress, crewContacts, sentBy, branch, entityId }) {
+  async sendEventReminderClient({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    eventDateTime,
+    service,
+    venueAndAddress,
+    crewContacts,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDateTime, service, venueAndAddress, crewContacts || '-']),
+      WhatsAppService.buildBodyComponent([
+        clientName,
+        bookingNumber,
+        eventDateTime,
+        service,
+        venueAndAddress,
+        crewContacts || "-",
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'booking', entityId,
-      templateName: 'event_reminder_client',
-      components, sentBy, branch,
-      automationType: 'event_reminder_client',
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "event_reminder_client",
+      components,
+      sentBy,
+      branch,
+      automationType: "event_reminder_client",
       metadata: { clientName, bookingNumber, eventDate, venue, time },
     });
   }
@@ -420,17 +529,48 @@ class WhatsAppService {
    * Template: event_reminder_staff
    * Params: {{1}} staffName  {{2}} clientName  {{3}} bookingNumber  {{4}} eventDate  {{5}} venue  {{6}} time
    */
-  async sendEventReminderStaff({ to, recipientName, staffName, clientName, bookingNumber, eventDate, venue, time, sentBy, branch, entityId }) {
+  async sendEventReminderStaff({
+    to,
+    recipientName,
+    staffName,
+    clientName,
+    bookingNumber,
+    eventDate,
+    venue,
+    time,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([staffName, clientName, bookingNumber, eventDate, venue, time]),
+      WhatsAppService.buildBodyComponent([
+        staffName,
+        clientName,
+        bookingNumber,
+        eventDate,
+        venue,
+        time,
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'staff',
-      entityType: 'booking', entityId,
-      templateName: 'event_reminder_staff',
-      components, sentBy, branch,
-      automationType: 'event_reminder_staff',
-      metadata: { staffName, clientName, bookingNumber, eventDate, venue, time },
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "booking",
+      entityId,
+      templateName: "event_reminder_staff",
+      components,
+      sentBy,
+      branch,
+      automationType: "event_reminder_staff",
+      metadata: {
+        staffName,
+        clientName,
+        bookingNumber,
+        eventDate,
+        venue,
+        time,
+      },
     });
   }
 
@@ -439,18 +579,38 @@ class WhatsAppService {
    * Template: quotation_followup
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} totalAmount
    */
-  async sendQuotationFollowUp({ to, recipientName, clientName, bookingNumber, eventDate, totalAmount, sentBy, branch, entityId }) {
+  async sendQuotationFollowUp({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    eventDate,
+    totalAmount,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, bookingNumber, eventDate, totalAmount]),
-      WhatsAppService.buildButtonComponent(0, 'ACCEPT_QUOTATION'),
-      WhatsAppService.buildButtonComponent(1, 'DENY_QUOTATION'),
+      WhatsAppService.buildBodyComponent([
+        clientName,
+        bookingNumber,
+        eventDate,
+        totalAmount,
+      ]),
+      WhatsAppService.buildButtonComponent(0, "ACCEPT_QUOTATION"),
+      WhatsAppService.buildButtonComponent(1, "DENY_QUOTATION"),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'booking', entityId,
-      templateName: 'quotation_followup',
-      components, sentBy, branch,
-      automationType: 'quotation_followup',
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "quotation_followup",
+      components,
+      sentBy,
+      branch,
+      automationType: "quotation_followup",
       metadata: { clientName, bookingNumber, eventDate, totalAmount },
     });
   }
@@ -460,16 +620,36 @@ class WhatsAppService {
    * Template: payment_followup
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} dueAmount  {{4}} dueDate
    */
-  async sendPaymentFollowUp({ to, recipientName, clientName, bookingNumber, dueAmount, dueDate, sentBy, branch, entityId }) {
+  async sendPaymentFollowUp({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    dueAmount,
+    dueDate,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, bookingNumber, dueAmount, dueDate || 'soon']),
+      WhatsAppService.buildBodyComponent([
+        clientName,
+        bookingNumber,
+        dueAmount,
+        dueDate || "soon",
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'booking', entityId,
-      templateName: 'payment_followup',
-      components, sentBy, branch,
-      automationType: 'payment_followup',
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "payment_followup",
+      components,
+      sentBy,
+      branch,
+      automationType: "payment_followup",
       metadata: { clientName, bookingNumber, dueAmount, dueDate },
     });
   }
@@ -479,22 +659,54 @@ class WhatsAppService {
    * Template: payment_confirmation
    * Params: {{1}} clientName  {{2}} receiptNumber  {{3}} paidAmount  {{4}} remainingAmount  {{5}} date
    */
-  async sendPaymentConfirmation({ to, recipientName, clientName, receiptNumber, paidAmount, remainingAmount, date, pdfUrl, sentBy, branch, entityId }) {
+  async sendPaymentConfirmation({
+    to,
+    recipientName,
+    clientName,
+    receiptNumber,
+    paidAmount,
+    remainingAmount,
+    date,
+    pdfUrl,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [];
     if (pdfUrl) {
-      components.push(WhatsAppService.buildDocumentHeaderComponent(pdfUrl, `Receipt-${receiptNumber}.pdf`));
+      components.push(
+        WhatsAppService.buildDocumentHeaderComponent(
+          pdfUrl,
+          `Receipt-${receiptNumber}.pdf`,
+        ),
+      );
     }
     components.push(
       WhatsAppService.buildBodyComponent([
-        clientName, receiptNumber, paidAmount, remainingAmount, date,
-      ])
+        clientName,
+        receiptNumber,
+        paidAmount,
+        remainingAmount,
+        date,
+      ]),
     );
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'payment', entityId,
-      templateName: 'payment_confirmation',
-      components, sentBy, branch,
-      metadata: { clientName, receiptNumber, paidAmount, remainingAmount, date },
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "payment",
+      entityId,
+      templateName: "payment_confirmation",
+      components,
+      sentBy,
+      branch,
+      metadata: {
+        clientName,
+        receiptNumber,
+        paidAmount,
+        remainingAmount,
+        date,
+      },
     });
   }
 
@@ -503,15 +715,37 @@ class WhatsAppService {
    * Template: salary_paid
    * Params: {{1}} staffName  {{2}} period  {{3}} netSalary  {{4}} paymentMethod  {{5}} paymentType
    */
-  async sendSalaryPaid({ to, recipientName, staffName, period, netSalary, paymentMethod, paymentType, sentBy, branch, entityId }) {
+  async sendSalaryPaid({
+    to,
+    recipientName,
+    staffName,
+    period,
+    netSalary,
+    paymentMethod,
+    paymentType,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([staffName, period, netSalary, paymentMethod, paymentType]),
+      WhatsAppService.buildBodyComponent([
+        staffName,
+        period,
+        netSalary,
+        paymentMethod,
+        paymentType,
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'staff',
-      entityType: 'salary', entityId,
-      templateName: 'salary_paid',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "salary",
+      entityId,
+      templateName: "salary_paid",
+      components,
+      sentBy,
+      branch,
       metadata: { staffName, period, netSalary, paymentMethod, paymentType },
     });
   }
@@ -521,15 +755,35 @@ class WhatsAppService {
    * Template: salary_advance
    * Params: {{1}} staffName  {{2}} advanceAmount  {{3}} date  {{4}} status
    */
-  async sendSalaryAdvance({ to, recipientName, staffName, advanceAmount, date, status, sentBy, branch, entityId }) {
+  async sendSalaryAdvance({
+    to,
+    recipientName,
+    staffName,
+    advanceAmount,
+    date,
+    status,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([staffName, advanceAmount, date, status]),
+      WhatsAppService.buildBodyComponent([
+        staffName,
+        advanceAmount,
+        date,
+        status,
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'staff',
-      entityType: 'salary', entityId,
-      templateName: 'salary_advance',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "salary",
+      entityId,
+      templateName: "salary_advance",
+      components,
+      sentBy,
+      branch,
       metadata: { staffName, advanceAmount, date, status },
     });
   }
@@ -539,15 +793,36 @@ class WhatsAppService {
    * Template: expense_confirmation
    * Params: {{1}} recipientName  {{2}} expenseTitle  {{3}} amount  {{4}} date  {{5}} status
    */
-  async sendExpenseConfirmation({ to, recipientName, expenseTitle, amount, date, status, sentBy, branch, entityId }) {
+  async sendExpenseConfirmation({
+    to,
+    recipientName,
+    expenseTitle,
+    amount,
+    date,
+    status,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([recipientName, expenseTitle, amount, date, status]),
+      WhatsAppService.buildBodyComponent([
+        recipientName,
+        expenseTitle,
+        amount,
+        date,
+        status,
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'staff',
-      entityType: 'expense', entityId,
-      templateName: 'expense_confirmation',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "expense",
+      entityId,
+      templateName: "expense_confirmation",
+      components,
+      sentBy,
+      branch,
       metadata: { recipientName, expenseTitle, amount, date, status },
     });
   }
@@ -557,15 +832,35 @@ class WhatsAppService {
    * Template: photo_selection
    * Params: {{1}} clientName  {{2}} galleryLink  {{3}} accessCode  {{4}} expiryDate
    */
-  async sendPhotoSelection({ to, recipientName, clientName, selectionDeadline, galleryLink, accessCode, sentBy, branch, entityId }) {
+  async sendPhotoSelection({
+    to,
+    recipientName,
+    clientName,
+    selectionDeadline,
+    galleryLink,
+    accessCode,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [
-      WhatsAppService.buildBodyComponent([clientName, selectionDeadline || 'As soon as possible', galleryLink, accessCode]),
+      WhatsAppService.buildBodyComponent([
+        clientName,
+        selectionDeadline || "As soon as possible",
+        galleryLink,
+        accessCode,
+      ]),
     ];
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'photo_selection', entityId,
-      templateName: 'photo_selection',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "photo_selection",
+      entityId,
+      templateName: "photo_selection",
+      components,
+      sentBy,
+      branch,
       metadata: { clientName, galleryLink, accessCode, expiryDate },
     });
   }
@@ -575,19 +870,39 @@ class WhatsAppService {
    * Template: send_report
    * Params: {{1}} recipientName  {{2}} reportTitle  {{3}} period
    */
-  async sendReport({ to, recipientName, reportTitle, period, documentUrl, filename, sentBy, branch, entityId }) {
+  async sendReport({
+    to,
+    recipientName,
+    reportTitle,
+    period,
+    documentUrl,
+    filename,
+    sentBy,
+    branch,
+    entityId,
+  }) {
     const components = [];
     if (documentUrl) {
-      components.push(WhatsAppService.buildDocumentHeaderComponent(documentUrl, filename || 'Report.pdf'));
+      components.push(
+        WhatsAppService.buildDocumentHeaderComponent(
+          documentUrl,
+          filename || "Report.pdf",
+        ),
+      );
     }
     components.push(
-      WhatsAppService.buildBodyComponent([recipientName, reportTitle, period])
+      WhatsAppService.buildBodyComponent([recipientName, reportTitle, period]),
     );
     return this.sendTemplate({
-      to, recipientName, recipientType: 'client',
-      entityType: 'report', entityId,
-      templateName: 'send_report',
-      components, sentBy, branch,
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "report",
+      entityId,
+      templateName: "send_report",
+      components,
+      sentBy,
+      branch,
       metadata: { recipientName, reportTitle, period },
     });
   }
@@ -603,18 +918,20 @@ class WhatsAppService {
    */
   async notifyAdmin({ eventTitle, details, sentBy, branch }) {
     const adminPhone = process.env.WA_ADMIN_PHONE;
-    if (!adminPhone) return { success: false, error: 'WA_ADMIN_PHONE not set' };
+    if (!adminPhone) return { success: false, error: "WA_ADMIN_PHONE not set" };
 
     const components = [
       WhatsAppService.buildBodyComponent([eventTitle, details]),
     ];
     return this.sendTemplate({
       to: adminPhone,
-      recipientName: 'Admin',
-      recipientType: 'admin',
-      entityType: 'general',
-      templateName: 'admin_notification',
-      components, sentBy, branch,
+      recipientName: "Admin",
+      recipientType: "admin",
+      entityType: "general",
+      templateName: "admin_notification",
+      components,
+      sentBy,
+      branch,
       metadata: { eventTitle, details },
     });
   }

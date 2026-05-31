@@ -10,11 +10,9 @@ const paymentSchema = new mongoose.Schema(
       required: true,
     },
     booking: { type: mongoose.Schema.Types.ObjectId, ref: "Booking" },
-    
+
     bookings: [{ type: mongoose.Schema.Types.ObjectId, ref: "Booking" }],
-    
-    
-    
+
     allocations: [
       {
         booking: { type: mongoose.Schema.Types.ObjectId, ref: "Booking" },

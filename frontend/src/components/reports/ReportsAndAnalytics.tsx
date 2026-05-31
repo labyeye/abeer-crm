@@ -40,7 +40,6 @@ const ReportsAndAnalytics = () => {
   const [isSelectedEntityDropdownOpen, setIsSelectedEntityDropdownOpen] =
     useState(false);
 
-  
   const [entityType, setEntityType] = useState<"client" | "branch" | "staff">(
     "client",
   );
@@ -59,7 +58,6 @@ const ReportsAndAnalytics = () => {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const { user } = useAuth();
 
-  
   const clientTotalSpent =
     clientInvoices?.reduce(
       (sum, inv) => sum + Number(inv.paid || inv.total || 0),
@@ -96,7 +94,6 @@ const ReportsAndAnalytics = () => {
   })();
 
   useEffect(() => {
-    
     const loadOptions = async () => {
       try {
         if (entityType === "client") {
@@ -202,14 +199,13 @@ const ReportsAndAnalytics = () => {
     }
   };
 
-  
   function getArrayFromResponse(res: any) {
     if (!res) return [];
     if (Array.isArray(res)) return res;
     if (Array.isArray(res.data)) return res.data;
     if (Array.isArray(res.items)) return res.items;
     if (Array.isArray(res.docs)) return res.docs;
-    
+
     const val = Object.values(res).find((v: any) => Array.isArray(v));
     return Array.isArray(val) ? val : [];
   }

@@ -34,7 +34,10 @@ import {
   branchAPI,
   serviceCategoryAPI,
 } from "../../services/api";
-import WhatsAppButton, { BookingWhatsAppMenu, buildBookingOptions } from "../whatsapp/WhatsAppButton";
+import WhatsAppButton, {
+  BookingWhatsAppMenu,
+  buildBookingOptions,
+} from "../whatsapp/WhatsAppButton";
 import StatCard from "../ui/StatCard";
 
 interface Booking {
@@ -987,7 +990,6 @@ const BookingManagement = () => {
         Array.isArray(scheduleList) && scheduleList.length === 1;
 
       const functionDetailsList = scheduleList.map((s: any) => {
-        
         const rawDate =
           s.date && String(s.date).trim() !== ""
             ? new Date(s.date)
@@ -1764,7 +1766,6 @@ const BookingManagement = () => {
 
       const jsonContent = JSON.stringify(gstData, null, 2);
 
-      
       const blob = new Blob([jsonContent], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -1786,7 +1787,6 @@ const BookingManagement = () => {
         message: `GST data exported successfully (${seenInvoiceNumbers.size} invoices)`,
       });
 
-      
       setGstExportStartDate("");
       setGstExportEndDate("");
     } catch (error) {
@@ -2454,7 +2454,11 @@ const BookingManagement = () => {
                             <span className="mr-2">
                               <BookingWhatsAppMenu
                                 entityId={booking._id}
-                                recipientPhone={(booking.client as any)?.whatsapp || booking.client?.phone || ""}
+                                recipientPhone={
+                                  (booking.client as any)?.whatsapp ||
+                                  booking.client?.phone ||
+                                  ""
+                                }
                                 recipientName={booking.client?.name || ""}
                                 options={buildBookingOptions(booking as any)}
                               />
@@ -4936,10 +4940,14 @@ const BookingManagement = () => {
                 {/* Photo Selection WhatsApp — send gallery link to client */}
                 {selectedBooking && (
                   <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-xl">
-                    <p className="text-sm font-semibold text-green-800 mb-3">Send Photo Selection Link via WhatsApp</p>
+                    <p className="text-sm font-semibold text-green-800 mb-3">
+                      Send Photo Selection Link via WhatsApp
+                    </p>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Gallery Link</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">
+                          Gallery Link
+                        </label>
                         <input
                           type="text"
                           id="wa_gallery_link"
@@ -4948,7 +4956,9 @@ const BookingManagement = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Access Code</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">
+                          Access Code
+                        </label>
                         <input
                           type="text"
                           id="wa_access_code"
@@ -4957,7 +4967,9 @@ const BookingManagement = () => {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-gray-600 mb-1">Expiry Date (optional)</label>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">
+                          Expiry Date (optional)
+                        </label>
                         <input
                           type="text"
                           id="wa_expiry"
@@ -4971,27 +4983,66 @@ const BookingManagement = () => {
                       entityId={selectedBooking._id}
                       templateName="photo_selection"
                       templateDisplayName="Photo Selection Link"
-                      recipientPhone={(selectedBooking.client as any)?.whatsapp || selectedBooking.client?.phone || ""}
+                      recipientPhone={
+                        (selectedBooking.client as any)?.whatsapp ||
+                        selectedBooking.client?.phone ||
+                        ""
+                      }
                       recipientName={selectedBooking.client?.name || ""}
                       recipientType="client"
                       size="md"
                       label="Send Gallery Link"
                       variablePreview={[
-                        { label: "Client", value: selectedBooking.client?.name || "" },
-                        { label: "Selection Deadline", value: "(from Deadline field above)" },
-                        { label: "Gallery Link", value: "(from Gallery Link field above)" },
-                        { label: "Access Code", value: "(from Access Code field above)" },
+                        {
+                          label: "Client",
+                          value: selectedBooking.client?.name || "",
+                        },
+                        {
+                          label: "Selection Deadline",
+                          value: "(from Deadline field above)",
+                        },
+                        {
+                          label: "Gallery Link",
+                          value: "(from Gallery Link field above)",
+                        },
+                        {
+                          label: "Access Code",
+                          value: "(from Access Code field above)",
+                        },
                       ]}
                       components={(() => {
-                        const link = (document.getElementById("wa_gallery_link") as HTMLInputElement)?.value || "See gallery link";
-                        const code = (document.getElementById("wa_access_code") as HTMLInputElement)?.value || "N/A";
-                        const deadline = (document.getElementById("wa_expiry") as HTMLInputElement)?.value || "As soon as possible";
-                        return [{ type: "body", parameters: [
-                          { type: "text", text: selectedBooking.client?.name || "" },
-                          { type: "text", text: deadline },
-                          { type: "text", text: link },
-                          { type: "text", text: code },
-                        ]}];
+                        const link =
+                          (
+                            document.getElementById(
+                              "wa_gallery_link",
+                            ) as HTMLInputElement
+                          )?.value || "See gallery link";
+                        const code =
+                          (
+                            document.getElementById(
+                              "wa_access_code",
+                            ) as HTMLInputElement
+                          )?.value || "N/A";
+                        const deadline =
+                          (
+                            document.getElementById(
+                              "wa_expiry",
+                            ) as HTMLInputElement
+                          )?.value || "As soon as possible";
+                        return [
+                          {
+                            type: "body",
+                            parameters: [
+                              {
+                                type: "text",
+                                text: selectedBooking.client?.name || "",
+                              },
+                              { type: "text", text: deadline },
+                              { type: "text", text: link },
+                              { type: "text", text: code },
+                            ],
+                          },
+                        ];
                       })()}
                     />
                   </div>

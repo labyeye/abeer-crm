@@ -1,14 +1,7 @@
-
-
-
-
-
-
-
-import React, { useEffect, useState } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { useLocation } from '../../contexts/LocationContext';
-import LocationPermission from './LocationPermission';
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../../contexts/AuthContext";
+import { useLocation } from "../../contexts/LocationContext";
+import LocationPermission from "./LocationPermission";
 
 interface LocationGuardProps {
   children: React.ReactNode;
@@ -16,12 +9,10 @@ interface LocationGuardProps {
 
 const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
   const { user, shouldForceLocationPrompt } = useAuth();
-  const { permissionGranted, permissionDenied, requestLocationPermission } = useLocation();
+  const { permissionGranted, permissionDenied, requestLocationPermission } =
+    useLocation();
   const [showPermissionScreen, setShowPermissionScreen] = useState(false);
   const [checking, setChecking] = useState(true);
-
-  
-
 
   useEffect(() => {
     const checkPermission = async () => {
@@ -30,19 +21,17 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
         return;
       }
 
-      
-      const wasGranted = localStorage.getItem('locationPermissionGranted') === 'true';
-      const wasDenied = localStorage.getItem('locationPermissionDenied') === 'true';
+      const wasGranted =
+        localStorage.getItem("locationPermissionGranted") === "true";
+      const wasDenied =
+        localStorage.getItem("locationPermissionDenied") === "true";
 
       if (wasGranted) {
-        
         await requestLocationPermission();
         setShowPermissionScreen(false);
       } else if (!wasDenied && !permissionGranted) {
-        
         setShowPermissionScreen(true);
       } else if (wasDenied) {
-        
         setShowPermissionScreen(false);
       }
 
@@ -52,22 +41,14 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     checkPermission();
   }, [user, requestLocationPermission]);
 
-  
-
-
   const handlePermissionGranted = () => {
     setShowPermissionScreen(false);
   };
 
-  
-
-
   const handlePermissionDenied = () => {
-    
     setShowPermissionScreen(false);
   };
 
-  
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -79,7 +60,6 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     );
   }
 
-  
   if (showPermissionScreen && user && shouldForceLocationPrompt(user)) {
     return (
       <LocationPermission
@@ -89,7 +69,6 @@ const LocationGuard: React.FC<LocationGuardProps> = ({ children }) => {
     );
   }
 
-  
   return <>{children}</>;
 };
 

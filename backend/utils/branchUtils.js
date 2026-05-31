@@ -97,7 +97,6 @@ const computeBranchRevenueBreakdown = async (branchId) => {
 
     breakdown.total = breakdown.invoices + breakdown.bookings;
 
-    
     await Branch.findByIdAndUpdate(branchId, {
       revenue: {
         total: breakdown.total,

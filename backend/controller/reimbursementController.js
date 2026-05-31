@@ -6,13 +6,9 @@ const ErrorResponse = require("../utils/ErrorResponse");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 
-
-
-
 exports.createReimbursement = asyncHandler(async (req, res, next) => {
   const { staff, client, booking, items, notes, branch } = req.body;
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
@@ -20,7 +16,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
   const Client = require("../models/Client");
   let branchToUse = branch;
 
-  
   if (userRole === "staff") {
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (!staffRecord) {
@@ -36,7 +31,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     }
     branchToUse = staffRecord.branch;
 
-    
     if (booking) {
       const Booking = require("../models/Booking");
       const bookingRecord = await Booking.findById(booking);
@@ -69,7 +63,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       }
     }
   } else if (userRole === "client") {
-    
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord || clientRecord.category !== "professional") {
       return next(
@@ -81,7 +74,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     }
     branchToUse = clientRecord.branch;
 
-    
     if (booking) {
       const Booking = require("../models/Booking");
       const bookingRecord = await Booking.findById(booking);
@@ -122,7 +114,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    
     const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
@@ -131,7 +122,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     branchToUse = userBranch._id;
   }
 
-  
   if (!staff && !client) {
     return next(new ErrorResponse("Staff or Client is required", 400));
   }
@@ -142,7 +132,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     );
   }
 
-  
   for (const item of items) {
     if (!item.purpose || !item.amount || !item.reimbursementType) {
       return next(
@@ -153,7 +142,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       );
     }
 
-    
     if (item.reimbursementType === "bank transfer") {
       if (
         !item.bankAccountDetails ||
@@ -171,7 +159,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       }
     }
 
-    
     if (item.reimbursementType === "upi" && !item.upiId) {
       return next(new ErrorResponse("UPI ID is required for UPI payment", 400));
     }
@@ -186,7 +173,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     branch: branchToUse || req.user?.branchId,
   });
 
-  
   await reimbursement.populate([
     { path: "staff", select: "name employeeId designation phone email" },
     { path: "client", select: "name phone email" },
@@ -194,14 +180,11 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     { path: "branch", select: "name code" },
   ]);
 
-  
   try {
-    
     const adminUsers = await User.find({
       role: { $in: ["chairman", "admin"] },
     });
 
-    
     const chairmanStaff = await Staff.find({
       additionalRoles: "chairman",
       user: { $exists: true },
@@ -214,11 +197,10 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
       if (s.user) recipientIds.add(s.user.toString());
     });
 
-    
     if (req.user?._id) recipientIds.delete(req.user._id.toString());
 
     const notifications = [];
-    
+
     let requesterName = "Staff Member";
     if (reimbursement.staff && reimbursement.staff.name) {
       requesterName = reimbursement.staff.name;
@@ -252,7 +234,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     }
   } catch (error) {
     console.error("Error sending notifications:", error);
-    
   }
 
   res.status(201).json({
@@ -260,9 +241,6 @@ exports.createReimbursement = asyncHandler(async (req, res, next) => {
     data: reimbursement,
   });
 });
-
-
-
 
 exports.getReimbursements = asyncHandler(async (req, res, next) => {
   const {
@@ -278,10 +256,8 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     limit = 50,
   } = req.query;
 
-  
   const filter = {};
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
@@ -289,13 +265,11 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
   const Client = require("../models/Client");
 
   if (userRole === "staff") {
-    
     const staffRecord = await Staff.findOne({ user: req.user._id });
     if (!staffRecord) {
       return next(new ErrorResponse("Staff record not found", 403));
     }
 
-    
     const isChairman =
       staffRecord.additionalRoles &&
       staffRecord.additionalRoles.includes("chairman");
@@ -304,13 +278,11 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
       filter.staff = staffRecord._id;
     }
   } else if (userRole === "client") {
-    
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord) {
       return next(new ErrorResponse("Client record not found", 403));
     }
 
-    
     const Booking = require("../models/Booking");
     const assignedBookings = await Booking.find({
       $or: [
@@ -323,7 +295,6 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     }).select("_id");
     const bookingIds = assignedBookings.map((b) => b._id);
 
-    
     filter.$or = [
       { client: clientRecord._id },
       { booking: { $in: bookingIds } },
@@ -333,7 +304,6 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    
     const Branch = require("../models/Branch");
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
@@ -341,7 +311,6 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     }
     filter.branch = userBranch._id;
   } else {
-    
     if (staff) filter.staff = staff;
     if (client) filter.client = client;
     if (branch) filter.branch = branch;
@@ -351,7 +320,6 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
   if (status) filter["items.status"] = status;
   if (reimbursementType) filter["items.reimbursementType"] = reimbursementType;
 
-  
   if (startDate || endDate) {
     filter.createdAt = {};
     if (startDate) filter.createdAt.$gte = new Date(startDate);
@@ -385,9 +353,6 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.getReimbursementById = asyncHandler(async (req, res, next) => {
   const reimbursement = await Reimbursement.findById(req.params.id)
     .populate("staff", "name employeeId designation phone email")
@@ -403,7 +368,6 @@ exports.getReimbursementById = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Reimbursement not found", 404));
   }
 
-  
   if (
     req.user?.branchId &&
     req.user?.role !== "chairman" &&
@@ -420,9 +384,6 @@ exports.getReimbursementById = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.updateReimbursement = asyncHandler(async (req, res, next) => {
   let reimbursement = await Reimbursement.findById(req.params.id);
 
@@ -430,7 +391,6 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Reimbursement not found", 404));
   }
 
-  
   if (
     req.user?.branchId &&
     req.user?.role !== "chairman" &&
@@ -443,7 +403,6 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
 
   const { staff, client, booking, items, notes, branch } = req.body;
 
-  
   if (items) {
     if (!Array.isArray(items) || items.length === 0) {
       return next(
@@ -505,9 +464,6 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.deleteReimbursement = asyncHandler(async (req, res, next) => {
   const reimbursement = await Reimbursement.findById(req.params.id);
 
@@ -515,7 +471,6 @@ exports.deleteReimbursement = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Reimbursement not found", 404));
   }
 
-  
   if (
     req.user?.branchId &&
     req.user?.role !== "chairman" &&
@@ -535,9 +490,6 @@ exports.deleteReimbursement = asyncHandler(async (req, res, next) => {
   });
 });
 
-
-
-
 exports.updateItemStatus = asyncHandler(async (req, res, next) => {
   const { status } = req.body;
   const { id, itemId } = req.params;
@@ -553,7 +505,6 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
     return next(new ErrorResponse("Reimbursement not found", 404));
   }
 
-  
   const item = reimbursement.items.id(itemId);
   if (!item) {
     return next(new ErrorResponse("Reimbursement item not found", 404));
@@ -563,10 +514,8 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
   item.status = status;
   await reimbursement.save();
 
-  
   if (status === "approved" && previousStatus !== "approved") {
     try {
-      
       const year = new Date().getFullYear();
       const fy = `${year}-${year + 1}`;
       const counterKey = `expense_${fy}`;
@@ -580,7 +529,6 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
       const seq = counter.seq || 1;
       const expenseNumber = `EXP-${fy}-${String(seq).padStart(4, "0")}`;
 
-      
       let paymentMethod = "cash";
       if (item.reimbursementType === "bank transfer") {
         paymentMethod = "bank_transfer";
@@ -588,7 +536,6 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
         paymentMethod = "upi";
       }
 
-      
       const expense = await Expense.create({
         company: req.user?.company,
         branch: reimbursement.branch,
@@ -615,7 +562,6 @@ exports.updateItemStatus = asyncHandler(async (req, res, next) => {
       );
     } catch (error) {
       console.error("Error creating expense from reimbursement:", error);
-      
     }
   }
 

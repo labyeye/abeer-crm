@@ -34,7 +34,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [selectedBooking, setSelectedBooking] = useState<string | null>(null);
   const [multiSelectMode, setMultiSelectMode] = useState<boolean>(false);
   const [selectedBookings, setSelectedBookings] = useState<string[]>([]);
-  
+
   const [bookingRowAmounts, setBookingRowAmounts] = useState<
     Record<string, number>
   >({});
@@ -55,7 +55,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [amount, setAmount] = useState<number | "">("");
   const [method, setMethod] = useState<string>("cash");
 
-  
   const [isMethodDropdownOpen, setIsMethodDropdownOpen] = useState(false);
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [isBookingDropdownOpen, setIsBookingDropdownOpen] = useState(false);
@@ -106,7 +105,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       setClientsLoading(true);
       try {
         const res = await clientAPI.getClients();
-        
+
         const list = Array.isArray(res) ? res : res && res.data ? res.data : [];
         setClients(list);
       } catch (err) {
@@ -123,12 +122,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [user]);
 
-  
   useEffect(() => {
     (async () => {
       setAllPaymentsLoading(true);
       try {
-        const res = await paymentAPI.getPayments({ limit: 1000 }); 
+        const res = await paymentAPI.getPayments({ limit: 1000 });
         const list = Array.isArray(res)
           ? res
           : res && res.data
@@ -143,7 +141,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     })();
   }, []);
 
-  
   useEffect(() => {
     if (user?.role === "client" || selectedClient) {
       (async () => {
@@ -165,7 +162,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [user, selectedClient]);
 
-  
   const totalReceived = allPayments.reduce(
     (s, p) => s + Number(p?.amount || 0),
     0,
@@ -224,7 +220,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     })();
   }, [selectedClient]);
 
-  
   useEffect(() => {
     if (!selectedClient) {
       setClientAdvanceBalance(0);
@@ -241,12 +236,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   }, [selectedClient]);
 
   useEffect(() => {
-    
     if (multiSelectMode) return;
     if (!selectedBooking) return;
     const b = bookings.find((x: any) => x._id === selectedBooking);
     if (b) {
-      
       const pref =
         b.pricing?.remainingAmount ??
         b.pricing?.finalAmount ??
@@ -257,22 +250,20 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   }, [selectedBooking, bookings, multiSelectMode]);
 
-  
   useEffect(() => {
     if (!bookings || bookings.length === 0) {
       setBookingRowAmounts({});
       return;
     }
-    
+
     setBookingRowAmounts((prev) => {
       const next: Record<string, number> = { ...prev };
       bookings.forEach((b) => {
         if (!(b._id in next)) {
-          
           next[b._id] = 0;
         }
       });
-      
+
       Object.keys(next).forEach((k) => {
         if (!bookings.find((b) => b._id === k)) delete next[k];
       });
@@ -280,23 +271,19 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     });
   }, [bookings]);
 
-  
   const totalSelectedAmount = Object.values(bookingRowAmounts).reduce(
     (s, v) => s + Number(v || 0),
     0,
   );
 
-  
   useEffect(() => {
     if (multiSelectMode) {
       setAmount(totalSelectedAmount);
     }
-    
   }, [multiSelectMode, totalSelectedAmount]);
 
-  
   useEffect(() => {
-    if (multiSelectMode) return; 
+    if (multiSelectMode) return;
     if (!selectedBooking) return;
 
     const b = bookings.find((x: any) => x._id === selectedBooking);
@@ -304,14 +291,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       b?.pricing?.remainingAmount ?? b?.pricing?.totalAmount ?? b?.amount ?? 0;
 
     if (useAdvanceForPayment) {
-      
       const net = Math.max(
         0,
         Number(remaining) - Number(advanceAmountToUse || 0),
       );
       setAmount(net);
     } else {
-      
       setAmount(remaining);
     }
   }, [
@@ -322,7 +307,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     multiSelectMode,
   ]);
 
-  
   useEffect(() => {
     if (!selectedBooking) {
       setBookingPayments([]);
@@ -356,7 +340,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (!amount || Number(amount) <= 0)
       return setError("Please enter a valid amount");
 
-    
     if (method === "upi" && !transactionId)
       return setError("Transaction ID is required for UPI payments");
     if (method === "bank_transfer" && !transactionId)
@@ -366,13 +349,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (method === "cheque" && !chequeNumber)
       return setError("Cheque Number is required for Cheque payments");
 
-    
     if (multiSelectMode && selectedBookings.length === 0) {
       return setError(
         "Please select at least one booking for multi-select mode",
       );
     }
-    
 
     setSaving(true);
     try {
@@ -386,22 +367,19 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         notes,
       };
 
-      
       if (useAdvanceForPayment && advanceAmountToUse > 0) {
         payload.useAdvance = true;
         payload.advanceAmount = Number(advanceAmountToUse);
       }
 
-      
       if (multiSelectMode && selectedBookings.length > 0) {
-        
         const allocationsPayload = selectedBookings.map((id) => ({
           booking: id,
           amount: Number(bookingRowAmounts[id] || 0),
         }));
-        payload.allocations = allocationsPayload; 
-        payload.bookings = selectedBookings; 
-        
+        payload.allocations = allocationsPayload;
+        payload.bookings = selectedBookings;
+
         payload.amount = Number(totalSelectedAmount);
       } else if (selectedBooking) {
         payload.booking = selectedBooking;
@@ -412,13 +390,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       } else {
         res = await paymentAPI.createPayment(payload);
       }
-      
+
       const createdPayment = Array.isArray(res)
         ? res[0]
         : res && res.data
           ? res.data
           : res;
-      
+
       if (selectedClient) {
         try {
           const res = await paymentAPI.getClientBookings(selectedClient);
@@ -429,16 +407,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               : [];
           setBookings(list);
 
-          
           const advanceRes = await clientAPI.getClientAdvance(selectedClient);
           setClientAdvanceBalance(advanceRes.data?.advanceBalance || 0);
 
-          
           setUseAdvanceForPayment(false);
           setAdvanceAmountToUse(0);
-
-          
-          
         } catch (e) {
           console.error("Failed to refresh bookings after payment", e);
         }
@@ -455,7 +428,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : res2 && res2.data
               ? res2.data
               : res2 || [];
-          
+
           let finalList = list2 || [];
           if (createdPayment && createdPayment._id) {
             const exists = finalList.some(
@@ -468,16 +441,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           console.error("Failed to refresh booking payments after payment", e);
         }
       } else if (multiSelectMode) {
-        
         setSelectedBookings([]);
         setBookingRowAmounts({});
         setAmount("");
       }
 
-      
       await refreshAllPayments();
 
-      
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
       setSaving(false);
@@ -485,7 +455,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       alert(editingPaymentId ? "Payment updated" : "Payment saved");
       setEditingPaymentId(null);
       setShowModal(false);
-      
+
       setSelectedClient(null);
       setSelectedBooking(null);
       setMultiSelectMode(false);
@@ -505,11 +475,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   };
 
   const handleEdit = (p: any) => {
-    
     setEditingPaymentId(p._id);
     setSelectedClient(p.client?._id || p.client || selectedClient);
 
-    
     if (
       (p.allocations &&
         Array.isArray(p.allocations) &&
@@ -517,7 +485,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       (p.bookings && Array.isArray(p.bookings) && p.bookings.length > 0)
     ) {
       setMultiSelectMode(true);
-      
+
       const allocs =
         Array.isArray(p.allocations) && p.allocations.length > 0
           ? p.allocations
@@ -532,7 +500,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           ? allocs.map((a: any) => a.booking || a._id || a)
           : idsFromBookings;
       setSelectedBookings(ids);
-      
+
       const map: Record<string, number> = {};
       if (allocs.length > 0) {
         allocs.forEach((a: any) => {
@@ -565,9 +533,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     setTransactionId(p.transactionId || p.reference || "");
     setChequeNumber(p.chequeNumber || "");
     setNotes(p.notes || "");
-    
+
     setShowModal(true);
-    
+
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -595,7 +563,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       return;
     try {
       await paymentAPI.deletePayment(p._id);
-      
+
       if (selectedBooking) {
         const res2 = await paymentAPI.getPayments({
           booking: selectedBooking,
@@ -608,7 +576,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : res2 || [];
         setBookingPayments(list2);
       }
-      
+
       if (selectedClient) {
         const resb = await paymentAPI.getClientBookings(selectedClient);
         const listb = Array.isArray(resb)
@@ -618,10 +586,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             : [];
         setBookings(listb);
       }
-      
+
       await refreshAllPayments();
 
-      
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
       alert("Payment deleted");
@@ -831,32 +798,68 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   <Download className="w-4.5 h-4.5" />
                                 </button>
                                 {/* WhatsApp payment confirmation */}
-                                {user?.role !== "client" && (() => {
-                                  const clientObj = typeof p.client === "object" ? p.client : clients.find((c: any) => c._id === (p.client?._id || p.client));
-                                  const phone = clientObj?.whatsapp || clientObj?.phone || "";
-                                  const dateStr = p.date ? new Date(p.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : new Date().toLocaleDateString("en-IN");
-                                  return phone ? (
-                                    <WhatsAppButton
-                                      entityType="payment"
-                                      entityId={p._id}
-                                      templateName="payment_confirmation"
-                                      templateDisplayName="Payment Confirmation"
-                                      recipientPhone={phone}
-                                      recipientName={clientObj?.name || ""}
-                                      recipientType="client"
-                                      size="sm"
-                                      label=""
-                                      variablePreview={[
-                                        { label: "Client", value: clientObj?.name || "" },
-                                        { label: "Receipt No.", value: p.receiptNumber || "" },
-                                        { label: "Paid Amount", value: `₹${p.amount || 0}` },
-                                        { label: "Remaining", value: `₹${p.remainingAmount ?? (p.booking?.pricing?.remainingAmount) ?? 0}` },
-                                        { label: "Date", value: dateStr },
-                                      ]}
-                                      sendFn={() => paymentAPI.sendWhatsAppConfirmation(p._id)}
-                                    />
-                                  ) : null;
-                                })()}
+                                {user?.role !== "client" &&
+                                  (() => {
+                                    const clientObj =
+                                      typeof p.client === "object"
+                                        ? p.client
+                                        : clients.find(
+                                            (c: any) =>
+                                              c._id ===
+                                              (p.client?._id || p.client),
+                                          );
+                                    const phone =
+                                      clientObj?.whatsapp ||
+                                      clientObj?.phone ||
+                                      "";
+                                    const dateStr = p.date
+                                      ? new Date(p.date).toLocaleDateString(
+                                          "en-IN",
+                                          {
+                                            day: "2-digit",
+                                            month: "short",
+                                            year: "numeric",
+                                          },
+                                        )
+                                      : new Date().toLocaleDateString("en-IN");
+                                    return phone ? (
+                                      <WhatsAppButton
+                                        entityType="payment"
+                                        entityId={p._id}
+                                        templateName="payment_confirmation"
+                                        templateDisplayName="Payment Confirmation"
+                                        recipientPhone={phone}
+                                        recipientName={clientObj?.name || ""}
+                                        recipientType="client"
+                                        size="sm"
+                                        label=""
+                                        variablePreview={[
+                                          {
+                                            label: "Client",
+                                            value: clientObj?.name || "",
+                                          },
+                                          {
+                                            label: "Receipt No.",
+                                            value: p.receiptNumber || "",
+                                          },
+                                          {
+                                            label: "Paid Amount",
+                                            value: `₹${p.amount || 0}`,
+                                          },
+                                          {
+                                            label: "Remaining",
+                                            value: `₹${p.remainingAmount ?? p.booking?.pricing?.remainingAmount ?? 0}`,
+                                          },
+                                          { label: "Date", value: dateStr },
+                                        ]}
+                                        sendFn={() =>
+                                          paymentAPI.sendWhatsAppConfirmation(
+                                            p._id,
+                                          )
+                                        }
+                                      />
+                                    ) : null;
+                                  })()}
                                 {user?.role !== "client" && (
                                   <>
                                     <button
@@ -1354,7 +1357,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           checked={multiSelectMode}
                           onChange={(e) => {
                             const on = e.target.checked;
-                            
+
                             if (on) setSelectedBooking(null);
                             setMultiSelectMode(on);
                             if (!on) setSelectedBookings([]);
@@ -1620,7 +1623,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                             ...prev,
                                             [b._id]: val,
                                           }));
-                                          
+
                                           if (!selectedBookings.includes(b._id))
                                             setSelectedBookings((s) => [
                                               ...s,
@@ -1743,7 +1746,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       const checked = e.target.checked;
                                       setUseAdvanceForPayment(checked);
                                       if (checked) {
-                                        
                                         const maxUse = Math.min(
                                           clientAdvanceBalance,
                                           remainingAmt,

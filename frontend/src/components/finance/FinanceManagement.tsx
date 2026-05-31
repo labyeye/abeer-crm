@@ -75,7 +75,6 @@ const FinanceManagement = () => {
   >({});
   const [showFixedExpenses, setShowFixedExpenses] = useState(false);
 
-  
   const [salaries, setSalaries] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
   const [fixedExpenses, setFixedExpenses] = useState<any[]>([]);
@@ -136,7 +135,6 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch daily expenses for finance view", err);
         }
 
-        
         const reimbursementsByBranch: Record<string, number> = {};
         try {
           const reimbursementsRes = await reimbursementAPI.getReimbursements();
@@ -162,7 +160,6 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch reimbursements for finance view", err);
         }
 
-        
         try {
           const salariesRes = await staffAPI.getAllSalaries();
           const salariesData = salariesRes.data || salariesRes || [];
@@ -171,7 +168,6 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch salaries", err);
         }
 
-        
         try {
           const staffRes = await staffAPI.getStaff();
           const staffData = staffRes.data || staffRes || [];
@@ -180,7 +176,6 @@ const FinanceManagement = () => {
           console.warn("Failed to fetch staff", err);
         }
 
-        
         try {
           const fixedExpRes = await fixedExpenseAPI.getFixedExpenses();
           const fixedExpData = fixedExpRes.data || fixedExpRes || [];
@@ -249,7 +244,6 @@ const FinanceManagement = () => {
         }
         const md = months.map((m) => {
           const income = bookingsData.reduce((sum: number, b: any) => {
-            
             if (b.status !== "completed") return sum;
             const bd = b.functionDetails?.date
               ? new Date(b.functionDetails.date)
@@ -342,7 +336,6 @@ const FinanceManagement = () => {
         );
         setMergedTransactions(txs);
 
-        
         let inventoryValue = 0;
         const invByBranch: Record<string, number> = {};
         try {
@@ -427,7 +420,6 @@ const FinanceManagement = () => {
         );
       }
 
-      
       const reimbursementsByBranchFiltered: Record<string, number> = {};
       try {
         const reimbursementsRes =
@@ -484,7 +476,6 @@ const FinanceManagement = () => {
       }
       const md = months.map((m) => {
         const income = bookingsData.reduce((sum: number, b: any) => {
-          
           if (b.status !== "completed") return sum;
           const bd = b.functionDetails?.date
             ? new Date(b.functionDetails.date)
@@ -604,7 +595,6 @@ const FinanceManagement = () => {
   });
   const branchKeys = Array.from(branchKeysSet);
 
-  
   const COLORS = [
     "#2C599D",
     "#5B84C4",
@@ -614,13 +604,11 @@ const FinanceManagement = () => {
     "#1E224D",
   ];
 
-  
   const getFilteredData = () => {
     const now = new Date();
 
     switch (filterPeriod) {
       case "week": {
-        
         const weekData: Array<{
           month: string;
           income: number;
@@ -660,7 +648,6 @@ const FinanceManagement = () => {
       }
 
       case "month": {
-        
         const currentMonth = now.getMonth();
         const currentYear = now.getFullYear();
         const currentMonthData = monthlyData.filter((d) => {
@@ -679,7 +666,7 @@ const FinanceManagement = () => {
             "Dec",
           ];
           const monthIndex = monthNames.indexOf(d.month);
-          
+
           const dataDate = new Date(currentYear, monthIndex, 1);
           return (
             dataDate.getMonth() === currentMonth &&
@@ -687,7 +674,6 @@ const FinanceManagement = () => {
           );
         });
 
-        
         if (currentMonthData.length === 0) {
           const monthStart = new Date(currentYear, currentMonth, 1);
           const monthEnd = new Date(currentYear, currentMonth + 1, 0);
@@ -740,22 +726,18 @@ const FinanceManagement = () => {
       }
 
       case "quarter":
-        
         return monthlyData.slice(-3);
 
       case "year":
-        
         return monthlyData.slice(-12);
 
       default:
-        
         return monthlyData.slice(-6);
     }
   };
 
   const filteredMonthlyData = getFilteredData();
 
-  
   const expensePieData = expenseCategories.map((cat, idx) => ({
     name: cat.category,
     value: cat.amount,
@@ -763,13 +745,11 @@ const FinanceManagement = () => {
     color: COLORS[idx % COLORS.length],
   }));
 
-  
   const incomeExpensePieData = [
     { name: "Revenue", value: totals.revenue, color: "#5B84C4" },
     { name: "Expenses", value: totals.expenses, color: "#fb923c" },
   ];
 
-  
   const branchPerformanceData = branchKeys.map((key: any) => {
     const rb =
       (revenueByBranch || []).find((r: any) => (r._id || r.branch) === key) ||

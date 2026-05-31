@@ -12,13 +12,13 @@ interface BranchData {
   name: string;
   address: BranchAddress | string;
   phone: string;
-  email: string; 
+  email: string;
   code?: string;
   website?: string;
   industry?: string;
   foundedYear?: number;
   employeeCount?: number;
-  
+
   revenue?:
     | number
     | {
@@ -56,7 +56,6 @@ interface QueryParams {
 const VITE_API_URL = (
   import.meta as unknown as { env?: { VITE_API_URL?: string } }
 )?.env?.VITE_API_URL;
-
 
 type APIData = Record<string, unknown>;
 
@@ -282,7 +281,9 @@ export const staffAPI = {
     return response.data;
   },
   sendWhatsAppSalaryAdvance: async (salaryId: string) => {
-    const response = await api.post(`/staff/salary/${salaryId}/whatsapp-advance`);
+    const response = await api.post(
+      `/staff/salary/${salaryId}/whatsapp-advance`,
+    );
     return response.data;
   },
   payBookings: async (id: string, payload?: QueryParams) => {
@@ -301,10 +302,7 @@ export const staffAPI = {
     const response = await api.get(`/staff/${id}/unpaid-tasks`, { params });
     return response.data;
   },
-  
 };
-
-
 
 export const advanceAPI = {
   createAdvanceForStaff: async (staffId: string, advanceData?: QueryParams) => {
@@ -319,7 +317,7 @@ export const advanceAPI = {
     const response = await api.get(`/advances`, { params });
     return response.data;
   },
-  
+
   updateAdvance: async (advanceId: string, data?: QueryParams) => {
     const response = await api.put(`/advances/${advanceId}`, data);
     return response.data;
@@ -379,7 +377,7 @@ export const attendanceAPI = {
     const response = await api.delete(`/attendance/${id}`);
     return response.data;
   },
-  
+
   cancelLeave: async (id: string) => {
     const response = await api.post(`/attendance/${id}/cancel`);
     return response.data;
@@ -468,7 +466,10 @@ export const bookingAPI = {
     return response.data;
   },
   sendWhatsAppDataCollection: async (id: string, deletionDeadline?: string) => {
-    const response = await api.post(`/bookings/${id}/whatsapp-data-collection`, { deletionDeadline });
+    const response = await api.post(
+      `/bookings/${id}/whatsapp-data-collection`,
+      { deletionDeadline },
+    );
     return response.data;
   },
   sendWhatsAppWorkComplete: async (id: string) => {
@@ -1085,7 +1086,6 @@ export const integrationAPI = {
   },
 };
 
-
 export const reimbursementAPI = {
   getReimbursements: async (params?: QueryParams) => {
     const response = await api.get("/reimbursements", { params });
@@ -1166,8 +1166,13 @@ export const whatsappAPI = {
     return response.data;
   },
 
-  sendGeneralNotice: async (opts: { to: string; recipientName?: string; recipientType?: string; noticeText: string }) => {
-    const response = await api.post('/whatsapp/general-notice', opts);
+  sendGeneralNotice: async (opts: {
+    to: string;
+    recipientName?: string;
+    recipientType?: string;
+    noticeText: string;
+  }) => {
+    const response = await api.post("/whatsapp/general-notice", opts);
     return response.data;
   },
 
@@ -1184,17 +1189,17 @@ export const whatsappAPI = {
     bodyParams: string[];
   }) => {
     const form = new FormData();
-    form.append('pdf', opts.pdfBlob, opts.filename);
-    form.append('to', opts.to);
-    form.append('recipientName', opts.recipientName || '');
-    form.append('recipientType', opts.recipientType || 'custom');
-    form.append('entityType', opts.entityType || 'report');
-    if (opts.entityId) form.append('entityId', opts.entityId);
-    form.append('templateName', opts.templateName);
-    form.append('languageCode', opts.languageCode || 'en');
-    form.append('bodyParams', JSON.stringify(opts.bodyParams));
-    const response = await api.post('/whatsapp/send-with-pdf', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    form.append("pdf", opts.pdfBlob, opts.filename);
+    form.append("to", opts.to);
+    form.append("recipientName", opts.recipientName || "");
+    form.append("recipientType", opts.recipientType || "custom");
+    form.append("entityType", opts.entityType || "report");
+    if (opts.entityId) form.append("entityId", opts.entityId);
+    form.append("templateName", opts.templateName);
+    form.append("languageCode", opts.languageCode || "en");
+    form.append("bodyParams", JSON.stringify(opts.bodyParams));
+    const response = await api.post("/whatsapp/send-with-pdf", form, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
     return response.data;
   },

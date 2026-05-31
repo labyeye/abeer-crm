@@ -34,7 +34,6 @@ const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { user } = useAuth();
 
-  
   const menuItems = [
     {
       id: "dashboard",
@@ -45,7 +44,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "primary",
     },
 
-    
     {
       id: "company",
       name: "Branches",
@@ -55,7 +53,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
-    
     {
       id: "staff",
       name: "Crew Management",
@@ -65,7 +62,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    
     {
       id: "salary",
       name: "Salary Management",
@@ -75,7 +71,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    
     {
       id: "my-salary",
       name: "My Salary",
@@ -85,7 +80,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
-    
     {
       id: "clients",
       name: "Clients",
@@ -95,7 +89,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "success",
     },
 
-    
     {
       id: "bookings",
       name: "All Bookings",
@@ -105,7 +98,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "secondary",
     },
 
-    
     {
       id: "my-bookings",
       name: "My Bookings",
@@ -115,7 +107,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "secondary",
     },
 
-    
     {
       id: "finance",
       name: "Finances",
@@ -125,7 +116,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "warning",
     },
 
-    
     {
       id: "loans",
       name: "Loans",
@@ -135,17 +125,15 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "indigo",
     },
 
-    
     {
       id: "request-loan",
       name: "Request Loan",
       icon: HandCoins,
       permission: "request_loan",
-      roles: [], 
+      roles: [],
       color: "indigo",
     },
 
-    
     {
       id: "reimbursements",
       name: "Reimbursements",
@@ -155,7 +143,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "emerald",
     },
 
-    
     {
       id: "request-reimbursement",
       name: "Request Reimbursement",
@@ -165,7 +152,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "emerald",
     },
 
-    
     {
       id: "receive-payments",
       name: "Payments",
@@ -175,7 +161,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "success",
     },
 
-    
     {
       id: "inventory",
       name: "Inventory",
@@ -185,7 +170,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "indigo",
     },
 
-    
     {
       id: "attendance",
       name: "Attendance",
@@ -195,7 +179,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "pink",
     },
 
-    
     {
       id: "my-attendance",
       name: "My Attendance",
@@ -205,7 +188,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "pink",
     },
 
-    
     {
       id: "location-tracking",
       name: "Observer",
@@ -215,7 +197,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "blue",
     },
 
-    
     {
       id: "daily-expenses",
       name: "Expenses",
@@ -225,7 +206,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "error",
     },
 
-    
     {
       id: "categories",
       name: "Service Categories",
@@ -235,7 +215,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
-
     {
       id: "special-reports",
       name: "Reports",
@@ -244,7 +223,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin", "staff", "client"],
       color: "purple",
     },
-
 
     {
       id: "whatsapp-logs",
@@ -256,7 +234,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  
   const filteredMenuItems = menuItems.filter((item) => {
     if (!item.roles) return true;
     return item.roles.includes(user?.role || "");

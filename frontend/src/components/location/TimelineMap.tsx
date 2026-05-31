@@ -1,18 +1,14 @@
-
-
-
-
-
-
-
-
-
-
-
-import React, { useEffect, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import React, { useEffect, useState } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Polyline,
+  useMap,
+} from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 interface TimelinePoint {
   lat: number;
@@ -26,10 +22,9 @@ interface TimelineMapProps {
   selectedDate: Date;
 }
 
-
-
-
-const MapBoundsFitter: React.FC<{ bounds: L.LatLngBounds | null }> = ({ bounds }) => {
+const MapBoundsFitter: React.FC<{ bounds: L.LatLngBounds | null }> = ({
+  bounds,
+}) => {
   const map = useMap();
 
   useEffect(() => {
@@ -41,24 +36,24 @@ const MapBoundsFitter: React.FC<{ bounds: L.LatLngBounds | null }> = ({ bounds }
   return null;
 };
 
-
-
-
-const createTimelineMarker = (type: 'start' | 'end' | 'waypoint', index?: number) => {
+const createTimelineMarker = (
+  type: "start" | "end" | "waypoint",
+  index?: number,
+) => {
   const colors = {
-    start: '#10b981',
-    end: '#ef4444',
-    waypoint: '#3b82f6'
+    start: "#10b981",
+    end: "#ef4444",
+    waypoint: "#3b82f6",
   };
 
   const labels = {
-    start: 'S',
-    end: 'E',
-    waypoint: index?.toString() || ''
+    start: "S",
+    end: "E",
+    waypoint: index?.toString() || "",
   };
 
   return L.divIcon({
-    className: 'custom-timeline-marker',
+    className: "custom-timeline-marker",
     html: `
       <div style="
         background: ${colors[type]};
@@ -79,39 +74,33 @@ const createTimelineMarker = (type: 'start' | 'end' | 'waypoint', index?: number
     `,
     iconSize: [30, 30],
     iconAnchor: [15, 15],
-    popupAnchor: [0, -15]
+    popupAnchor: [0, -15],
   });
 };
-
-
-
 
 const formatTime = (timestamp: string): string => {
   const date = new Date(timestamp);
-  return date.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
+  return date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
 };
-
-
-
 
 const formatDate = (date: Date): string => {
-  return date.toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric'
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
   });
 };
 
-
-
-
-const calculateDistance = (point1: TimelinePoint, point2: TimelinePoint): number => {
-  const R = 6371e3; 
+const calculateDistance = (
+  point1: TimelinePoint,
+  point2: TimelinePoint,
+): number => {
+  const R = 6371e3;
   const φ1 = (point1.lat * Math.PI) / 180;
   const φ2 = (point2.lat * Math.PI) / 180;
   const Δφ = ((point2.lat - point1.lat) * Math.PI) / 180;
@@ -125,11 +114,8 @@ const calculateDistance = (point1: TimelinePoint, point2: TimelinePoint): number
   return R * c;
 };
 
-
-
-
 const calculateTotalDistance = (timeline: TimelinePoint[]): string => {
-  if (timeline.length < 2) return '0 m';
+  if (timeline.length < 2) return "0 m";
 
   let total = 0;
   for (let i = 1; i < timeline.length; i++) {
@@ -142,11 +128,8 @@ const calculateTotalDistance = (timeline: TimelinePoint[]): string => {
   return `${(total / 1000).toFixed(2)} km`;
 };
 
-
-
-
 const calculateDuration = (timeline: TimelinePoint[]): string => {
-  if (timeline.length < 2) return '0 min';
+  if (timeline.length < 2) return "0 min";
 
   const start = new Date(timeline[0].timestamp);
   const end = new Date(timeline[timeline.length - 1].timestamp);
@@ -161,12 +144,18 @@ const calculateDuration = (timeline: TimelinePoint[]): string => {
   return `${minutes} min`;
 };
 
-const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selectedDate }) => {
+const TimelineMap: React.FC<TimelineMapProps> = ({
+  timeline,
+  staffName,
+  selectedDate,
+}) => {
   const [bounds, setBounds] = useState<L.LatLngBounds | null>(null);
 
   useEffect(() => {
     if (timeline.length > 0) {
-      const latLngs = timeline.map(point => [point.lat, point.lng] as [number, number]);
+      const latLngs = timeline.map(
+        (point) => [point.lat, point.lng] as [number, number],
+      );
       const newBounds = L.latLngBounds(latLngs);
       setBounds(newBounds);
     }
@@ -177,7 +166,9 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
       <div className="flex items-center justify-center h-full bg-gray-50 rounded-lg">
         <div className="text-center">
           <div className="text-6xl mb-4">📍</div>
-          <div className="text-xl font-semibold text-gray-700 mb-2">No Location Data</div>
+          <div className="text-xl font-semibold text-gray-700 mb-2">
+            No Location Data
+          </div>
           <div className="text-gray-500">
             No location history found for {formatDate(selectedDate)}
           </div>
@@ -186,14 +177,18 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
     );
   }
 
-  const pathCoordinates = timeline.map(point => [point.lat, point.lng] as [number, number]);
+  const pathCoordinates = timeline.map(
+    (point) => [point.lat, point.lng] as [number, number],
+  );
   const startPoint = timeline[0];
   const endPoint = timeline[timeline.length - 1];
 
-  
   const waypointInterval = Math.max(1, Math.floor(timeline.length / 10));
-  const waypoints = timeline.filter((_, index) => 
-    index > 0 && index < timeline.length - 1 && index % waypointInterval === 0
+  const waypoints = timeline.filter(
+    (_, index) =>
+      index > 0 &&
+      index < timeline.length - 1 &&
+      index % waypointInterval === 0,
   );
 
   return (
@@ -201,7 +196,7 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
       <MapContainer
         center={[startPoint.lat, startPoint.lng]}
         zoom={13}
-        style={{ height: '100%', width: '100%' }}
+        style={{ height: "100%", width: "100%" }}
         className="z-0"
       >
         <TileLayer
@@ -220,12 +215,17 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
         />
 
         {}
-        <Marker position={[startPoint.lat, startPoint.lng]} icon={createTimelineMarker('start')}>
+        <Marker
+          position={[startPoint.lat, startPoint.lng]}
+          icon={createTimelineMarker("start")}
+        >
           <Popup>
             <div className="text-sm">
               <div className="font-bold text-green-600 mb-1">START</div>
               <div className="text-xs text-gray-500">Time:</div>
-              <div className="font-medium">{formatTime(startPoint.timestamp)}</div>
+              <div className="font-medium">
+                {formatTime(startPoint.timestamp)}
+              </div>
               <div className="text-xs text-gray-400 mt-1">
                 {startPoint.lat.toFixed(6)}, {startPoint.lng.toFixed(6)}
               </div>
@@ -234,12 +234,17 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
         </Marker>
 
         {}
-        <Marker position={[endPoint.lat, endPoint.lng]} icon={createTimelineMarker('end')}>
+        <Marker
+          position={[endPoint.lat, endPoint.lng]}
+          icon={createTimelineMarker("end")}
+        >
           <Popup>
             <div className="text-sm">
               <div className="font-bold text-red-600 mb-1">END</div>
               <div className="text-xs text-gray-500">Time:</div>
-              <div className="font-medium">{formatTime(endPoint.timestamp)}</div>
+              <div className="font-medium">
+                {formatTime(endPoint.timestamp)}
+              </div>
               <div className="text-xs text-gray-400 mt-1">
                 {endPoint.lat.toFixed(6)}, {endPoint.lng.toFixed(6)}
               </div>
@@ -252,11 +257,13 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
           <Marker
             key={index}
             position={[point.lat, point.lng]}
-            icon={createTimelineMarker('waypoint', index + 1)}
+            icon={createTimelineMarker("waypoint", index + 1)}
           >
             <Popup>
               <div className="text-sm">
-                <div className="font-bold text-blue-600 mb-1">WAYPOINT {index + 1}</div>
+                <div className="font-bold text-blue-600 mb-1">
+                  WAYPOINT {index + 1}
+                </div>
                 <div className="text-xs text-gray-500">Time:</div>
                 <div className="font-medium">{formatTime(point.timestamp)}</div>
                 <div className="text-xs text-gray-400 mt-1">
@@ -290,17 +297,11 @@ const TimelineMap: React.FC<TimelineMapProps> = ({ timeline, staffName, selected
         </div>
         <div className="mt-3 pt-3 border-t">
           <div className="flex items-center justify-between text-xs text-gray-600">
-            <span>
-              Start: {formatTime(startPoint.timestamp)}
-            </span>
+            <span>Start: {formatTime(startPoint.timestamp)}</span>
             <span>•</span>
-            <span>
-              End: {formatTime(endPoint.timestamp)}
-            </span>
+            <span>End: {formatTime(endPoint.timestamp)}</span>
             <span>•</span>
-            <span>
-              {timeline.length} points
-            </span>
+            <span>{timeline.length} points</span>
           </div>
         </div>
       </div>

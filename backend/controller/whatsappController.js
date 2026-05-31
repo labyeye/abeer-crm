@@ -1,21 +1,21 @@
-const asyncHandler = require('../utils/asyncHandler');
-const ErrorResponse = require('../utils/ErrorResponse');
-const WhatsAppLog = require('../models/WhatsAppLog');
-const whatsapp = require('../services/whatsappService');
+const asyncHandler = require("../utils/asyncHandler");
+const ErrorResponse = require("../utils/ErrorResponse");
+const WhatsAppLog = require("../models/WhatsAppLog");
+const whatsapp = require("../services/whatsappService");
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/whatsapp/webhook  — Meta webhook verification
 // ─────────────────────────────────────────────────────────────────────────────
 exports.verifyWebhook = (req, res) => {
-  const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
-  const challenge = req.query['hub.challenge'];
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
 
-  if (mode === 'subscribe' && token === process.env.WA_WEBHOOK_VERIFY_TOKEN) {
-    console.log('[WhatsApp Webhook] Verified successfully');
+  if (mode === "subscribe" && token === process.env.WA_WEBHOOK_VERIFY_TOKEN) {
+    console.log("[WhatsApp Webhook] Verified successfully");
     return res.status(200).send(challenge);
   }
-  console.warn('[WhatsApp Webhook] Verification failed — token mismatch');
+  console.warn("[WhatsApp Webhook] Verification failed — token mismatch");
   return res.sendStatus(403);
 };
 
@@ -25,7 +25,7 @@ exports.verifyWebhook = (req, res) => {
 exports.handleWebhook = asyncHandler(async (req, res) => {
   const body = req.body;
 
-  if (body.object !== 'whatsapp_business_account') {
+  if (body.object !== "whatsapp_business_account") {
     return res.sendStatus(404);
   }
 
@@ -36,29 +36,34 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
 
       // Process delivery status updates (sent → delivered → read / failed)
       for (const status of value.statuses || []) {
-        const { id: waMessageId, status: statusValue, timestamp, errors } = status;
+        const {
+          id: waMessageId,
+          status: statusValue,
+          timestamp,
+          errors,
+        } = status;
         if (!waMessageId) continue;
 
         const ts = new Date(parseInt(timestamp, 10) * 1000);
         const update = {};
 
         switch (statusValue) {
-          case 'sent':
-            update.status = 'sent';
+          case "sent":
+            update.status = "sent";
             update.sentAt = ts;
             break;
-          case 'delivered':
-            update.status = 'delivered';
+          case "delivered":
+            update.status = "delivered";
             update.deliveredAt = ts;
             break;
-          case 'read':
-            update.status = 'read';
+          case "read":
+            update.status = "read";
             update.readAt = ts;
             break;
-          case 'failed':
-            update.status = 'failed';
+          case "failed":
+            update.status = "failed";
             update.failedAt = ts;
-            update.errorMessage = errors?.[0]?.message || 'Delivery failed';
+            update.errorMessage = errors?.[0]?.message || "Delivery failed";
             break;
           default:
             break;
@@ -74,18 +79,21 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
         const from = message.from;
         if (!from) continue;
 
-        if (message.type === 'interactive' && message.interactive?.type === 'button_reply') {
+        if (
+          message.type === "interactive" &&
+          message.interactive?.type === "button_reply"
+        ) {
           const buttonId = message.interactive.button_reply?.id;
 
-          if (buttonId === 'ACCEPT_QUOTATION') {
+          if (buttonId === "ACCEPT_QUOTATION") {
             await whatsapp.sendTextReply(
               from,
-              'Thank you for accepting! 🎉 We will share the booking invoice and confirmation shortly. Looking forward to capturing your special moments!'
+              "Thank you for accepting! 🎉 We will share the booking invoice and confirmation shortly. Looking forward to capturing your special moments!",
             );
-          } else if (buttonId === 'DENY_QUOTATION') {
+          } else if (buttonId === "DENY_QUOTATION") {
             await whatsapp.sendTextReply(
               from,
-              'We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏'
+              "We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏",
             );
           }
         }
@@ -113,20 +121,23 @@ exports.sendMessage = asyncHandler(async (req, res, next) => {
     metadata,
   } = req.body;
 
-  if (!to) return next(new ErrorResponse('Recipient phone number is required', 400));
-  if (!templateName) return next(new ErrorResponse('templateName is required', 400));
-  if (!entityType) return next(new ErrorResponse('entityType is required', 400));
+  if (!to)
+    return next(new ErrorResponse("Recipient phone number is required", 400));
+  if (!templateName)
+    return next(new ErrorResponse("templateName is required", 400));
+  if (!entityType)
+    return next(new ErrorResponse("entityType is required", 400));
 
   const result = await whatsapp.sendTemplate({
     to,
-    recipientName: recipientName || '',
-    recipientType: recipientType || 'custom',
+    recipientName: recipientName || "",
+    recipientType: recipientType || "custom",
     entityType,
     entityId: entityId || undefined,
     templateName,
-    languageCode: languageCode || 'en',
+    languageCode: languageCode || "en",
     components: components || [],
-    messageType: messageType || 'template',
+    messageType: messageType || "template",
     sentBy: req.user?._id,
     branch: req.user?.branch,
     metadata: metadata || {},
@@ -145,25 +156,32 @@ exports.sendMessage = asyncHandler(async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.sendGeneralNotice = asyncHandler(async (req, res, next) => {
   const { to, recipientName, recipientType, noticeText } = req.body;
-  if (!to) return next(new ErrorResponse('Recipient phone is required', 400));
-  if (!noticeText) return next(new ErrorResponse('noticeText is required', 400));
+  if (!to) return next(new ErrorResponse("Recipient phone is required", 400));
+  if (!noticeText)
+    return next(new ErrorResponse("noticeText is required", 400));
 
   const result = await whatsapp.sendTemplate({
     to,
-    recipientName: recipientName || '',
-    recipientType: recipientType || 'custom',
-    entityType: 'general',
-    templateName: 'general_notice',
-    components: [{ type: 'body', parameters: [
-      { type: 'text', text: recipientName || 'Sir/Madam' },
-      { type: 'text', text: noticeText },
-    ]}],
+    recipientName: recipientName || "",
+    recipientType: recipientType || "custom",
+    entityType: "general",
+    templateName: "general_notice",
+    components: [
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: recipientName || "Sir/Madam" },
+          { type: "text", text: noticeText },
+        ],
+      },
+    ],
     sentBy: req.user?._id,
     branch: req.user?.branch,
     metadata: { recipientName, noticeText },
   });
 
-  if (result.success) return res.status(200).json({ success: true, data: result });
+  if (result.success)
+    return res.status(200).json({ success: true, data: result });
   return res.status(200).json({ success: false, data: result });
 });
 
@@ -173,43 +191,70 @@ exports.sendGeneralNotice = asyncHandler(async (req, res, next) => {
 // entityType, entityId, templateName, languageCode, bodyParams (JSON array of strings)
 // ─────────────────────────────────────────────────────────────────────────────
 exports.sendWithPdf = asyncHandler(async (req, res, next) => {
-  if (!req.file) return next(new ErrorResponse('PDF file is required', 400));
+  if (!req.file) return next(new ErrorResponse("PDF file is required", 400));
 
-  const { to, recipientName, recipientType, entityType, entityId, templateName, languageCode, bodyParams } = req.body;
+  const {
+    to,
+    recipientName,
+    recipientType,
+    entityType,
+    entityId,
+    templateName,
+    languageCode,
+    bodyParams,
+  } = req.body;
 
-  if (!to) return next(new ErrorResponse('Recipient phone number is required', 400));
-  if (!templateName) return next(new ErrorResponse('templateName is required', 400));
+  if (!to)
+    return next(new ErrorResponse("Recipient phone number is required", 400));
+  if (!templateName)
+    return next(new ErrorResponse("templateName is required", 400));
 
-  const mediaId = await whatsapp.uploadMedia(req.file.buffer, 'application/pdf', req.file.originalname || 'document.pdf');
+  const mediaId = await whatsapp.uploadMedia(
+    req.file.buffer,
+    "application/pdf",
+    req.file.originalname || "document.pdf",
+  );
 
   const parsedBodyParams = bodyParams ? JSON.parse(bodyParams) : [];
 
   const components = [
     {
-      type: 'header',
-      parameters: [{ type: 'document', document: { id: mediaId, filename: req.file.originalname || 'document.pdf' } }],
+      type: "header",
+      parameters: [
+        {
+          type: "document",
+          document: {
+            id: mediaId,
+            filename: req.file.originalname || "document.pdf",
+          },
+        },
+      ],
     },
     {
-      type: 'body',
-      parameters: parsedBodyParams.map((t) => ({ type: 'text', text: String(t) })),
+      type: "body",
+      parameters: parsedBodyParams.map((t) => ({
+        type: "text",
+        text: String(t),
+      })),
     },
   ];
 
   const result = await whatsapp.sendTemplate({
     to,
-    recipientName: recipientName || '',
-    recipientType: recipientType || 'custom',
-    entityType: entityType || 'report',
+    recipientName: recipientName || "",
+    recipientType: recipientType || "custom",
+    entityType: entityType || "report",
     entityId: entityId || undefined,
     templateName,
-    languageCode: languageCode || 'en',
+    languageCode: languageCode || "en",
     components,
     sentBy: req.user?._id,
     branch: req.user?.branch,
     metadata: { to, recipientName, templateName },
   });
 
-  if (result.success) return res.status(200).json({ success: true, data: result });
+  if (result.success)
+    return res.status(200).json({ success: true, data: result });
   return res.status(200).json({ success: false, data: result });
 });
 
@@ -230,15 +275,16 @@ exports.getLogs = asyncHandler(async (req, res) => {
 
   const query = {};
 
-  if (status && status !== 'all') query.status = status;
-  if (entityType && entityType !== 'all') query.entityType = entityType;
-  if (recipientType && recipientType !== 'all') query.recipientType = recipientType;
+  if (status && status !== "all") query.status = status;
+  if (entityType && entityType !== "all") query.entityType = entityType;
+  if (recipientType && recipientType !== "all")
+    query.recipientType = recipientType;
 
   if (search) {
     query.$or = [
-      { recipientName: { $regex: search, $options: 'i' } },
-      { recipientPhone: { $regex: search, $options: 'i' } },
-      { templateName: { $regex: search, $options: 'i' } },
+      { recipientName: { $regex: search, $options: "i" } },
+      { recipientPhone: { $regex: search, $options: "i" } },
+      { templateName: { $regex: search, $options: "i" } },
     ];
   }
 
@@ -261,8 +307,8 @@ exports.getLogs = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum)
-      .populate('sentBy', 'name email')
-      .populate('branch', 'name code')
+      .populate("sentBy", "name email")
+      .populate("branch", "name code")
       .lean(),
     WhatsAppLog.countDocuments(query),
   ]);
@@ -284,10 +330,10 @@ exports.getLogs = asyncHandler(async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getLog = asyncHandler(async (req, res, next) => {
   const log = await WhatsAppLog.findById(req.params.id)
-    .populate('sentBy', 'name email')
-    .populate('branch', 'name code');
+    .populate("sentBy", "name email")
+    .populate("branch", "name code");
 
-  if (!log) return next(new ErrorResponse('Log not found', 404));
+  if (!log) return next(new ErrorResponse("Log not found", 404));
 
   res.status(200).json({ success: true, data: log });
 });
@@ -299,13 +345,20 @@ exports.getStats = asyncHandler(async (req, res) => {
   const stats = await WhatsAppLog.aggregate([
     {
       $group: {
-        _id: '$status',
+        _id: "$status",
         count: { $sum: 1 },
       },
     },
   ]);
 
-  const summary = { pending: 0, sent: 0, delivered: 0, read: 0, failed: 0, total: 0 };
+  const summary = {
+    pending: 0,
+    sent: 0,
+    delivered: 0,
+    read: 0,
+    failed: 0,
+    total: 0,
+  };
   for (const s of stats) {
     summary[s._id] = s.count;
     summary.total += s.count;

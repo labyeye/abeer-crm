@@ -4,7 +4,7 @@ const asyncHandler = require("../utils/asyncHandler");
 
 exports.createFixedExpense = asyncHandler(async (req, res) => {
   const payload = req.body || {};
-  
+
   if (req.user) {
     if (!payload.branch && req.user.branch) payload.branch = req.user.branch;
     if (!payload.company && req.user.company)
@@ -45,7 +45,6 @@ exports.deleteFixedExpense = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: "Deleted" });
 });
 
-
 exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
   if (!inventoryId) return null;
   const inv = await Inventory.findById(inventoryId);
@@ -55,7 +54,6 @@ exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
     inv.emiDetails &&
     inv.emiDetails.monthlyAmount
   ) {
-    
     const exists = await FixedExpense.findOne({
       inventory: inv._id,
       source: "inventory",
@@ -80,7 +78,6 @@ exports.createFromInventoryIfEMI = asyncHandler(async (inventoryId) => {
   return null;
 });
 
-
 exports.createFromInventory = asyncHandler(async (req, res) => {
   const { inventoryId } = req.params;
   if (!inventoryId)
@@ -88,14 +85,13 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "inventoryId required" });
   const { startDate, months, monthlyAmount } = req.body || {};
-  
+
   const inv = await Inventory.findById(inventoryId);
   if (!inv)
     return res
       .status(404)
       .json({ success: false, message: "Inventory not found" });
 
-  
   const isEMI = (inv.buyingMethod || "").toString().toLowerCase() === "emi";
   if (!isEMI && !months && !monthlyAmount) {
     return res.status(200).json({
@@ -104,7 +100,6 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
     });
   }
 
-  
   const exists = await FixedExpense.findOne({
     inventory: inv._id,
     source: "inventory",
@@ -130,7 +125,6 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
     },
   };
 
-  
   let fx;
   if (exists) {
     Object.assign(exists, payload);
@@ -141,7 +135,6 @@ exports.createFromInventory = asyncHandler(async (req, res) => {
 
   res.status(201).json({ success: true, data: fx });
 });
-
 
 exports.getMonthlyFixedExpensesTotal = asyncHandler(async (req, res) => {
   const { branch } = req.query;
@@ -189,15 +182,11 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
       .status(404)
       .json({ success: false, message: "Fixed expense not found" });
 
-  
-  
-  
   const parsed = new Date(month);
   const y = parsed.getUTCFullYear();
   const m = parsed.getUTCMonth();
   const monthStart = new Date(Date.UTC(y, m, 1, 0, 0, 0, 0));
 
-  
   let p = (fx.payments || []).find((pp) => {
     if (!pp || !pp.month) return false;
     return new Date(pp.month).getTime() === monthStart.getTime();
@@ -219,7 +208,6 @@ exports.markPaymentStatus = asyncHandler(async (req, res) => {
   await fx.save();
   res.status(200).json({ success: true, data: fx });
 });
-
 
 exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   const { branch } = req.query;
@@ -256,7 +244,6 @@ exports.getMonthlyFixedExpensesStatus = asyncHandler(async (req, res) => {
   let unpaidTotal = 0;
 
   list.forEach((f) => {
-    
     const currentMonth = now.getUTCMonth();
     const currentYear = now.getUTCFullYear();
     const payment = (f.payments || []).find((pp) => {

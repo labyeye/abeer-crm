@@ -11,20 +11,20 @@ This document covers everything you need to set up and activate the WhatsApp int
 3. [Environment Variables](#environment-variables)
 4. [Webhook Configuration](#webhook-configuration)
 5. [Template Designs](#template-designs)
-   - [booking\_quotation](#1-booking_quotation)
-   - [booking\_confirmation](#2-booking_confirmation)
-   - [staff\_assignment](#3-staff_assignment)
-   - [event\_reminder\_client](#4-event_reminder_client)
-   - [event\_reminder\_staff](#5-event_reminder_staff)
-   - [quotation\_followup](#6-quotation_followup)
-   - [payment\_followup](#7-payment_followup)
-   - [payment\_confirmation](#8-payment_confirmation)
-   - [expense\_confirmation](#9-expense_confirmation)
-   - [salary\_paid](#10-salary_paid)
-   - [salary\_advance](#11-salary_advance)
-   - [photo\_selection](#12-photo_selection)
-   - [send\_report](#13-send_report)
-   - [admin\_notification](#14-admin_notification)
+   - [booking_quotation](#1-booking_quotation)
+   - [booking_confirmation](#2-booking_confirmation)
+   - [staff_assignment](#3-staff_assignment)
+   - [event_reminder_client](#4-event_reminder_client)
+   - [event_reminder_staff](#5-event_reminder_staff)
+   - [quotation_followup](#6-quotation_followup)
+   - [payment_followup](#7-payment_followup)
+   - [payment_confirmation](#8-payment_confirmation)
+   - [expense_confirmation](#9-expense_confirmation)
+   - [salary_paid](#10-salary_paid)
+   - [salary_advance](#11-salary_advance)
+   - [photo_selection](#12-photo_selection)
+   - [send_report](#13-send_report)
+   - [admin_notification](#14-admin_notification)
 6. [Using WhatsApp Buttons in the CRM](#using-whatsapp-buttons-in-the-crm)
 7. [Automated Reminders](#automated-reminders)
 8. [WhatsApp Logs Page](#whatsapp-logs-page)
@@ -65,6 +65,7 @@ Automated Scheduler (setInterval, hourly)
 ```
 
 **New files added:**
+
 ```
 backend/
   models/WhatsAppLog.js
@@ -150,6 +151,7 @@ WA_ADMIN_PHONE=919876543210                # Owner/admin WhatsApp number (with c
 ### Step 2 — Test Verification
 
 Your backend will respond to the GET request Meta sends with the challenge string. Check your server logs for:
+
 ```
 [WhatsApp Webhook] Verified successfully
 ```
@@ -161,6 +163,7 @@ Your backend will respond to the GET request Meta sends with the challenge strin
 All templates must be created in **Meta WhatsApp Manager → Message Templates**. Each template needs to be submitted and **approved** (usually 1–24 hours) before it can be sent.
 
 **Common settings for all templates:**
+
 - **Language:** English (`en`) — create Hindi variants separately if needed
 - **Category:** Choose the right one (see each template below)
 - **Header:** Optional document header for PDF-sending templates
@@ -173,6 +176,7 @@ All templates must be created in **Meta WhatsApp Manager → Message Templates**
 **Purpose:** Send booking quotation to client with Accept/Deny buttons.
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -183,7 +187,7 @@ We have prepared a booking quotation for you! 📸
 📍 Venue: {{4}}
 💰 Total Amount: {{5}}
 
-Please review the details and let us know your decision. 
+Please review the details and let us know your decision.
 We look forward to capturing your special moments!
 
 — Abeer Motion
@@ -192,8 +196,8 @@ We look forward to capturing your special moments!
 **Buttons (Quick Reply):**
 | Index | Button Text | Payload |
 |-------|-------------|---------|
-| 0     | ✅ Accept   | `ACCEPT_QUOTATION` |
-| 1     | ❌ Deny     | `DENY_QUOTATION` |
+| 0 | ✅ Accept | `ACCEPT_QUOTATION` |
+| 1 | ❌ Deny | `DENY_QUOTATION` |
 
 **Variables:**
 | Variable | Description | Example |
@@ -214,6 +218,7 @@ We look forward to capturing your special moments!
 **Header:** Document (PDF)
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -248,6 +253,7 @@ Thank you for choosing Abeer Motion!
 **Purpose:** Notify photographer/videographer about assignment.
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -258,7 +264,7 @@ You have been assigned to a booking! 📷
 📍 Venue: {{4}}
 🎯 Your Role: {{5}}
 
-Please confirm your availability and be on time. 
+Please confirm your availability and be on time.
 Contact the office if you have any questions.
 
 — Abeer Motion
@@ -281,6 +287,7 @@ Contact the office if you have any questions.
 **Purpose:** Remind the **booking client** (customer) 2 days before their event. Sent automatically by the scheduler — NOT shown as a manual button.
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -291,7 +298,7 @@ This is a friendly reminder that your event is in 2 days! ⏰
 📍 Venue: {{4}}
 🕐 Time: {{5}}
 
-Our team will be there on time. 
+Our team will be there on time.
 Please ensure the venue is accessible and the balance payment is cleared.
 
 See you soon! 📸
@@ -315,6 +322,7 @@ See you soon! 📸
 **Purpose:** Remind a **professional client** (contracted photographer, videographer etc. who works FOR Abeer and is registered as a client in the system) about an upcoming assignment. Sent manually from the booking row dropdown.
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -348,6 +356,7 @@ Contact us if you have any questions.
 **Purpose:** Remind staff 2 days before the event (automated).
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -382,6 +391,7 @@ Please prepare your equipment and reach the venue 30 minutes early.
 **Purpose:** Follow up every 2 days if quotation is pending (automated).
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -399,8 +409,8 @@ Tap below to respond:
 **Buttons (Quick Reply):**
 | Index | Button Text | Payload |
 |-------|-------------|---------|
-| 0     | ✅ Accept   | `ACCEPT_QUOTATION` |
-| 1     | ❌ Not Interested | `DENY_QUOTATION` |
+| 0 | ✅ Accept | `ACCEPT_QUOTATION` |
+| 1 | ❌ Not Interested | `DENY_QUOTATION` |
 
 **Variables:** Same as `booking_quotation` ({{1}}–{{4}})
 
@@ -412,6 +422,7 @@ Tap below to respond:
 **Purpose:** Remind about pending payment every 2 days (automated).
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -445,6 +456,7 @@ Contact us for payment assistance.
 **Header:** Document (PDF)
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -479,6 +491,7 @@ Your receipt is attached above. Thank you for your payment!
 **Header:** Document (PDF) — payout voucher generated by backend
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -512,6 +525,7 @@ Contact us if you have any questions.
 **Purpose:** Notify staff that salary has been credited.
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -543,6 +557,7 @@ Please check your account and acknowledge receipt.
 **Purpose:** Notify advance taken / repayment / settlement.
 
 **Template body:**
+
 ```
 Hi {{1}},
 
@@ -572,6 +587,7 @@ Please acknowledge this message. Contact admin for any queries.
 **Purpose:** Send photo gallery link with access code.
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -604,6 +620,7 @@ Click the link above, enter the access code, and select your favorite photos. Re
 **Header:** Document (PDF)
 
 **Template body:**
+
 ```
 Dear {{1}},
 
@@ -632,6 +649,7 @@ The report is attached above. Please review and reach out if you have any questi
 **Purpose:** Notify admin/owner about payments, expenses, and system events.
 
 **Template body:**
+
 ```
 🔔 Admin Alert — Abeer CRM
 
@@ -702,23 +720,25 @@ import WhatsAppButton, {
 ### Payments Module
 
 ```tsx
-import WhatsAppButton, { paymentConfirmationProps } from '../whatsapp/WhatsAppButton';
+import WhatsAppButton, {
+  paymentConfirmationProps,
+} from "../whatsapp/WhatsAppButton";
 
 <WhatsAppButton
   {...paymentConfirmationProps({
     ...payment,
     client: payment.client,
     remainingAmount: booking.pricing?.remaining,
-    pdfUrl,   // optional — PDF share link
+    pdfUrl, // optional — PDF share link
   })}
   label="Send Receipt"
-/>
+/>;
 ```
 
 ### Salary Module
 
 ```tsx
-import WhatsAppButton, { salaryPaidProps } from '../whatsapp/WhatsAppButton';
+import WhatsAppButton, { salaryPaidProps } from "../whatsapp/WhatsAppButton";
 
 <WhatsAppButton
   {...salaryPaidProps({
@@ -726,29 +746,31 @@ import WhatsAppButton, { salaryPaidProps } from '../whatsapp/WhatsAppButton';
     period: `${salary.month} ${salary.year}`,
     netSalary: salary.netSalary,
     paymentMethod: salary.paymentMethod,
-    paymentType: 'Monthly',
+    paymentType: "Monthly",
     staff: salary.staff,
   })}
   label="Send Salary Slip"
-/>
+/>;
 ```
 
 ### Photo Selection Module
 
 ```tsx
-import WhatsAppButton, { photoSelectionProps } from '../whatsapp/WhatsAppButton';
+import WhatsAppButton, {
+  photoSelectionProps,
+} from "../whatsapp/WhatsAppButton";
 
 <WhatsAppButton
   {...photoSelectionProps({
     bookingId: booking._id,
     clientName: client.name,
     clientPhone: client.whatsapp || client.phone,
-    galleryLink: 'https://select.abeerobserver.in/abc123',
-    accessCode: 'XY7K29',
-    expiryDate: '31 Dec 2024',
+    galleryLink: "https://select.abeerobserver.in/abc123",
+    accessCode: "XY7K29",
+    expiryDate: "31 Dec 2024",
   })}
   label="Send Gallery Link"
-/>
+/>;
 ```
 
 ### Reports Module
@@ -762,21 +784,26 @@ import WhatsAppButton, { photoSelectionProps } from '../whatsapp/WhatsAppButton'
   recipientName={client.name}
   recipientType="client"
   variablePreview={[
-    { label: 'Recipient', value: client.name },
-    { label: 'Report', value: 'Monthly Booking Summary' },
-    { label: 'Period', value: 'November 2024' },
+    { label: "Recipient", value: client.name },
+    { label: "Report", value: "Monthly Booking Summary" },
+    { label: "Period", value: "November 2024" },
   ]}
   components={[
     {
-      type: 'header',
-      parameters: [{ type: 'document', document: { link: pdfUrl, filename: 'Report-Nov-2024.pdf' } }],
+      type: "header",
+      parameters: [
+        {
+          type: "document",
+          document: { link: pdfUrl, filename: "Report-Nov-2024.pdf" },
+        },
+      ],
     },
     {
-      type: 'body',
+      type: "body",
       parameters: [
-        { type: 'text', text: client.name },
-        { type: 'text', text: 'Monthly Booking Summary' },
-        { type: 'text', text: 'November 2024' },
+        { type: "text", text: client.name },
+        { type: "text", text: "Monthly Booking Summary" },
+        { type: "text", text: "November 2024" },
       ],
     },
   ]}
@@ -789,12 +816,12 @@ import WhatsAppButton, { photoSelectionProps } from '../whatsapp/WhatsAppButton'
 
 The scheduler runs automatically when the server starts (hourly checks). No manual intervention needed.
 
-| Job | Trigger | Condition |
-|-----|---------|-----------|
-| Event Reminder — Client | 2 days before event | Booking not completed/cancelled, reminder not yet sent |
-| Event Reminder — Staff | 2 days before event | Staff assigned to booking, reminder not yet sent |
-| Quotation Follow-up | Hourly check | Booking status is `enquiry` or `pending`, no follow-up in last 2 days |
-| Payment Follow-up | Hourly check | Booking confirmed but payment `pending` or `partial`, no follow-up in last 2 days |
+| Job                     | Trigger             | Condition                                                                         |
+| ----------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| Event Reminder — Client | 2 days before event | Booking not completed/cancelled, reminder not yet sent                            |
+| Event Reminder — Staff  | 2 days before event | Staff assigned to booking, reminder not yet sent                                  |
+| Quotation Follow-up     | Hourly check        | Booking status is `enquiry` or `pending`, no follow-up in last 2 days             |
+| Payment Follow-up       | Hourly check        | Booking confirmed but payment `pending` or `partial`, no follow-up in last 2 days |
 
 To disable any specific automation, comment out the relevant call in `backend/services/whatsappScheduler.js`.
 
@@ -805,6 +832,7 @@ To disable any specific automation, comment out the relevant call in `backend/se
 Navigate to **WhatsApp Logs** in the sidebar (visible to Chairman and Admin roles).
 
 **Features:**
+
 - Summary stats cards (click to filter by status)
 - Search by recipient name, phone, or template name
 - Filter by status: Pending / Sent / Delivered / Read / Failed
@@ -818,29 +846,34 @@ Navigate to **WhatsApp Logs** in the sidebar (visible to Chairman and Admin role
 ## Troubleshooting
 
 ### Messages not sending
+
 - Check `WA_PHONE_NUMBER_ID` and `WA_ACCESS_TOKEN` are set correctly in `.env`
 - Verify the phone number has been approved in Meta
 - Ensure templates are **approved** — templates under review will fail
 - Check server logs: `[WhatsApp] WA_PHONE_NUMBER_ID or WA_ACCESS_TOKEN not set` means env vars are missing
 
 ### Webhook not receiving updates
+
 - The webhook URL must be publicly accessible (not localhost)
 - Verify the `WA_WEBHOOK_VERIFY_TOKEN` matches what you set in Meta's webhook configuration
 - In Meta App → WhatsApp → Configuration → Webhooks, confirm subscription to `messages` and `message_status_updates`
 - Check firewall / nginx rules allow POST to `/api/whatsapp/webhook`
 
 ### Templates failing with "template not found"
+
 - Template names are **case-sensitive** — must match exactly
 - Template must be **approved** (not just submitted)
 - Template language must match — if you created it as `en_US`, use `en_US` not `en`
 
 ### Automated reminders not firing
+
 - Check server logs for `[WA Scheduler] Started — running hourly`
 - Reminders fire after a 60-second delay on startup, then every hour
 - Client/staff must have a phone number stored in the `whatsapp` or `phone` field
 - If a reminder was already sent within the dedup window, it won't re-send
 
 ### "Number not in format" error from Meta
+
 - Phone numbers must include the country code with no `+` or spaces
 - India: `919876543210` (not `+91 98765 43210`)
 
@@ -848,20 +881,20 @@ Navigate to **WhatsApp Logs** in the sidebar (visible to Chairman and Admin role
 
 ## Quick Reference — Template Variables Summary
 
-| Template | {{1}} | {{2}} | {{3}} | {{4}} | {{5}} | {{6}} |
-|----------|-------|-------|-------|-------|-------|-------|
-| `booking_quotation` | Client name | Booking no. | Total amount | — | — | — |
-| `booking_confirmation` | Client name | Booking no. | Event date | Venue | Total amount | Due amount |
-| `staff_assignment` | Staff name | Client name | Event date | Venue | Role | — |
-| `event_reminder_client` | Client name | Booking no. | Event date | Venue | Time | — |
-| `event_reminder_professional` | Professional name | Booking no. | Event date | Venue | Reporting time | — |
-| `event_reminder_staff` | Staff name | Client name | Booking no. | Event date | Venue | Time |
-| `quotation_followup` | Client name | Booking no. | Event date | Total amount | — | — |
-| `payment_followup` | Client name | Booking no. | Due amount | Due date | — | — |
-| `payment_confirmation` | Client name | Receipt no. | Paid amount | Remaining | Date | — |
-| `expense_confirmation` | Staff name | Expense title | Amount | Date | Status | — |
-| `salary_paid` | Staff name | Period | Net salary | Method | Type | — |
-| `salary_advance` | Staff name | Amount | Date | Status | — | — |
-| `photo_selection` | Client name | Gallery link | Access code | Expiry | — | — |
-| `send_report` | Recipient name | Report title | Period | — | — | — |
-| `admin_notification` | Event title | Details | — | — | — | — |
+| Template                      | {{1}}             | {{2}}         | {{3}}        | {{4}}        | {{5}}          | {{6}}      |
+| ----------------------------- | ----------------- | ------------- | ------------ | ------------ | -------------- | ---------- |
+| `booking_quotation`           | Client name       | Booking no.   | Total amount | —            | —              | —          |
+| `booking_confirmation`        | Client name       | Booking no.   | Event date   | Venue        | Total amount   | Due amount |
+| `staff_assignment`            | Staff name        | Client name   | Event date   | Venue        | Role           | —          |
+| `event_reminder_client`       | Client name       | Booking no.   | Event date   | Venue        | Time           | —          |
+| `event_reminder_professional` | Professional name | Booking no.   | Event date   | Venue        | Reporting time | —          |
+| `event_reminder_staff`        | Staff name        | Client name   | Booking no.  | Event date   | Venue          | Time       |
+| `quotation_followup`          | Client name       | Booking no.   | Event date   | Total amount | —              | —          |
+| `payment_followup`            | Client name       | Booking no.   | Due amount   | Due date     | —              | —          |
+| `payment_confirmation`        | Client name       | Receipt no.   | Paid amount  | Remaining    | Date           | —          |
+| `expense_confirmation`        | Staff name        | Expense title | Amount       | Date         | Status         | —          |
+| `salary_paid`                 | Staff name        | Period        | Net salary   | Method       | Type           | —          |
+| `salary_advance`              | Staff name        | Amount        | Date         | Status       | —              | —          |
+| `photo_selection`             | Client name       | Gallery link  | Access code  | Expiry       | —              | —          |
+| `send_report`                 | Recipient name    | Report title  | Period       | —            | —              | —          |
+| `admin_notification`          | Event title       | Details       | —            | —            | —              | —          |

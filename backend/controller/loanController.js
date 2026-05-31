@@ -4,7 +4,6 @@ const Client = require("../models/Client");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
 
-
 const createLoan = asyncHandler(async (req, res) => {
   const payload = req.body || {};
   let { type, branch, amount, dateReceived } = payload;
@@ -19,12 +18,10 @@ const createLoan = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "dateReceived required" });
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  
   if (userRole === "staff") {
     return res.status(403).json({
       success: false,
@@ -32,7 +29,6 @@ const createLoan = asyncHandler(async (req, res) => {
     });
   }
 
-  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord || clientRecord.category !== "professional") {
@@ -47,7 +43,6 @@ const createLoan = asyncHandler(async (req, res) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return res
@@ -56,7 +51,6 @@ const createLoan = asyncHandler(async (req, res) => {
     }
     branch = userBranch._id;
   } else {
-    
     if (!branch)
       return res
         .status(400)
@@ -83,7 +77,6 @@ const createLoan = asyncHandler(async (req, res) => {
     loanData.bankAccountNumber = payload.bankAccountNumber || "";
     loanData.bankBranch = payload.bankBranch || "";
   } else {
-    
     if (!payload.client)
       return res.status(400).json({
         success: false,
@@ -96,16 +89,13 @@ const createLoan = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: loan });
 });
 
-
 const listLoans = asyncHandler(async (req, res) => {
-  
   const parseDate = (dateStr) => {
     if (!dateStr) return null;
-    
+
     if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
       const parts = dateStr.split("/");
-      
-      
+
       return new Date(parts[2], parts[1] - 1, parts[0]);
     }
     return new Date(dateStr);
@@ -113,19 +103,16 @@ const listLoans = asyncHandler(async (req, res) => {
 
   const query = { isDeleted: false };
 
-  
   const userRole = String(req.user.role || "")
     .trim()
     .toLowerCase();
 
-  
   if (userRole === "staff") {
     return res
       .status(403)
       .json({ success: false, message: "Staff cannot view loan data" });
   }
 
-  
   if (userRole === "client") {
     const clientRecord = await Client.findOne({ email: req.user.email });
     if (!clientRecord) {
@@ -140,7 +127,6 @@ const listLoans = asyncHandler(async (req, res) => {
     userRole === "branch_admin" ||
     userRole === "manager"
   ) {
-    
     const userBranch = await Branch.findOne({ admin: req.user._id });
     if (!userBranch) {
       return res
@@ -149,24 +135,19 @@ const listLoans = asyncHandler(async (req, res) => {
     }
     query.branch = userBranch._id;
   } else {
-    
     if (req.query.branch) query.branch = req.query.branch;
   }
 
   if (req.query.type) query.type = req.query.type;
 
-  
   if (req.query.startDate && req.query.endDate) {
     const startDate = parseDate(req.query.startDate);
     const endDate = parseDate(req.query.endDate);
 
-    
-    
     startDate.setHours(0, 0, 0, 0);
-    
+
     endDate.setHours(23, 59, 59, 999);
 
-    
     query.$or = [
       {
         dateReceived: {
@@ -218,7 +199,6 @@ const listLoans = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, count: loans.length, data: loans });
 });
 
-
 const repayLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   let { amount, date, note, full } = req.body;
@@ -228,38 +208,32 @@ const repayLoan = asyncHandler(async (req, res) => {
 
   const paidAt = date ? new Date(date) : new Date();
 
-  
   const msDiff = paidAt.getTime() - new Date(loan.dateReceived).getTime();
   const daysSince = Math.floor(msDiff / (1000 * 60 * 60 * 24));
 
   let appliedInterest = 0;
   let paidAmount = Number(amount || 0);
 
-  
   if (full === true || full === "true") {
     const principal = Number(loan.remainingAmount || loan.amount || 0);
     if (daysSince <= 5) {
       appliedInterest = 0;
     } else {
-      
-      const rate = Number(loan.interestRate || 0) / 100; 
+      const rate = Number(loan.interestRate || 0) / 100;
       if (loan.interestPeriodUnit === "yearly") {
-        
         appliedInterest = principal * rate * (daysSince / 365);
       } else {
-        
         appliedInterest = principal * rate * (daysSince / 365);
       }
       appliedInterest = Math.round(appliedInterest * 100) / 100;
     }
     paidAmount = Math.round((principal + appliedInterest) * 100) / 100;
   } else {
-    
     if (!amount || Number(amount) <= 0)
       return res
         .status(400)
         .json({ success: false, message: "amount required" });
-    
+
     paidAmount = Number(amount);
     appliedInterest = 0;
   }
@@ -275,7 +249,7 @@ const repayLoan = asyncHandler(async (req, res) => {
     0,
     Number(loan.remainingAmount || 0) - paidAmount + appliedInterest,
   );
-  
+
   if (loan.remainingAmount <= 0) loan.remainingAmount = 0;
   await loan.save();
 
@@ -284,7 +258,6 @@ const repayLoan = asyncHandler(async (req, res) => {
     .json({ success: true, data: loan, appliedInterest, paidAmount });
 });
 
-
 const updateLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   const payload = req.body || {};
@@ -292,7 +265,6 @@ const updateLoan = asyncHandler(async (req, res) => {
   if (!loan)
     return res.status(404).json({ success: false, message: "Loan not found" });
 
-  
   const updatable = [
     "type",
     "branch",
@@ -312,7 +284,6 @@ const updateLoan = asyncHandler(async (req, res) => {
     if (payload[f] !== undefined) loan[f] = payload[f];
   });
 
-  
   if (payload.amount !== undefined) {
     const newAmount = Number(payload.amount || 0);
     const paidSoFar = (loan.repayments || []).reduce(
@@ -326,7 +297,6 @@ const updateLoan = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: loan });
 });
 
-
 const deleteLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
   const loan = await Loan.findById(loanId);
@@ -336,7 +306,6 @@ const deleteLoan = asyncHandler(async (req, res) => {
   await loan.save();
   res.status(200).json({ success: true, message: "Loan deleted" });
 });
-
 
 const getLoanSummary = asyncHandler(async (req, res) => {
   const branch = req.query.branch;

@@ -244,7 +244,7 @@ const DashboardLayout = () => {
       categories: "/categories",
       "special-reports": "/special-reports",
       "location-tracking": "/location-tracking",
-      "profile": "/profile",
+      profile: "/profile",
       "whatsapp-logs": "/whatsapp-logs",
     };
     const next = reverseMap[activeTab] || "/";

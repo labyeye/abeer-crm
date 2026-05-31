@@ -481,48 +481,70 @@ const BranchManagement = () => {
         {/* Branch Mobile Card View */}
         <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100">
           {filteredBranches.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">No branches found</div>
+            <div className="text-center py-8 text-gray-500">
+              No branches found
+            </div>
           ) : (
             filteredBranches.map((branch) => (
               <div key={branch._id} className="overflow-hidden">
                 {/* Header */}
                 <div className="bg-primary px-4 py-3 flex items-center justify-between">
                   <div>
-                    <p className="font-bold text-white text-sm">{branch.name}</p>
+                    <p className="font-bold text-white text-sm">
+                      {branch.name}
+                    </p>
                     <p className="text-xs text-white/70">{branch.code}</p>
                   </div>
-                  <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(branch.status)}`}>
-                    {branch.status.charAt(0).toUpperCase() + branch.status.slice(1)}
+                  <span
+                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(branch.status)}`}
+                  >
+                    {branch.status.charAt(0).toUpperCase() +
+                      branch.status.slice(1)}
                   </span>
                 </div>
                 {/* Body */}
                 <div className="p-4 hover:bg-gray-50 transition">
-                <div className="space-y-1 mb-3">
-                  <p className="text-xs text-gray-600">{branch.phone} · {branch.email}</p>
-                  <p className="text-xs text-gray-500">
-                    {typeof branch.address === "string" ? branch.address : `${branch.address.city || "-"}, ${branch.address.state || "-"}`}
-                  </p>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">{branch.industry}</span>
-                    {branch.revenue !== undefined && (
-                      <span className="text-xs font-medium text-gray-700">
-                        {typeof branch.revenue === "number"
-                          ? `₹${branch.revenue.toLocaleString()}`
-                          : branch.revenue && typeof branch.revenue === "object"
-                            ? `₹${branch.revenue.total?.toLocaleString() || 0}`
-                            : ""}
+                  <div className="space-y-1 mb-3">
+                    <p className="text-xs text-gray-600">
+                      {branch.phone} · {branch.email}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {typeof branch.address === "string"
+                        ? branch.address
+                        : `${branch.address.city || "-"}, ${branch.address.state || "-"}`}
+                    </p>
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                        {branch.industry}
                       </span>
-                    )}
+                      {branch.revenue !== undefined && (
+                        <span className="text-xs font-medium text-gray-700">
+                          {typeof branch.revenue === "number"
+                            ? `₹${branch.revenue.toLocaleString()}`
+                            : branch.revenue &&
+                                typeof branch.revenue === "object"
+                              ? `₹${branch.revenue.total?.toLocaleString() || 0}`
+                              : ""}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => openEditModal(branch)} className="p-2 text-primary hover:bg-primary/10 rounded-lg transition" title="Edit">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button onClick={() => handleDeleteBranch(branch._id)} className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition" title="Delete">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => openEditModal(branch)}
+                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      title="Edit"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteBranch(branch._id)}
+                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))
@@ -535,18 +557,42 @@ const BranchManagement = () => {
             <table className="w-full text-sm divide-y divide-gray-100">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Branch</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contact</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Address</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Industry</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Founded</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">GST</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Employees</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Revenue</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created By</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Created At</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Branch
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Contact
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Address
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Industry
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Founded
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    GST
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Employees
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Revenue
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Created By
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Created At
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">

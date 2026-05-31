@@ -34,10 +34,30 @@ router.post(
   sendBookingWhatsAppQuotation,
 );
 
-router.post("/:id/whatsapp-confirmation", protect, authorize("chairman", "admin", "staff"), sendBookingWhatsAppConfirmation);
-router.post("/:id/whatsapp-data-collection", protect, authorize("chairman", "admin", "staff"), sendDataCollectionReminder);
-router.post("/:id/whatsapp-work-complete", protect, authorize("chairman", "admin", "staff"), sendWorkComplete);
-router.post("/:id/whatsapp-work-deliver", protect, authorize("chairman", "admin", "staff"), sendWorkDeliver);
+router.post(
+  "/:id/whatsapp-confirmation",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendBookingWhatsAppConfirmation,
+);
+router.post(
+  "/:id/whatsapp-data-collection",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendDataCollectionReminder,
+);
+router.post(
+  "/:id/whatsapp-work-complete",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendWorkComplete,
+);
+router.post(
+  "/:id/whatsapp-work-deliver",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendWorkDeliver,
+);
 
 router
   .route("/")
@@ -50,13 +70,11 @@ router
   .put(protect, authorize("chairman", "admin"), updateBooking)
   .delete(protect, authorize("chairman", "admin"), deleteBooking);
 
-
 router.get(
   "/:id/outputs",
   protect,
   require("../controller/bookingController").getBookingOutputs,
 );
-
 
 router.put(
   "/:id/outputs",
@@ -66,7 +84,6 @@ router.put(
     try {
       const { videoOutput, photoOutput, rawOutput, notes } = req.body;
 
-      
       if (!videoOutput && !photoOutput && !rawOutput && !notes) {
         return res.status(400).json({
           success: false,
@@ -84,7 +101,6 @@ router.put(
           .json({ success: false, message: "Booking not found" });
       }
 
-      
       const updateFields = {};
       if (videoOutput !== undefined) updateFields.videoOutput = videoOutput;
       if (photoOutput !== undefined) updateFields.photoOutput = photoOutput;
@@ -192,7 +208,6 @@ router.get(
   authorize("staff", "admin", "chairman"),
   require("../controller/bookingController").getBookingsForStaff,
 );
-
 
 router.get(
   "/me",

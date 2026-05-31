@@ -80,7 +80,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
       setInventoryList(filtered);
     } catch (err) {
       console.warn("Failed to fetch inventory for FixedExpenses", err);
-      
+
       addNotification({
         type: "warning",
         title: "Inventory",
@@ -94,9 +94,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
       const res = await staffAPI.getStaff();
       const list = (res && (res.data || res)) || [];
       setStaffList(Array.isArray(list) ? list : []);
-    } catch (err) {
-      
-    }
+    } catch (err) {}
   };
 
   const handleCreate = async () => {
@@ -151,7 +149,6 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
     selectedDate?: string,
   ) => {
     try {
-      
       const baseDate = selectedDate ? new Date(selectedDate) : new Date();
 
       const monthStart = new Date(
@@ -338,7 +335,10 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                               }))
                             }
                             className="p-1.5 border border-gray-300 rounded text-sm w-36 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                            style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                            style={{
+                              WebkitAppearance: "none",
+                              appearance: "none",
+                            }}
                           />
                         </div>
 
@@ -447,7 +447,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                     setForm({ ...form, startDate: e.target.value })
                   }
                   className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-base"
-                  style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                  style={{ WebkitAppearance: "none", appearance: "none" }}
                 />
               </div>
 

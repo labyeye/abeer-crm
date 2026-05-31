@@ -52,7 +52,6 @@ const ProfilePage = () => {
     loginAlerts: true,
   });
 
-
   const upcomingTasks = [
     {
       id: 1,
@@ -96,26 +95,49 @@ const ProfilePage = () => {
     const { currentPassword, newPassword, confirmPassword } = securitySettings;
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      addNotification({ type: 'error', title: 'Validation Error', message: 'Please fill in all password fields.' });
+      addNotification({
+        type: "error",
+        title: "Validation Error",
+        message: "Please fill in all password fields.",
+      });
       return;
     }
     if (newPassword.length < 6) {
-      addNotification({ type: 'error', title: 'Validation Error', message: 'New password must be at least 6 characters.' });
+      addNotification({
+        type: "error",
+        title: "Validation Error",
+        message: "New password must be at least 6 characters.",
+      });
       return;
     }
     if (newPassword !== confirmPassword) {
-      addNotification({ type: 'error', title: 'Validation Error', message: 'New password and confirm password do not match.' });
+      addNotification({
+        type: "error",
+        title: "Validation Error",
+        message: "New password and confirm password do not match.",
+      });
       return;
     }
 
     setIsChangingPassword(true);
     try {
       await authAPI.changePassword(currentPassword, newPassword);
-      addNotification({ type: 'success', title: 'Password Updated', message: 'Your password has been changed successfully.' });
-      setSecuritySettings((prev) => ({ ...prev, currentPassword: '', newPassword: '', confirmPassword: '' }));
+      addNotification({
+        type: "success",
+        title: "Password Updated",
+        message: "Your password has been changed successfully.",
+      });
+      setSecuritySettings((prev) => ({
+        ...prev,
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      }));
     } catch (err: any) {
-      const message = err?.response?.data?.message || 'Failed to update password. Please try again.';
-      addNotification({ type: 'error', title: 'Error', message });
+      const message =
+        err?.response?.data?.message ||
+        "Failed to update password. Please try again.";
+      addNotification({ type: "error", title: "Error", message });
     } finally {
       setIsChangingPassword(false);
     }
@@ -204,8 +226,6 @@ const ProfilePage = () => {
                 </div>
               </div>
             </div>
-
-            
           </div>
         </div>
       </div>
@@ -447,7 +467,7 @@ const ProfilePage = () => {
                     </div>
                     <span
                       className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(
-                        task.status
+                        task.status,
                       )}`}
                     >
                       {task.status}
@@ -554,23 +574,36 @@ const ProfilePage = () => {
                       >
                         {isChangingPassword ? (
                           <>
-                            <svg className="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                            <svg
+                              className="animate-spin w-4 h-4 mr-2"
+                              fill="none"
+                              viewBox="0 0 24 24"
+                            >
+                              <circle
+                                className="opacity-25"
+                                cx="12"
+                                cy="12"
+                                r="10"
+                                stroke="currentColor"
+                                strokeWidth="4"
+                              />
+                              <path
+                                className="opacity-75"
+                                fill="currentColor"
+                                d="M4 12a8 8 0 018-8v8z"
+                              />
                             </svg>
                             Updating...
                           </>
-                        ) : 'Update Password'}
+                        ) : (
+                          "Update Password"
+                        )}
                       </button>
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  
-
-                  
-                </div>
+                <div className="space-y-6"></div>
               </div>
             </div>
           )}

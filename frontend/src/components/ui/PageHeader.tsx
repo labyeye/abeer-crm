@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode } from "react";
 
 interface PageHeaderProps {
   title: string;
@@ -12,9 +12,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, action }) => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
-          {subtitle && (
-            <p className="text-gray-500 mt-1 text-sm">{subtitle}</p>
-          )}
+          {subtitle && <p className="text-gray-500 mt-1 text-sm">{subtitle}</p>}
         </div>
         {action && <div>{action}</div>}
       </div>

@@ -1,7 +1,9 @@
 export const formatClientAddress = (addr: any) => {
   if (!addr) return "N/A";
   if (typeof addr === "string") return addr;
-  const parts = [addr.street, addr.city, addr.state, addr.pincode].filter(Boolean);
+  const parts = [addr.street, addr.city, addr.state, addr.pincode].filter(
+    Boolean,
+  );
   return parts.length > 0 ? parts.join(", ") : "N/A";
 };
 
@@ -15,7 +17,8 @@ export const buildBookingPdfData = (booking: any) => {
 
   const services = booking.services || [];
   const items = services.map((s: any) => ({
-    description: s.description || s.service || booking.serviceNeeded || "Service",
+    description:
+      s.description || s.service || booking.serviceNeeded || "Service",
     rate: s.rate ?? 0,
     amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
     quantity: s.quantity ?? 1,
@@ -24,8 +27,11 @@ export const buildBookingPdfData = (booking: any) => {
   const schedule = services.map((s: any, idx: number) => {
     const func: any = functionEntries[idx] || {};
     const fallbackFunc: any =
-      services.length === 1 ? functionEntries[0] || booking.functionDetails || {} : {};
-    const serviceVenue: any = s.venue && typeof s.venue === "object" ? s.venue : {};
+      services.length === 1
+        ? functionEntries[0] || booking.functionDetails || {}
+        : {};
+    const serviceVenue: any =
+      s.venue && typeof s.venue === "object" ? s.venue : {};
 
     return {
       serviceGiven: s.service || booking.serviceNeeded || "-",
@@ -53,8 +59,12 @@ export const buildBookingPdfData = (booking: any) => {
       price: s.rate ?? 0,
       amount: s.amount ?? (s.rate ?? 0) * (s.quantity ?? 1),
       venue: {
-        name: func.venue?.name || serviceVenue?.name || fallbackFunc.venue?.name,
-        address: func.venue?.address || serviceVenue?.address || fallbackFunc.venue?.address,
+        name:
+          func.venue?.name || serviceVenue?.name || fallbackFunc.venue?.name,
+        address:
+          func.venue?.address ||
+          serviceVenue?.address ||
+          fallbackFunc.venue?.address,
       },
     };
   });

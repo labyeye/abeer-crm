@@ -1,4 +1,4 @@
-const express = require('express');
+const express = require("express");
 const {
   getAllRentals,
   getRental,
@@ -6,32 +6,23 @@ const {
   updateRental,
   deleteRental,
   getRentalStats,
-  getOverdueRentals
-} = require('../controller/rentalController');
+  getOverdueRentals,
+} = require("../controller/rentalController");
 
-const { protect, authorize } = require('../middleware/auth');
+const { protect, authorize } = require("../middleware/auth");
 
 const router = express.Router();
 
-
 router.use(protect);
 
+router.use(authorize("chairman", "admin", "manager", "staff"));
 
-router.use(authorize('chairman', 'admin', 'manager', 'staff'));
+router.route("/").get(getAllRentals).post(createRental);
 
-router.route('/')
-  .get(getAllRentals)
-  .post(createRental);
+router.route("/stats").get(getRentalStats);
 
-router.route('/stats')
-  .get(getRentalStats);
+router.route("/overdue").get(getOverdueRentals);
 
-router.route('/overdue')
-  .get(getOverdueRentals);
+router.route("/:id").get(getRental).put(updateRental).delete(deleteRental);
 
-router.route('/:id')
-  .get(getRental)
-  .put(updateRental)
-  .delete(deleteRental);
-
-module.exports = router; 
+module.exports = router;
