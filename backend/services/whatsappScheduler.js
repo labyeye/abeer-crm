@@ -102,7 +102,7 @@ async function processEventReminders() {
           .filter(Boolean)
           .join(", ") || "-";
 
-      // Client reminder — 6 vars
+      // Client reminder — 5 vars: clientName, bookingNo, eventDate, venue, time
       if (client?.whatsapp || client?.phone) {
         const alreadySent = await wasRecentlySent(
           booking._id,
@@ -121,10 +121,9 @@ async function processEventReminders() {
               buildBody([
                 client.name,
                 bookingNumber,
-                eventDateTime,
-                service,
-                venueAndAddress,
-                crewContacts,
+                date,
+                venue,
+                time,
               ]),
             ],
             branch: booking.branch,
@@ -132,10 +131,9 @@ async function processEventReminders() {
             metadata: {
               clientName: client.name,
               bookingNumber,
-              eventDateTime,
-              service,
-              venueAndAddress,
-              crewContacts,
+              eventDate: date,
+              venue,
+              time,
             },
           });
         }

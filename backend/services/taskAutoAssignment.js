@@ -366,6 +366,9 @@ class TaskAutoAssignmentService {
               .filter(Boolean)
               .join(", ") || "-";
 
+          // role = service type (e.g. "Photography - Wedding")
+          const role = service || "Photography";
+
           for (const staffMember of allAssignedStaff) {
             const staff = staffMember.user || staffMember;
             const phone = staff.whatsapp || staff.phone;
@@ -374,12 +377,10 @@ class TaskAutoAssignmentService {
               to: phone,
               recipientName: staff.name,
               staffName: staff.name,
-              bookingNumber: booking.bookingNumber || "-",
-              eventDateTime,
-              service,
-              venueAndAddress,
-              clientContact,
-              inventory,
+              clientName,
+              eventDate,
+              venue: venueName,
+              role,
               entityId: booking._id,
               branch: booking.branch,
             });

@@ -2280,16 +2280,9 @@ const SalaryManagement = () => {
                                           label=""
                                           variablePreview={[
                                             { label: "Staff", value: name },
-                                            {
-                                              label: "Amount",
-                                              value: `₹${a.amount || 0}`,
-                                            },
-                                            {
-                                              label: "Status",
-                                              value:
-                                                a.repaymentStatus ||
-                                                "not_repaid",
-                                            },
+                                            { label: "Amount", value: `₹${a.amount || 0}` },
+                                            { label: "Date", value: a.date ? new Date(a.date).toLocaleDateString("en-IN") : "-" },
+                                            { label: "Status", value: a.repaymentStatus === "paid" ? "Salary Return" : a.repaymentStatus === "partial" ? "Partial Return" : "Advance Given" },
                                           ]}
                                           sendFn={() =>
                                             advanceAPI.sendWhatsAppAdvance(

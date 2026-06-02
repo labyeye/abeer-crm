@@ -84,18 +84,14 @@ router.post(
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
-    const method = (advance.paymentMethod || "cash")
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnId = advance.transactionId || "-";
     const statusMap = {
       paid: "Salary Return",
       partial: "Partial Return",
       not_repaid: "Advance Given",
     };
     const status = statusMap[advance.repaymentStatus] || "Advance Given";
-    const notes = advance.notes || "-";
 
+    // Template salary_advance has 4 vars: {{1}}staffName {{2}}amount {{3}}date {{4}}status
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -119,16 +115,13 @@ router.post(
             { type: "text", text: staffName },
             { type: "text", text: amount },
             { type: "text", text: date },
-            { type: "text", text: method },
-            { type: "text", text: txnId },
             { type: "text", text: status },
-            { type: "text", text: notes },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, amount, date, method, txnId, status, notes },
+      metadata: { staffName, amount, date, status },
     });
 
     return res.status(200).json({ success: result.success, data: result });

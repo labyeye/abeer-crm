@@ -334,13 +334,15 @@ class WhatsAppService {
   /**
    * Send booking quotation with Accept / Deny quick-reply buttons.
    * Template: booking_quotation
-   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} totalAmount
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} totalAmount
    */
   async sendBookingQuotation({
     to,
     recipientName,
     clientName,
     bookingNumber,
+    eventDate,
+    venue,
     totalAmount,
     sentBy,
     branch,
@@ -350,6 +352,8 @@ class WhatsAppService {
       WhatsAppService.buildBodyComponent([
         clientName,
         bookingNumber,
+        eventDate || "TBD",
+        venue || "TBD",
         totalAmount,
       ]),
       WhatsAppService.buildButtonComponent(0, "ACCEPT_QUOTATION"),
@@ -365,7 +369,7 @@ class WhatsAppService {
       components,
       sentBy,
       branch,
-      metadata: { clientName, bookingNumber, totalAmount },
+      metadata: { clientName, bookingNumber, eventDate, venue, totalAmount },
     });
   }
 
@@ -438,12 +442,10 @@ class WhatsAppService {
     to,
     recipientName,
     staffName,
-    bookingNumber,
-    eventDateTime,
-    service,
-    venueAndAddress,
-    clientContact,
-    inventory,
+    clientName,
+    eventDate,
+    venue,
+    role,
     sentBy,
     branch,
     entityId,
@@ -451,12 +453,10 @@ class WhatsAppService {
     const components = [
       WhatsAppService.buildBodyComponent([
         staffName,
-        bookingNumber,
-        eventDateTime,
-        service,
-        venueAndAddress,
-        clientContact,
-        inventory,
+        clientName,
+        eventDate,
+        venue,
+        role,
       ]),
     ];
     return this.sendTemplate({
@@ -469,18 +469,15 @@ class WhatsAppService {
       components,
       sentBy,
       branch,
-      metadata: {
-        staffName,
-        bookingNumber,
-        eventDateTime,
-        service,
-        venueAndAddress,
-        clientContact,
-        inventory,
-      },
+      metadata: { staffName, clientName, eventDate, venue, role },
     });
   }
 
+  /**
+   * Send event reminder 2 days before event (to client).
+   * Template: event_reminder_client
+   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} time
+   */
   /**
    * Send event reminder 2 days before event (to client).
    * Template: event_reminder_client
@@ -491,10 +488,9 @@ class WhatsAppService {
     recipientName,
     clientName,
     bookingNumber,
-    eventDateTime,
-    service,
-    venueAndAddress,
-    crewContacts,
+    eventDate,
+    venue,
+    time,
     sentBy,
     branch,
     entityId,
@@ -503,10 +499,9 @@ class WhatsAppService {
       WhatsAppService.buildBodyComponent([
         clientName,
         bookingNumber,
-        eventDateTime,
-        service,
-        venueAndAddress,
-        crewContacts || "-",
+        eventDate,
+        venue,
+        time,
       ]),
     ];
     return this.sendTemplate({
@@ -713,7 +708,7 @@ class WhatsAppService {
   /**
    * Send salary paid notification to staff.
    * Template: salary_paid
-   * Params: {{1}} staffName  {{2}} period  {{3}} netSalary  {{4}} paymentMethod  {{5}} paymentType
+   * Params: {{1}} staffName  {{2}} period  {{3}} netSalary  {{4}} method  {{5}} paymentType
    */
   async sendSalaryPaid({
     to,
@@ -733,7 +728,7 @@ class WhatsAppService {
         period,
         netSalary,
         paymentMethod,
-        paymentType,
+        paymentType || "Monthly",
       ]),
     ];
     return this.sendTemplate({
@@ -751,9 +746,9 @@ class WhatsAppService {
   }
 
   /**
-   * Send salary advance notification.
+   * Send salary advance/return notification.
    * Template: salary_advance
-   * Params: {{1}} staffName  {{2}} advanceAmount  {{3}} date  {{4}} status
+   * Params: {{1}} staffName  {{2}} amount  {{3}} date  {{4}} status
    */
   async sendSalaryAdvance({
     to,
@@ -771,7 +766,7 @@ class WhatsAppService {
         staffName,
         advanceAmount,
         date,
-        status,
+        status || "Advance Given",
       ]),
     ];
     return this.sendTemplate({
@@ -843,12 +838,13 @@ class WhatsAppService {
     branch,
     entityId,
   }) {
+    // Template photo_selection: {{1}}clientName {{2}}galleryLink {{3}}accessCode {{4}}expiry
     const components = [
       WhatsAppService.buildBodyComponent([
         clientName,
-        selectionDeadline || "As soon as possible",
         galleryLink,
         accessCode,
+        selectionDeadline || "No expiry",
       ]),
     ];
     return this.sendTemplate({
@@ -861,7 +857,7 @@ class WhatsAppService {
       components,
       sentBy,
       branch,
-      metadata: { clientName, galleryLink, accessCode, expiryDate },
+      metadata: { clientName, galleryLink, accessCode, selectionDeadline },
     });
   }
 

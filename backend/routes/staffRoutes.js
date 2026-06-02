@@ -118,24 +118,19 @@ router.post(
     );
 
     const staffName = salary.staff?.name || "";
-    const paymentDate = salary.paymentDate
-      ? new Date(salary.paymentDate).toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "-";
+    const period = salary.period || "-";
     const netSalary = `₹${(salary.netSalary || 0).toLocaleString("en-IN")}`;
     const method = (salary.paymentMethod || "bank_transfer")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnRef =
-      salary.transactionId ||
-      salary.chequeNumber ||
-      salary.paymentReference ||
-      "-";
-    const period = salary.period || "-";
+    const staffTypeRaw = (salary.staffType || "monthly").toLowerCase();
+    const paymentType = staffTypeRaw.includes("task")
+      ? "Per Task"
+      : staffTypeRaw.includes("day")
+        ? "Per Day"
+        : "Monthly";
 
+    // Template salary_paid has 5 vars: {{1}}staffName {{2}}period {{3}}netSalary {{4}}method {{5}}paymentType
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -160,17 +155,16 @@ router.post(
           type: "body",
           parameters: [
             { type: "text", text: staffName },
-            { type: "text", text: paymentDate },
+            { type: "text", text: period },
             { type: "text", text: netSalary },
             { type: "text", text: method },
-            { type: "text", text: txnRef },
-            { type: "text", text: period },
+            { type: "text", text: paymentType },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, paymentDate, netSalary, method, txnRef, period },
+      metadata: { staffName, period, netSalary, method, paymentType },
     });
 
     return res.status(200).json({ success: result.success, data: result });
@@ -213,10 +207,6 @@ router.post(
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
-    const method = (salary.paymentMethod || "cash")
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnId = salary.transactionId || salary.chequeNumber || "-";
     const advType = salary.advance?.type;
     const status =
       advType === "return"
@@ -224,8 +214,8 @@ router.post(
         : advType === "settle"
           ? "Settlement"
           : "Advance Given";
-    const notes = salary.notes || "-";
 
+    // Template salary_advance has 4 vars: {{1}}staffName {{2}}amount {{3}}date {{4}}status
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -252,24 +242,13 @@ router.post(
             { type: "text", text: staffName },
             { type: "text", text: advanceAmount },
             { type: "text", text: advDate },
-            { type: "text", text: method },
-            { type: "text", text: txnId },
             { type: "text", text: status },
-            { type: "text", text: notes },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: {
-        staffName,
-        advanceAmount,
-        advDate,
-        method,
-        txnId,
-        status,
-        notes,
-      },
+      metadata: { staffName, advanceAmount, advDate, status },
     });
 
     return res.status(200).json({ success: result.success, data: result });
