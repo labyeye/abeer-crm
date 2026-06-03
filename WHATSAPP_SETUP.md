@@ -883,7 +883,7 @@ Navigate to **WhatsApp Logs** in the sidebar (visible to Chairman and Admin role
 
 | Template                      | {{1}}             | {{2}}         | {{3}}        | {{4}}        | {{5}}          | {{6}}      |
 | ----------------------------- | ----------------- | ------------- | ------------ | ------------ | -------------- | ---------- |
-| `booking_quotation`           | Client name       | Booking no.   | Event date   | Venue        | Total amount   | —          |
+| `booking_quotation`           | Client name       | Booking no.   | Total amount | —            | —              | —          |
 | `booking_confirmation`        | Client name       | Booking no.   | Event date   | Venue        | Total amount   | Due amount |
 | `staff_assignment`            | Staff name        | Client name   | Event date   | Venue        | Role           | —          |
 | `event_reminder_client`       | Client name       | Booking no.   | Event date   | Venue        | Time           | —          |
@@ -892,116 +892,9 @@ Navigate to **WhatsApp Logs** in the sidebar (visible to Chairman and Admin role
 | `quotation_followup`          | Client name       | Booking no.   | Event date   | Total amount | —              | —          |
 | `payment_followup`            | Client name       | Booking no.   | Due amount   | Due date     | —              | —          |
 | `payment_confirmation`        | Client name       | Receipt no.   | Paid amount  | Remaining    | Date           | —          |
-| `expense_confirmation`        | Recipient name    | Service/Purpose | Amount     | Date         | Payment method | —          |
-| `salary_paid`                 | Staff name        | Period        | Net salary   | Method       | Payment type   | —          |
+| `expense_confirmation`        | Staff name        | Expense title | Amount       | Date         | Status         | —          |
+| `salary_paid`                 | Staff name        | Period        | Net salary   | Method       | Type           | —          |
 | `salary_advance`              | Staff name        | Amount        | Date         | Status       | —              | —          |
-| `photo_selection`             | Client name       | Gallery link  | Access code  | Expiry date  | —              | —          |
-| `data_collection_reminder`    | Client name       | Booking no.   | Deadline     | —            | —              | —          |
-| `work_complete`               | Client name       | Booking no.   | Outstanding  | —            | —              | —          |
-| `work_deliver`                | Client name       | Booking no.   | Delivery date| —            | —              | —          |
+| `photo_selection`             | Client name       | Gallery link  | Access code  | Expiry       | —              | —          |
 | `send_report`                 | Recipient name    | Report title  | Period       | —            | —              | —          |
 | `admin_notification`          | Event title       | Details       | —            | —            | —              | —          |
-
----
-
-## Missing Template Designs
-
-These three templates are used by the code but were not in the original setup guide. Create them in Meta WhatsApp Manager → Message Templates.
-
-### 15. `data_collection_reminder`
-
-**Category:** Utility  
-**Purpose:** Ask client to submit pending data (photos, event details) for their booking.
-
-**Template body:**
-```
-Dear {{1}},
-
-We need a few more details to complete your booking. 📋
-
-📋 Booking No: {{2}}
-⏰ Please submit your details/photos by: {{3}}
-
-Kindly share the required information at the earliest to avoid delays.
-
-Thank you!
-— Abeer Motion
-```
-
-**Variables:**
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `{{1}}` | Client name | `Rahul Sharma` |
-| `{{2}}` | Booking number | `INV/AMP/2025-2026/0001` |
-| `{{3}}` | Deadline date | `15 Jun 2025` |
-
----
-
-### 16. `work_complete`
-
-**Category:** Utility  
-**Purpose:** Notify client that editing/post-production work is complete and payment is pending.
-
-**Header:** Document (PDF — final invoice)
-
-**Template body:**
-```
-Dear {{1}},
-
-Your work is complete! 🎉✨
-
-📋 Booking No: {{2}}
-💳 Outstanding Amount: {{3}}
-
-Your edited photos/videos are ready. Please clear the outstanding amount to receive your final delivery.
-
-Thank you for choosing Abeer Motion!
-— Abeer Motion
-```
-
-**Variables:**
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `{{1}}` | Client name | `Rahul Sharma` |
-| `{{2}}` | Booking number | `INV/AMP/2025-2026/0001` |
-| `{{3}}` | Outstanding amount | `₹10,000` |
-
----
-
-### 17. `work_deliver`
-
-**Category:** Utility  
-**Purpose:** Confirm final delivery of work to client. Add a Review button to collect Google Reviews.
-
-**Header:** Document (PDF — final invoice)
-
-**Template body:**
-```
-Dear {{1}},
-
-Your work has been delivered! 🎊📸
-
-📋 Booking No: {{2}}
-📅 Delivery Date: {{3}}
-
-Your photos/videos have been shared with you. We hope you love them!
-If you have any corrections, please let us know within 7 days.
-
-Thank you for trusting Abeer Motion. We'd love your feedback! 🙏
-— Abeer Motion
-```
-
-**Button (Call to Action — URL):**
-| Type | Button Text | URL |
-|------|-------------|-----|
-| URL  | ⭐ Leave a Review | `https://g.page/r/YOUR_GOOGLE_REVIEW_LINK` |
-
-> Replace `YOUR_GOOGLE_REVIEW_LINK` with your actual Google Business review link.
-> This button is **static** — no extra component needed from the API side.
-
-**Variables:**
-| Variable | Description | Example |
-|----------|-------------|---------|
-| `{{1}}` | Client name | `Rahul Sharma` |
-| `{{2}}` | Booking number | `INV/AMP/2025-2026/0001` |
-| `{{3}}` | Delivery date | `02 Jun 2025` |

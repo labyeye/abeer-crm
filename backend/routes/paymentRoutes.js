@@ -241,7 +241,6 @@ router.post(
       entityType: "payment",
       entityId: String(payment._id),
       templateName: "payment_confirmation",
-      // Template payment_confirmation: {{1}}clientName {{2}}receiptNo {{3}}paidAmount {{4}}remaining {{5}}date
       components: [
         {
           type: "header",
@@ -260,24 +259,28 @@ router.post(
           parameters: [
             { type: "text", text: clientName },
             { type: "text", text: receiptNumber },
+            { type: "text", text: invoiceNo },
             { type: "text", text: paidAmount },
             { type: "text", text: remainingAmount },
+            { type: "text", text: paymentMethod },
+            { type: "text", text: txnId },
             { type: "text", text: paymentDate },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { clientName, receiptNumber, paidAmount, remainingAmount, paymentDate },
+      metadata: {
+        clientName,
+        receiptNumber,
+        invoiceNo,
+        paidAmount,
+        remainingAmount,
+        paymentMethod,
+        txnId,
+        paymentDate,
+      },
     });
-
-    // Notify admin about the payment received
-    whatsappService.notifyAdmin({
-      eventTitle: "Payment Received",
-      details: `${paidAmount} received from ${clientName} | Receipt: ${receiptNumber} | Balance: ${remainingAmount}`,
-      sentBy: req.user?._id,
-      branch: req.user?.branch,
-    }).catch(() => {});
 
     return res.status(200).json({ success: result.success, data: result });
   }),

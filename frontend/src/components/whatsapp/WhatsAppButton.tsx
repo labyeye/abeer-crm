@@ -568,8 +568,6 @@ export function buildBookingOptions(booking: {
       variablePreview: [
         { label: "Client", value: clientName },
         { label: "Booking No.", value: bn },
-        { label: "Event Date", value: date },
-        { label: "Venue", value: venue },
         { label: "Total Amount", value: total },
       ],
       components: [
@@ -578,8 +576,6 @@ export function buildBookingOptions(booking: {
           parameters: [
             { type: "text", text: clientName },
             { type: "text", text: bn },
-            { type: "text", text: date },
-            { type: "text", text: venue },
             { type: "text", text: total },
           ],
         },
@@ -616,9 +612,12 @@ export function buildBookingOptions(booking: {
       variablePreview: [
         { label: "Name", value: clientName },
         { label: "Booking No.", value: bn },
-        { label: "Event Date", value: date },
-        { label: "Venue", value: venue },
-        { label: "Reporting Time", value: time },
+        { label: "Date & Time", value: eventDateTime },
+        { label: "Service", value: service },
+        { label: "Venue", value: venueAndAddress },
+        { label: "Client Contact", value: clientContact },
+        { label: "Inventory", value: inventory },
+        { label: "Event", value: fd.event || "Event" },
       ],
       components: [
         {
@@ -626,9 +625,12 @@ export function buildBookingOptions(booking: {
           parameters: [
             { type: "text", text: clientName },
             { type: "text", text: bn },
-            { type: "text", text: date },
-            { type: "text", text: venue },
-            { type: "text", text: time },
+            { type: "text", text: eventDateTime },
+            { type: "text", text: service },
+            { type: "text", text: venueAndAddress },
+            { type: "text", text: clientContact },
+            { type: "text", text: inventory },
+            { type: "text", text: fd.event || "Event" },
           ],
         },
       ],
@@ -823,18 +825,17 @@ export function photoSelectionProps(data: {
       { label: "Gallery Link", value: data.galleryLink },
       { label: "Access Code", value: data.accessCode },
     ],
-    // Template photo_selection: {{1}}clientName {{2}}galleryLink {{3}}accessCode {{4}}expiry
     components: [
       {
         type: "body",
         parameters: [
           { type: "text", text: data.clientName },
-          { type: "text", text: data.galleryLink },
-          { type: "text", text: data.accessCode },
           {
             type: "text",
-            text: data.selectionDeadline || "No expiry",
+            text: data.selectionDeadline || "As soon as possible",
           },
+          { type: "text", text: data.galleryLink },
+          { type: "text", text: data.accessCode },
         ],
       },
     ],

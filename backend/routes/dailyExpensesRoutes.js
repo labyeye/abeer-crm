@@ -464,7 +464,6 @@ router.post(
           ],
         },
         {
-          // Template expense_confirmation: {{1}}name {{2}}service {{3}}amount {{4}}date {{5}}status
           type: "body",
           parameters: [
             { type: "text", text: recipientName },
@@ -472,6 +471,7 @@ router.post(
             { type: "text", text: amount },
             { type: "text", text: dateStr },
             { type: "text", text: paymentMethod },
+            { type: "text", text: txnId },
           ],
         },
       ],
