@@ -20,9 +20,11 @@ import {
 } from "lucide-react";
 import {
   DEFAULT_RECEIPT_QR_POSITION_MM,
+  buildReceivePaymentPdfBytes,
   downloadReceivePaymentPdf,
   previewReceivePaymentPdf,
 } from "./receivePaymentPdf";
+import { whatsappAPI } from "../../services/api";
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
@@ -852,11 +854,45 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                           },
                                           { label: "Date", value: dateStr },
                                         ]}
-                                        sendFn={() =>
-                                          paymentAPI.sendWhatsAppConfirmation(
-                                            p._id,
-                                          )
-                                        }
+                                        sendFn={async () => {
+                                          const publicUrl =
+                                            await getReceiptPublicUrl(p);
+                                          const bytes =
+                                            await buildReceivePaymentPdfBytes(
+                                              p,
+                                              {
+                                                qrPublicUrl: publicUrl,
+                                                qrPositionMm:
+                                                  DEFAULT_RECEIPT_QR_POSITION_MM,
+                                              },
+                                            );
+                                          const pdfBlob = new Blob(
+                                            [bytes.buffer],
+                                            { type: "application/pdf" },
+                                          );
+                                          return whatsappAPI.sendWithPdf({
+                                            pdfBlob,
+                                            filename: `Receipt_${p.receiptNumber || p._id}.pdf`,
+                                            to:
+                                              clientObj?.whatsapp ||
+                                              clientObj?.phone ||
+                                              "",
+                                            recipientName:
+                                              clientObj?.name || "",
+                                            recipientType: "client",
+                                            entityType: "payment",
+                                            entityId: p._id,
+                                            templateName:
+                                              "payment_confirmation",
+                                            bodyParams: [
+                                              clientObj?.name || "",
+                                              p.receiptNumber || "",
+                                              `₹${(p.amount || 0).toLocaleString("en-IN")}`,
+                                              `₹${(p.remainingAmount ?? p.booking?.pricing?.remainingAmount ?? 0).toLocaleString("en-IN")}`,
+                                              dateStr,
+                                            ],
+                                          });
+                                        }}
                                       />
                                     ) : null;
                                   })()}

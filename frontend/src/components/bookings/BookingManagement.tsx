@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useRef } from "react";
 import {
   Calendar,
@@ -33,7 +34,10 @@ import {
   inventoryAPI,
   branchAPI,
   serviceCategoryAPI,
+  whatsappAPI,
 } from "../../services/api";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 import WhatsAppButton, {
   BookingWhatsAppMenu,
   buildBookingOptions,
@@ -361,7 +365,9 @@ const BookingManagement = () => {
           bookingBranch: prev.bookingBranch || user.branchId || "",
         }));
       }
-    } catch (err) {}
+    } catch {
+      // intentionally empty
+    }
   }, [user]);
   const fetchData = async () => {
     try {
@@ -541,6 +547,8 @@ const BookingManagement = () => {
         onPaymentUpdate as EventListener,
       );
     };
+    // fetchData is defined outside this effect and is stable; omitting it is intentional
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const resetForm = () => {
@@ -668,7 +676,10 @@ const BookingManagement = () => {
           finalAmount: shouldUpdateFinal ? finalDefault : prev.finalAmount,
         };
       });
-    } catch (err) {}
+    } catch {
+      // intentionally empty
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     formData.servicesSchedule,
     formData.gstRate,
@@ -1481,6 +1492,16 @@ const BookingManagement = () => {
         ...buildBookingPdfData(booking),
         pdfPublicUrl: publicUrl,
         qrCodeDataUrl,
+        // extra fields needed for WhatsApp send
+        _id: booking._id,
+        functionDetails: (booking as any).functionDetails,
+        functionDetailsList: (booking as any).functionDetailsList,
+        pricing: (booking as any).pricing,
+        clientWhatsapp:
+          (booking as any).client?.whatsapp ||
+          (booking as any).client?.phone ||
+          "",
+        clientName: (booking as any).client?.name || "",
       };
 
       setPdfBookingData(pdfData);
@@ -1501,6 +1522,30 @@ const BookingManagement = () => {
       pdfBookingData?.status === "enquiry" ? "Quotation" : "Invoice"
     }-${pdfBookingData?.bookingNumber}`,
   });
+
+  // Captures the rendered BookingPDFTemplate and returns a PDF Blob (same as download)
+  const captureBookingPdfBlob = async (): Promise<Blob> => {
+    if (!pdfRef.current) throw new Error("PDF not rendered");
+    const el = pdfRef.current;
+    const scale = window.devicePixelRatio || 1;
+    const canvas = await html2canvas(el, { scale, useCORS: true, logging: false } as any);
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF("p", "mm", "a4");
+    const pageW = pdf.internal.pageSize.getWidth();
+    const pageH = pdf.internal.pageSize.getHeight();
+    // Use the element's CSS pixel dimensions — not the scaled canvas — so proportions
+    // are always correct regardless of devicePixelRatio.
+    const elW = el.offsetWidth;
+    const elH = el.scrollHeight;
+    const imgH = (elH * pageW) / elW;
+    let y = 0;
+    while (y < imgH) {
+      if (y > 0) pdf.addPage();
+      pdf.addImage(imgData, "PNG", 0, -y, pageW, imgH);
+      y += pageH;
+    }
+    return pdf.output("blob") as unknown as Blob;
+  };
 
   const handleExportGST = async () => {
     try {
@@ -5306,6 +5351,83 @@ const BookingManagement = () => {
                   <Download className="w-4 h-4 mr-2" />
                   Print/Download
                 </button>
+                {/* Send this exact PDF via WhatsApp */}
+                {pdfBookingData &&
+                  (() => {
+                    const clientPhone =
+                      pdfBookingData.clientWhatsapp ||
+                      pdfBookingData.clientPhone ||
+                      "";
+                    const isEnquiry = pdfBookingData.status === "enquiry";
+                    const templateName = isEnquiry
+                      ? "booking_quotation"
+                      : "booking_confirmation";
+                    const fd =
+                      pdfBookingData.functionDetails ||
+                      pdfBookingData.functionDetailsList?.[0] ||
+                      {};
+                    const eventDate = fd.date
+                      ? new Date(fd.date).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "TBD";
+                    const venue = fd.venue?.name || "TBD";
+                    const total = `₹${(pdfBookingData.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+                    const due = `₹${(pdfBookingData.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+                    const bodyParams = isEnquiry
+                      ? [
+                          pdfBookingData.clientName || "",
+                          pdfBookingData.bookingNumber || "",
+                          eventDate,
+                          venue,
+                          total,
+                        ]
+                      : [
+                          pdfBookingData.clientName || "",
+                          pdfBookingData.bookingNumber || "",
+                          eventDate,
+                          venue,
+                          total,
+                          due,
+                        ];
+                    return clientPhone ? (
+                      <WhatsAppButton
+                        entityType="booking"
+                        entityId={pdfBookingData._id}
+                        templateName={templateName}
+                        templateDisplayName={
+                          isEnquiry
+                            ? "Booking Quotation"
+                            : "Booking Confirmation"
+                        }
+                        recipientPhone={clientPhone}
+                        recipientName={pdfBookingData.clientName || ""}
+                        recipientType="client"
+                        size="md"
+                        label="Send via WhatsApp"
+                        variablePreview={bodyParams.map((v, i) => ({
+                          label: `{{${i + 1}}}`,
+                          value: v,
+                        }))}
+                        sendFn={async () => {
+                          const pdfBlob = await captureBookingPdfBlob();
+                          return whatsappAPI.sendWithPdf({
+                            pdfBlob,
+                            filename: `${isEnquiry ? "Quotation" : "Invoice"}-${pdfBookingData.bookingNumber || ""}.pdf`,
+                            to: clientPhone,
+                            recipientName: pdfBookingData.clientName || "",
+                            recipientType: "client",
+                            entityType: "booking",
+                            entityId: pdfBookingData._id,
+                            templateName,
+                            bodyParams,
+                          });
+                        }}
+                      />
+                    ) : null;
+                  })()}
                 <button
                   onClick={() => setShowPDFModal(false)}
                   className="text-gray-400 hover:text-gray-600 transition-colors p-2 rounded-lg hover:bg-gray-100"

@@ -688,7 +688,14 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
     sentBy,
     branch: branchId,
     automationType: "auto_confirmation",
-    metadata: { clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount },
+    metadata: {
+      clientName,
+      bookingNumber,
+      eventDate,
+      venue,
+      totalAmount,
+      dueAmount,
+    },
   });
 }
 
@@ -806,9 +813,14 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
-  const fdConf2 = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+  const fdConf2 =
+    booking.functionDetailsList?.[0] || booking.functionDetails || {};
   const eventDateConf2 = fdConf2.date
-    ? new Date(fdConf2.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+    ? new Date(fdConf2.date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
     : "TBD";
   const venueConf2 = fdConf2.venue?.name || "TBD";
   const totalAmount = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
@@ -819,7 +831,10 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     paymentStatus: { $in: ["pending", "partial"] },
     isDeleted: { $ne: true },
   }).select("pricing.remainingAmount");
-  const totalOutstanding2 = allDue2.reduce((s, x) => s + (x.pricing?.remainingAmount || 0), 0);
+  const totalOutstanding2 = allDue2.reduce(
+    (s, x) => s + (x.pricing?.remainingAmount || 0),
+    0,
+  );
   const dueAmount = `₹${totalOutstanding2.toLocaleString("en-IN")}`;
 
   // Template booking_confirmation: {{1}}clientName {{2}}bookingNo {{3}}eventDate {{4}}venue {{5}}totalAmount {{6}}dueAmount
@@ -857,7 +872,14 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     ],
     sentBy: req.user?._id,
     branch: req.user?.branch,
-    metadata: { clientName, bookingNumber, eventDate: eventDateConf2, venue: venueConf2, totalAmount, dueAmount },
+    metadata: {
+      clientName,
+      bookingNumber,
+      eventDate: eventDateConf2,
+      venue: venueConf2,
+      totalAmount,
+      dueAmount,
+    },
   });
 
   return res.status(200).json({ success: result.success, data: result });
@@ -1723,10 +1745,7 @@ const updateBooking = asyncHandler(async (req, res) => {
   }
 
   // Auto-send confirmation WhatsApp when status flips to "confirmed"
-  if (
-    req.body.status === "confirmed" &&
-    oldStatus !== "confirmed"
-  ) {
+  if (req.body.status === "confirmed" && oldStatus !== "confirmed") {
     _autoSendConfirmationWA(booking._id, req.user?._id, req.user?.branch).catch(
       (err) =>
         console.error("[WA Auto] Confirmation send failed:", err.message),

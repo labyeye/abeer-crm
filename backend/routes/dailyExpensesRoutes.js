@@ -260,16 +260,28 @@ router.post(
       if (_expPhone) {
         (async () => {
           try {
-            const { generateExpensePdfBuffer } = require("../utils/expensePdfGenerator");
+            const {
+              generateExpensePdfBuffer,
+            } = require("../utils/expensePdfGenerator");
             const _expWA = require("../services/whatsappService");
             const _pdf = await generateExpensePdfBuffer(populated);
-            const _vn = populated.voucherNumber || String(populated._id).slice(-8).toUpperCase();
-            const _mediaId = await _expWA.uploadMedia(_pdf, "application/pdf", `Payout-${_vn}.pdf`);
+            const _vn =
+              populated.voucherNumber ||
+              String(populated._id).slice(-8).toUpperCase();
+            const _mediaId = await _expWA.uploadMedia(
+              _pdf,
+              "application/pdf",
+              `Payout-${_vn}.pdf`,
+            );
             const _name = populated.client?.name || "";
             const _purpose = populated.purpose || "";
             const _amount = `₹${(populated.amount || 0).toLocaleString("en-IN")}`;
             const _date = populated.date
-              ? new Date(populated.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+              ? new Date(populated.date).toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                })
               : new Date().toLocaleDateString("en-IN");
             const _method = (populated.paymentMethod || "cash")
               .replace(/_/g, " ")
@@ -282,18 +294,35 @@ router.post(
               entityId: String(populated._id),
               templateName: "expense_confirmation",
               components: [
-                { type: "header", parameters: [{ type: "document", document: { id: _mediaId, filename: `Payout-${_vn}.pdf` } }] },
-                { type: "body", parameters: [
-                  { type: "text", text: _name },
-                  { type: "text", text: _purpose },
-                  { type: "text", text: _amount },
-                  { type: "text", text: _date },
-                  { type: "text", text: _method },
-                ]},
+                {
+                  type: "header",
+                  parameters: [
+                    {
+                      type: "document",
+                      document: { id: _mediaId, filename: `Payout-${_vn}.pdf` },
+                    },
+                  ],
+                },
+                {
+                  type: "body",
+                  parameters: [
+                    { type: "text", text: _name },
+                    { type: "text", text: _purpose },
+                    { type: "text", text: _amount },
+                    { type: "text", text: _date },
+                    { type: "text", text: _method },
+                  ],
+                },
               ],
               branch: expenseBranch,
               automationType: "auto_expense_confirmation",
-              metadata: { recipientName: _name, purpose: _purpose, amount: _amount, date: _date, paymentMethod: _method },
+              metadata: {
+                recipientName: _name,
+                purpose: _purpose,
+                amount: _amount,
+                date: _date,
+                paymentMethod: _method,
+              },
             });
           } catch (e) {
             console.error("[WA Auto] expense_confirmation failed:", e.message);

@@ -1547,19 +1547,25 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   if (salaryDoc.paymentStatus === "paid") {
     (async () => {
       try {
-        const _waStaff = await Staff.findById(salaryDoc.staff).select("name phone whatsapp");
+        const _waStaff = await Staff.findById(salaryDoc.staff).select(
+          "name phone whatsapp",
+        );
         const _waPhone = _waStaff?.whatsapp || _waStaff?.phone;
         if (!_waPhone) return;
-        const { generateSalaryPdfBuffer } = require("../utils/salaryPdfGenerator");
         const whatsappService = require("../services/whatsappService");
-        const _pdf = await generateSalaryPdfBuffer(salaryDoc, "salary");
-        const _mediaId = await whatsappService.uploadMedia(_pdf, "application/pdf", `Salary-Slip-${salaryDoc._id}.pdf`);
         const _staffName = _waStaff.name || "";
         const _period = salaryDoc.period || "-";
         const _net = `₹${(salaryDoc.netSalary || 0).toLocaleString("en-IN")}`;
-        const _method = (salaryDoc.paymentMethod || "bank_transfer").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        const _method = (salaryDoc.paymentMethod || "bank_transfer")
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
         const _staffTypeRaw = (salaryDoc.staffType || "monthly").toLowerCase();
-        const _payType = _staffTypeRaw.includes("task") ? "Per Task" : _staffTypeRaw.includes("day") ? "Per Day" : "Monthly";
+        const _payType = _staffTypeRaw.includes("task")
+          ? "Per Task"
+          : _staffTypeRaw.includes("day")
+            ? "Per Day"
+            : "Monthly";
+        // salary_paid template has NO header — body only: staffName, period, netSalary, method, paymentType
         await whatsappService.sendTemplate({
           to: _waPhone,
           recipientName: _staffName,
@@ -1568,17 +1574,25 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           entityId: String(salaryDoc._id),
           templateName: "salary_paid",
           components: [
-            { type: "header", parameters: [{ type: "document", document: { id: _mediaId, filename: `Salary-Slip-${salaryDoc._id}.pdf` } }] },
-            { type: "body", parameters: [
-              { type: "text", text: _staffName },
-              { type: "text", text: _period },
-              { type: "text", text: _net },
-              { type: "text", text: _method },
-              { type: "text", text: _payType },
-            ]},
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: _staffName },
+                { type: "text", text: _period },
+                { type: "text", text: _net },
+                { type: "text", text: _method },
+                { type: "text", text: _payType },
+              ],
+            },
           ],
           automationType: "auto_salary_paid",
-          metadata: { staffName: _staffName, period: _period, netSalary: _net, method: _method, paymentType: _payType },
+          metadata: {
+            staffName: _staffName,
+            period: _period,
+            netSalary: _net,
+            method: _method,
+            paymentType: _payType,
+          },
         });
       } catch (e) {
         console.error("[WA Auto] salary_paid failed:", e.message);

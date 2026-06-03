@@ -87,7 +87,6 @@ router
 // POST /api/staff/salary/:salaryId/whatsapp-advance — same for salary_advance template
 const Salary = require("../models/Salary");
 const asyncHandler = require("../utils/asyncHandler");
-const { generateSalaryPdfBuffer } = require("../utils/salaryPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 router.post(
@@ -110,32 +109,20 @@ router.post(
         .status(400)
         .json({ success: false, message: "Staff has no phone number" });
 
-    const pdfBuffer = await generateSalaryPdfBuffer(salary, "salary");
-    const mediaId = await whatsappService.uploadMedia(
-      pdfBuffer,
-      "application/pdf",
-      `Salary-Slip-${salary._id}.pdf`,
-    );
-
     const staffName = salary.staff?.name || "";
-    const paymentDate = salary.paymentDate
-      ? new Date(salary.paymentDate).toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "-";
+    const period = salary.period || "-";
     const netSalary = `₹${(salary.netSalary || 0).toLocaleString("en-IN")}`;
     const method = (salary.paymentMethod || "bank_transfer")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnRef =
-      salary.transactionId ||
-      salary.chequeNumber ||
-      salary.paymentReference ||
-      "-";
-    const period = salary.period || "-";
+    const staffTypeRaw = (salary.staffType || "monthly").toLowerCase();
+    const paymentType = staffTypeRaw.includes("task")
+      ? "Per Task"
+      : staffTypeRaw.includes("day")
+        ? "Per Day"
+        : "Monthly";
 
+    // Template salary_paid has NO header — 5 body vars: staffName, period, netSalary, method, paymentType
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -145,32 +132,19 @@ router.post(
       templateName: "salary_paid",
       components: [
         {
-          type: "header",
-          parameters: [
-            {
-              type: "document",
-              document: {
-                id: mediaId,
-                filename: `Salary-Slip-${salary._id}.pdf`,
-              },
-            },
-          ],
-        },
-        {
           type: "body",
           parameters: [
             { type: "text", text: staffName },
-            { type: "text", text: paymentDate },
+            { type: "text", text: period },
             { type: "text", text: netSalary },
             { type: "text", text: method },
-            { type: "text", text: txnRef },
-            { type: "text", text: period },
+            { type: "text", text: paymentType },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, paymentDate, netSalary, method, txnRef, period },
+      metadata: { staffName, period, netSalary, method, paymentType },
     });
 
     return res.status(200).json({ success: result.success, data: result });
@@ -197,13 +171,6 @@ router.post(
         .status(400)
         .json({ success: false, message: "Staff has no phone number" });
 
-    const pdfBuffer = await generateSalaryPdfBuffer(salary, "advance");
-    const mediaId = await whatsappService.uploadMedia(
-      pdfBuffer,
-      "application/pdf",
-      `Advance-Voucher-${salary._id}.pdf`,
-    );
-
     const staffName = salary.staff?.name || "";
     const advanceAmount = `₹${(salary.advance?.amount || salary.netSalary || 0).toLocaleString("en-IN")}`;
     const advDate = salary.paymentDate
@@ -213,10 +180,6 @@ router.post(
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
-    const method = (salary.paymentMethod || "cash")
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnId = salary.transactionId || salary.chequeNumber || "-";
     const advType = salary.advance?.type;
     const status =
       advType === "return"
@@ -224,8 +187,8 @@ router.post(
         : advType === "settle"
           ? "Settlement"
           : "Advance Given";
-    const notes = salary.notes || "-";
 
+    // Template salary_advance has NO header — 4 body vars: staffName, amount, date, status
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -235,41 +198,18 @@ router.post(
       templateName: "salary_advance",
       components: [
         {
-          type: "header",
-          parameters: [
-            {
-              type: "document",
-              document: {
-                id: mediaId,
-                filename: `Advance-Voucher-${salary._id}.pdf`,
-              },
-            },
-          ],
-        },
-        {
           type: "body",
           parameters: [
             { type: "text", text: staffName },
             { type: "text", text: advanceAmount },
             { type: "text", text: advDate },
-            { type: "text", text: method },
-            { type: "text", text: txnId },
             { type: "text", text: status },
-            { type: "text", text: notes },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: {
-        staffName,
-        advanceAmount,
-        advDate,
-        method,
-        txnId,
-        status,
-        notes,
-      },
+      metadata: { staffName, advanceAmount, advDate, status },
     });
 
     return res.status(200).json({ success: result.success, data: result });

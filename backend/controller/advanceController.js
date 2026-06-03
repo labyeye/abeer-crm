@@ -149,24 +149,17 @@ const createAdvance = asyncHandler(async (req, res) => {
   if (_waAdvPhone) {
     (async () => {
       try {
-        const { generateSalaryPdfBuffer } = require("../utils/salaryPdfGenerator");
         const whatsappService = require("../services/whatsappService");
-        const _salaryLike = {
-          _id: adv._id,
-          staff: { name: staff.name, phone: staff.phone },
-          netSalary: adv.amount,
-          paymentDate: adv.date,
-          paymentMethod: req.body.paymentMethod || "cash",
-          advance: { amount: adv.amount, type: "advance" },
-          notes: adv.notes || "",
-        };
-        const _pdf = await generateSalaryPdfBuffer(_salaryLike, "advance");
-        const _mediaId = await whatsappService.uploadMedia(_pdf, "application/pdf", `Advance-${adv._id}.pdf`);
         const _staffName = staff.name || "";
         const _amount = `₹${(adv.amount || 0).toLocaleString("en-IN")}`;
         const _date = adv.date
-          ? new Date(adv.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+          ? new Date(adv.date).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
           : new Date().toLocaleDateString("en-IN");
+        // salary_advance template has NO header — body only: staffName, amount, date, status
         await whatsappService.sendTemplate({
           to: _waAdvPhone,
           recipientName: _staffName,
@@ -175,16 +168,23 @@ const createAdvance = asyncHandler(async (req, res) => {
           entityId: String(adv._id),
           templateName: "salary_advance",
           components: [
-            { type: "header", parameters: [{ type: "document", document: { id: _mediaId, filename: `Advance-${adv._id}.pdf` } }] },
-            { type: "body", parameters: [
-              { type: "text", text: _staffName },
-              { type: "text", text: _amount },
-              { type: "text", text: _date },
-              { type: "text", text: "Advance Given" },
-            ]},
+            {
+              type: "body",
+              parameters: [
+                { type: "text", text: _staffName },
+                { type: "text", text: _amount },
+                { type: "text", text: _date },
+                { type: "text", text: "Advance Given" },
+              ],
+            },
           ],
           automationType: "auto_salary_advance",
-          metadata: { staffName: _staffName, amount: _amount, date: _date, status: "Advance Given" },
+          metadata: {
+            staffName: _staffName,
+            amount: _amount,
+            date: _date,
+            status: "Advance Given",
+          },
         });
       } catch (e) {
         console.error("[WA Auto] salary_advance failed:", e.message);

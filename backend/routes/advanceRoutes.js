@@ -53,28 +53,6 @@ router.post(
         .status(400)
         .json({ success: false, message: "Staff has no phone number" });
 
-    // Build a salary-like object for the PDF generator
-    const salaryLike = {
-      _id: advance._id,
-      staff: advance.staff,
-      netSalary: advance.amount,
-      paymentDate: advance.date,
-      paymentMethod: advance.paymentMethod || "cash",
-      transactionId: advance.transactionId || null,
-      notes: advance.notes || "",
-      advance: {
-        amount: advance.amount,
-        type: advance.repaymentStatus === "paid" ? "return" : "advance",
-      },
-    };
-
-    const pdfBuffer = await generateSalaryPdfBuffer(salaryLike, "advance");
-    const mediaId = await whatsappService.uploadMedia(
-      pdfBuffer,
-      "application/pdf",
-      `Advance-${advance._id}.pdf`,
-    );
-
     const staffName = advance.staff?.name || "";
     const amount = `₹${(advance.amount || 0).toLocaleString("en-IN")}`;
     const date = advance.date
@@ -84,18 +62,14 @@ router.post(
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
-    const method = (advance.paymentMethod || "cash")
-      .replace(/_/g, " ")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-    const txnId = advance.transactionId || "-";
     const statusMap = {
       paid: "Salary Return",
       partial: "Partial Return",
       not_repaid: "Advance Given",
     };
     const status = statusMap[advance.repaymentStatus] || "Advance Given";
-    const notes = advance.notes || "-";
 
+    // Template salary_advance has NO header — 4 body vars: staffName, amount, date, status
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -105,30 +79,18 @@ router.post(
       templateName: "salary_advance",
       components: [
         {
-          type: "header",
-          parameters: [
-            {
-              type: "document",
-              document: { id: mediaId, filename: `Advance-${advance._id}.pdf` },
-            },
-          ],
-        },
-        {
           type: "body",
           parameters: [
             { type: "text", text: staffName },
             { type: "text", text: amount },
             { type: "text", text: date },
-            { type: "text", text: method },
-            { type: "text", text: txnId },
             { type: "text", text: status },
-            { type: "text", text: notes },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, amount, date, method, txnId, status, notes },
+      metadata: { staffName, amount, date, status },
     });
 
     return res.status(200).json({ success: result.success, data: result });

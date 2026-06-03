@@ -558,7 +558,10 @@ router.post(
     }
 
     await payment.populate([
-      { path: "client", select: "name displayName address phone whatsapp email gstin" },
+      {
+        path: "client",
+        select: "name displayName address phone whatsapp email gstin",
+      },
       {
         path: "booking",
         select: "bookingNumber title functionDetails pricing",
@@ -579,18 +582,25 @@ router.post(
     if (_payPhone) {
       (async () => {
         try {
-          const { generatePaymentPdfBuffer } = require("../utils/paymentPdfGenerator");
+          const {
+            generatePaymentPdfBuffer,
+          } = require("../utils/paymentPdfGenerator");
           const _pdf = await generatePaymentPdfBuffer(payment);
           const _mediaId = await whatsappService.uploadMedia(
             _pdf,
             "application/pdf",
             `Receipt-${payment.receiptNumber || payment._id}.pdf`,
           );
-          const _clientName = payment.client?.name || payment.client?.displayName || "";
+          const _clientName =
+            payment.client?.name || payment.client?.displayName || "";
           const _rcpt = payment.receiptNumber || String(payment._id);
           const _paid = `₹${(payment.amount || 0).toLocaleString("en-IN")}`;
           const _payDate = payment.date
-            ? new Date(payment.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+            ? new Date(payment.date).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
             : new Date().toLocaleDateString("en-IN");
           const _primaryBooking = payment.booking || payment.bookings?.[0];
           const _remaining = `₹${(_primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
@@ -602,19 +612,39 @@ router.post(
             entityId: String(payment._id),
             templateName: "payment_confirmation",
             components: [
-              { type: "header", parameters: [{ type: "document", document: { id: _mediaId, filename: `Receipt-${_rcpt}.pdf` } }] },
-              { type: "body", parameters: [
-                { type: "text", text: _clientName },
-                { type: "text", text: _rcpt },
-                { type: "text", text: _paid },
-                { type: "text", text: _remaining },
-                { type: "text", text: _payDate },
-              ]},
+              {
+                type: "header",
+                parameters: [
+                  {
+                    type: "document",
+                    document: {
+                      id: _mediaId,
+                      filename: `Receipt-${_rcpt}.pdf`,
+                    },
+                  },
+                ],
+              },
+              {
+                type: "body",
+                parameters: [
+                  { type: "text", text: _clientName },
+                  { type: "text", text: _rcpt },
+                  { type: "text", text: _paid },
+                  { type: "text", text: _remaining },
+                  { type: "text", text: _payDate },
+                ],
+              },
             ],
             sentBy: req.user?._id,
             branch: req.user?.branch,
             automationType: "auto_payment_confirmation",
-            metadata: { clientName: _clientName, receiptNumber: _rcpt, paidAmount: _paid, remainingAmount: _remaining, paymentDate: _payDate },
+            metadata: {
+              clientName: _clientName,
+              receiptNumber: _rcpt,
+              paidAmount: _paid,
+              remainingAmount: _remaining,
+              paymentDate: _payDate,
+            },
           });
         } catch (e) {
           console.error("[WA Auto] payment_confirmation failed:", e.message);
