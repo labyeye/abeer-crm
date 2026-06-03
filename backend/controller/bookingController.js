@@ -527,6 +527,171 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
   generateBookingPdf(booking, res);
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared WhatsApp helpers (used by both HTTP handlers and auto-triggers)
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
+  const b = await Booking.findById(bookingId)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!b || b.isDeleted) return;
+  const phone = b.client?.whatsapp || b.client?.phone;
+  if (!phone) return;
+
+  const pdfBuffer = await generateBookingPdfBuffer(b);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuffer,
+    "application/pdf",
+    `Booking-Quotation-${b.bookingNumber || b._id}.pdf`,
+  );
+
+  const clientName = b.client?.name || "";
+  const bookingNumber = b.bookingNumber || "";
+  const fd = b.functionDetailsList?.[0] || b.functionDetails || {};
+  const eventDate = fd.date
+    ? new Date(fd.date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "TBD";
+  const venue = fd.venue?.name || "TBD";
+  const totalAmount = `₹${(b.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+
+  await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(b._id),
+    templateName: "booking_quotation",
+    components: [
+      {
+        type: "header",
+        parameters: [
+          {
+            type: "document",
+            document: {
+              id: mediaId,
+              filename: `Booking-Quotation-${bookingNumber || b._id}.pdf`,
+            },
+          },
+        ],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: eventDate },
+          { type: "text", text: venue },
+          { type: "text", text: totalAmount },
+        ],
+      },
+      {
+        type: "button",
+        sub_type: "quick_reply",
+        index: "0",
+        parameters: [{ type: "payload", payload: "ACCEPT_QUOTATION" }],
+      },
+      {
+        type: "button",
+        sub_type: "quick_reply",
+        index: "1",
+        parameters: [{ type: "payload", payload: "DENY_QUOTATION" }],
+      },
+    ],
+    sentBy,
+    branch: branchId,
+    automationType: "auto_quotation",
+    metadata: { clientName, bookingNumber, eventDate, venue, totalAmount },
+  });
+}
+
+async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
+  const b = await Booking.findById(bookingId)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!b || b.isDeleted) return;
+  const phone = b.client?.whatsapp || b.client?.phone;
+  if (!phone) return;
+
+  const pdfBuffer = await generateBookingPdfBuffer(b);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuffer,
+    "application/pdf",
+    `Booking-Invoice-${b.bookingNumber || b._id}.pdf`,
+  );
+
+  const clientName = b.client?.name || "";
+  const bookingNumber = b.bookingNumber || "";
+  const fdConf = b.functionDetailsList?.[0] || b.functionDetails || {};
+  const eventDate = fdConf.date
+    ? new Date(fdConf.date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "TBD";
+  const venue = fdConf.venue?.name || "TBD";
+  const totalAmount = `₹${(b.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+
+  // Total outstanding across ALL active bookings for this client
+  const allDue = await Booking.find({
+    client: b.client._id,
+    paymentStatus: { $in: ["pending", "partial"] },
+    isDeleted: { $ne: true },
+  }).select("pricing.remainingAmount");
+  const totalOutstanding = allDue.reduce(
+    (s, x) => s + (x.pricing?.remainingAmount || 0),
+    0,
+  );
+  const dueAmount = `₹${totalOutstanding.toLocaleString("en-IN")}`;
+
+  await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(b._id),
+    templateName: "booking_confirmation",
+    components: [
+      {
+        type: "header",
+        parameters: [
+          {
+            type: "document",
+            document: {
+              id: mediaId,
+              filename: `Booking-Invoice-${bookingNumber || b._id}.pdf`,
+            },
+          },
+        ],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: eventDate },
+          { type: "text", text: venue },
+          { type: "text", text: totalAmount },
+          { type: "text", text: dueAmount },
+        ],
+      },
+    ],
+    sentBy,
+    branch: branchId,
+    automationType: "auto_confirmation",
+    metadata: { clientName, bookingNumber, eventDate, venue, totalAmount, dueAmount },
+  });
+}
+
 // POST /api/bookings/:id/whatsapp-quotation
 // Generates PDF in memory, uploads to WhatsApp Media API, sends template.
 const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
@@ -641,9 +806,23 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
+  const fdConf2 = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+  const eventDateConf2 = fdConf2.date
+    ? new Date(fdConf2.date).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+    : "TBD";
+  const venueConf2 = fdConf2.venue?.name || "TBD";
   const totalAmount = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
-  const dueAmount = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
 
+  // Total outstanding across ALL active bookings for this client
+  const allDue2 = await Booking.find({
+    client: booking.client._id,
+    paymentStatus: { $in: ["pending", "partial"] },
+    isDeleted: { $ne: true },
+  }).select("pricing.remainingAmount");
+  const totalOutstanding2 = allDue2.reduce((s, x) => s + (x.pricing?.remainingAmount || 0), 0);
+  const dueAmount = `₹${totalOutstanding2.toLocaleString("en-IN")}`;
+
+  // Template booking_confirmation: {{1}}clientName {{2}}bookingNo {{3}}eventDate {{4}}venue {{5}}totalAmount {{6}}dueAmount
   const result = await whatsappService.sendTemplate({
     to: phone,
     recipientName: clientName,
@@ -669,6 +848,8 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
         parameters: [
           { type: "text", text: clientName },
           { type: "text", text: bookingNumber },
+          { type: "text", text: eventDateConf2 },
+          { type: "text", text: venueConf2 },
           { type: "text", text: totalAmount },
           { type: "text", text: dueAmount },
         ],
@@ -676,7 +857,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     ],
     sentBy: req.user?._id,
     branch: req.user?.branch,
-    metadata: { clientName, bookingNumber, totalAmount, dueAmount },
+    metadata: { clientName, bookingNumber, eventDate: eventDateConf2, venue: venueConf2, totalAmount, dueAmount },
   });
 
   return res.status(200).json({ success: result.success, data: result });
@@ -1205,6 +1386,23 @@ const createBooking = asyncHandler(async (req, res) => {
     taskAutoAssignment
       .autoAssignTasks(booking._id)
       .catch((err) => console.error("taskAutoAssignment error:", err));
+
+    // Auto-send quotation WhatsApp to client
+    _autoSendQuotationWA(booking._id, req.user?._id, req.user?.branch).catch(
+      (err) => console.error("[WA Auto] Quotation send failed:", err.message),
+    );
+
+    // Notify admin about the new booking
+    const _clientName = booking.client?.name || "Client";
+    const _totalAmt = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+    whatsappService
+      .notifyAdmin({
+        eventTitle: "New Booking Created",
+        details: `${_clientName} | ${booking.bookingNumber || ""} | ${_totalAmt}`,
+        sentBy: req.user?._id,
+        branch: booking.branch,
+      })
+      .catch(() => {});
   } catch (error) {
     console.error("Error scheduling automated processes:", error);
   }
@@ -1403,6 +1601,13 @@ const updateBooking = asyncHandler(async (req, res) => {
     }
   } catch (err) {}
 
+  // Capture staff IDs before update to detect newly assigned staff
+  const oldStaffIds = new Set(
+    (oldBooking.staffAssignment || [])
+      .map((a) => String(a.staff?._id || a.staff))
+      .filter(Boolean),
+  );
+
   try {
     oldBooking.set(req.body);
     await oldBooking.save();
@@ -1459,6 +1664,74 @@ const updateBooking = asyncHandler(async (req, res) => {
       select: "name phone",
     },
   ]);
+
+  // Send WhatsApp to newly assigned staff members
+  try {
+    const newAssignments = (booking.staffAssignment || []).filter((a) => {
+      const id = String(a.staff?._id || a.staff);
+      return id && !oldStaffIds.has(id);
+    });
+
+    if (newAssignments.length > 0) {
+      const Staff = require("../models/Staff");
+      const fd =
+        booking.functionDetailsList?.[0] || booking.functionDetails || {};
+      const eventDate = fd.date
+        ? new Date(fd.date).toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          })
+        : "TBD";
+      const venueName = fd.venue?.name || "TBD";
+      const clientName = booking.client?.name || "Client";
+      const role =
+        (fd.serviceType
+          ? Array.isArray(fd.serviceType)
+            ? fd.serviceType.join(", ")
+            : fd.serviceType
+          : "") ||
+        fd.service ||
+        fd.event ||
+        "Photography";
+
+      for (const assignment of newAssignments) {
+        const staffId = assignment.staff?._id || assignment.staff;
+        const staffDoc = await Staff.findById(staffId).select(
+          "name phone whatsapp",
+        );
+        if (!staffDoc?.phone && !staffDoc?.whatsapp) continue;
+
+        await whatsappService.sendStaffAssignment({
+          to: staffDoc.whatsapp || staffDoc.phone,
+          recipientName: staffDoc.name,
+          staffName: staffDoc.name,
+          clientName,
+          eventDate,
+          venue: venueName,
+          role,
+          entityId: booking._id,
+          branch: booking.branch,
+        });
+      }
+    }
+  } catch (waErr) {
+    console.error(
+      "[WA] Staff assignment notification on booking update error:",
+      waErr.message,
+    );
+  }
+
+  // Auto-send confirmation WhatsApp when status flips to "confirmed"
+  if (
+    req.body.status === "confirmed" &&
+    oldStatus !== "confirmed"
+  ) {
+    _autoSendConfirmationWA(booking._id, req.user?._id, req.user?.branch).catch(
+      (err) =>
+        console.error("[WA Auto] Confirmation send failed:", err.message),
+    );
+  }
 
   let shouldUpdateStats = false;
   if (req.body.status === "completed" && oldStatus !== "completed") {
