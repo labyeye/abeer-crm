@@ -43,7 +43,6 @@ import {
 type ReportType =
   | "loan"
   | "task"
-  | "pending"
   | "staff"
   | "client"
   | "income"
@@ -171,17 +170,14 @@ const SpecialReports = () => {
 
     try {
       const options: any = {
-        scale: 5,
+        scale: 2,
         useCORS: true,
         allowTaint: false,
         backgroundColor: "#ffffff",
         logging: false,
-
         windowWidth: node.scrollWidth,
         windowHeight: node.scrollHeight,
-
         letterRendering: true,
-
         scrollY: -window.scrollY,
         scrollX: -window.scrollX,
       };
@@ -351,7 +347,7 @@ const SpecialReports = () => {
 
       for (let i = 0; i < canvases.length; i++) {
         const c = canvases[i];
-        const imgData = c.toDataURL("image/jpeg", 1);
+        const imgData = c.toDataURL("image/jpeg", 0.82);
         if (i > 0) pdf.addPage();
         const canvasAspect = c.width / c.height;
         const pageAspect = pdfWidth / pdfHeight;
@@ -685,7 +681,6 @@ const SpecialReports = () => {
           });
 
           setTaskData(tasks);
-          console.log("Task Data Received (from Booking model):", tasks);
           break;
         }
 
@@ -695,9 +690,6 @@ const SpecialReports = () => {
 
           const salaryType = staff?.staffType || staff?.salaryType || "";
           const isPerTask = salaryType.toLowerCase().includes("task");
-
-          console.log("Staff Salary Type:", salaryType);
-          console.log("Is Per Task:", isPerTask);
 
           let staffDefaultRate = 0;
           if (typeof staff?.salary === "number") {
@@ -728,11 +720,6 @@ const SpecialReports = () => {
           let reportData: any = {
             staff,
             advances,
-            totalDetect: 0,
-            totalAllowance: 0,
-            totalPaid: 3000,
-            outstandingSalary: 600,
-            overpayment: 0,
           };
 
           if (isPerTask) {
@@ -749,21 +736,11 @@ const SpecialReports = () => {
                 ? bookingsRes
                 : bookingsRes?.data || bookingsRes?.bookings || [];
 
-              console.log("=== BOOKINGS FETCH ===");
-              console.log("Total Bookings:", bookings.length);
               if (bookings.length > 0) {
-                console.log(
-                  "First Booking Full Data:",
-                  JSON.stringify(bookings[0], null, 2),
-                );
                 if (
                   bookings[0].functionDetailsList &&
                   bookings[0].functionDetailsList[0]
                 ) {
-                  console.log(
-                    "First Function Detail Full Data:",
-                    JSON.stringify(bookings[0].functionDetailsList[0], null, 2),
-                  );
                 }
               }
 
@@ -776,23 +753,12 @@ const SpecialReports = () => {
                 ? salaryRes
                 : salaryRes?.data || salaryRes?.salaries || [];
 
-              console.log("=== SALARY FETCH ===");
-              console.log("Total Salaries:", salaries.length);
               if (salaries.length > 0) {
-                console.log(
-                  "First Salary Full Data:",
-                  JSON.stringify(salaries[0], null, 2),
-                );
                 if (salaries[0].paidTasks && salaries[0].paidTasks[0]) {
-                  console.log(
-                    "First Paid Task Full Data:",
-                    JSON.stringify(salaries[0].paidTasks[0], null, 2),
-                  );
                 }
               }
 
               const salaryMap = new Map();
-              console.log("\n=== BUILDING SALARY MAP (Per Service) ===");
               salaries.forEach((salary: any) => {
                 if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                   salary.paidTasks.forEach((paidTask: any) => {
@@ -834,16 +800,10 @@ const SpecialReports = () => {
                     if (uniqueKeyWithNumber) {
                       salaryMap.set(uniqueKeyWithNumber, salaryInfo);
                     }
-
-                    console.log(
-                      `Mapped service: ${uniqueKey} → amount=${paidTask.amount}, status=${salary.paymentStatus}, paymentDate=${paidTask.paymentDate}`,
-                    );
                   });
                 }
               });
-              console.log("Salary Map Keys:", Array.from(salaryMap.keys()));
               const tasks: any[] = [];
-              console.log("\n=== PROCESSING BOOKINGS ===");
               bookings.forEach((booking: any) => {
                 if (
                   booking.functionDetailsList &&
@@ -977,33 +937,17 @@ const SpecialReports = () => {
                         };
 
                         tasks.push(taskObj);
-
-                        console.log(
-                          `Task: ${booking.bookingNumber} - ${service.service}`,
-                        );
-                        console.log(
-                          `  Service Type: [${serviceTypeArray.join(", ")}]`,
-                        );
-                        console.log(
-                          `  Status: ${salaryInfo.paymentStatus}, Amount: ${salaryInfo.amount}, Date: ${salaryInfo.paymentDate}`,
-                        );
                       }
                     }
                   });
                 }
               });
 
-              console.log("\n=== FINAL TASKS ===");
-              console.log("Total Tasks:", tasks.length);
-              console.log("Tasks:", JSON.stringify(tasks, null, 2));
-
               tasks.sort((a: any, b: any) => {
                 const dateA = new Date(a.date || a.scheduledDate).getTime();
                 const dateB = new Date(b.date || b.scheduledDate).getTime();
                 return dateA - dateB;
               });
-
-              console.log("Sorted Tasks:", JSON.stringify(tasks, null, 2));
 
               reportData.tasks = tasks;
               reportData.attendance = [];
@@ -1020,8 +964,6 @@ const SpecialReports = () => {
                 endDate,
               });
 
-              console.log("Attendance Raw Response:", attRes);
-
               let attendance = [];
               if (Array.isArray(attRes)) {
                 attendance = attRes;
@@ -1033,8 +975,6 @@ const SpecialReports = () => {
               ) {
                 attendance = attRes.attendance;
               }
-
-              console.log("Processed Attendance:", attendance);
 
               reportData.attendance = attendance;
               reportData.tasks = [];
@@ -1401,42 +1341,15 @@ const SpecialReports = () => {
                     staffAssigned ||
                     (equipmentAssigned && equipmentAssigned.length > 0)
                   ) {
-                    console.log("=== PROFESSIONAL ASSIGNMENT DEBUG ===");
-                    console.log("Booking:", booking.bookingNumber);
-                    console.log("Service:", svc.service);
-                    console.log("Selected Client ID:", selectedClientId);
-                    console.log(
-                      "OutsourceStaff full array:",
-                      JSON.stringify(svc.outsourceStaff, null, 2),
-                    );
-                    console.log(
-                      "OutsourceEquipment full array:",
-                      JSON.stringify(svc.outsourceEquipment, null, 2),
-                    );
-
                     const staffRent = staffAssigned
                       ? (svc.outsourceStaff || [])
                           .filter((x: any) => {
                             const personIdStr = String(
                               x.personId?._id || x.personId || "",
                             );
-                            console.log(
-                              "Comparing personId:",
-                              personIdStr,
-                              "with selectedClientId:",
-                              selectedClientId,
-                              "Match:",
-                              personIdStr === selectedClientId,
-                            );
                             return personIdStr === selectedClientId;
                           })
                           .reduce((s: number, x: any) => {
-                            console.log(
-                              "Adding rentingAmount:",
-                              x.rentingAmount,
-                              "Type:",
-                              typeof x.rentingAmount,
-                            );
                             return s + Number(x.rentingAmount || 0);
                           }, 0)
                       : 0;
@@ -1446,20 +1359,11 @@ const SpecialReports = () => {
                     );
                     const totalRent = staffRent + equipRent;
 
-                    console.log("Staff Assigned:", staffAssigned);
-                    console.log("Equipment Assigned:", equipmentAssigned);
-                    console.log("Staff Rent:", staffRent);
-                    console.log("Equipment Rent:", equipRent);
-                    console.log("Total Rent:", totalRent);
-
                     const paidHere = Math.min(
                       totalRent,
                       Math.max(0, remainingPaid),
                     );
                     remainingPaid = Math.max(0, remainingPaid - paidHere);
-
-                    console.log("Paid Here:", paidHere);
-                    console.log("Remaining Paid Pool:", remainingPaid);
 
                     rows.push({
                       booking: booking,
@@ -1940,15 +1844,6 @@ const SpecialReports = () => {
                 ? fixedRes
                 : fixedRes?.data || fixedRes?.expenses || [];
 
-              console.debug("fixedRes (raw)", fixedRes);
-
-              console.debug(
-                "fixed (parsed)",
-                fixed?.map
-                  ? fixed.map((f: any) => f.title || f.name || f._id)
-                  : fixed,
-              );
-
               try {
                 if (
                   (!Array.isArray(fixed) || fixed.length < 2) &&
@@ -1965,11 +1860,6 @@ const SpecialReports = () => {
                     maybeAll.length > (fixed?.length || 0)
                   ) {
                     fixed = maybeAll;
-
-                    console.debug(
-                      "fixed fallback: used active=true result",
-                      fixed.map((f: any) => f.title || f.name || f._id),
-                    );
                   }
                 }
               } catch (err) {}
@@ -2464,6 +2354,59 @@ const SpecialReports = () => {
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
+            }
+
+            // Outsource staff/equipment from bookings
+            try {
+              const bsBookingsRes = await bookingAPI.getBookings({
+                branch: selectedBranchId,
+                startDate,
+                endDate,
+              });
+              const bsBookings = Array.isArray(bsBookingsRes)
+                ? bsBookingsRes
+                : bsBookingsRes?.data || bsBookingsRes?.bookings || [];
+              const bsSDate = startDate ? new Date(startDate) : null;
+              const bsEDate = endDate ? new Date(endDate) : null;
+
+              bsBookings.forEach((booking: any) => {
+                const fdl = Array.isArray(booking.functionDetailsList)
+                  ? booking.functionDetailsList
+                  : [];
+                fdl.forEach((svc: any) => {
+                  const svcDate = svc.date ? new Date(svc.date) : null;
+                  if (svcDate && bsSDate && bsEDate) {
+                    if (svcDate < bsSDate || svcDate > bsEDate) return;
+                  }
+                  if (Array.isArray(svc.outsourceStaff)) {
+                    svc.outsourceStaff.forEach((staff: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Staff",
+                        booking: booking.bookingNumber,
+                        name: staff.name,
+                        amount: staff.rentingAmount || 0,
+                        date: svc.date,
+                      });
+                    });
+                  }
+                  if (Array.isArray(svc.outsourceEquipment)) {
+                    svc.outsourceEquipment.forEach((equip: any) => {
+                      expenseCategories.outsource.push({
+                        type: "Equipment",
+                        booking: booking.bookingNumber,
+                        name: equip.name || equip.modelNo,
+                        amount: equip.rentingAmount || 0,
+                        date: svc.date,
+                      });
+                    });
+                  }
+                });
+              });
+            } catch (e) {
+              console.warn(
+                "Failed to load outsource expenses for balance sheet:",
+                e,
+              );
             }
 
             const totalExpense =
@@ -3217,7 +3160,7 @@ const SpecialReports = () => {
                   Preview
                 </button>
                 <button
-                  onClick={handleDownloadReport}
+                  onClick={() => handleDownloadReport()}
                   className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm flex items-center gap-2"
                 >
                   Download Report

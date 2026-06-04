@@ -277,7 +277,7 @@ async function processPaymentFollowUps() {
         .map((b) => b.bookingNumber)
         .join(", ");
 
-      // Generate dues statement PDF
+      // Generate dues statement PDF for document header
       let mediaId = null;
       try {
         const pdfData = clientBookings.map((b) => ({
@@ -309,7 +309,7 @@ async function processPaymentFollowUps() {
           parameters: [
             {
               type: "document",
-              document: { id: mediaId, filename: `Dues-Statement.pdf` },
+              document: { id: mediaId, filename: "Dues-Statement.pdf" },
             },
           ],
         });
@@ -317,7 +317,6 @@ async function processPaymentFollowUps() {
       components.push(
         buildBody([
           client.name,
-          bookingNumber,
           `₹${totalOutstanding.toLocaleString("en-IN")}`,
           dueDate,
         ]),
@@ -335,7 +334,6 @@ async function processPaymentFollowUps() {
         automationType: "payment_followup",
         metadata: {
           clientName: client.name,
-          bookingNumber,
           totalOutstanding,
           dueDate,
         },
