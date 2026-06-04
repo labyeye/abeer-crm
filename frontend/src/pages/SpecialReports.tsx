@@ -3241,6 +3241,7 @@ const SpecialReports = () => {
                         recipientType="staff"
                         size="md"
                         label="Send via WhatsApp"
+                        directSend
                         variablePreview={[
                           { label: "Recipient", value: staffObj?.name || "" },
                           { label: "Report", value: "Crew Member Statement" },
@@ -3286,6 +3287,7 @@ const SpecialReports = () => {
                         recipientType="client"
                         size="md"
                         label="Send via WhatsApp"
+                        directSend
                         variablePreview={[
                           { label: "Recipient", value: clientObj?.name || "" },
                           { label: "Report", value: "Client Report" },

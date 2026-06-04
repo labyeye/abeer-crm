@@ -5414,10 +5414,7 @@ const BookingManagement = () => {
                         recipientType="client"
                         size="md"
                         label="Send via WhatsApp"
-                        variablePreview={bodyParams.map((v, i) => ({
-                          label: `{{${i + 1}}}`,
-                          value: v,
-                        }))}
+                        directSend
                         sendFn={async () => {
                           const pdfBlob = await captureBookingPdfBlob();
                           return whatsappAPI.sendWithPdf({

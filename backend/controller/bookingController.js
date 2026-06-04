@@ -993,6 +993,20 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
     branch: req.user?.branch,
     metadata: { clientName, bookingNumber, outstanding },
   });
+
+  // Auto-send feedback request after work complete (always fire)
+  setTimeout(() => {
+    whatsappService
+      .sendFeedbackRequest({
+        to: phone,
+        recipientName: clientName,
+        bookingId: String(booking._id),
+        entityId: String(booking._id),
+        branch: req.user?.branch,
+      })
+      .catch((e) => console.error("[WA Auto] feedback_request (work_complete) failed:", e.message));
+  }, 3000);
+
   return res.status(200).json({ success: result.success, data: result });
 });
 

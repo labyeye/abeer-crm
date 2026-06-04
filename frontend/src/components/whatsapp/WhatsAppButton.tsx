@@ -52,6 +52,8 @@ export interface WhatsAppButtonProps {
     success: boolean;
     data?: { logId?: string; error?: string };
   }>;
+  /** When true, clicking the button sends immediately without a confirmation dialog. */
+  directSend?: boolean;
 }
 
 // ─── Send Modal (shared) ──────────────────────────────────────────────────────
@@ -225,6 +227,7 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   disabled = false,
   onSuccess,
   sendFn,
+  directSend = false,
 }) => {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -254,7 +257,7 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
             components,
           });
       if (res.success) {
-        setResult({ success: true, message: "Message sent successfully!" });
+        setResult({ success: true, message: "Sent!" });
         onSuccess?.(res.data?.logId || "");
         setTimeout(() => {
           setOpen(false);
@@ -280,6 +283,40 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   };
 
   const isIconOnly = iconOnly || label === "";
+
+  // directSend mode: clicking sends immediately, no modal
+  if (directSend) {
+    return (
+      <button
+        onClick={() => { if (!sending) handleSend(); }}
+        disabled={disabled || !recipientPhone || sending}
+        title={!recipientPhone ? "No phone number" : `Send ${displayName} via WhatsApp`}
+        className={
+          isIconOnly
+            ? `inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${className}`
+            : `inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
+                result?.success
+                  ? "bg-green-100 text-green-700"
+                  : result
+                    ? "bg-red-100 text-red-700"
+                    : "bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20"
+              } ${size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"} ${className}`
+        }
+      >
+        {sending ? (
+          <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+          </svg>
+        ) : (
+          <WhatsAppIcon className={isIconOnly ? "w-4 h-4" : size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} />
+        )}
+        {!isIconOnly && (
+          result?.success ? "Sent!" : result ? "Failed" : sending ? "Sending…" : (label !== undefined ? label : "Send via WhatsApp")
+        )}
+      </button>
+    );
+  }
 
   return (
     <>
