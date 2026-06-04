@@ -1567,7 +1567,17 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           .replace(/\b\w/g, (c) => c.toUpperCase());
         const _txnRef =
           salaryDoc.transactionId || salaryDoc.chequeNumber || "-";
-        const _period = salaryDoc.period || "-";
+        let _period = salaryDoc.period || "-";
+        if (isPerTask) {
+          const taskCount = (salaryDoc.paidTasks || []).reduce(
+            (s, t) => s + (Number(t.taskCount) || 1),
+            0,
+          );
+          if (taskCount > 0) _period = `${_period} (${taskCount} Tasks)`;
+        } else if (isDaily) {
+          const days = salaryDoc.attendance?.presentDays || 0;
+          if (days > 0) _period = `${_period} (${days} Days)`;
+        }
         // salary_paid has NO header — 6 body vars: staffName, paymentDate, netSalary, method, txnRef, period
         await whatsappService.sendTemplate({
           to: _waPhone,

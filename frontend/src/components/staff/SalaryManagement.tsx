@@ -2637,10 +2637,18 @@ const SalaryManagement = () => {
                                           "";
                                         const staffName =
                                           st?.name || staffObj?.name || "";
+                                        const sType = (
+                                          staffObj?.staffType ||
+                                          st?.staffType ||
+                                          "monthly"
+                                        )
+                                          .toString()
+                                          .toLowerCase();
                                         const m = Number(s.month);
                                         const y = Number(s.year);
-                                        const period =
-                                          m &&
+                                        let period =
+                                          s.period ||
+                                          (m &&
                                           y &&
                                           !Number.isNaN(m) &&
                                           !Number.isNaN(y)
@@ -2652,7 +2660,28 @@ const SalaryManagement = () => {
                                                 month: "long",
                                                 year: "numeric",
                                               })
-                                            : `${s.month || ""}/${s.year || ""}`;
+                                            : `${s.month || ""}/${s.year || ""}`);
+                                        if (
+                                          sType === "per_task" ||
+                                          sType.includes("task")
+                                        ) {
+                                          const taskCount = (
+                                            s.paidTasks || []
+                                          ).reduce(
+                                            (acc: number, t: any) =>
+                                              acc + (Number(t.taskCount) || 1),
+                                            0,
+                                          );
+                                          if (taskCount > 0)
+                                            period = `${period} (${taskCount} Tasks)`;
+                                        } else if (
+                                          /daily|per_day|per-day|day/.test(sType)
+                                        ) {
+                                          const days =
+                                            s.attendance?.presentDays || 0;
+                                          if (days > 0)
+                                            period = `${period} (${days} Days)`;
+                                        }
                                         const netSalary =
                                           s.netSalary || s.basicSalary || 0;
                                         return phone ? (
