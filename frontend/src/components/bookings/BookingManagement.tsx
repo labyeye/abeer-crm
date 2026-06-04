@@ -2510,6 +2510,9 @@ const BookingManagement = () => {
                                 }
                                 recipientName={booking.client?.name || ""}
                                 options={buildBookingOptions(booking as any)}
+                                onOpenPdfModal={() =>
+                                  generatePDF(booking as any)
+                                }
                               />
                             </span>
                             <button

@@ -343,6 +343,9 @@ interface BookingWhatsAppMenuProps {
   recipientName: string;
   entityId: string;
   options: BookingOption[];
+  /** Called when user selects a PDF-document template (quotation/confirmation).
+   *  Parent opens the PDF modal so the correct styled PDF is captured and sent. */
+  onOpenPdfModal?: () => void;
 }
 
 export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
@@ -350,6 +353,7 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
   recipientName,
   entityId,
   options,
+  onOpenPdfModal,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<BookingOption | null>(null);
@@ -373,6 +377,20 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
 
   const handleSend = async () => {
     if (!selected) return;
+
+    // For PDF-document templates, delegate to the PDF modal so the styled
+    // frontend PDF (same as download) is captured and sent.
+    if (
+      onOpenPdfModal &&
+      (selected.templateName === "booking_quotation" ||
+        selected.templateName === "booking_confirmation")
+    ) {
+      setSelected(null);
+      setMenuOpen(false);
+      onOpenPdfModal();
+      return;
+    }
+
     setSending(true);
     setResult(null);
     try {

@@ -1060,20 +1060,18 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     metadata: { clientName, bookingNumber, deliveryDate },
   });
 
-  // After delivery, auto-send feedback request (fire-and-forget)
-  if (result.success && phone) {
-    setTimeout(() => {
-      whatsappService
-        .sendFeedbackRequest({
-          to: phone,
-          recipientName: clientName,
-          bookingId: String(booking._id),
-          entityId: String(booking._id),
-          branch: req.user?.branch,
-        })
-        .catch(() => {});
-    }, 3000); // 3-second delay so delivery message arrives first
-  }
+  // Auto-send feedback request after delivery (always fire, regardless of work_deliver success)
+  setTimeout(() => {
+    whatsappService
+      .sendFeedbackRequest({
+        to: phone,
+        recipientName: clientName,
+        bookingId: String(booking._id),
+        entityId: String(booking._id),
+        branch: req.user?.branch,
+      })
+      .catch((e) => console.error("[WA Auto] feedback_request failed:", e.message));
+  }, 3000);
 
   return res.status(200).json({ success: result.success, data: result });
 });
