@@ -228,6 +228,7 @@ class WhatsAppService {
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
       const errorMessage = err?.message || "Unknown WhatsApp API error";
+      console.error(`[WhatsApp] sendTemplate failed — template: "${templateName}", to: ${phone} — ${errorMessage}`);
       await WhatsAppLog.findByIdAndUpdate(log._id, {
         status: "failed",
         failedAt: new Date(),

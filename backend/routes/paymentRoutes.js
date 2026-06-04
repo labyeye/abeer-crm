@@ -171,8 +171,8 @@ router.get(
 );
 
 // POST /api/payments/:id/whatsapp-confirmation
-// Generates receipt PDF, uploads to WhatsApp Media API, sends payment_confirmation template.
-const { generatePaymentPdfBuffer } = require("../utils/paymentPdfGenerator");
+// Generates styled Money Receipt PDF, uploads to WhatsApp Media API, sends payment_confirmation template.
+const { generateMoneyReceiptPdfBuffer } = require("../utils/moneyReceiptPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 router.post(
@@ -199,7 +199,7 @@ router.post(
         .json({ success: false, message: "Client has no phone number" });
     }
 
-    const pdfBuffer = await generatePaymentPdfBuffer(payment);
+    const pdfBuffer = await generateMoneyReceiptPdfBuffer(payment);
 
     const receiptNumber = payment.receiptNumber || String(payment._id);
     const mediaId = await whatsappService.uploadMedia(
@@ -583,9 +583,9 @@ router.post(
       (async () => {
         try {
           const {
-            generatePaymentPdfBuffer,
-          } = require("../utils/paymentPdfGenerator");
-          const _pdf = await generatePaymentPdfBuffer(payment);
+            generateMoneyReceiptPdfBuffer: _genReceipt,
+          } = require("../utils/moneyReceiptPdfGenerator");
+          const _pdf = await _genReceipt(payment);
           const _mediaId = await whatsappService.uploadMedia(
             _pdf,
             "application/pdf",

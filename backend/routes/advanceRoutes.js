@@ -30,7 +30,6 @@ router
 // POST /api/advances/:id/whatsapp — send salary_advance template with PDF
 const Advance = require("../models/Advance");
 const asyncHandler = require("../utils/asyncHandler");
-const { generateSalaryPdfBuffer } = require("../utils/salaryPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 router.post(

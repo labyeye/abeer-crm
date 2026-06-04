@@ -477,10 +477,7 @@ const getPublicBookingPdfData = asyncHandler(async (req, res) => {
   });
 });
 
-const {
-  generateBookingPdf,
-  generateBookingPdfBuffer,
-} = require("../utils/bookingPdfGenerator");
+const { generateBookingPdf } = require("../utils/bookingPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 // GET /api/bookings/public/:id/pdf-file?token=xxx  — stream PDF (used by WhatsApp document header)
@@ -559,13 +556,6 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
   const phone = b.client?.whatsapp || b.client?.phone;
   if (!phone) return;
 
-  const pdfBuffer = await generateBookingPdfBuffer(b);
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Booking-Quotation-${b.bookingNumber || b._id}.pdf`,
-  );
-
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
   const fd = b.functionDetailsList?.[0] || b.functionDetails || {};
@@ -587,18 +577,6 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
     entityId: String(b._id),
     templateName: "booking_quotation",
     components: [
-      {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: {
-              id: mediaId,
-              filename: `Booking-Quotation-${bookingNumber || b._id}.pdf`,
-            },
-          },
-        ],
-      },
       {
         type: "body",
         parameters: [
@@ -642,13 +620,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
   const phone = b.client?.whatsapp || b.client?.phone;
   if (!phone) return;
 
-  const pdfBuffer = await generateBookingPdfBuffer(b);
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Booking-Invoice-${b.bookingNumber || b._id}.pdf`,
-  );
-
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
   const totalAmount = `₹${(b.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
@@ -674,18 +645,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
     entityId: String(b._id),
     templateName: "booking_confirmation",
     components: [
-      {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: {
-              id: mediaId,
-              filename: `Booking-Invoice-${bookingNumber || b._id}.pdf`,
-            },
-          },
-        ],
-      },
       {
         type: "body",
         parameters: [
@@ -730,14 +689,6 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Client has no phone number" });
   }
 
-  const pdfBuffer = await generateBookingPdfBuffer(booking);
-
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Booking-Quotation-${booking.bookingNumber || booking._id}.pdf`,
-  );
-
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const totalAmount = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
@@ -750,18 +701,6 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
     entityId: String(booking._id),
     templateName: "booking_quotation",
     components: [
-      {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: {
-              id: mediaId,
-              filename: `Booking-Quotation-${bookingNumber || booking._id}.pdf`,
-            },
-          },
-        ],
-      },
       {
         type: "body",
         parameters: [
@@ -812,14 +751,6 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Client has no phone number" });
   }
 
-  const pdfBuffer = await generateBookingPdfBuffer(booking);
-
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Booking-Invoice-${booking.bookingNumber || booking._id}.pdf`,
-  );
-
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const totalAmount = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
@@ -846,18 +777,6 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     templateName: "booking_confirmation",
     components: [
       {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: {
-              id: mediaId,
-              filename: `Booking-Invoice-${bookingNumber || booking._id}.pdf`,
-            },
-          },
-        ],
-      },
-      {
         type: "body",
         parameters: [
           { type: "text", text: clientName },
@@ -872,8 +791,6 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
     metadata: {
       clientName,
       bookingNumber,
-      eventDate: eventDateConf2,
-      venue: venueConf2,
       totalAmount,
       dueAmount,
     },
@@ -956,13 +873,6 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "Client has no phone number" });
 
-  const pdfBuffer = await generateBookingPdfBuffer(booking);
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Invoice-${booking.bookingNumber}.pdf`,
-  );
-
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const outstanding = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
@@ -975,15 +885,6 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
     entityId: String(booking._id),
     templateName: "work_complete",
     components: [
-      {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` },
-          },
-        ],
-      },
       {
         type: "body",
         parameters: [
@@ -1018,13 +919,6 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
       .status(400)
       .json({ success: false, message: "Client has no phone number" });
 
-  const pdfBuffer = await generateBookingPdfBuffer(booking);
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    `Invoice-${booking.bookingNumber}.pdf`,
-  );
-
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
   const deliveryDate = new Date().toLocaleDateString("en-IN", {
@@ -1041,15 +935,6 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     entityId: String(booking._id),
     templateName: "work_deliver",
     components: [
-      {
-        type: "header",
-        parameters: [
-          {
-            type: "document",
-            document: { id: mediaId, filename: `Invoice-${bookingNumber}.pdf` },
-          },
-        ],
-      },
       {
         type: "body",
         parameters: [
