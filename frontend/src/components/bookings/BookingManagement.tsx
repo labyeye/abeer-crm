@@ -2598,8 +2598,6 @@ const BookingManagement = () => {
                                 recipientName={booking.client?.name || ""}
                                 options={buildBookingOptions(booking as any)}
                                 captureSendFn={async (templateName) => {
-                                  const isEnquiry =
-                                    (booking as any).status === "enquiry";
                                   const phone =
                                     (booking.client as any)?.whatsapp ||
                                     booking.client?.phone ||
@@ -2608,33 +2606,22 @@ const BookingManagement = () => {
                                     booking.client?.name || "";
                                   const bookingNumber =
                                     (booking as any).bookingNumber || "";
-                                  const fd =
-                                    (booking as any).functionDetailsList?.[0] ||
-                                    (booking as any).functionDetails ||
-                                    {};
-                                  const eventDate = fd.date
-                                    ? new Date(fd.date).toLocaleDateString(
-                                        "en-IN",
-                                        {
-                                          day: "2-digit",
-                                          month: "short",
-                                          year: "numeric",
-                                        },
-                                      )
-                                    : "TBD";
-                                  const venue = fd.venue?.name || "TBD";
+                                  const safeBookingNumber = bookingNumber.replace(/\//g, "-");
                                   const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
                                   const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
-                                  const bodyParams = isEnquiry
-                                    ? [clientName, bookingNumber, eventDate, venue, total]
-                                    : [clientName, bookingNumber, total, due];
+                                  // booking_quotation: 3 params | booking_confirmation: 4 params
+                                  const bodyParams =
+                                    templateName === "booking_quotation"
+                                      ? [clientName, bookingNumber, total]
+                                      : [clientName, bookingNumber, total, due];
+                                  const isQuotation = templateName === "booking_quotation";
                                   const pdfBlob =
                                     await captureBookingPdfBlobOffScreen(
                                       booking,
                                     );
                                   return whatsappAPI.sendWithPdf({
                                     pdfBlob,
-                                    filename: `${isEnquiry ? "Quotation" : "Invoice"}-${bookingNumber}.pdf`,
+                                    filename: `${isQuotation ? "Quotation" : "Invoice"}-${safeBookingNumber}.pdf`,
                                     to: phone,
                                     recipientName: clientName,
                                     recipientType: "client",
@@ -5500,36 +5487,13 @@ const BookingManagement = () => {
                     const templateName = isEnquiry
                       ? "booking_quotation"
                       : "booking_confirmation";
-                    const fd =
-                      pdfBookingData.functionDetails ||
-                      pdfBookingData.functionDetailsList?.[0] ||
-                      {};
-                    const eventDate = fd.date
-                      ? new Date(fd.date).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
-                      : "TBD";
-                    const venue = fd.venue?.name || "TBD";
                     const total = `₹${(pdfBookingData.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
                     const due = `₹${(pdfBookingData.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+                    const safeBookingNumber = (pdfBookingData.bookingNumber || "").replace(/\//g, "-");
+                    // booking_quotation: 3 params | booking_confirmation: 4 params
                     const bodyParams = isEnquiry
-                      ? [
-                          pdfBookingData.clientName || "",
-                          pdfBookingData.bookingNumber || "",
-                          eventDate,
-                          venue,
-                          total,
-                        ]
-                      : [
-                          pdfBookingData.clientName || "",
-                          pdfBookingData.bookingNumber || "",
-                          eventDate,
-                          venue,
-                          total,
-                          due,
-                        ];
+                      ? [pdfBookingData.clientName || "", pdfBookingData.bookingNumber || "", total]
+                      : [pdfBookingData.clientName || "", pdfBookingData.bookingNumber || "", total, due];
                     return clientPhone ? (
                       <WhatsAppButton
                         entityType="booking"
@@ -5550,7 +5514,7 @@ const BookingManagement = () => {
                           const pdfBlob = await captureBookingPdfBlob();
                           return whatsappAPI.sendWithPdf({
                             pdfBlob,
-                            filename: `${isEnquiry ? "Quotation" : "Invoice"}-${pdfBookingData.bookingNumber || ""}.pdf`,
+                            filename: `${isEnquiry ? "Quotation" : "Invoice"}-${safeBookingNumber}.pdf`,
                             to: clientPhone,
                             recipientName: pdfBookingData.clientName || "",
                             recipientType: "client",

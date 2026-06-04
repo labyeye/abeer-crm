@@ -561,15 +561,6 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
 
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
-  const fd = b.functionDetailsList?.[0] || b.functionDetails || {};
-  const eventDate = fd.date
-    ? new Date(fd.date).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "TBD";
-  const venue = fd.venue?.name || "TBD";
   const totalAmount = `₹${(b.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
 
   const _pdfQ = await generateBookingPdfBuffer(b);
@@ -594,18 +585,17 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
             type: "document",
             document: {
               id: _midQ,
-              filename: `Booking-Quotation-${bookingNumber || b._id}.pdf`,
+              filename: `Booking-Quotation-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
             },
           },
         ],
       },
       {
         type: "body",
+        // booking_quotation has 3 params: clientName, bookingNumber, totalAmount
         parameters: [
           { type: "text", text: clientName },
           { type: "text", text: bookingNumber },
-          { type: "text", text: eventDate },
-          { type: "text", text: venue },
           { type: "text", text: totalAmount },
         ],
       },
@@ -681,7 +671,7 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
             type: "document",
             document: {
               id: _midC,
-              filename: `Booking-Invoice-${bookingNumber || b._id}.pdf`,
+              filename: `Booking-Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
             },
           },
         ],
@@ -706,6 +696,7 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
       dueAmount,
     },
   });
+
 }
 
 // POST /api/bookings/:id/whatsapp-quotation
@@ -756,7 +747,7 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
             type: "document",
             document: {
               id: mediaIdQ,
-              filename: `Booking-Quotation-${bookingNumber || booking._id}.pdf`,
+              filename: `Booking-Quotation-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf`,
             },
           },
         ],
@@ -850,7 +841,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
             type: "document",
             document: {
               id: mediaIdConf,
-              filename: `Booking-Invoice-${bookingNumber || booking._id}.pdf`,
+              filename: `Booking-Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf`,
             },
           },
         ],
@@ -976,7 +967,7 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
         parameters: [
           {
             type: "document",
-            document: { id: mediaIdWC, filename: `Invoice-${bookingNumber || booking._id}.pdf` },
+            document: { id: mediaIdWC, filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf` },
           },
         ],
       },
@@ -993,19 +984,6 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
     branch: req.user?.branch,
     metadata: { clientName, bookingNumber, outstanding },
   });
-
-  // Auto-send feedback request after work complete (always fire)
-  setTimeout(() => {
-    whatsappService
-      .sendFeedbackRequest({
-        to: phone,
-        recipientName: clientName,
-        bookingId: String(booking._id),
-        entityId: String(booking._id),
-        branch: req.user?.branch,
-      })
-      .catch((e) => console.error("[WA Auto] feedback_request (work_complete) failed:", e.message));
-  }, 3000);
 
   return res.status(200).json({ success: result.success, data: result });
 });
@@ -1056,7 +1034,7 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
         parameters: [
           {
             type: "document",
-            document: { id: mediaIdWD, filename: `Invoice-${bookingNumber || booking._id}.pdf` },
+            document: { id: mediaIdWD, filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf` },
           },
         ],
       },
@@ -1073,19 +1051,6 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     branch: req.user?.branch,
     metadata: { clientName, bookingNumber, deliveryDate },
   });
-
-  // Auto-send feedback request after delivery (always fire, regardless of work_deliver success)
-  setTimeout(() => {
-    whatsappService
-      .sendFeedbackRequest({
-        to: phone,
-        recipientName: clientName,
-        bookingId: String(booking._id),
-        entityId: String(booking._id),
-        branch: req.user?.branch,
-      })
-      .catch((e) => console.error("[WA Auto] feedback_request failed:", e.message));
-  }, 3000);
 
   return res.status(200).json({ success: result.success, data: result });
 });

@@ -225,6 +225,41 @@ class WhatsAppService {
         waMessageId: waMessageId || undefined,
       });
 
+      // Auto-send feedback after every client-facing template (except admin/feedback/general)
+      const NO_FEEDBACK_TEMPLATES = [
+        "admin_notification",
+        "feedback_request",
+        "general_notice",
+        "salary_paid",
+        "salary_advance",
+        "staff_assignment",
+        "event_reminder_staff",
+        "send_report",
+      ];
+      if (
+        recipientType === "client" &&
+        !NO_FEEDBACK_TEMPLATES.includes(templateName)
+      ) {
+        const recent = await WhatsAppLog.findOne({
+          recipientPhone: phone,
+          templateName: "feedback_request",
+          createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        });
+        if (!recent) {
+          setTimeout(() => {
+            this.sendFeedbackRequest({
+              to: phone,
+              recipientName,
+              bookingId: entityId || undefined,
+              entityId: entityId || undefined,
+              branch,
+            }).catch((e) =>
+              console.error("[WA Auto] feedback_request (post-send) failed:", e.message),
+            );
+          }, 5000);
+        }
+      }
+
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
       const errorMessage = err?.message || "Unknown WhatsApp API error";
