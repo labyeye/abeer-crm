@@ -1554,18 +1554,21 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         if (!_waPhone) return;
         const whatsappService = require("../services/whatsappService");
         const _staffName = _waStaff.name || "";
-        const _period = salaryDoc.period || "-";
+        const _payDate = salaryDoc.paymentDate
+          ? new Date(salaryDoc.paymentDate).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : new Date().toLocaleDateString("en-IN");
         const _net = `₹${(salaryDoc.netSalary || 0).toLocaleString("en-IN")}`;
         const _method = (salaryDoc.paymentMethod || "bank_transfer")
           .replace(/_/g, " ")
           .replace(/\b\w/g, (c) => c.toUpperCase());
-        const _staffTypeRaw = (salaryDoc.staffType || "monthly").toLowerCase();
-        const _payType = _staffTypeRaw.includes("task")
-          ? "Per Task"
-          : _staffTypeRaw.includes("day")
-            ? "Per Day"
-            : "Monthly";
-        // salary_paid template has NO header — body only: staffName, period, netSalary, method, paymentType
+        const _txnRef =
+          salaryDoc.transactionId || salaryDoc.chequeNumber || "-";
+        const _period = salaryDoc.period || "-";
+        // salary_paid has NO header — 6 body vars: staffName, paymentDate, netSalary, method, txnRef, period
         await whatsappService.sendTemplate({
           to: _waPhone,
           recipientName: _staffName,
@@ -1578,20 +1581,22 @@ const createStaffSalary = asyncHandler(async (req, res) => {
               type: "body",
               parameters: [
                 { type: "text", text: _staffName },
-                { type: "text", text: _period },
+                { type: "text", text: _payDate },
                 { type: "text", text: _net },
                 { type: "text", text: _method },
-                { type: "text", text: _payType },
+                { type: "text", text: _txnRef },
+                { type: "text", text: _period },
               ],
             },
           ],
           automationType: "auto_salary_paid",
           metadata: {
             staffName: _staffName,
-            period: _period,
+            paymentDate: _payDate,
             netSalary: _net,
             method: _method,
-            paymentType: _payType,
+            txnRef: _txnRef,
+            period: _period,
           },
         });
       } catch (e) {

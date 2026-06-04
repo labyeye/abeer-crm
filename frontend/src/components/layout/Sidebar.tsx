@@ -232,6 +232,13 @@ const Sidebar: React.FC<SidebarProps> = ({
       roles: ["chairman", "admin"],
       color: "success",
     },
+    {
+      id: "whatsapp-feedback",
+      name: "Feedback",
+      icon: MessageCircle,
+      roles: ["chairman", "admin"],
+      color: "success",
+    },
   ];
 
   const filteredMenuItems = menuItems.filter((item) => {

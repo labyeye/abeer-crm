@@ -286,6 +286,9 @@ router.post(
             const _method = (populated.paymentMethod || "cash")
               .replace(/_/g, " ")
               .replace(/\b\w/g, (c) => c.toUpperCase());
+            const _txnId =
+              populated.transactionId || populated.chequeNumber || "-";
+            // expense_confirmation has PDF header — 6 body vars: name, purpose, amount, date, method, txnId
             await _expWA.sendTemplate({
               to: _expPhone,
               recipientName: _name,
@@ -311,6 +314,7 @@ router.post(
                     { type: "text", text: _amount },
                     { type: "text", text: _date },
                     { type: "text", text: _method },
+                    { type: "text", text: _txnId },
                   ],
                 },
               ],
@@ -322,6 +326,7 @@ router.post(
                 amount: _amount,
                 date: _date,
                 paymentMethod: _method,
+                txnId: _txnId,
               },
             });
           } catch (e) {

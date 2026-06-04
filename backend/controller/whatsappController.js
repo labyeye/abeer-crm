@@ -95,6 +95,40 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               from,
               "We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏",
             );
+          } else if (
+            buttonId === "FEEDBACK_5" ||
+            buttonId === "FEEDBACK_4" ||
+            buttonId === "FEEDBACK_3"
+          ) {
+            // Save feedback to DB
+            const WhatsAppFeedback = require("../models/WhatsAppFeedback");
+            const ratingMap = {
+              FEEDBACK_5: { label: "Excellent", score: 5 },
+              FEEDBACK_4: { label: "Good", score: 4 },
+              FEEDBACK_3: { label: "Average", score: 3 },
+            };
+            const r = ratingMap[buttonId];
+
+            // Try to find the most recent booking for this phone
+            const WhatsAppLog = require("../models/WhatsAppLog");
+            const lastLog = await WhatsAppLog.findOne({
+              recipientPhone: from,
+              templateName: "feedback_request",
+            }).sort({ createdAt: -1 });
+
+            await WhatsAppFeedback.create({
+              phone: from,
+              rating: r.label,
+              ratingScore: r.score,
+              bookingId: lastLog?.entityId || undefined,
+              branch: lastLog?.branch || undefined,
+              receivedAt: new Date(),
+            });
+
+            await whatsapp.sendTextReply(
+              from,
+              `Thank you for your ${r.label} rating! 🙏 Your feedback means a lot to us. — Abeer Motion`,
+            );
           }
         }
       }

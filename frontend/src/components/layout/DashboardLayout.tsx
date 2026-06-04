@@ -25,6 +25,7 @@ import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
 import StaffLocationTracking from "../../pages/StaffLocationTracking";
 import ProfilePage from "../profile/ProfilePage";
 import WhatsAppLogs from "../whatsapp/WhatsAppLogs";
+import WhatsAppFeedbackPage from "../whatsapp/WhatsAppFeedbackPage";
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -181,6 +182,10 @@ const DashboardLayout = () => {
       case "whatsapp-logs":
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <WhatsAppLogs />;
+
+      case "whatsapp-feedback":
+        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        return <WhatsAppFeedbackPage />;
 
       default:
         return <Dashboard />;

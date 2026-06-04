@@ -935,6 +935,38 @@ class WhatsAppService {
       metadata: { eventTitle, details },
     });
   }
+
+  /**
+   * Send feedback request after delivery/completion messages.
+   * Template: feedback_request
+   * Params: {{1}} clientName
+   * Buttons: "⭐⭐⭐⭐⭐ Excellent" | "😊 Good" | "😐 Average"
+   */
+  async sendFeedbackRequest({
+    to,
+    recipientName,
+    bookingId,
+    branch,
+    entityId,
+  }) {
+    const components = [
+      WhatsAppService.buildBodyComponent([recipientName]),
+      WhatsAppService.buildButtonComponent(0, "FEEDBACK_5"),
+      WhatsAppService.buildButtonComponent(1, "FEEDBACK_4"),
+      WhatsAppService.buildButtonComponent(2, "FEEDBACK_3"),
+    ];
+    return this.sendTemplate({
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId: entityId || bookingId,
+      templateName: "feedback_request",
+      components,
+      automationType: "feedback_request",
+      metadata: { recipientName, bookingId },
+    });
+  }
 }
 
 // Export a singleton

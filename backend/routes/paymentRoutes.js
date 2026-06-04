@@ -603,7 +603,23 @@ router.post(
               })
             : new Date().toLocaleDateString("en-IN");
           const _primaryBooking = payment.booking || payment.bookings?.[0];
+          const _invoiceNo =
+            _primaryBooking?.bookingNumber ||
+            payment.allocations
+              ?.map((a) => a.booking?.bookingNumber)
+              .filter(Boolean)
+              .join(", ") ||
+            "-";
           const _remaining = `₹${(_primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+          const _method = (payment.method || "cash")
+            .replace(/_/g, " ")
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+          const _txnId =
+            payment.transactionId ||
+            payment.chequeNumber ||
+            payment.reference ||
+            "-";
+          // payment_confirmation has PDF header — 8 body vars: clientName, receiptNo, invoiceNo, paid, remaining, method, txnId, date
           await whatsappService.sendTemplate({
             to: _payPhone,
             recipientName: _clientName,
@@ -629,8 +645,11 @@ router.post(
                 parameters: [
                   { type: "text", text: _clientName },
                   { type: "text", text: _rcpt },
+                  { type: "text", text: _invoiceNo },
                   { type: "text", text: _paid },
                   { type: "text", text: _remaining },
+                  { type: "text", text: _method },
+                  { type: "text", text: _txnId },
                   { type: "text", text: _payDate },
                 ],
               },
@@ -641,8 +660,11 @@ router.post(
             metadata: {
               clientName: _clientName,
               receiptNumber: _rcpt,
+              invoiceNo: _invoiceNo,
               paidAmount: _paid,
               remainingAmount: _remaining,
+              paymentMethod: _method,
+              txnId: _txnId,
               paymentDate: _payDate,
             },
           });

@@ -1528,7 +1528,11 @@ const BookingManagement = () => {
     if (!pdfRef.current) throw new Error("PDF not rendered");
     const el = pdfRef.current;
     const scale = window.devicePixelRatio || 1;
-    const canvas = await html2canvas(el, { scale, useCORS: true, logging: false } as any);
+    const canvas = await html2canvas(el, {
+      scale,
+      useCORS: true,
+      logging: false,
+    } as any);
     const imgData = canvas.toDataURL("image/png");
     const pdf = new jsPDF("p", "mm", "a4");
     const pageW = pdf.internal.pageSize.getWidth();

@@ -1166,6 +1166,11 @@ export const whatsappAPI = {
     return response.data;
   },
 
+  getFeedback: async (params?: Record<string, unknown>) => {
+    const response = await api.get("/whatsapp/feedback", { params });
+    return response.data;
+  },
+
   sendGeneralNotice: async (opts: {
     to: string;
     recipientName?: string;

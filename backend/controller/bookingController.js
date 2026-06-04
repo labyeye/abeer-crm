@@ -531,7 +531,25 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
 // Shared WhatsApp helpers (used by both HTTP handlers and auto-triggers)
 // ─────────────────────────────────────────────────────────────────────────────
 
+async function _wasAutoSentRecently(
+  bookingId,
+  automationType,
+  withinMinutes = 5,
+) {
+  const WhatsAppLog = require("../models/WhatsAppLog");
+  const since = new Date(Date.now() - withinMinutes * 60 * 1000);
+  const log = await WhatsAppLog.findOne({
+    entityId: bookingId,
+    automationType,
+    createdAt: { $gte: since },
+  });
+  return !!log;
+}
+
 async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
+  // Dedup: if already sent in the last 5 min (multi-service bookings fire this multiple times)
+  if (await _wasAutoSentRecently(bookingId, "auto_quotation")) return;
+
   const b = await Booking.findById(bookingId)
     .populate("branch", "name code")
     .populate("bookingBranch", "name code")
@@ -607,11 +625,14 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
     sentBy,
     branch: branchId,
     automationType: "auto_quotation",
-    metadata: { clientName, bookingNumber, eventDate, venue, totalAmount },
+    metadata: { clientName, bookingNumber, totalAmount },
   });
 }
 
 async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
+  // Dedup: prevent duplicate sends when multi-service bookings trigger this multiple times
+  if (await _wasAutoSentRecently(bookingId, "auto_confirmation")) return;
+
   const b = await Booking.findById(bookingId)
     .populate("branch", "name code")
     .populate("bookingBranch", "name code")
@@ -630,15 +651,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
 
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
-  const fdConf = b.functionDetailsList?.[0] || b.functionDetails || {};
-  const eventDate = fdConf.date
-    ? new Date(fdConf.date).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "TBD";
-  const venue = fdConf.venue?.name || "TBD";
   const totalAmount = `₹${(b.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
 
   // Total outstanding across ALL active bookings for this client
@@ -653,6 +665,7 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
   );
   const dueAmount = `₹${totalOutstanding.toLocaleString("en-IN")}`;
 
+  // Template booking_confirmation: {{1}}clientName {{2}}bookingNo {{3}}totalAmount {{4}}dueAmount
   await whatsappService.sendTemplate({
     to: phone,
     recipientName: clientName,
@@ -678,8 +691,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
         parameters: [
           { type: "text", text: clientName },
           { type: "text", text: bookingNumber },
-          { type: "text", text: eventDate },
-          { type: "text", text: venue },
           { type: "text", text: totalAmount },
           { type: "text", text: dueAmount },
         ],
@@ -691,8 +702,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
     metadata: {
       clientName,
       bookingNumber,
-      eventDate,
-      venue,
       totalAmount,
       dueAmount,
     },
@@ -813,16 +822,6 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
-  const fdConf2 =
-    booking.functionDetailsList?.[0] || booking.functionDetails || {};
-  const eventDateConf2 = fdConf2.date
-    ? new Date(fdConf2.date).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-    : "TBD";
-  const venueConf2 = fdConf2.venue?.name || "TBD";
   const totalAmount = `₹${(booking.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
 
   // Total outstanding across ALL active bookings for this client
@@ -837,7 +836,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
   );
   const dueAmount = `₹${totalOutstanding2.toLocaleString("en-IN")}`;
 
-  // Template booking_confirmation: {{1}}clientName {{2}}bookingNo {{3}}eventDate {{4}}venue {{5}}totalAmount {{6}}dueAmount
+  // Template booking_confirmation: {{1}}clientName {{2}}bookingNo {{3}}totalAmount {{4}}dueAmount
   const result = await whatsappService.sendTemplate({
     to: phone,
     recipientName: clientName,
@@ -863,8 +862,6 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
         parameters: [
           { type: "text", text: clientName },
           { type: "text", text: bookingNumber },
-          { type: "text", text: eventDateConf2 },
-          { type: "text", text: venueConf2 },
           { type: "text", text: totalAmount },
           { type: "text", text: dueAmount },
         ],
@@ -1066,6 +1063,22 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     branch: req.user?.branch,
     metadata: { clientName, bookingNumber, deliveryDate },
   });
+
+  // After delivery, auto-send feedback request (fire-and-forget)
+  if (result.success && phone) {
+    setTimeout(() => {
+      whatsappService
+        .sendFeedbackRequest({
+          to: phone,
+          recipientName: clientName,
+          bookingId: String(booking._id),
+          entityId: String(booking._id),
+          branch: req.user?.branch,
+        })
+        .catch(() => {});
+    }, 3000); // 3-second delay so delivery message arrives first
+  }
+
   return res.status(200).json({ success: result.success, data: result });
 });
 
@@ -1705,17 +1718,29 @@ const updateBooking = asyncHandler(async (req, res) => {
             year: "numeric",
           })
         : "TBD";
+      const eventTime = fd.time?.start || "TBD";
+      const eventDateTime = `${eventDate}, ${eventTime}`;
       const venueName = fd.venue?.name || "TBD";
+      const venueAddr = fd.venue?.address || "";
+      const venueAndAddress = venueAddr
+        ? `${venueName}, ${venueAddr}`
+        : venueName;
       const clientName = booking.client?.name || "Client";
-      const role =
-        (fd.serviceType
-          ? Array.isArray(fd.serviceType)
-            ? fd.serviceType.join(", ")
-            : fd.serviceType
-          : "") ||
-        fd.service ||
-        fd.event ||
-        "Photography";
+      const clientPhone =
+        booking.client?.phone || booking.client?.whatsapp || "";
+      const clientContact = `${clientName}${clientPhone ? " - " + clientPhone : ""}`;
+      const serviceTypes = Array.isArray(fd.serviceType)
+        ? fd.serviceType.join(", ")
+        : fd.serviceType || "";
+      const service =
+        [fd.service || fd.event || "", serviceTypes]
+          .filter(Boolean)
+          .join(" - ") || "Photography";
+      const inventoryList =
+        (booking.inventorySelection || [])
+          .map((i) => i.name)
+          .filter(Boolean)
+          .join(", ") || "-";
 
       for (const assignment of newAssignments) {
         const staffId = assignment.staff?._id || assignment.staff;
@@ -1728,10 +1753,12 @@ const updateBooking = asyncHandler(async (req, res) => {
           to: staffDoc.whatsapp || staffDoc.phone,
           recipientName: staffDoc.name,
           staffName: staffDoc.name,
-          clientName,
-          eventDate,
-          venue: venueName,
-          role,
+          bookingNumber: booking.bookingNumber || "-",
+          eventDateTime,
+          service,
+          venueAndAddress,
+          clientContact,
+          inventory: inventoryList,
           entityId: booking._id,
           branch: booking.branch,
         });

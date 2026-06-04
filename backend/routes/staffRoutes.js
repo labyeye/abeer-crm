@@ -95,7 +95,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const salary = await Salary.findById(req.params.salaryId).populate(
       "staff",
-      "name phone whatsapp",
+      "name phone whatsapp staffType",
     );
 
     if (!salary)
@@ -110,19 +110,38 @@ router.post(
         .json({ success: false, message: "Staff has no phone number" });
 
     const staffName = salary.staff?.name || "";
-    const period = salary.period || "-";
+    const paymentDate = salary.paymentDate
+      ? new Date(salary.paymentDate).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : new Date().toLocaleDateString("en-IN");
     const netSalary = `₹${(salary.netSalary || 0).toLocaleString("en-IN")}`;
     const method = (salary.paymentMethod || "bank_transfer")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
-    const staffTypeRaw = (salary.staffType || "monthly").toLowerCase();
-    const paymentType = staffTypeRaw.includes("task")
-      ? "Per Task"
-      : staffTypeRaw.includes("day")
-        ? "Per Day"
-        : "Monthly";
+    const txnRef =
+      salary.transactionId ||
+      salary.chequeNumber ||
+      salary.paymentReference ||
+      "-";
 
-    // Template salary_paid has NO header — 5 body vars: staffName, period, netSalary, method, paymentType
+    // Build descriptive period: monthly → "Nov 2025" | per-task → "Nov 2025 (5 Tasks)" | per-day → "Nov 2025 (25 Days)"
+    const _sType = (salary.staff?.staffType || "monthly").toString().toLowerCase();
+    let period = salary.period || "-";
+    if (_sType === "per_task" || _sType.includes("task")) {
+      const taskCount = (salary.paidTasks || []).reduce(
+        (s, t) => s + (Number(t.taskCount) || 1),
+        0,
+      );
+      if (taskCount > 0) period = `${period} (${taskCount} Tasks)`;
+    } else if (/daily|per_day|per-day|day/.test(_sType)) {
+      const days = salary.attendance?.presentDays || 0;
+      if (days > 0) period = `${period} (${days} Days)`;
+    }
+
+    // Template salary_paid has NO header — 6 body vars: staffName, paymentDate, netSalary, method, txnRef, period
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -135,16 +154,17 @@ router.post(
           type: "body",
           parameters: [
             { type: "text", text: staffName },
-            { type: "text", text: period },
+            { type: "text", text: paymentDate },
             { type: "text", text: netSalary },
             { type: "text", text: method },
-            { type: "text", text: paymentType },
+            { type: "text", text: txnRef },
+            { type: "text", text: period },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, period, netSalary, method, paymentType },
+      metadata: { staffName, paymentDate, netSalary, method, txnRef, period },
     });
 
     return res.status(200).json({ success: result.success, data: result });
@@ -180,6 +200,10 @@ router.post(
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
+    const advMethod = (salary.paymentMethod || "cash")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const advTxnId = salary.transactionId || salary.chequeNumber || "-";
     const advType = salary.advance?.type;
     const status =
       advType === "return"
@@ -187,8 +211,9 @@ router.post(
         : advType === "settle"
           ? "Settlement"
           : "Advance Given";
+    const advNotes = salary.notes || "-";
 
-    // Template salary_advance has NO header — 4 body vars: staffName, amount, date, status
+    // Template salary_advance has NO header — 7 body vars: staffName, amount, date, method, txnId, status, notes
     const result = await whatsappService.sendTemplate({
       to: phone,
       recipientName: staffName,
@@ -203,13 +228,24 @@ router.post(
             { type: "text", text: staffName },
             { type: "text", text: advanceAmount },
             { type: "text", text: advDate },
+            { type: "text", text: advMethod },
+            { type: "text", text: advTxnId },
             { type: "text", text: status },
+            { type: "text", text: advNotes },
           ],
         },
       ],
       sentBy: req.user?._id,
       branch: req.user?.branch,
-      metadata: { staffName, advanceAmount, advDate, status },
+      metadata: {
+        staffName,
+        advanceAmount,
+        advDate,
+        advMethod,
+        advTxnId,
+        status,
+        advNotes,
+      },
     });
 
     return res.status(200).json({ success: result.success, data: result });

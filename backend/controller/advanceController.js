@@ -159,7 +159,12 @@ const createAdvance = asyncHandler(async (req, res) => {
               year: "numeric",
             })
           : new Date().toLocaleDateString("en-IN");
-        // salary_advance template has NO header — body only: staffName, amount, date, status
+        const _method = (adv.paymentMethod || req.body.paymentMethod || "cash")
+          .replace(/_/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        const _txnId = adv.transactionId || "-";
+        const _notes = adv.notes || "-";
+        // salary_advance has NO header — 7 body vars: staffName, amount, date, method, txnId, status, notes
         await whatsappService.sendTemplate({
           to: _waAdvPhone,
           recipientName: _staffName,
@@ -174,7 +179,10 @@ const createAdvance = asyncHandler(async (req, res) => {
                 { type: "text", text: _staffName },
                 { type: "text", text: _amount },
                 { type: "text", text: _date },
+                { type: "text", text: _method },
+                { type: "text", text: _txnId },
                 { type: "text", text: "Advance Given" },
+                { type: "text", text: _notes },
               ],
             },
           ],
@@ -183,7 +191,10 @@ const createAdvance = asyncHandler(async (req, res) => {
             staffName: _staffName,
             amount: _amount,
             date: _date,
+            method: _method,
+            txnId: _txnId,
             status: "Advance Given",
+            notes: _notes,
           },
         });
       } catch (e) {

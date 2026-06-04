@@ -884,11 +884,26 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                             entityId: p._id,
                                             templateName:
                                               "payment_confirmation",
+                                            // payment_confirmation: clientName, receiptNo, invoiceNo, paid, remaining, method, txnId, date
                                             bodyParams: [
                                               clientObj?.name || "",
                                               p.receiptNumber || "",
+                                              (p.booking as any)
+                                                ?.bookingNumber ||
+                                                (p.bookings as any)?.[0]
+                                                  ?.bookingNumber ||
+                                                "-",
                                               `₹${(p.amount || 0).toLocaleString("en-IN")}`,
-                                              `₹${(p.remainingAmount ?? p.booking?.pricing?.remainingAmount ?? 0).toLocaleString("en-IN")}`,
+                                              `₹${(p.remainingAmount ?? (p.booking as any)?.pricing?.remainingAmount ?? 0).toLocaleString("en-IN")}`,
+                                              (p.method || "cash")
+                                                .replace(/_/g, " ")
+                                                .replace(/\b\w/g, (c: string) =>
+                                                  c.toUpperCase(),
+                                                ),
+                                              p.transactionId ||
+                                                p.chequeNumber ||
+                                                p.reference ||
+                                                "-",
                                               dateStr,
                                             ],
                                           });
