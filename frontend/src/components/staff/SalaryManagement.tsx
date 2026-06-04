@@ -612,7 +612,7 @@ const SalaryManagement = () => {
   };
 
   useEffect(() => {
-    let timer: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     let attempts = 0;
     if (!selectedStaffId) return;
     const staff = staffList.find((s) => s._id === selectedStaffId);
