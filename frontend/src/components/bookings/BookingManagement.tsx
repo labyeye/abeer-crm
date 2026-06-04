@@ -206,6 +206,14 @@ const BookingManagement = () => {
   const [pdfBookingData, setPdfBookingData] = useState<any>(null);
   const pdfRef = useRef<HTMLDivElement>(null);
 
+  // Off-screen rendering for direct WhatsApp send (no modal)
+  const waPdfRef = useRef<HTMLDivElement>(null);
+  const [waPdfData, setWaPdfData] = useState<any>(null);
+  const waPdfCallbackRef = useRef<{
+    resolve: (blob: Blob) => void;
+    reject: (err: Error) => void;
+  } | null>(null);
+
   const [gstExportStartDate, setGstExportStartDate] = useState("");
   const [gstExportEndDate, setGstExportEndDate] = useState("");
   const [gstExportLoading, setGstExportLoading] = useState(false);
@@ -1523,6 +1531,85 @@ const BookingManagement = () => {
     }-${pdfBookingData?.bookingNumber}`,
   });
 
+  // When waPdfData is set, the off-screen template renders → capture → resolve promise
+  useEffect(() => {
+    if (!waPdfData) return;
+    let cancelled = false;
+    const run = async () => {
+      // Two animation frames so React fully paints the off-screen element
+      await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => requestAnimationFrame(r));
+      if (cancelled || !waPdfRef.current) {
+        waPdfCallbackRef.current?.reject(new Error("Render cancelled"));
+        waPdfCallbackRef.current = null;
+        setWaPdfData(null);
+        return;
+      }
+      try {
+        const el = waPdfRef.current;
+        const scale = window.devicePixelRatio || 1;
+        const canvas = await (html2canvas as any)(el, {
+          scale,
+          useCORS: true,
+          logging: false,
+        });
+        const imgData = canvas.toDataURL("image/png");
+        const pdf = new jsPDF("p", "mm", "a4");
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const elW = el.offsetWidth;
+        const elH = el.scrollHeight;
+        const imgH = (elH * pageW) / elW;
+        let y = 0;
+        while (y < imgH) {
+          if (y > 0) pdf.addPage();
+          pdf.addImage(imgData, "PNG", 0, -y, pageW, imgH);
+          y += pageH;
+        }
+        const blob = pdf.output("blob") as unknown as Blob;
+        waPdfCallbackRef.current?.resolve(blob);
+      } catch (err) {
+        waPdfCallbackRef.current?.reject(err as Error);
+      } finally {
+        waPdfCallbackRef.current = null;
+        setWaPdfData(null);
+      }
+    };
+    run();
+    return () => { cancelled = true; };
+  }, [waPdfData]);
+
+  // Prepare booking data off-screen and return captured PDF blob
+  const captureBookingPdfBlobOffScreen = (booking: any): Promise<Blob> =>
+    new Promise(async (resolve, reject) => {
+      try {
+        const shareRes = await bookingAPI.getBookingPdfShareLink(booking._id);
+        const publicUrl =
+          shareRes?.data?.publicUrl ||
+          `${window.location.origin}/public/booking-pdf/${booking._id}`;
+        const qrCodeDataUrl = await QRCode.toDataURL(publicUrl, CLEAN_QR_OPTIONS);
+        const pdfData = {
+          ...buildBookingPdfData(booking),
+          pdfPublicUrl: publicUrl,
+          qrCodeDataUrl,
+          _id: booking._id,
+          functionDetails: (booking as any).functionDetails,
+          functionDetailsList: (booking as any).functionDetailsList,
+          pricing: (booking as any).pricing,
+          clientWhatsapp:
+            (booking as any).client?.whatsapp ||
+            (booking as any).client?.phone ||
+            "",
+          clientName: (booking as any).client?.name || "",
+          status: (booking as any).status,
+        };
+        waPdfCallbackRef.current = { resolve, reject };
+        setWaPdfData(pdfData);
+      } catch (err) {
+        reject(err);
+      }
+    });
+
   // Captures the rendered BookingPDFTemplate and returns a PDF Blob (same as download)
   const captureBookingPdfBlob = async (): Promise<Blob> => {
     if (!pdfRef.current) throw new Error("PDF not rendered");
@@ -2510,9 +2597,53 @@ const BookingManagement = () => {
                                 }
                                 recipientName={booking.client?.name || ""}
                                 options={buildBookingOptions(booking as any)}
-                                onOpenPdfModal={() =>
-                                  generatePDF(booking as any)
-                                }
+                                captureSendFn={async (templateName) => {
+                                  const isEnquiry =
+                                    (booking as any).status === "enquiry";
+                                  const phone =
+                                    (booking.client as any)?.whatsapp ||
+                                    booking.client?.phone ||
+                                    "";
+                                  const clientName =
+                                    booking.client?.name || "";
+                                  const bookingNumber =
+                                    (booking as any).bookingNumber || "";
+                                  const fd =
+                                    (booking as any).functionDetailsList?.[0] ||
+                                    (booking as any).functionDetails ||
+                                    {};
+                                  const eventDate = fd.date
+                                    ? new Date(fd.date).toLocaleDateString(
+                                        "en-IN",
+                                        {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "numeric",
+                                        },
+                                      )
+                                    : "TBD";
+                                  const venue = fd.venue?.name || "TBD";
+                                  const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+                                  const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+                                  const bodyParams = isEnquiry
+                                    ? [clientName, bookingNumber, eventDate, venue, total]
+                                    : [clientName, bookingNumber, total, due];
+                                  const pdfBlob =
+                                    await captureBookingPdfBlobOffScreen(
+                                      booking,
+                                    );
+                                  return whatsappAPI.sendWithPdf({
+                                    pdfBlob,
+                                    filename: `${isEnquiry ? "Quotation" : "Invoice"}-${bookingNumber}.pdf`,
+                                    to: phone,
+                                    recipientName: clientName,
+                                    recipientType: "client",
+                                    entityType: "booking",
+                                    entityId: booking._id,
+                                    templateName,
+                                    bodyParams,
+                                  });
+                                }}
                               />
                             </span>
                             <button
@@ -5454,6 +5585,23 @@ const BookingManagement = () => {
           </div>
         </div>
       )}
+      {/* Off-screen BookingPDFTemplate for direct WhatsApp capture */}
+      {waPdfData && (
+        <div
+          style={{
+            position: "fixed",
+            left: "-9999px",
+            top: 0,
+            width: "794px",
+            opacity: 0,
+            pointerEvents: "none",
+            zIndex: -1,
+          }}
+        >
+          <BookingPDFTemplate ref={waPdfRef} data={waPdfData} />
+        </div>
+      )}
+
       {}
       {showStaffOutsourceModal && staffModalClient && (
         <div className="fixed inset-0 flex items-center justify-center z-50">

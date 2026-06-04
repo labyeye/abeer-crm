@@ -380,9 +380,14 @@ interface BookingWhatsAppMenuProps {
   recipientName: string;
   entityId: string;
   options: BookingOption[];
-  /** Called when user selects a PDF-document template (quotation/confirmation).
-   *  Parent opens the PDF modal so the correct styled PDF is captured and sent. */
-  onOpenPdfModal?: () => void;
+  /**
+   * When provided, quotation/confirmation templates capture the styled PDF
+   * off-screen and send directly — no modal shown.
+   * Returns { success, error? }
+   */
+  captureSendFn?: (
+    templateName: string,
+  ) => Promise<{ success: boolean; data?: { error?: string } }>;
 }
 
 export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
@@ -390,7 +395,7 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
   recipientName,
   entityId,
   options,
-  onOpenPdfModal,
+  captureSendFn,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selected, setSelected] = useState<BookingOption | null>(null);
@@ -415,16 +420,27 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
   const handleSend = async () => {
     if (!selected) return;
 
-    // For PDF-document templates, delegate to the PDF modal so the styled
-    // frontend PDF (same as download) is captured and sent.
+    // For PDF-document templates, capture the styled PDF off-screen and send directly
     if (
-      onOpenPdfModal &&
+      captureSendFn &&
       (selected.templateName === "booking_quotation" ||
         selected.templateName === "booking_confirmation")
     ) {
-      setSelected(null);
-      setMenuOpen(false);
-      onOpenPdfModal();
+      setSending(true);
+      setResult(null);
+      try {
+        const res = await captureSendFn(selected.templateName);
+        if (res.success) {
+          setResult({ success: true, message: "Sent!" });
+          setTimeout(() => { setSelected(null); setResult(null); }, 2000);
+        } else {
+          setResult({ success: false, message: res.data?.error || "Failed to send." });
+        }
+      } catch (err: any) {
+        setResult({ success: false, message: err?.message || "Send failed." });
+      } finally {
+        setSending(false);
+      }
       return;
     }
 
