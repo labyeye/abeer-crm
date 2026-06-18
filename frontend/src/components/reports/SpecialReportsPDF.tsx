@@ -2005,7 +2005,6 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     );
 
     // Booking-level totals (deduplicated) — used for Sales Summary
-    // These are always consistent: totalAmount = totalReceived + remainingAmount
     const uniqueBookingMap = new Map<string, any>();
     (bookingRows || []).forEach((row) => {
       if (row.booking?._id) {
@@ -2016,12 +2015,14 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     const bookingTotalAmount = uniqueBookings.reduce(
       (s, b) => s + Number(b.pricing?.totalAmount || 0), 0,
     );
-    const bookingTotalReceived = uniqueBookings.reduce(
-      (s, b) => s + Number(b.pricing?.totalReceived || 0), 0,
-    );
-    const bookingTotalRemaining = uniqueBookings.reduce(
-      (s, b) => s + Number(b.pricing?.remainingAmount || 0), 0,
-    );
+
+    // Payments Received = sum of all payment_received ledger rows (same source as the table)
+    // This ensures Summary always matches what is visible in the ledger table.
+    const bookingTotalReceived = ledgerTransactions
+      .filter((t) => t.type === "payment_received")
+      .reduce((s, t) => s + (t.credit || 0), 0);
+
+    const bookingTotalRemaining = Math.max(0, bookingTotalAmount - bookingTotalReceived);
 
     const rowsPerPage = 6;
     const pages: any[][] = [];
@@ -2454,30 +2455,35 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             )}
 
             {}
-            {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (
-              <div className="mb-2 border border-blue-600 bg-blue-50 p-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-xs font-bold">
-                    NET CLOSING BALANCE:
-                  </span>
-                  <span
-                    className={`text-sm font-bold ${bookingTotalRemaining < 0 ? "text-red-700" : "text-green-700"}`}
-                  >
-                    ₹
-                    {Math.abs(bookingTotalRemaining).toLocaleString("en-IN", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </span>
+            {pageIndex === pages.length - 1 && ledgerWithBalance.length > 0 && (() => {
+              const totalPurchase =
+                ledgerTransactions.filter((t) => t.type === "professional_service").reduce((s, t) => s + t.credit, 0) +
+                ledgerTransactions.filter((t) => t.type === "inventory_rent").reduce((s, t) => s + t.credit, 0);
+              const amountPaidToClient = ledgerTransactions.filter((t) => t.type === "payment_to_client").reduce((s, t) => s + t.debit, 0);
+              const balancePayable = totalPurchase - amountPaidToClient;
+              const netClosing = bookingTotalRemaining - balancePayable;
+              return (
+                <div className="mb-2 border border-blue-600 bg-blue-50 p-4">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-bold">NET CLOSING BALANCE:</span>
+                    <span className={`text-sm font-bold ${netClosing < 0 ? "text-red-700" : "text-green-700"}`}>
+                      ₹{Math.abs(netClosing).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-gray-500 mt-1 flex gap-4">
+                    <span>Outstanding from Client: ₹{bookingTotalRemaining.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                    {balancePayable > 0 && <span>Balance Payable: ₹{balancePayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>}
+                  </div>
+                  <p className="text-xs text-gray-600 mt-1">
+                    {netClosing > 0
+                      ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
+                      : netClosing < 0
+                        ? `Amount payable to ${client?.name || "Client"} (company owes to client)`
+                        : `All dues cleared — no outstanding balance`}
+                  </p>
                 </div>
-                <p className="text-xs text-gray-600 mt-2">
-                  {bookingTotalRemaining > 0
-                    ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
-                    : bookingTotalRemaining < 0
-                      ? `Amount payable to ${client?.name || "Client"} (company owes to client)`
-                      : `All dues cleared — no outstanding balance`}
-                </p>
-              </div>
-            )}
+              );
+            })()}
             <div
               className={`border-gray-400 ${pageIndex === pages.length - 1 ? "mt-6 pt-6" : "mt-4 pt-4"}`}
             >

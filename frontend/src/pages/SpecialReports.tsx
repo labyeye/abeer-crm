@@ -2529,6 +2529,17 @@ const SpecialReports = () => {
               }
             });
 
+            // Sum payments per client directly from payment records (source of truth for "Total Booking Paid")
+            const paymentsByClient: Record<string, number> = {};
+            allPayments.forEach((payment: any) => {
+              if (payment.isExpense || payment.vchType === "Payment") return;
+              const cId = String(payment.client?._id || payment.client || "");
+              if (cId) {
+                paymentsByClient[cId] =
+                  (paymentsByClient[cId] || 0) + Number(payment.amount || 0);
+              }
+            });
+
             let dailyExpenses: any[] = [];
             try {
               const expRes = await dailyExpensesAPI.getExpenses({
@@ -2573,9 +2584,6 @@ const SpecialReports = () => {
               if (status === "enquiry" || status === "cancelled") continue;
 
               const totalAmount = Number(booking.pricing?.totalAmount) || 0;
-              // Use booking-level totalReceived — more reliable than payment record allocations
-              // which can be incorrectly assigned (same payment applied to multiple bookings)
-              const paidAmount = Number(booking.pricing?.totalReceived) || 0;
 
               const pClientId = String(
                 booking.client?._id || booking.client || "",
@@ -2588,7 +2596,6 @@ const SpecialReports = () => {
                 );
                 if (pClient) {
                   pClient.totalBookingAmount += totalAmount;
-                  pClient.totalPaidAmount += paidAmount;
                   pClient.bookingCount += 1;
                 }
               }
@@ -2650,6 +2657,11 @@ const SpecialReports = () => {
                   client.totalRentPaid += Number(exp.amount || 0);
                 }
               }
+            });
+
+            // Assign total paid from payment records (Receive Payment) per client
+            Object.values(clientDuesMap).forEach((client: any) => {
+              client.totalPaidAmount = paymentsByClient[client.clientId] || 0;
             });
 
             const duesRows = Object.values(clientDuesMap)
