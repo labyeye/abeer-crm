@@ -30,6 +30,10 @@ router
   .post(authorize("chairman", "admin", "manager"), createStaff);
 
 router
+  .route("/salaries")
+  .get(authorize("chairman", "admin", "manager", "company_admin", "branch_head"), getAllSalaries);
+
+router
   .route("/:id")
   .get(authorize("chairman", "admin", "manager", "staff"), getStaff)
   .put(authorize("chairman", "admin", "manager"), updateStaff)

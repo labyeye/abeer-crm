@@ -77,6 +77,7 @@ const Dashboard = () => {
   const [loanMonthlyDueTotal, setLoanMonthlyDueTotal] = useState<number>(0);
   const [loanRepaymentsThisMonth, setLoanRepaymentsThisMonth] =
     useState<number>(0);
+  const [salaryThisMonth, setSalaryThisMonth] = useState<number>(0);
   const [myAttendanceHistory, setMyAttendanceHistory] = useState<any[]>([]);
   const [myAssignedBookingsCount, setMyAssignedBookingsCount] =
     useState<number>(0);
@@ -444,6 +445,7 @@ const Dashboard = () => {
           fixedExpenseStatusRes,
           reimbursementsRes,
           loansRes,
+          salariesRes,
         ] = await Promise.all([
           inventoryAPI.getInventoryStats(),
           bookingAPI.getBookings({ limit: 100 }),
@@ -462,6 +464,7 @@ const Dashboard = () => {
           fixedExpenseAPI.getMonthlyStatus(fixedExpenseParams),
           reimbursementAPI.getReimbursements(),
           loanAPI.listLoans({ limit: 100 }),
+          staffAPI.getAllSalaries({ month: today.getMonth() + 1, year: today.getFullYear(), limit: 200 }),
         ]);
 
         setInventoryStats(inventoryRes.data);
@@ -577,6 +580,21 @@ const Dashboard = () => {
           console.error("[Dashboard] loan computation failed:", e);
           setLoanMonthlyDueTotal(0);
           setLoanRepaymentsThisMonth(0);
+        }
+
+        try {
+          const salariesData = salariesRes?.data ?? salariesRes ?? [];
+          const salariesArr = Array.isArray(salariesData)
+            ? salariesData
+            : (salariesData.data ?? []);
+          const salaryTotal = salariesArr.reduce(
+            (sum: number, s: any) => sum + (Number(s.netSalary) || 0),
+            0,
+          );
+          setSalaryThisMonth(salaryTotal);
+        } catch (e) {
+          console.error("[Dashboard] salary computation failed:", e);
+          setSalaryThisMonth(0);
         }
       }
 
@@ -870,12 +888,16 @@ const Dashboard = () => {
 
     const fixedTotal = Number(fixedPaidTotal || 0) || 0;
 
+    const now = new Date();
     const reimbursementSum = (
       Array.isArray(reimbursements) ? reimbursements : []
     ).reduce((sum: number, reimb: any) => {
-      const approvedItems = (reimb.items || []).filter(
-        (item: any) => item.status === "approved",
-      );
+      const approvedItems = (reimb.items || []).filter((item: any) => {
+        if (item.status !== "approved") return false;
+        if (!item.date) return false;
+        const d = new Date(item.date);
+        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+      });
       return (
         sum +
         approvedItems.reduce(
@@ -886,9 +908,10 @@ const Dashboard = () => {
     }, 0);
 
     const loanRepayments = Number(loanRepaymentsThisMonth || 0);
+    const salaries = Number(salaryThisMonth || 0);
 
     const total =
-      expSum + dailySum + fixedTotal + reimbursementSum + loanRepayments;
+      expSum + dailySum + fixedTotal + reimbursementSum + loanRepayments + salaries;
 
     console.log("[Monthly Expense Breakdown]", {
       expenses: expSum,
@@ -896,6 +919,7 @@ const Dashboard = () => {
       fixedExpensePaid: fixedTotal,
       reimbursements: reimbursementSum,
       loanRepayments: loanRepayments,
+      salaries: salaries,
       total: total,
       calculation: `${expSum} + ${dailySum} + ${fixedTotal} + ${reimbursementSum} + ${loanRepayments} = ${total}`,
     });
@@ -907,6 +931,7 @@ const Dashboard = () => {
     fixedPaidTotal,
     reimbursements,
     loanRepaymentsThisMonth,
+    salaryThisMonth,
   ]);
 
   useEffect(() => {

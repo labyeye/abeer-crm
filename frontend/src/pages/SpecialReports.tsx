@@ -1105,16 +1105,16 @@ const SpecialReports = () => {
                     return true;
                   });
                 }
-                const serviceRate = Number(matchItem?.rate ?? 0);
+                const serviceLineAmount = Number(matchItem?.amount ?? matchItem?.rate ?? 0);
                 const pricingSubtotal = Number(booking.pricing?.subtotal || 0);
 
                 let finalServiceAmount = 0;
 
                 if (pricingSubtotal > 0 && totalBookingAmount > 0) {
                   finalServiceAmount =
-                    (serviceRate / pricingSubtotal) * totalBookingAmount;
-                } else if (serviceRate > 0) {
-                  finalServiceAmount = serviceRate;
+                    (serviceLineAmount / pricingSubtotal) * totalBookingAmount;
+                } else if (serviceLineAmount > 0) {
+                  finalServiceAmount = serviceLineAmount;
                 } else if (totalBookingAmount > 0 && servicesArray.length > 0) {
                   finalServiceAmount =
                     totalBookingAmount / servicesArray.length;
@@ -1876,13 +1876,16 @@ const SpecialReports = () => {
                   ? exp.payments
                   : [];
                 const normalized = payments.map((p: any) => ({
-                  date: p.month || p.paidAt || null,
+                  // Use actual paidAt date for paid entries so month-start doesn't fall outside range
+                  date: (!!p.paid && p.paidAt) ? p.paidAt : (p.month || p.paidAt || null),
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
                   paidAt: p.paidAt || null,
                 }));
 
+                // Only include paid payments in the expense report
                 const inRange = normalized.filter((p: any) => {
+                  if (!p.paid) return false;
                   if (!p.date) return false;
                   const pd = new Date(p.date);
                   if (sDate && eDate) return pd >= sDate && pd <= eDate;
@@ -1897,7 +1900,7 @@ const SpecialReports = () => {
                     emiDetails: exp.emiDetails || exp.emiDetail || null,
                     payments: normalized,
                     paymentDates: inRange.map((p: any) => p.date),
-                    paid: inRange.some((p: any) => p.paid === true),
+                    paid: true,
                     amount: inRange.reduce(
                       (s: number, p: any) => s + (Number(p.amount) || 0),
                       0,
@@ -2309,12 +2312,14 @@ const SpecialReports = () => {
                   ? exp.payments
                   : [];
                 const normalized = payments.map((p: any) => ({
-                  date: p.month || p.paidAt || null,
+                  // Use actual paidAt date for paid entries so month-start doesn't fall outside range
+                  date: (!!p.paid && p.paidAt) ? p.paidAt : (p.month || p.paidAt || null),
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
                 }));
 
                 const inRange = normalized.filter((p: any) => {
+                  if (!p.paid) return false;
                   if (!p.date) return false;
                   const pd = new Date(p.date);
                   if (sDate && eDate) return pd >= sDate && pd <= eDate;
@@ -2567,9 +2572,10 @@ const SpecialReports = () => {
               const status = String(booking.status || "").toLowerCase();
               if (status === "enquiry" || status === "cancelled") continue;
 
-              const bookingId = String(booking._id || "");
               const totalAmount = Number(booking.pricing?.totalAmount) || 0;
-              const paidAmount = paymentsByBooking[bookingId] || 0;
+              // Use booking-level totalReceived — more reliable than payment record allocations
+              // which can be incorrectly assigned (same payment applied to multiple bookings)
+              const paidAmount = Number(booking.pricing?.totalReceived) || 0;
 
               const pClientId = String(
                 booking.client?._id || booking.client || "",

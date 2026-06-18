@@ -1357,7 +1357,7 @@ const FinanceManagement = () => {
                         </p>
                         <div className="flex items-center space-x-2">
                           <p className="text-sm text-gray-500">
-                            {new Date(tx.date).toLocaleDateString()}
+                            {new Date(tx.date).toLocaleDateString("en-GB")}
                           </p>
                           <span
                             className={`px-2 py-0.5 rounded text-xs font-medium ${getStatusColor(
@@ -1402,7 +1402,7 @@ const FinanceManagement = () => {
                           <p className="text-sm text-gray-500">
                             Due:{" "}
                             {invoice.dueDate
-                              ? new Date(invoice.dueDate).toLocaleDateString()
+                              ? new Date(invoice.dueDate).toLocaleDateString("en-GB")
                               : "N/A"}
                           </p>
                         </div>

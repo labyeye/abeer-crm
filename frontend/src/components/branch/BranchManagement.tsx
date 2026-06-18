@@ -657,7 +657,7 @@ const BranchManagement = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">
                         {branch.createdAt
-                          ? new Date(branch.createdAt).toLocaleDateString()
+                          ? new Date(branch.createdAt).toLocaleDateString("en-GB")
                           : "-"}
                       </div>
                     </td>

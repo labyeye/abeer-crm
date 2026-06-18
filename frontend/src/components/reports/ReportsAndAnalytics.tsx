@@ -1595,7 +1595,7 @@ const ReportsAndAnalytics = () => {
                         <ul className="text-sm text-gray-700 space-y-1">
                           {staffAttendance.map((a: any) => (
                             <li key={a._id}>
-                              {new Date(a.date).toLocaleDateString()} —{" "}
+                              {new Date(a.date).toLocaleDateString("en-GB")} —{" "}
                               {a.status || a.type || "Present"}
                             </li>
                           ))}

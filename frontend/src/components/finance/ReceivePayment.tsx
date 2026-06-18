@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
 import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import DateInputDDMMYYYY from "../common/DateInputDDMMYYYY";
@@ -17,6 +18,8 @@ import {
   X,
   Loader2,
   ChevronDown,
+  Search,
+  Filter,
 } from "lucide-react";
 import {
   DEFAULT_RECEIPT_QR_POSITION_MM,
@@ -28,6 +31,7 @@ import { whatsappAPI } from "../../services/api";
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
+  const { addNotification } = useNotification();
   const [clients, setClients] = useState<any[]>([]);
   const [clientsLoading, setClientsLoading] = useState<boolean>(false);
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
@@ -67,6 +71,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [error, setError] = useState<string | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [deleteConfirmPayment, setDeleteConfirmPayment] = useState<any>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  // filter states
+  const [filterSearch, setFilterSearch] = useState("");
+  const [filterMethod, setFilterMethod] = useState("all");
+  const [filterClient, setFilterClient] = useState("all");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
+  const [isFilterMethodOpen, setIsFilterMethodOpen] = useState(false);
+  const [isFilterClientOpen, setIsFilterClientOpen] = useState(false);
 
   const getReceiptPublicUrl = async (payment: any) => {
     const shareRes = await paymentAPI.getPaymentPdfShareLink(payment._id);
@@ -85,7 +100,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       });
     } catch (err) {
       console.error("Failed to download receipt", err);
-      alert("Failed to download receipt");
+      addNotification({ type: "error", title: "Error", message: "Failed to download receipt" });
     }
   };
 
@@ -98,7 +113,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       });
     } catch (err) {
       console.error("Failed to preview receipt", err);
-      alert("Failed to preview receipt");
+      addNotification({ type: "error", title: "Error", message: "Failed to preview receipt" });
     }
   };
 
@@ -201,6 +216,36 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (isAdvance) return s + Number(p.amount || p.advanceAmount || 0);
     return s;
   }, 0);
+
+  const filteredPayments = allPayments.filter((p: any) => {
+    if (filterMethod !== "all" && p.method !== filterMethod) return false;
+    if (filterClient !== "all") {
+      const clientId = typeof p.client === "object" ? p.client?._id : p.client;
+      if (clientId !== filterClient) return false;
+    }
+    if (filterDateFrom) {
+      const d = new Date(p.date || p.createdAt);
+      if (d < new Date(filterDateFrom)) return false;
+    }
+    if (filterDateTo) {
+      const d = new Date(p.date || p.createdAt);
+      if (d > new Date(filterDateTo + "T23:59:59")) return false;
+    }
+    if (filterSearch.trim()) {
+      const q = filterSearch.trim().toLowerCase();
+      const clientName = (typeof p.client === "object" ? p.client?.name : clients.find((c) => c._id === p.client)?.name) || "";
+      const bookingNum = p.booking?.bookingNumber || p.bookings?.[0]?.bookingNumber || "";
+      const notes = p.notes || "";
+      const ref = p.transactionId || p.reference || p.chequeNumber || "";
+      if (
+        !clientName.toLowerCase().includes(q) &&
+        !bookingNum.toLowerCase().includes(q) &&
+        !notes.toLowerCase().includes(q) &&
+        !ref.toLowerCase().includes(q)
+      ) return false;
+    }
+    return true;
+  });
 
   useEffect(() => {
     if (!selectedClient) {
@@ -357,6 +402,19 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       );
     }
 
+    if (multiSelectMode && selectedBookings.length > 0) {
+      for (const id of selectedBookings) {
+        const b = bookings.find((x: any) => x._id === id);
+        const remaining = Number(b?.pricing?.remainingAmount ?? 0);
+        const entered = Number(bookingRowAmounts[id] || 0);
+        if (entered > remaining + 0.01) {
+          return setError(
+            `Amount ₹${entered.toLocaleString("en-IN")} for booking ${b?.bookingNumber || id} exceeds its remaining balance of ₹${remaining.toLocaleString("en-IN")}. Please correct the amount.`,
+          );
+        }
+      }
+    }
+
     setSaving(true);
     try {
       const payload: any = {
@@ -454,7 +512,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
       setSaving(false);
       if (onDone) onDone();
-      alert(editingPaymentId ? "Payment updated" : "Payment saved");
+      addNotification({ type: "success", title: editingPaymentId ? "Payment Updated" : "Payment Saved", message: editingPaymentId ? "Payment updated and booking balance refreshed." : "Payment recorded successfully." });
       setEditingPaymentId(null);
       setShowModal(false);
 
@@ -492,28 +550,38 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         Array.isArray(p.allocations) && p.allocations.length > 0
           ? p.allocations
           : [];
+
+      // Allocations returned from the API are populated (booking is an object).
+      // Extract the string ID regardless of whether it's a plain ID or a populated object.
+      const extractId = (ref: any): string => {
+        if (!ref) return "";
+        if (typeof ref === "string") return ref;
+        if (typeof ref === "object" && ref._id) return String(ref._id);
+        return String(ref);
+      };
+
       const idsFromBookings = Array.isArray(p.bookings)
         ? p.bookings.map((b: any) =>
-            typeof b === "string" ? b : b.booking || b._id || b,
+            typeof b === "string" ? b : extractId(b.booking || b),
           )
         : [];
       const ids =
         allocs.length > 0
-          ? allocs.map((a: any) => a.booking || a._id || a)
+          ? allocs.map((a: any) => extractId(a.booking))
           : idsFromBookings;
-      setSelectedBookings(ids);
+      setSelectedBookings(ids.filter(Boolean));
 
       const map: Record<string, number> = {};
       if (allocs.length > 0) {
         allocs.forEach((a: any) => {
-          const bid = a.booking || a._id || a;
-          map[bid] = Number(a.amount || 0);
+          const bid = extractId(a.booking);
+          // Prefer appliedAmount (actual deducted) over requested amount
+          if (bid) map[bid] = Number(a.appliedAmount ?? a.amount ?? 0);
         });
       } else if (Array.isArray(p.bookings)) {
         p.bookings.forEach((b: any) => {
-          if (b.booking) map[b.booking] = Number(b.amount || 0);
-          else if (b._id && b.amount != null)
-            map[b._id] = Number(b.amount || 0);
+          const bid = extractId(b.booking || b);
+          if (bid) map[bid] = Number(b.amount || 0);
         });
       }
       setBookingRowAmounts(map);
@@ -555,48 +623,40 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
   };
 
-  const handleDelete = async (p: any) => {
+  const handleDelete = (p: any) => {
     if (!p || !p._id) return;
-    if (
-      !confirm(
-        "Delete this payment? This will revert booking/invoice balances.",
-      )
-    )
-      return;
+    setDeleteConfirmPayment(p);
+  };
+
+  const confirmDelete = async () => {
+    const p = deleteConfirmPayment;
+    if (!p) return;
+    setDeleting(true);
     try {
       await paymentAPI.deletePayment(p._id);
 
       if (selectedBooking) {
-        const res2 = await paymentAPI.getPayments({
-          booking: selectedBooking,
-          limit: 100,
-        });
-        const list2 = Array.isArray(res2)
-          ? res2
-          : res2 && res2.data
-            ? res2.data
-            : res2 || [];
+        const res2 = await paymentAPI.getPayments({ booking: selectedBooking, limit: 100 });
+        const list2 = Array.isArray(res2) ? res2 : res2?.data ?? [];
         setBookingPayments(list2);
       }
 
       if (selectedClient) {
         const resb = await paymentAPI.getClientBookings(selectedClient);
-        const listb = Array.isArray(resb)
-          ? resb
-          : resb && resb.data
-            ? resb.data
-            : [];
+        const listb = Array.isArray(resb) ? resb : resb?.data ?? [];
         setBookings(listb);
       }
 
       await refreshAllPayments();
-
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
-      alert("Payment deleted");
+      addNotification({ type: "success", title: "Payment Deleted", message: "Payment deleted and booking balance updated." });
     } catch (e) {
       console.error("Failed to delete payment", e);
-      alert("Failed to delete payment");
+      addNotification({ type: "error", title: "Error", message: "Failed to delete payment." });
+    } finally {
+      setDeleting(false);
+      setDeleteConfirmPayment(null);
     }
   };
 
@@ -658,18 +718,119 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     : "All Payment History & Bills"}
                 </h3>
                 <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
-                  Total Records: {allPayments.length} | Total Amount: ₹
-                  {allPayments
+                  {filteredPayments.length}{allPayments.length !== filteredPayments.length ? ` of ${allPayments.length}` : ""} records | ₹
+                  {filteredPayments
                     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
                     .toLocaleString("en-IN")}
                 </div>
               </div>
+
+              {/* Filter bar */}
+              <div className="bg-gray-50 rounded-xl p-3 mb-4 border border-gray-100">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <input
+                      type="text"
+                      placeholder="Search client, booking, ref..."
+                      value={filterSearch}
+                      onChange={(e) => setFilterSearch(e.target.value)}
+                      className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+                    <div className="hidden sm:flex items-center p-2 bg-white rounded-lg border border-gray-100">
+                      <Filter className="w-4 h-4 text-gray-500" />
+                    </div>
+
+                    {/* Method filter */}
+                    <div className="relative min-w-[130px]">
+                      <button
+                        type="button"
+                        onClick={() => { setIsFilterMethodOpen(!isFilterMethodOpen); setIsFilterClientOpen(false); }}
+                        className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterMethodOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                      >
+                        <span className="truncate">{filterMethod === "all" ? "All Methods" : filterMethod.replace("_", " ").toUpperCase()}</span>
+                        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isFilterMethodOpen ? "rotate-180" : ""}`} />
+                      </button>
+                      {isFilterMethodOpen && (
+                        <>
+                          <div className="fixed inset-0 z-[60]" onClick={() => setIsFilterMethodOpen(false)} />
+                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1">
+                            {["all", "cash", "upi", "bank_transfer", "cheque", "advance"].map((m) => (
+                              <button key={m} onClick={() => { setFilterMethod(m); setIsFilterMethodOpen(false); }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterMethod === m ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
+                                {m === "all" ? "All Methods" : m.replace("_", " ").toUpperCase()}
+                              </button>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Client filter */}
+                    {user?.role !== "client" && (
+                      <div className="relative min-w-[140px]">
+                        <button
+                          type="button"
+                          onClick={() => { setIsFilterClientOpen(!isFilterClientOpen); setIsFilterMethodOpen(false); }}
+                          className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterClientOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
+                        >
+                          <span className="truncate">{filterClient === "all" ? "All Clients" : clients.find((c) => c._id === filterClient)?.name || "All Clients"}</span>
+                          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isFilterClientOpen ? "rotate-180" : ""}`} />
+                        </button>
+                        {isFilterClientOpen && (
+                          <>
+                            <div className="fixed inset-0 z-[60]" onClick={() => setIsFilterClientOpen(false)} />
+                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto">
+                              <button onClick={() => { setFilterClient("all"); setIsFilterClientOpen(false); }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
+                                All Clients
+                              </button>
+                              {clients.map((c) => (
+                                <button key={c._id} onClick={() => { setFilterClient(c._id); setIsFilterClientOpen(false); }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
+                                  {c.name}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Date range */}
+                    <input type="date" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                    <span className="text-gray-400 text-sm hidden sm:inline">–</span>
+                    <input type="date" value={filterDateTo} onChange={(e) => setFilterDateTo(e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+
+                    {/* Clear */}
+                    {(filterSearch || filterMethod !== "all" || filterClient !== "all" || filterDateFrom || filterDateTo) && (
+                      <button onClick={() => { setFilterSearch(""); setFilterMethod("all"); setFilterClient("all"); setFilterDateFrom(""); setFilterDateTo(""); }}
+                        className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap">
+                        <X className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               {allPaymentsLoading ? (
                 <div className="text-sm text-gray-500 py-12 text-center">
                   <div className="animate-spin rounded-full h-10 w-10 border-3 border-emerald-500 border-t-transparent mx-auto mb-3" />
                   Loading payment history...
                 </div>
               ) : allPayments && allPayments.length ? (
+                filteredPayments.length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">
+                    <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="font-medium">No payments match the filters</p>
+                    <button onClick={() => { setFilterSearch(""); setFilterMethod("all"); setFilterClient("all"); setFilterDateFrom(""); setFilterDateTo(""); }}
+                      className="mt-3 text-sm text-primary underline">Clear filters</button>
+                  </div>
+                ) :
                 <div className="overflow-x-auto rounded-lg border border-gray-100">
                   <table className="w-full text-sm table-auto border-collapse">
                     <thead>
@@ -703,7 +864,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 bg-white">
-                      {allPayments.map((p: any) => {
+                      {filteredPayments.map((p: any) => {
                         const advanceCredit = Number(p.advanceCredit || 0);
 
                         return (
@@ -867,7 +1028,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                               },
                                             );
                                           const pdfBlob = new Blob(
-                                            [bytes.buffer],
+                                            [bytes.buffer as ArrayBuffer],
                                             { type: "application/pdf" },
                                           );
                                           return whatsappAPI.sendWithPdf({
@@ -1458,7 +1619,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                     const dateLabel = b.functionDetails?.date
                                       ? new Date(
                                           b.functionDetails.date,
-                                        ).toLocaleDateString()
+                                        ).toLocaleDateString("en-GB")
                                       : "";
                                     return `${title}${
                                       dateLabel ? ` • ${dateLabel}` : ""
@@ -1521,7 +1682,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                     const dateLabel = b.functionDetails?.date
                                       ? new Date(
                                           b.functionDetails.date,
-                                        ).toLocaleDateString()
+                                        ).toLocaleDateString("en-GB")
                                       : "";
                                     return (
                                       <button
@@ -1609,19 +1770,25 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   b._id,
                                 );
                                 const rowValue = bookingRowAmounts[b._id] || 0;
+                                const overLimit = checked && rowValue > remainingAmt + 0.01;
                                 return (
-                                  <tr key={b._id} className=" border-gray-100">
+                                  <tr key={b._id} className={`border-gray-100 ${overLimit ? "bg-red-50" : ""}`}>
                                     <td className="px-3 py-2 align-middle">
                                       <input
                                         type="checkbox"
                                         checked={checked}
                                         onChange={(e) => {
-                                          if (e.target.checked)
+                                          if (e.target.checked) {
                                             setSelectedBookings((s) => [
                                               ...s,
                                               b._id,
                                             ]);
-                                          else {
+                                            // Auto-fill with remaining so user doesn't enter wrong amount
+                                            setBookingRowAmounts((prev) => ({
+                                              ...prev,
+                                              [b._id]: remainingAmt,
+                                            }));
+                                          } else {
                                             setSelectedBookings((s) =>
                                               s.filter((id) => id !== b._id),
                                             );
@@ -1642,7 +1809,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                         {b.functionDetails?.date
                                           ? new Date(
                                               b.functionDetails.date,
-                                            ).toLocaleDateString()
+                                            ).toLocaleDateString("en-GB")
                                           : ""}
                                       </div>
                                     </td>
@@ -1681,15 +1848,21 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                               b._id,
                                             ]);
                                         }}
-                                        className="w-32 px-2 py-1 border border-gray-300 rounded"
+                                        className={`w-32 px-2 py-1 border rounded ${overLimit ? "border-red-400 bg-red-50 text-red-700" : "border-gray-300"}`}
                                         placeholder="0"
                                       />
-                                      <div className="text-xs text-gray-400 mt-1">
-                                        Left: ₹
-                                        {Number(
-                                          remainingAmt - (rowValue || 0) || 0,
-                                        ).toLocaleString("en-IN")}
-                                      </div>
+                                      {overLimit ? (
+                                        <div className="text-xs text-red-600 mt-1 font-semibold">
+                                          Exceeds balance ₹{Number(remainingAmt).toLocaleString("en-IN")}!
+                                        </div>
+                                      ) : (
+                                        <div className="text-xs text-gray-400 mt-1">
+                                          Balance: ₹
+                                          {Number(
+                                            remainingAmt - (rowValue || 0) || 0,
+                                          ).toLocaleString("en-IN")}
+                                        </div>
+                                      )}
                                     </td>
                                   </tr>
                                 );
@@ -1988,6 +2161,51 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteConfirmPayment && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="flex items-start gap-4 mb-5">
+              <div className="p-3 bg-rose-100 rounded-full shrink-0">
+                <Trash className="w-5 h-5 text-rose-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Delete Payment</h3>
+                <p className="text-sm text-gray-500 mt-1">
+                  This will permanently delete the payment of{" "}
+                  <span className="font-semibold text-gray-700">
+                    ₹{Number(deleteConfirmPayment.amount).toLocaleString("en-IN")}
+                  </span>{" "}
+                  and revert the booking balance. This cannot be undone.
+                </p>
+                {deleteConfirmPayment.booking || deleteConfirmPayment.bookings?.length > 0 ? (
+                  <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2 mt-3 font-medium">
+                    ⚠ Booking balance due will be updated automatically.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setDeleteConfirmPayment(null)}
+                disabled={deleting}
+                className="px-5 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-xl hover:bg-gray-200 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="px-5 py-2 text-sm font-medium text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition flex items-center gap-2 disabled:opacity-60"
+              >
+                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash className="w-4 h-4" />}
+                {deleting ? "Deleting..." : "Delete Payment"}
+              </button>
             </div>
           </div>
         </div>

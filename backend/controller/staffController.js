@@ -746,7 +746,7 @@ const updateStaffPerformance = asyncHandler(async (req, res) => {
 });
 
 const getAllSalaries = asyncHandler(async (req, res) => {
-  const { year, limit = 100 } = req.query;
+  const { year, month, limit = 100 } = req.query;
 
   let query = {};
 
@@ -786,6 +786,10 @@ const getAllSalaries = asyncHandler(async (req, res) => {
 
   if (year) {
     query.year = parseInt(year);
+  }
+
+  if (month) {
+    query.month = parseInt(month);
   }
 
   const salaries = await Salary.find(query)
@@ -899,23 +903,27 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   const month = Number(payload.month) || new Date().getMonth() + 1;
   const year = Number(payload.year) || new Date().getFullYear();
 
-  let existingQuery = { staff: staffId };
-  if (isDaily) {
-    const dateStart = new Date(payload.date);
-    dateStart.setHours(0, 0, 0, 0);
-    const dateEnd = new Date(payload.date);
-    dateEnd.setHours(23, 59, 59, 999);
-    existingQuery.date = { $gte: dateStart, $lte: dateEnd };
-  } else {
-    existingQuery.month = month;
-    existingQuery.year = year;
-  }
+  // per_task staff always get a fresh salary record per payment — never merge
+  let existingSalary = null;
+  if (!isPerTask) {
+    let existingQuery = { staff: staffId };
+    if (isDaily) {
+      const dateStart = new Date(payload.date);
+      dateStart.setHours(0, 0, 0, 0);
+      const dateEnd = new Date(payload.date);
+      dateEnd.setHours(23, 59, 59, 999);
+      existingQuery.date = { $gte: dateStart, $lte: dateEnd };
+    } else {
+      existingQuery.month = month;
+      existingQuery.year = year;
+    }
 
-  console.log(
-    "DEBUG: Checking existing salary with query:",
-    JSON.stringify(existingQuery, null, 2),
-  );
-  const existingSalary = await Salary.findOne(existingQuery);
+    console.log(
+      "DEBUG: Checking existing salary with query:",
+      JSON.stringify(existingQuery, null, 2),
+    );
+    existingSalary = await Salary.findOne(existingQuery);
+  }
   console.log(
     "DEBUG: existingSalary found:",
     existingSalary ? existingSalary._id : "null",
@@ -1352,7 +1360,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   }
 
   const periodStr = isDaily
-    ? new Date(payload.date).toLocaleDateString()
+    ? new Date(payload.date).toLocaleDateString("en-GB")
     : `${new Date(year, month - 1).toLocaleString("default", {
         month: "long",
       })} ${year}`;
@@ -1458,25 +1466,29 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       });
     }
 
-    // Use upsert so duplicate period always overrides the existing record
-    const upsertQuery = { staff: staffId };
-    if (isDaily) {
-      upsertQuery.date = new Date(payload.date);
+    if (isPerTask) {
+      // per_task: always create a new independent record
+      salaryDoc = await Salary.create({ ...salaryData, isDeleted: false });
     } else {
-      upsertQuery.month = month;
-      upsertQuery.year = year;
-    }
+      const upsertQuery = { staff: staffId };
+      if (isDaily) {
+        upsertQuery.date = new Date(payload.date);
+      } else {
+        upsertQuery.month = month;
+        upsertQuery.year = year;
+      }
 
-    salaryDoc = await Salary.findOneAndUpdate(
-      upsertQuery,
-      { $set: { ...salaryData, isDeleted: false } },
-      {
-        upsert: true,
-        new: true,
-        runValidators: true,
-        setDefaultsOnInsert: true,
-      },
-    );
+      salaryDoc = await Salary.findOneAndUpdate(
+        upsertQuery,
+        { $set: { ...salaryData, isDeleted: false } },
+        {
+          upsert: true,
+          new: true,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        },
+      );
+    }
   } catch (err) {
     console.error("Salary upsert failed:", err.message || err);
 
@@ -1871,11 +1883,11 @@ const updateSalary = asyncHandler(async (req, res, next) => {
   res.status(200).json({ success: true, data: salary });
 });
 
-const deleteSalary = asyncHandler(async (req, res, next) => {
+const deleteSalary = asyncHandler(async (req, res) => {
   const salaryId = req.params.salaryId;
   const salary = await Salary.findById(salaryId);
   if (!salary || salary.isDeleted) {
-    return next(new ErrorResponse("Salary not found", 404));
+    return res.status(200).json({ success: true, data: {} });
   }
 
   salary.isDeleted = true;

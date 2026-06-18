@@ -2004,6 +2004,25 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       0,
     );
 
+    // Booking-level totals (deduplicated) — used for Sales Summary
+    // These are always consistent: totalAmount = totalReceived + remainingAmount
+    const uniqueBookingMap = new Map<string, any>();
+    (bookingRows || []).forEach((row) => {
+      if (row.booking?._id) {
+        uniqueBookingMap.set(String(row.booking._id), row.booking);
+      }
+    });
+    const uniqueBookings = [...uniqueBookingMap.values()];
+    const bookingTotalAmount = uniqueBookings.reduce(
+      (s, b) => s + Number(b.pricing?.totalAmount || 0), 0,
+    );
+    const bookingTotalReceived = uniqueBookings.reduce(
+      (s, b) => s + Number(b.pricing?.totalReceived || 0), 0,
+    );
+    const bookingTotalRemaining = uniqueBookings.reduce(
+      (s, b) => s + Number(b.pricing?.remainingAmount || 0), 0,
+    );
+
     const rowsPerPage = 6;
     const pages: any[][] = [];
     for (let i = 0; i < ledgerWithBalance.length; i += rowsPerPage) {
@@ -2309,38 +2328,27 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                       <span>Total Service Sales:</span>
                       <span className="font-semibold">
                         ₹
-                        {ledgerTransactions
-                          .filter((t) => t.type === "service_sale")
-                          .reduce((s, t) => s + t.debit, 0)
-                          .toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                          })}
+                        {bookingTotalAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span>Payments Received:</span>
                       <span className="font-semibold text-green-700">
                         ₹
-                        {ledgerTransactions
-                          .filter((t) => t.type === "payment_received")
-                          .reduce((s, t) => s + t.credit, 0)
-                          .toLocaleString("en-IN", {
-                            minimumFractionDigits: 2,
-                          })}
+                        {bookingTotalReceived.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                     <div className="flex justify-between">
                       <span>Outstanding from Client:</span>
                       <span className="font-semibold text-orange-700">
                         ₹
-                        {(
-                          ledgerTransactions
-                            .filter((t) => t.type === "service_sale")
-                            .reduce((s, t) => s + t.debit, 0) -
-                          ledgerTransactions
-                            .filter((t) => t.type === "payment_received")
-                            .reduce((s, t) => s + t.credit, 0)
-                        ).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        {bookingTotalRemaining.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                        })}
                       </span>
                     </div>
                   </div>
@@ -2453,18 +2461,20 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                     NET CLOSING BALANCE:
                   </span>
                   <span
-                    className={`text-sm font-bold ${closingBalance < 0 ? "text-red-700" : "text-green-700"}`}
+                    className={`text-sm font-bold ${bookingTotalRemaining < 0 ? "text-red-700" : "text-green-700"}`}
                   >
                     ₹
-                    {Math.abs(closingBalance).toLocaleString("en-IN", {
+                    {Math.abs(bookingTotalRemaining).toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                     })}
                   </span>
                 </div>
                 <p className="text-xs text-gray-600 mt-2">
-                  {closingBalance >= 0
+                  {bookingTotalRemaining > 0
                     ? `Amount receivable from ${client?.name || "Client"} (client owes to company)`
-                    : `Amount payable to ${client?.name || "Client"} (company owes to client)`}
+                    : bookingTotalRemaining < 0
+                      ? `Amount payable to ${client?.name || "Client"} (company owes to client)`
+                      : `All dues cleared — no outstanding balance`}
                 </p>
               </div>
             )}
@@ -2937,7 +2947,7 @@ export const ExpenseStatementPDF = forwardRef<
     })),
     ...data.fixed.map((item: any) => ({
       category: "FIXED",
-      date: "-",
+      date: item.paymentDates?.[0] ? formatDate(item.paymentDates[0]) : "-",
       description: item.name || "-",
       details: `${item.category || ""} | ${item.frequency || ""}`,
       amount: Number(item.amount) || 0,

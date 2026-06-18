@@ -1306,7 +1306,7 @@ const AttendanceManagement = () => {
                         (att: AttendanceRecord, idx: number) => (
                           <tr key={att._id || idx} className="border-b">
                             <td className="p-2 whitespace-nowrap">
-                              {new Date(att.date).toLocaleDateString()}
+                              {new Date(att.date).toLocaleDateString("en-GB")}
                             </td>
                             <td className="p-2 font-semibold whitespace-nowrap">
                               {att.status === "present"
@@ -1420,7 +1420,7 @@ const AttendanceManagement = () => {
                         (att: AttendanceDetailsRecord, idx: number) => (
                           <tr key={att._id || idx} className="border-b">
                             <td className="p-2 whitespace-nowrap">
-                              {new Date(att.date).toLocaleDateString()}
+                              {new Date(att.date).toLocaleDateString("en-GB")}
                             </td>
                             <td className="p-2 font-semibold whitespace-nowrap">
                               {att.status === "present"
@@ -1692,11 +1692,11 @@ const AttendanceManagement = () => {
                         <tr key={idx} className="border-b">
                           <td className="p-2 whitespace-nowrap">
                             {g.from
-                              ? new Date(g.from).toLocaleDateString()
+                              ? new Date(g.from).toLocaleDateString("en-GB")
                               : "-"}
                           </td>
                           <td className="p-2 whitespace-nowrap">
-                            {g.to ? new Date(g.to).toLocaleDateString() : "-"}
+                            {g.to ? new Date(g.to).toLocaleDateString("en-GB") : "-"}
                           </td>
                           <td className="p-2 whitespace-nowrap">
                             {g.staffName || "-"}

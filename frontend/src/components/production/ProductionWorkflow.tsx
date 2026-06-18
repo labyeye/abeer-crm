@@ -671,7 +671,7 @@ const ProductionWorkflow = () => {
                       <Calendar className="w-4 h-4 mr-2" />
                       {new Date(
                         project.booking.functionDetails.date,
-                      ).toLocaleDateString()}
+                      ).toLocaleDateString("en-GB")}
                     </div>
                   </div>
 
@@ -703,7 +703,7 @@ const ProductionWorkflow = () => {
                     <span className="text-gray-900 font-medium">
                       {new Date(
                         project.timeline.estimatedDelivery,
-                      ).toLocaleDateString()}
+                      ).toLocaleDateString("en-GB")}
                     </span>
                   </div>
 
@@ -773,7 +773,7 @@ const ProductionWorkflow = () => {
                     <span className="text-gray-900">
                       {new Date(
                         selectedProject.booking.functionDetails.date,
-                      ).toLocaleDateString()}
+                      ).toLocaleDateString("en-GB")}
                     </span>
                   </div>
                 </div>
@@ -795,7 +795,7 @@ const ProductionWorkflow = () => {
                     <span className="text-gray-900">
                       {new Date(
                         selectedProject.timeline.estimatedDelivery,
-                      ).toLocaleDateString()}
+                      ).toLocaleDateString("en-GB")}
                     </span>
                   </div>
                   <div className="flex justify-between">

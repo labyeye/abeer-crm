@@ -866,7 +866,7 @@ const StaffManagement = () => {
               <tr>
                 <td class="label">Joining Date</td><td>${new Date(
                   staff.joiningDate,
-                ).toLocaleDateString()}</td>
+                ).toLocaleDateString("en-GB")}</td>
               </tr>
               <tr>
                 <td class="label">Contact</td><td>${staff.phone || ""} / ${
@@ -2643,7 +2643,7 @@ const StaffManagement = () => {
                   {attendanceHistory.map((att, idx) => (
                     <tr key={att._id || idx}>
                       <td className="p-2">
-                        {new Date(att.date).toLocaleDateString()}
+                        {new Date(att.date).toLocaleDateString("en-GB")}
                       </td>
                       <td className="p-2">{att.status}</td>
                       <td className="p-2">

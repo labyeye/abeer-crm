@@ -487,7 +487,7 @@ const getQuotationPdf = asyncHandler(async (req, res, next) => {
     .text(quotation.branch?.companyName || "Company", { align: "left" });
   doc.moveDown();
   doc.fontSize(14).text(`Quotation: ${quotation.quotationNumber || ""}`);
-  doc.text(`Date: ${new Date(quotation.createdAt).toLocaleDateString()}`);
+  doc.text(`Date: ${new Date(quotation.createdAt).toLocaleDateString("en-GB")}`);
   doc.moveDown();
 
   doc.fontSize(12).text(`To: ${quotation.client?.name || ""}`);
@@ -502,13 +502,13 @@ const getQuotationPdf = asyncHandler(async (req, res, next) => {
     doc.fontSize(12).text("Schedule:", { underline: true });
     quotation.functionDetailsList.forEach((fd) => {
       doc.text(
-        `${fd.type} - ${fd.date ? new Date(fd.date).toLocaleDateString() : ""} @ ${fd.venue?.name || fd.venue?.address || ""}`,
+        `${fd.type} - ${fd.date ? new Date(fd.date).toLocaleDateString("en-GB") : ""} @ ${fd.venue?.name || fd.venue?.address || ""}`,
       );
     });
     doc.moveDown();
   } else {
     doc.text(
-      `Event: ${quotation.functionDetails?.type || ""} - ${quotation.functionDetails?.date ? new Date(quotation.functionDetails.date).toLocaleDateString() : ""}`,
+      `Event: ${quotation.functionDetails?.type || ""} - ${quotation.functionDetails?.date ? new Date(quotation.functionDetails.date).toLocaleDateString("en-GB") : ""}`,
     );
     doc.text(
       `Location: ${quotation.functionDetails?.venue?.name || ""} ${quotation.functionDetails?.venue?.address || ""}`,

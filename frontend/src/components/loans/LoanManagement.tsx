@@ -31,8 +31,16 @@ const LoanManagement: React.FC = () => {
     const remaining = Number(loan.remainingAmount || 0);
     if (remaining <= 0) return "paid";
 
-    const dateReceived = new Date(loan.dateReceived);
     const now = new Date();
+    const repayments = Array.isArray(loan.repayments) ? loan.repayments : [];
+    const paidThisMonth = repayments.some((r: any) => {
+      if (!r?.date) return false;
+      const d = new Date(r.date);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    });
+    if (paidThisMonth) return "active";
+
+    const dateReceived = new Date(loan.dateReceived);
     let tenureInMonths = Number(loan.tenure || 0);
     if (loan.tenureUnit === "years") tenureInMonths *= 12;
     const dueDate = new Date(dateReceived);
@@ -65,6 +73,7 @@ const LoanManagement: React.FC = () => {
   });
   const [modalLoan, setModalLoan] = useState<any | null>(null);
   const [repayAmount, setRepayAmount] = useState<number | null>(null);
+  const [repayDate, setRepayDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [showSchedule, setShowSchedule] = useState(false);
   const [schedule, setSchedule] = useState<any[]>([]);
   const [form, setForm] = useState<any>({
@@ -237,6 +246,7 @@ const LoanManagement: React.FC = () => {
   const openRepayModal = (loan: any) => {
     setModalLoan(loan);
     setRepayAmount(null);
+    setRepayDate(new Date().toISOString().slice(0, 10));
     setShowSchedule(false);
     setSchedule([]);
   };
@@ -327,7 +337,7 @@ const LoanManagement: React.FC = () => {
     try {
       const confirmMsg = window.confirm("Confirm full payment for this loan?");
       if (!confirmMsg) return;
-      const res: any = await loanAPI.repayLoan(loan._id, { full: true });
+      const res: any = await loanAPI.repayLoan(loan._id, { full: true, date: repayDate });
       addNotification({
         type: "success",
         title: "Paid",
@@ -357,7 +367,7 @@ const LoanManagement: React.FC = () => {
           title: "Invalid",
           message: "Enter a positive amount",
         });
-      await loanAPI.repayLoan(loan._id, { amount: repayAmount });
+      await loanAPI.repayLoan(loan._id, { amount: repayAmount, date: repayDate });
       addNotification({
         type: "success",
         title: "Paid",
@@ -913,7 +923,7 @@ const LoanManagement: React.FC = () => {
                     <div className="flex justify-between">
                       <span className="text-gray-500">Date</span>
                       <span>
-                        {new Date(l.dateReceived).toLocaleDateString()}
+                        {new Date(l.dateReceived).toLocaleDateString("en-GB")}
                       </span>
                     </div>
                     <div className="flex justify-between">
@@ -1001,7 +1011,7 @@ const LoanManagement: React.FC = () => {
                 return (
                   <tr key={l._id} className="hover:bg-gray-50 transition">
                     <td className="px-4 py-3">
-                      {new Date(l.dateReceived).toLocaleDateString()}
+                      {new Date(l.dateReceived).toLocaleDateString("en-GB")}
                     </td>
                     <td className="px-4 py-3">{getBranchName(l)}</td>
                     <td className="px-4 py-3 capitalize">
@@ -1484,7 +1494,7 @@ const LoanManagement: React.FC = () => {
                   </div>
                   <div>
                     Date received:{" "}
-                    {new Date(modalLoan.dateReceived).toLocaleDateString()}
+                    {new Date(modalLoan.dateReceived).toLocaleDateString("en-GB")}
                   </div>
                   <div>
                     Interest rate: {modalLoan.interestRate || 0}% (
@@ -1529,6 +1539,16 @@ const LoanManagement: React.FC = () => {
                   <span className="ml-2 text-sm text-gray-600">
                     or pay custom amount
                   </span>
+                  <div className="mt-2 mb-2 flex items-center gap-2">
+                    <label className="text-sm text-gray-600 whitespace-nowrap">Payment Date:</label>
+                    <input
+                      type="date"
+                      value={repayDate}
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setRepayDate(e.target.value)}
+                      className="px-2 py-1 border rounded"
+                    />
+                  </div>
                   <div className="mt-2 flex items-center gap-2">
                     <input
                       type="text"
@@ -1576,7 +1596,7 @@ const LoanManagement: React.FC = () => {
                             Installment #{s.instalment}
                           </span>
                           <span className="text-xs text-gray-500">
-                            {new Date(s.date).toLocaleDateString()}
+                            {new Date(s.date).toLocaleDateString("en-GB")}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -1672,7 +1692,7 @@ const LoanManagement: React.FC = () => {
                           >
                             <td className="py-2 px-3">{s.instalment}</td>
                             <td className="py-2 px-3">
-                              {new Date(s.date).toLocaleDateString()}
+                              {new Date(s.date).toLocaleDateString("en-GB")}
                             </td>
                             <td className="py-2 px-3 font-medium">
                               ₹{(s.principalPart || 0).toLocaleString("en-IN")}
@@ -1744,7 +1764,7 @@ const LoanManagement: React.FC = () => {
                               ₹{(r.amount || 0).toLocaleString("en-IN")}
                             </div>
                             <div className="text-xs text-gray-500 mt-0.5">
-                              {new Date(r.date).toLocaleDateString()}
+                              {new Date(r.date).toLocaleDateString("en-GB")}
                             </div>
                           </div>
                           <span className={getStatusBadgeClasses("paid")}>
@@ -1768,7 +1788,7 @@ const LoanManagement: React.FC = () => {
                           {modalLoan.repayments.map((r: any, idx: number) => (
                             <tr key={idx} className="border-t hover:bg-gray-50">
                               <td className="py-2 px-3">
-                                {new Date(r.date).toLocaleDateString()}
+                                {new Date(r.date).toLocaleDateString("en-GB")}
                               </td>
                               <td className="py-2 px-3 font-medium">
                                 ₹{(r.amount || 0).toLocaleString("en-IN")}

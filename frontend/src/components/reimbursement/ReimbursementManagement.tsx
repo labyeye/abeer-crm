@@ -893,7 +893,7 @@ const ReimbursementManagement: React.FC = () => {
                         <span>
                           {new Date(
                             reimbursement.createdAt,
-                          ).toLocaleDateString()}
+                          ).toLocaleDateString("en-GB")}
                         </span>
                       </div>
                     </div>
@@ -1054,7 +1054,7 @@ const ReimbursementManagement: React.FC = () => {
                           <div className="text-sm text-gray-900">
                             {new Date(
                               reimbursement.createdAt,
-                            ).toLocaleDateString()}
+                            ).toLocaleDateString("en-GB")}
                           </div>
                           <div className="text-xs text-gray-500">
                             {new Date(

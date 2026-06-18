@@ -311,6 +311,20 @@ router.post(
       parsedAllocations = allocations;
     }
 
+    // Guard: total allocation amounts must not exceed payment amount
+    if (parsedAllocations && parsedAllocations.length > 0) {
+      const totalAllocRequested = parsedAllocations.reduce(
+        (s, a) => s + Number(a.amount || 0),
+        0,
+      );
+      if (totalAllocRequested > Number(amount || 0) + 0.01) {
+        return res.status(400).json({
+          success: false,
+          message: `Total allocation amount ₹${totalAllocRequested} cannot exceed payment amount ₹${amount}. Each booking's amount must not add up to more than what was actually received.`,
+        });
+      }
+    }
+
     if (useAdvance && advanceAmount && client) {
       const Client = require("../models/Client");
       const clientDoc = await Client.findById(client);
@@ -772,6 +786,21 @@ router.put(
     const updates = req.body;
     const payment = await Payment.findById(id);
     if (!payment) return res.status(404).json({ message: "Payment not found" });
+
+    // Guard: total allocation amounts must not exceed payment amount
+    if (updates.allocations && updates.allocations.length > 0) {
+      const effectiveAmount = Number(updates.amount ?? payment.amount ?? 0);
+      const totalAllocRequested = updates.allocations.reduce(
+        (s, a) => s + Number(a.amount || 0),
+        0,
+      );
+      if (totalAllocRequested > effectiveAmount + 0.01) {
+        return res.status(400).json({
+          success: false,
+          message: `Total allocation amount ₹${totalAllocRequested} cannot exceed payment amount ₹${effectiveAmount}. Each booking's amount must not add up to more than what was actually received.`,
+        });
+      }
+    }
 
     const prevAmount = payment.amount;
     const prevBooking = payment.booking ? String(payment.booking) : null;
