@@ -168,9 +168,33 @@ class WhatsAppService {
       automationType,
     } = opts;
 
-    const raw = String(to).replace(/[^0-9]/g, "");
+    const raw = String(to || "").replace(/[^0-9]/g, "");
     // Auto-prefix country code 91 for bare 10-digit Indian numbers
-    const phone = raw.length === 10 ? `91${raw}` : raw;
+    const normalized = raw.length === 10 ? `91${raw}` : raw;
+    // Meta requires E.164 format: +<country><number>, minimum 10 digits total
+    const phone = `+${normalized}`;
+
+    if (normalized.length < 10) {
+      const shortLog = await WhatsAppLog.create({
+        entityType,
+        entityId: entityId || undefined,
+        recipientType,
+        recipientName,
+        recipientPhone: String(to || ""),
+        templateName,
+        languageCode,
+        messageType,
+        status: "failed",
+        sentBy: sentBy || undefined,
+        branch: branch || undefined,
+        metadata,
+        automationType: automationType || undefined,
+        errorMessage: `Invalid phone number "${to}" — too short after normalizing (${normalized.length} digits). Must be at least 10 digits.`,
+        failedAt: new Date(),
+      });
+      console.error(`[WhatsApp] Skipped — invalid phone number "${to}" for template "${templateName}"`);
+      return { success: false, logId: shortLog._id.toString(), error: "Invalid phone number" };
+    }
 
     // 1. Create a pending log entry first
     const log = await WhatsAppLog.create({
