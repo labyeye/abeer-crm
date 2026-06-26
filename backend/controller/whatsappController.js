@@ -102,6 +102,14 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             update.status = "failed";
             update.failedAt = ts;
             update.errorMessage = errors?.[0]?.message || "Delivery failed";
+
+            WhatsAppLog.findOne({ waMessageId }).then((failedLog) => {
+              whatsapp.notifyAdmin({
+                eventTitle: "Message Delivery Failed ⚠️",
+                details: `To: ${failedLog?.recipientPhone || "unknown"} | Template: ${failedLog?.templateName || "unknown"} | Error: ${update.errorMessage}`,
+                branch: failedLog?.branch,
+              }).catch(() => {});
+            }).catch(() => {});
             break;
           default:
             break;
@@ -163,6 +171,17 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
                   booking.status = "confirmed";
                   await booking.save();
                 }
+
+                whatsapp.notifyAdmin({
+                  eventTitle: "Quotation Accepted ✅",
+                  details: `Phone: ${from}${quotationLog.entityId ? " | Quotation: " + quotationLog.entityId : ""}${booking ? " | Booking: " + (booking.bookingNumber || booking._id) : ""}`,
+                  branch: quotationLog.branch,
+                }).catch(() => {});
+              } else {
+                whatsapp.notifyAdmin({
+                  eventTitle: "Quotation Accepted ✅",
+                  details: `Phone: ${from} | No linked quotation found`,
+                }).catch(() => {});
               }
             } catch (err) {
               console.error("[WhatsApp] ACCEPT_QUOTATION — failed to update booking status:", err.message);
@@ -172,6 +191,11 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               from,
               "We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏",
             );
+
+            whatsapp.notifyAdmin({
+              eventTitle: "Quotation Denied ❌",
+              details: `Phone: ${from}`,
+            }).catch(() => {});
           } else if (
             buttonId === "FEEDBACK_5" ||
             buttonId === "FEEDBACK_4" ||
