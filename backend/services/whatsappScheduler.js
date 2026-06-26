@@ -234,10 +234,6 @@ async function processQuotationFollowUps() {
 async function processPaymentFollowUps() {
   try {
     const Booking = require("../models/Booking");
-    const {
-      generateDuesStatementPdfBuffer,
-    } = require("../utils/duesStatementPdfGenerator");
-
     // Group all due bookings by client
     const bookings = await Booking.find({
       status: { $in: ["confirmed", "in_progress"] },
@@ -277,43 +273,8 @@ async function processPaymentFollowUps() {
         .map((b) => b.bookingNumber)
         .join(", ");
 
-      // Generate dues statement PDF for document header
-      let mediaId = null;
-      try {
-        const pdfData = clientBookings.map((b) => ({
-          bookingNumber: b.bookingNumber,
-          eventDate:
-            b.functionDetails?.date || b.functionDetailsList?.[0]?.date,
-          totalAmount: b.pricing?.totalAmount || 0,
-          remainingAmount: b.pricing?.remainingAmount || 0,
-          status: b.paymentStatus,
-        }));
-        const pdfBuffer = await generateDuesStatementPdfBuffer({
-          client,
-          bookings: pdfData,
-          totalOutstanding,
-        });
-        mediaId = await whatsapp.uploadMedia(
-          pdfBuffer,
-          "application/pdf",
-          `Dues-Statement-${client.name?.replace(/\s+/g, "-")}.pdf`,
-        );
-      } catch (pdfErr) {
-        console.error("[WA Scheduler] Dues PDF error:", pdfErr.message);
-      }
-
+      // payment_followup template has no header component — body only
       const components = [];
-      if (mediaId) {
-        components.push({
-          type: "header",
-          parameters: [
-            {
-              type: "document",
-              document: { id: mediaId, filename: "Dues-Statement.pdf" },
-            },
-          ],
-        });
-      }
       components.push(
         buildBody([
           client.name,
