@@ -10,6 +10,7 @@
 
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("./whatsappService");
+const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
 
 function buildBody(params) {
   return {
@@ -269,20 +270,22 @@ async function processPaymentFollowUps() {
         0,
       );
       const dueDate = fmt(clientBookings[0].functionDetails?.date);
-      const bookingNumber = clientBookings
-        .map((b) => b.bookingNumber)
-        .join(", ");
+      const pendingCount = `${clientBookings.length} pending booking(s)`;
 
-      // payment_followup template has no header component — body only
-      const components = [];
-      components.push(
+      // Build per-booking breakdown for {{5}}
+      const breakdown = clientBookings
+        .map((b) => `• ${b.bookingNumber} | ${fmt(b.functionDetails?.date)} | ₹${(b.pricing?.remainingAmount || 0).toLocaleString("en-IN")} due`)
+        .join("\n");
+
+      const components = [
         buildBody([
           client.name,
-          bookingNumber,
-          `₹${totalOutstanding.toLocaleString("en-IN")}`,
+          pendingCount,
+          totalOutstanding.toLocaleString("en-IN"),
           dueDate,
+          breakdown,
         ]),
-      );
+      ];
 
       await whatsapp.sendTemplate({
         to: client.whatsapp || client.phone,
@@ -294,12 +297,50 @@ async function processPaymentFollowUps() {
         components,
         branch: firstBooking.branch,
         automationType: "payment_followup",
-        metadata: {
-          clientName: client.name,
-          totalOutstanding,
-          dueDate,
-        },
+        metadata: { clientName: client.name, totalOutstanding, dueDate },
       });
+
+      // Send dues statement PDF via send_report template
+      try {
+        const pdfBuffer = await generateDuesStatementPdfBuffer({
+          client: {
+            name: client.name,
+            phone: client.phone || client.whatsapp,
+            email: client.email,
+          },
+          bookings: clientBookings.map((b) => ({
+            bookingNumber: b.bookingNumber,
+            eventDate: b.functionDetails?.date,
+            totalAmount: b.pricing?.total || 0,
+            remainingAmount: b.pricing?.remainingAmount || 0,
+            status: b.paymentStatus,
+          })),
+          totalOutstanding,
+        });
+
+        const mediaId = await whatsapp.uploadMedia(pdfBuffer, "application/pdf", `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf`);
+
+        await whatsapp.sendTemplate({
+          to: client.whatsapp || client.phone,
+          recipientName: client.name,
+          recipientType: "client",
+          entityType: "booking",
+          entityId: firstBooking._id,
+          templateName: "send_report",
+          components: [
+            {
+              type: "header",
+              parameters: [{ type: "document", document: { id: mediaId, filename: `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf` } }],
+            },
+            buildBody([client.name, "Dues Statement", fmt(new Date())]),
+          ],
+          branch: firstBooking.branch,
+          automationType: "payment_followup",
+          metadata: { clientName: client.name, totalOutstanding },
+        });
+      } catch (pdfErr) {
+        console.error(`[WA Scheduler] Dues PDF failed for ${client.name}:`, pdfErr.message);
+      }
     }
 
     console.log(

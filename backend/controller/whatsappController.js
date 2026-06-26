@@ -117,12 +117,18 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
         const from = message.from;
         if (!from) continue;
 
+        // Resolve button ID from either interactive messages or template quick-reply buttons
+        let buttonId = null;
         if (
           message.type === "interactive" &&
           message.interactive?.type === "button_reply"
         ) {
-          const buttonId = message.interactive.button_reply?.id;
+          buttonId = message.interactive.button_reply?.id;
+        } else if (message.type === "button") {
+          buttonId = message.button?.payload;
+        }
 
+        if (buttonId) {
           if (buttonId === "ACCEPT_QUOTATION") {
             await whatsapp.sendTextReply(
               from,
