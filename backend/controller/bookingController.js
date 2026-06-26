@@ -699,6 +699,148 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
 
 }
 
+async function _autoSendDataCollectionWA(bookingId, sentBy, branchId) {
+  if (await _wasAutoSentRecently(bookingId, "auto_data_collection", 60)) return;
+
+  const b = await Booking.findById(bookingId)
+    .populate("client", "name phone whatsapp")
+    .lean();
+  if (!b || b.isDeleted) return;
+  const phone = b.client?.whatsapp || b.client?.phone;
+  if (!phone) return;
+
+  const clientName = b.client?.name || "";
+  const bookingNumber = b.bookingNumber || "";
+  const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+
+  await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(b._id),
+    templateName: "data_collection_reminder",
+    components: [
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: deadline },
+        ],
+      },
+    ],
+    sentBy,
+    branch: branchId,
+    automationType: "auto_data_collection",
+    metadata: { clientName, bookingNumber, deadline },
+  });
+}
+
+async function _autoSendWorkCompleteWA(bookingId, sentBy, branchId) {
+  if (await _wasAutoSentRecently(bookingId, "auto_work_complete", 60)) return;
+
+  const b = await Booking.findById(bookingId)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!b || b.isDeleted) return;
+  const phone = b.client?.whatsapp || b.client?.phone;
+  if (!phone) return;
+
+  const clientName = b.client?.name || "";
+  const bookingNumber = b.bookingNumber || "";
+  const outstanding = `₹${(b.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+
+  const pdfBuf = await generateBookingPdfBuffer(b);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuf, "application/pdf",
+    `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
+  );
+
+  await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(b._id),
+    templateName: "work_complete",
+    components: [
+      {
+        type: "header",
+        parameters: [{ type: "document", document: { id: mediaId, filename: `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf` } }],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: outstanding },
+        ],
+      },
+    ],
+    sentBy,
+    branch: branchId,
+    automationType: "auto_work_complete",
+    metadata: { clientName, bookingNumber, outstanding },
+  });
+}
+
+async function _autoSendWorkDeliverWA(bookingId, sentBy, branchId) {
+  if (await _wasAutoSentRecently(bookingId, "auto_work_deliver", 60)) return;
+
+  const b = await Booking.findById(bookingId)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!b || b.isDeleted) return;
+  const phone = b.client?.whatsapp || b.client?.phone;
+  if (!phone) return;
+
+  const clientName = b.client?.name || "";
+  const bookingNumber = b.bookingNumber || "";
+  const deliveryDate = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+
+  const pdfBuf = await generateBookingPdfBuffer(b);
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuf, "application/pdf",
+    `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
+  );
+
+  await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(b._id),
+    templateName: "work_deliver",
+    components: [
+      {
+        type: "header",
+        parameters: [{ type: "document", document: { id: mediaId, filename: `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf` } }],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: bookingNumber },
+          { type: "text", text: deliveryDate },
+        ],
+      },
+    ],
+    sentBy,
+    branch: branchId,
+    automationType: "auto_work_deliver",
+    metadata: { clientName, bookingNumber, deliveryDate },
+  });
+}
+
 // POST /api/bookings/:id/whatsapp-quotation
 // Generates PDF in memory, uploads to WhatsApp Media API, sends template.
 const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
@@ -1749,6 +1891,29 @@ const updateBooking = asyncHandler(async (req, res) => {
     _autoSendConfirmationWA(booking._id, req.user?._id, req.user?.branch).catch(
       (err) =>
         console.error("[WA Auto] Confirmation send failed:", err.message),
+    );
+  }
+
+  // Auto-send data_collection_reminder when status flips to "in_progress"
+  if (req.body.status === "in_progress" && oldStatus !== "in_progress") {
+    _autoSendDataCollectionWA(booking._id, req.user?._id, req.user?.branch).catch(
+      (err) => console.error("[WA Auto] Data collection send failed:", err.message),
+    );
+  }
+
+  // Auto-send work_complete when status flips to "completed"
+  if (req.body.status === "completed" && oldStatus !== "completed") {
+    _autoSendWorkCompleteWA(booking._id, req.user?._id, req.user?.branch).catch(
+      (err) => console.error("[WA Auto] Work complete send failed:", err.message),
+    );
+  }
+
+  // Auto-send work_deliver when any output link is newly set
+  const hadNoOutput = !oldBooking.videoOutput && !oldBooking.photoOutput && !oldBooking.rawOutput;
+  const hasOutputNow = req.body.videoOutput || req.body.photoOutput || req.body.rawOutput;
+  if (hadNoOutput && hasOutputNow) {
+    _autoSendWorkDeliverWA(booking._id, req.user?._id, req.user?.branch).catch(
+      (err) => console.error("[WA Auto] Work deliver send failed:", err.message),
     );
   }
 

@@ -5,6 +5,7 @@ const automatedMessaging = require("../services/automatedMessaging");
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
 const { updateBranchRevenue } = require("../utils/branchUtils");
+const whatsappService = require("../services/whatsappService");
 
 const getAllQuotations = asyncHandler(async (req, res, next) => {
   const { branch, client, status, search, startDate, endDate } = req.query;
@@ -208,6 +209,21 @@ const createQuotation = asyncHandler(async (req, res, next) => {
     });
   } catch (error) {
     console.error("Error sending quotation notification:", error);
+  }
+
+  // Auto-send WhatsApp quotation to client
+  const _qPhone = quotation.client?.whatsapp || quotation.client?.phone;
+  if (_qPhone) {
+    whatsappService.sendBookingQuotation({
+      to: _qPhone,
+      recipientName: quotation.client?.name,
+      clientName: quotation.client?.name || "",
+      bookingNumber: quotation.quotationNumber || "",
+      totalAmount: `₹${(quotation.pricing?.finalAmount || quotation.pricing?.totalAmount || 0).toLocaleString("en-IN")}`,
+      sentBy: req.user?._id,
+      branch: quotation.branch?._id || quotation.branch,
+      entityId: String(quotation._id),
+    }).catch((err) => console.error("[WA Auto] Quotation WhatsApp failed:", err.message));
   }
 
   res.status(201).json({
