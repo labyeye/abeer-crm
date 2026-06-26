@@ -317,6 +317,7 @@ async function processPaymentFollowUps() {
       components.push(
         buildBody([
           client.name,
+          bookingNumber,
           `₹${totalOutstanding.toLocaleString("en-IN")}`,
           dueDate,
         ]),
