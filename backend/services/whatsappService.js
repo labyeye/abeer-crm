@@ -1011,9 +1011,6 @@ class WhatsAppService {
   }) {
     const components = [
       WhatsAppService.buildBodyComponent([recipientName]),
-      WhatsAppService.buildButtonComponent(0, "FEEDBACK_5"),
-      WhatsAppService.buildButtonComponent(1, "FEEDBACK_4"),
-      WhatsAppService.buildButtonComponent(2, "FEEDBACK_3"),
     ];
     return this.sendTemplate({
       to,

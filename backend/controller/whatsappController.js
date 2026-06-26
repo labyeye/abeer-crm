@@ -3,6 +3,44 @@ const ErrorResponse = require("../utils/ErrorResponse");
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("../services/whatsappService");
 
+const BUTTON_RATING_MAP = {
+  FEEDBACK_5: { label: "Excellent", score: 5 },
+  FEEDBACK_4: { label: "Good", score: 4 },
+  FEEDBACK_3: { label: "Average", score: 3 },
+};
+
+async function _saveFeedbackAndNotify({ from, buttonId, rating, lastLog }) {
+  const WhatsAppFeedback = require("../models/WhatsAppFeedback");
+
+  const r = rating || BUTTON_RATING_MAP[buttonId];
+  if (!r) return;
+
+  const log = lastLog || await WhatsAppLog.findOne({
+    recipientPhone: from,
+    templateName: "feedback_request",
+  }).sort({ createdAt: -1 });
+
+  await WhatsAppFeedback.create({
+    phone: from,
+    rating: r.label,
+    ratingScore: r.score,
+    bookingId: log?.entityId || undefined,
+    branch: log?.branch || undefined,
+    receivedAt: new Date(),
+  });
+
+  await whatsapp.sendTextReply(
+    from,
+    `Thank you for your ${r.label} rating! 🙏 Your feedback means a lot to us. — Abeer Motion`,
+  );
+
+  whatsapp.notifyAdmin({
+    eventTitle: "New Feedback Received",
+    details: `${r.score}/5 — ${r.label} | from: ${from}${log?.entityId ? " | Booking: " + log.entityId : ""}`,
+    branch: log?.branch,
+  }).catch(() => {});
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/whatsapp/webhook  — Meta webhook verification
 // ─────────────────────────────────────────────────────────────────────────────
@@ -90,6 +128,39 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               from,
               "Thank you for accepting! 🎉 We will share the booking invoice and confirmation shortly. Looking forward to capturing your special moments!",
             );
+
+            // Find the quotation linked to this phone's last quotation template
+            try {
+              const quotationLog = await WhatsAppLog.findOne({
+                recipientPhone: { $in: [from, `+${from}`, from.replace(/^\+/, "")] },
+                templateName: { $in: ["booking_quotation", "quotation_followup"] },
+              }).sort({ createdAt: -1 });
+
+              if (quotationLog?.entityId) {
+                const Quotation = require("../models/Quotation");
+                const Booking = require("../models/Booking");
+
+                const quotation = await Quotation.findById(quotationLog.entityId);
+                if (quotation && quotation.status !== "accepted" && quotation.status !== "converted") {
+                  quotation.status = "accepted";
+                  await quotation.save();
+                }
+
+                // Update linked booking to confirmed
+                const booking = await Booking.findOne({
+                  $or: [
+                    { _id: quotation?.convertedToBooking },
+                    { quotation: quotationLog.entityId },
+                  ],
+                });
+                if (booking && booking.status !== "confirmed") {
+                  booking.status = "confirmed";
+                  await booking.save();
+                }
+              }
+            } catch (err) {
+              console.error("[WhatsApp] ACCEPT_QUOTATION — failed to update booking status:", err.message);
+            }
           } else if (buttonId === "DENY_QUOTATION") {
             await whatsapp.sendTextReply(
               from,
@@ -100,35 +171,35 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             buttonId === "FEEDBACK_4" ||
             buttonId === "FEEDBACK_3"
           ) {
-            // Save feedback to DB
-            const WhatsAppFeedback = require("../models/WhatsAppFeedback");
-            const ratingMap = {
-              FEEDBACK_5: { label: "Excellent", score: 5 },
-              FEEDBACK_4: { label: "Good", score: 4 },
-              FEEDBACK_3: { label: "Average", score: 3 },
-            };
-            const r = ratingMap[buttonId];
+            await _saveFeedbackAndNotify({ from, buttonId });
+          }
+        }
 
-            // Try to find the most recent booking for this phone
-            const WhatsAppLog = require("../models/WhatsAppLog");
-            const lastLog = await WhatsAppLog.findOne({
+        // Handle text replies as feedback (client types after receiving feedback_request)
+        if (message.type === "text") {
+          const text = (message.text?.body || "").trim().toLowerCase();
+          const textRatingMap = {
+            "5": { label: "Excellent", score: 5 },
+            "excellent": { label: "Excellent", score: 5 },
+            "4": { label: "Good", score: 4 },
+            "good": { label: "Good", score: 4 },
+            "3": { label: "Average", score: 3 },
+            "average": { label: "Average", score: 3 },
+            "ok": { label: "Average", score: 3 },
+            "okay": { label: "Average", score: 3 },
+          };
+          const matched = textRatingMap[text];
+          if (matched) {
+            // Only treat as feedback if we recently sent them a feedback_request
+            const recentFeedbackLog = await WhatsAppLog.findOne({
               recipientPhone: from,
               templateName: "feedback_request",
+              createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
             }).sort({ createdAt: -1 });
 
-            await WhatsAppFeedback.create({
-              phone: from,
-              rating: r.label,
-              ratingScore: r.score,
-              bookingId: lastLog?.entityId || undefined,
-              branch: lastLog?.branch || undefined,
-              receivedAt: new Date(),
-            });
-
-            await whatsapp.sendTextReply(
-              from,
-              `Thank you for your ${r.label} rating! 🙏 Your feedback means a lot to us. — Abeer Motion`,
-            );
+            if (recentFeedbackLog) {
+              await _saveFeedbackAndNotify({ from, rating: matched, lastLog: recentFeedbackLog });
+            }
           }
         }
       }
