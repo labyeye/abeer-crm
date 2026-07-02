@@ -5,6 +5,7 @@ import { LocationProvider } from "./contexts/LocationContext";
 import LoginPage from "./pages/LoginPage";
 import PublicBookingPdfPage from "./pages/PublicBookingPdfPage";
 import PublicReceivePaymentPdfPage from "./pages/PublicReceivePaymentPdfPage";
+import PublicDuesStatementPage from "./pages/PublicDuesStatementPage";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import LoadingSpinner from "./components/ui/LoadingSpinner";
 import LocationGuard from "./components/location/LocationGuard";
@@ -32,11 +33,17 @@ function App() {
     const isPublicReceivePaymentPdf = window.location.pathname.startsWith(
       "/public/receive-payment-pdf/",
     );
+    const isPublicDuesStatement = window.location.pathname.startsWith(
+      "/public/dues-statement",
+    );
     if (isPublicBookingPdf) {
       return <PublicBookingPdfPage />;
     }
     if (isPublicReceivePaymentPdf) {
       return <PublicReceivePaymentPdfPage />;
+    }
+    if (isPublicDuesStatement) {
+      return <PublicDuesStatementPage />;
     }
   }
 

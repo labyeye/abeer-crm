@@ -120,6 +120,7 @@ app.use("/api/mobile", mobile);
 app.use("/api/automation", automation);
 app.use("/api/integrations", integrations);
 app.use("/api/whatsapp", whatsapp);
+app.use("/api/dues-statement", require("./routes/duesStatementRoutes"));
 
 app.use(errorHandler);
 

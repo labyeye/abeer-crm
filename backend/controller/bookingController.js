@@ -706,6 +706,7 @@ async function notifyAssignedStaffForBooking(bookingId) {
   const booking = await Booking.findById(bookingId)
     .populate("client", "name phone whatsapp")
     .populate("staffAssignment.staff", "name phone whatsapp")
+    .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
     .populate("branch", "name code");
   if (!booking || booking.isDeleted) return;
   if (booking.status === "enquiry") return;
@@ -739,9 +740,18 @@ async function notifyAssignedStaffForBooking(bookingId) {
 
   const WhatsAppLog = require("../models/WhatsAppLog");
 
+  const staffToNotify = new Map();
   for (const assignment of booking.staffAssignment || []) {
     const staff = assignment.staff;
-    if (!staff?._id) continue;
+    if (staff?._id) staffToNotify.set(String(staff._id), staff);
+  }
+  for (const eventFd of booking.functionDetailsList || []) {
+    for (const staff of eventFd.assignedStaff || []) {
+      if (staff?._id) staffToNotify.set(String(staff._id), staff);
+    }
+  }
+
+  for (const staff of staffToNotify.values()) {
     const phone = staff.whatsapp || staff.phone;
     if (!phone) continue;
 
@@ -1827,11 +1837,19 @@ const updateBooking = asyncHandler(async (req, res) => {
     }
   } catch (err) {}
 
-  // Capture staff IDs before update to detect newly assigned staff
+  // Capture staff IDs before update to detect newly assigned staff.
+  // Staff can be assigned either via the legacy top-level staffAssignment
+  // array (auto task assignment) or per-event functionDetailsList.assignedStaff
+  // (the booking-edit UI) — check both so the WhatsApp notify below doesn't miss it.
   const oldStaffIds = new Set(
-    (oldBooking.staffAssignment || [])
-      .map((a) => String(a.staff?._id || a.staff))
-      .filter(Boolean),
+    [
+      ...(oldBooking.staffAssignment || []).map(
+        (a) => String(a.staff?._id || a.staff),
+      ),
+      ...(oldBooking.functionDetailsList || []).flatMap((fd) =>
+        (fd.assignedStaff || []).map((s) => String(s?._id || s)),
+      ),
+    ].filter(Boolean),
   );
 
   try {
@@ -1894,10 +1912,13 @@ const updateBooking = asyncHandler(async (req, res) => {
   // Notify assigned staff via WhatsApp — but only once the booking has left
   // "enquiry" status. Staff can be pre-assigned while a booking is still an
   // enquiry; the notification is deferred until the client confirms.
-  const staffAssignmentChanged = (booking.staffAssignment || []).some((a) => {
-    const id = String(a.staff?._id || a.staff);
-    return id && !oldStaffIds.has(id);
-  });
+  const newStaffIds = [
+    ...(booking.staffAssignment || []).map((a) => String(a.staff?._id || a.staff)),
+    ...(booking.functionDetailsList || []).flatMap((fd) =>
+      (fd.assignedStaff || []).map((s) => String(s?._id || s)),
+    ),
+  ].filter(Boolean);
+  const staffAssignmentChanged = newStaffIds.some((id) => !oldStaffIds.has(id));
   const statusLeftEnquiry = oldStatus === "enquiry" && nextStatus !== "enquiry";
 
   if (nextStatus !== "enquiry" && (staffAssignmentChanged || statusLeftEnquiry)) {

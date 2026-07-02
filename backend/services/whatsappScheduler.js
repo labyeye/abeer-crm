@@ -284,53 +284,12 @@ async function processPaymentFollowUps() {
         (s, b) => s + (b.pricing?.remainingAmount || 0),
         0,
       );
-      const dueDate = fmt(clientBookings[0].functionDetails?.date);
-      const pendingCount = `${clientBookings.length} pending booking(s)`;
 
-      // Build per-booking breakdown for {{5}}
-      const breakdown = clientBookings
-        .map((b) => `• ${b.bookingNumber} | ${fmt(b.functionDetails?.date)} | ₹${(b.pricing?.remainingAmount || 0).toLocaleString("en-IN")} due`)
-        .join("\n");
-
-      const components = [
-        buildBody([
-          client.name,
-          pendingCount,
-          totalOutstanding.toLocaleString("en-IN"),
-          dueDate,
-          breakdown,
-        ]),
-      ];
-
-      await whatsapp.sendTemplate({
-        to: client.whatsapp || client.phone,
-        recipientName: client.name,
-        recipientType: "client",
-        entityType: "booking",
-        entityId: firstBooking._id,
-        templateName: "payment_followup",
-        components,
-        branch: firstBooking.branch,
-        automationType: "payment_followup",
-        metadata: { clientName: client.name, totalOutstanding, dueDate },
-      });
-
-      // Send dues statement PDF via send_report template
+      // Only the send_report template with the real dues statement PDF is
+      // sent — no separate text-only payment_followup message.
       try {
         const pdfBuffer = await generateDuesStatementPdfBuffer({
-          client: {
-            name: client.name,
-            phone: client.phone || client.whatsapp,
-            email: client.email,
-          },
-          bookings: clientBookings.map((b) => ({
-            bookingNumber: b.bookingNumber,
-            eventDate: b.functionDetails?.date,
-            totalAmount: b.pricing?.total || 0,
-            remainingAmount: b.pricing?.remainingAmount || 0,
-            status: b.paymentStatus,
-          })),
-          totalOutstanding,
+          clientId: client._id,
         });
 
         const mediaId = await whatsapp.uploadMedia(pdfBuffer, "application/pdf", `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf`);
