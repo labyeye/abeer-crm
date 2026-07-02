@@ -179,13 +179,37 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
                 }
 
                 if (booking && booking.status !== "confirmed") {
-                  booking.status = "confirmed";
-                  await booking.save();
-
                   const {
                     autoSendBookingConfirmationWA,
                     notifyAssignedStaffForBooking,
+                    reallocateBookingNumberForStatus,
+                    releaseBookingNumber,
                   } = require("./bookingController");
+
+                  let numberToRelease = null;
+                  try {
+                    numberToRelease = await reallocateBookingNumberForStatus(
+                      booking,
+                      "confirmed",
+                    );
+                  } catch (err) {
+                    console.error(
+                      "[WhatsApp] ACCEPT_QUOTATION — failed to reallocate booking number:",
+                      err.message,
+                    );
+                  }
+
+                  booking.status = "confirmed";
+                  await booking.save();
+
+                  if (numberToRelease) {
+                    releaseBookingNumber(numberToRelease).catch((err) =>
+                      console.error(
+                        "[WhatsApp] ACCEPT_QUOTATION — failed to release old booking number:",
+                        err.message,
+                      ),
+                    );
+                  }
                   autoSendBookingConfirmationWA(booking._id).catch((err) =>
                     console.error(
                       "[WA] Auto confirmation send (via accept webhook) failed:",

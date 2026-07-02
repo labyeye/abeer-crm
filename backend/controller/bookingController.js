@@ -1404,6 +1404,38 @@ async function releaseBookingNumber(bookingNumber) {
   return true;
 }
 
+// Reallocates booking.bookingNumber in place if `nextStatus` requires a
+// different number prefix (e.g. QUT/AMP -> AMP on enquiry -> confirmed).
+// Mutates `booking.bookingNumber` but does NOT save — caller must save.
+// Returns the released (old) number to release afterwards on success, or null.
+async function reallocateBookingNumberForStatus(booking, nextStatus, applyGST) {
+  const oldParsedNumber = parseBookingNumber(booking.bookingNumber);
+  const resolvedApplyGST =
+    applyGST !== undefined ? !!applyGST : !!booking.pricing?.applyGST;
+  const nextPrefix = getBookingPrefix({
+    status: nextStatus,
+    applyGST: resolvedApplyGST,
+  });
+  const prefixChanged = !oldParsedNumber || oldParsedNumber.prefix !== nextPrefix;
+  if (!prefixChanged) return null;
+
+  const functionDate =
+    (booking.functionDetails && booking.functionDetails.date) ||
+    (booking.functionDetailsList &&
+      booking.functionDetailsList[0] &&
+      booking.functionDetailsList[0].date) ||
+    new Date().toISOString();
+
+  const allocated = await allocateBookingNumber({
+    status: nextStatus,
+    functionDate,
+    applyGST: resolvedApplyGST,
+  });
+  const oldNumber = booking.bookingNumber;
+  booking.bookingNumber = allocated.bookingNumber;
+  return oldNumber;
+}
+
 const createBooking = asyncHandler(async (req, res) => {
   const { videoOutput, photoOutput, rawOutput, notes } = req.body;
 
@@ -2319,4 +2351,6 @@ module.exports = {
   sendWorkDeliver,
   notifyAssignedStaffForBooking,
   autoSendBookingConfirmationWA: _autoSendConfirmationWA,
+  reallocateBookingNumberForStatus,
+  releaseBookingNumber,
 };
