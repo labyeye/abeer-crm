@@ -24,6 +24,12 @@ const PublicBookingPdfPage = () => {
     return new URLSearchParams(window.location.search).get("token") || "";
   }, []);
 
+  // Bare render mode: used by the backend's headless-browser PDF capture
+  // (server-side WhatsApp send) — no toolbar/background, just the document.
+  const renderOnly = useMemo(() => {
+    return new URLSearchParams(window.location.search).get("renderOnly") === "1";
+  }, []);
+
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -110,6 +116,14 @@ const PublicBookingPdfPage = () => {
   if (error || !pdfData) {
     return (
       <div className="p-8 text-sm text-red-600">{error || "Invalid link"}</div>
+    );
+  }
+
+  if (renderOnly) {
+    return (
+      <div data-pdf-ready="true" className="bg-white">
+        <BookingPDFTemplate ref={pdfRef} data={pdfData} />
+      </div>
     );
   }
 

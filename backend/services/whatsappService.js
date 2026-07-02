@@ -492,7 +492,8 @@ class WhatsAppService {
   /**
    * Send staff assignment notification.
    * Template: staff_assignment
-   * Params: {{1}} staffName  {{2}} clientName  {{3}} eventDate  {{4}} venue  {{5}} role
+   * Params: {{1}} staffName  {{2}} bookingNumber  {{3}} eventDateTime  {{4}} service
+   *         {{5}} venueAndAddress  {{6}} clientName  {{7}} inventory  {{8}} clientPhone
    */
   async sendStaffAssignment({
     to,
@@ -502,11 +503,13 @@ class WhatsAppService {
     eventDateTime,
     service,
     venueAndAddress,
-    clientContact,
+    clientName,
+    clientPhone,
     inventory,
     sentBy,
     branch,
     entityId,
+    automationType,
   }) {
     const components = [
       WhatsAppService.buildBodyComponent([
@@ -515,8 +518,9 @@ class WhatsAppService {
         eventDateTime,
         service,
         venueAndAddress,
-        clientContact,
+        clientName,
         inventory,
+        clientPhone,
       ]),
     ];
     return this.sendTemplate({
@@ -529,13 +533,15 @@ class WhatsAppService {
       components,
       sentBy,
       branch,
+      automationType,
       metadata: {
         staffName,
         bookingNumber,
         eventDateTime,
         service,
         venueAndAddress,
-        clientContact,
+        clientName,
+        clientPhone,
         inventory,
       },
     });

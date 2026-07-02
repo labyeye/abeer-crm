@@ -201,6 +201,7 @@ async function processQuotationFollowUps() {
       isDeleted: { $ne: true },
     }).populate("client", "name phone whatsapp");
 
+    let sentCount = 0;
     for (const booking of bookings) {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
@@ -212,20 +213,34 @@ async function processQuotationFollowUps() {
       );
       if (alreadySent) continue;
 
+      // Only follow up once the original quotation has actually been
+      // delivered for at least 24 hours — not immediately after sending it.
+      const quotationLog = await WhatsAppLog.findOne({
+        entityId: booking._id,
+        templateName: "booking_quotation",
+        status: { $in: ["sent", "delivered", "read"] },
+      }).sort({ createdAt: -1 });
+      if (!quotationLog) continue;
+
+      const sentAt = quotationLog.deliveredAt || quotationLog.createdAt;
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      if (Date.now() - new Date(sentAt).getTime() < oneDayMs) continue;
+
       await whatsapp.sendQuotationFollowUp({
         to: client.whatsapp || client.phone,
         recipientName: client.name,
         clientName: client.name,
         bookingNumber: booking.bookingNumber,
         eventDate: fmt(booking.functionDetails?.date),
-        totalAmount: `₹${booking.pricing?.total || 0}`,
+        totalAmount: `₹${booking.pricing?.totalAmount || 0}`,
         entityId: booking._id,
         branch: booking.branch,
       });
+      sentCount++;
     }
 
     console.log(
-      `[WA Scheduler] Quotation follow-ups: ${bookings.length} checked`,
+      `[WA Scheduler] Quotation follow-ups: ${bookings.length} checked, ${sentCount} sent`,
     );
   } catch (err) {
     console.error("[WA Scheduler] Quotation follow-up error:", err.message);

@@ -151,25 +151,53 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               }).sort({ createdAt: -1 });
 
               if (quotationLog?.entityId) {
-                const Quotation = require("../models/Quotation");
                 const Booking = require("../models/Booking");
 
-                const quotation = await Quotation.findById(quotationLog.entityId);
-                if (quotation && quotation.status !== "accepted" && quotation.status !== "converted") {
-                  quotation.status = "accepted";
-                  await quotation.save();
+                // booking_quotation/quotation_followup are sent with
+                // entityType "booking" and entityId = the Booking's own _id
+                // (not a separate Quotation document) — look there first.
+                let booking = await Booking.findById(quotationLog.entityId);
+
+                if (!booking) {
+                  // Fall back to the standalone Quotation module flow.
+                  const Quotation = require("../models/Quotation");
+                  const quotation = await Quotation.findById(quotationLog.entityId);
+                  if (
+                    quotation &&
+                    quotation.status !== "accepted" &&
+                    quotation.status !== "converted"
+                  ) {
+                    quotation.status = "accepted";
+                    await quotation.save();
+                  }
+                  booking = await Booking.findOne({
+                    $or: [
+                      { _id: quotation?.convertedToBooking },
+                      { quotation: quotationLog.entityId },
+                    ],
+                  });
                 }
 
-                // Update linked booking to confirmed
-                const booking = await Booking.findOne({
-                  $or: [
-                    { _id: quotation?.convertedToBooking },
-                    { quotation: quotationLog.entityId },
-                  ],
-                });
                 if (booking && booking.status !== "confirmed") {
                   booking.status = "confirmed";
                   await booking.save();
+
+                  const {
+                    autoSendBookingConfirmationWA,
+                    notifyAssignedStaffForBooking,
+                  } = require("./bookingController");
+                  autoSendBookingConfirmationWA(booking._id).catch((err) =>
+                    console.error(
+                      "[WA] Auto confirmation send (via accept webhook) failed:",
+                      err.message,
+                    ),
+                  );
+                  notifyAssignedStaffForBooking(booking._id).catch((err) =>
+                    console.error(
+                      "[WA] Staff assignment notify (via accept webhook) failed:",
+                      err.message,
+                    ),
+                  );
                 }
 
                 whatsapp.notifyAdmin({

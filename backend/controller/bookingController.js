@@ -5,7 +5,6 @@ const Inventory = require("../models/Inventory");
 const Branch = require("../models/Branch");
 const jwt = require("jsonwebtoken");
 const automatedMessaging = require("../services/automatedMessaging");
-const taskAutoAssignment = require("../services/taskAutoAssignment");
 const asyncHandler = require("../utils/asyncHandler");
 const { updateBranchStats } = require("../utils/branchUtils");
 
@@ -524,7 +523,7 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Booking not found" });
   }
 
-  generateBookingPdf(booking, res);
+  await generateBookingPdf(booking, res);
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -697,6 +696,78 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
     },
   });
 
+}
+
+// Sends the staff_assignment template to any assigned staff who haven't
+// been notified yet for this booking. Safe to call repeatedly — dedups
+// per (booking, staff) pair via WhatsAppLog, and no-ops while the booking
+// is still an "enquiry" (staff shouldn't be pinged before the client confirms).
+async function notifyAssignedStaffForBooking(bookingId) {
+  const booking = await Booking.findById(bookingId)
+    .populate("client", "name phone whatsapp")
+    .populate("staffAssignment.staff", "name phone whatsapp")
+    .populate("branch", "name code");
+  if (!booking || booking.isDeleted) return;
+  if (booking.status === "enquiry") return;
+
+  const fd = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+  const eventDate = fd.date
+    ? new Date(fd.date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "TBD";
+  const eventTime = fd.time?.start || "TBD";
+  const eventDateTime = `${eventDate}, ${eventTime}`;
+  const venueName = fd.venue?.name || "TBD";
+  const venueAddr = fd.venue?.address || "";
+  const venueAndAddress = venueAddr ? `${venueName}, ${venueAddr}` : venueName;
+  const clientName = booking.client?.name || "Client";
+  const clientPhone = booking.client?.phone || booking.client?.whatsapp || "-";
+  const serviceTypes = Array.isArray(fd.serviceType)
+    ? fd.serviceType.join(", ")
+    : fd.serviceType || "";
+  const service =
+    [fd.service || fd.event || "", serviceTypes].filter(Boolean).join(" - ") ||
+    "Photography";
+  const inventoryList =
+    (booking.inventorySelection || [])
+      .map((i) => i.name)
+      .filter(Boolean)
+      .join(", ") || "-";
+
+  const WhatsAppLog = require("../models/WhatsAppLog");
+
+  for (const assignment of booking.staffAssignment || []) {
+    const staff = assignment.staff;
+    if (!staff?._id) continue;
+    const phone = staff.whatsapp || staff.phone;
+    if (!phone) continue;
+
+    const automationType = `staff_assignment_${staff._id}`;
+    const alreadyNotified = await WhatsAppLog.findOne({
+      entityId: booking._id,
+      automationType,
+    });
+    if (alreadyNotified) continue;
+
+    await whatsappService.sendStaffAssignment({
+      to: phone,
+      recipientName: staff.name,
+      staffName: staff.name,
+      bookingNumber: booking.bookingNumber || "-",
+      eventDateTime,
+      service,
+      venueAndAddress,
+      clientName,
+      clientPhone,
+      inventory: inventoryList,
+      entityId: booking._id,
+      branch: booking.branch,
+      automationType,
+    });
+  }
 }
 
 async function _autoSendDataCollectionWA(bookingId, sentBy, branchId) {
@@ -1533,14 +1604,19 @@ const createBooking = asyncHandler(async (req, res) => {
       })
       .catch((err) => console.error("automatedMessaging error:", err));
 
-    taskAutoAssignment
-      .autoAssignTasks(booking._id)
-      .catch((err) => console.error("taskAutoAssignment error:", err));
-
     // Auto-send quotation WhatsApp to client
     _autoSendQuotationWA(booking._id, req.user?._id, req.user?.branch).catch(
       (err) => console.error("[WA Auto] Quotation send failed:", err.message),
     );
+
+    // Notify any staff already assigned at creation time (e.g. booking
+    // created directly as "confirmed" with staff/equipment picked up front).
+    // No-ops while status is "enquiry" — see notifyAssignedStaffForBooking.
+    if (booking.staffAssignment?.length) {
+      notifyAssignedStaffForBooking(booking._id).catch((err) =>
+        console.error("[WA] Staff assignment notify on create failed:", err.message),
+      );
+    }
 
     // Notify admin about the new booking
     const _clientName = booking.client?.name || "Client";
@@ -1815,74 +1891,18 @@ const updateBooking = asyncHandler(async (req, res) => {
     },
   ]);
 
-  // Send WhatsApp to newly assigned staff members
-  try {
-    const newAssignments = (booking.staffAssignment || []).filter((a) => {
-      const id = String(a.staff?._id || a.staff);
-      return id && !oldStaffIds.has(id);
-    });
+  // Notify assigned staff via WhatsApp — but only once the booking has left
+  // "enquiry" status. Staff can be pre-assigned while a booking is still an
+  // enquiry; the notification is deferred until the client confirms.
+  const staffAssignmentChanged = (booking.staffAssignment || []).some((a) => {
+    const id = String(a.staff?._id || a.staff);
+    return id && !oldStaffIds.has(id);
+  });
+  const statusLeftEnquiry = oldStatus === "enquiry" && nextStatus !== "enquiry";
 
-    if (newAssignments.length > 0) {
-      const Staff = require("../models/Staff");
-      const fd =
-        booking.functionDetailsList?.[0] || booking.functionDetails || {};
-      const eventDate = fd.date
-        ? new Date(fd.date).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
-        : "TBD";
-      const eventTime = fd.time?.start || "TBD";
-      const eventDateTime = `${eventDate}, ${eventTime}`;
-      const venueName = fd.venue?.name || "TBD";
-      const venueAddr = fd.venue?.address || "";
-      const venueAndAddress = venueAddr
-        ? `${venueName}, ${venueAddr}`
-        : venueName;
-      const clientName = booking.client?.name || "Client";
-      const clientPhone =
-        booking.client?.phone || booking.client?.whatsapp || "";
-      const clientContact = `${clientName}${clientPhone ? " - " + clientPhone : ""}`;
-      const serviceTypes = Array.isArray(fd.serviceType)
-        ? fd.serviceType.join(", ")
-        : fd.serviceType || "";
-      const service =
-        [fd.service || fd.event || "", serviceTypes]
-          .filter(Boolean)
-          .join(" - ") || "Photography";
-      const inventoryList =
-        (booking.inventorySelection || [])
-          .map((i) => i.name)
-          .filter(Boolean)
-          .join(", ") || "-";
-
-      for (const assignment of newAssignments) {
-        const staffId = assignment.staff?._id || assignment.staff;
-        const staffDoc = await Staff.findById(staffId).select(
-          "name phone whatsapp",
-        );
-        if (!staffDoc?.phone && !staffDoc?.whatsapp) continue;
-
-        await whatsappService.sendStaffAssignment({
-          to: staffDoc.whatsapp || staffDoc.phone,
-          recipientName: staffDoc.name,
-          staffName: staffDoc.name,
-          bookingNumber: booking.bookingNumber || "-",
-          eventDateTime,
-          service,
-          venueAndAddress,
-          clientContact,
-          inventory: inventoryList,
-          entityId: booking._id,
-          branch: booking.branch,
-        });
-      }
-    }
-  } catch (waErr) {
-    console.error(
-      "[WA] Staff assignment notification on booking update error:",
-      waErr.message,
+  if (nextStatus !== "enquiry" && (staffAssignmentChanged || statusLeftEnquiry)) {
+    notifyAssignedStaffForBooking(booking._id).catch((err) =>
+      console.error("[WA] Staff assignment notify error:", err.message),
     );
   }
 
@@ -2276,4 +2296,6 @@ module.exports = {
   sendDataCollectionReminder,
   sendWorkComplete,
   sendWorkDeliver,
+  notifyAssignedStaffForBooking,
+  autoSendBookingConfirmationWA: _autoSendConfirmationWA,
 };
