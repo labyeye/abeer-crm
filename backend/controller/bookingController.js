@@ -698,20 +698,7 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
 
 }
 
-// Sends the staff_assignment template to any assigned staff who haven't
-// been notified yet for this booking. Safe to call repeatedly — dedups
-// per (booking, staff) pair via WhatsAppLog, and no-ops while the booking
-// is still an "enquiry" (staff shouldn't be pinged before the client confirms).
-async function notifyAssignedStaffForBooking(bookingId) {
-  const booking = await Booking.findById(bookingId)
-    .populate("client", "name phone whatsapp")
-    .populate("staffAssignment.staff", "name phone whatsapp")
-    .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
-    .populate("branch", "name code");
-  if (!booking || booking.isDeleted) return;
-  if (booking.status === "enquiry") return;
-
-  const fd = booking.functionDetailsList?.[0] || booking.functionDetails || {};
+function _formatEventInfoForStaffMessage(fd) {
   const eventDate = fd.date
     ? new Date(fd.date).toLocaleDateString("en-IN", {
         day: "2-digit",
@@ -724,43 +711,55 @@ async function notifyAssignedStaffForBooking(bookingId) {
   const venueName = fd.venue?.name || "TBD";
   const venueAddr = fd.venue?.address || "";
   const venueAndAddress = venueAddr ? `${venueName}, ${venueAddr}` : venueName;
-  const clientName = booking.client?.name || "Client";
-  const clientPhone = booking.client?.phone || booking.client?.whatsapp || "-";
   const serviceTypes = Array.isArray(fd.serviceType)
     ? fd.serviceType.join(", ")
     : fd.serviceType || "";
   const service =
     [fd.service || fd.event || "", serviceTypes].filter(Boolean).join(" - ") ||
     "Photography";
+  return { eventDateTime, venueAndAddress, service };
+}
+
+// Sends the staff_assignment template to any assigned staff who haven't
+// been notified yet. Staff assigned to multiple services/events within the
+// same booking (via functionDetailsList[].assignedStaff) get one message
+// per service, each with that service's own date/time/venue. Safe to call
+// repeatedly — dedups per (booking, staff, event) via WhatsAppLog, and
+// no-ops while the booking is still an "enquiry" (staff shouldn't be
+// pinged before the client confirms).
+async function notifyAssignedStaffForBooking(bookingId) {
+  const booking = await Booking.findById(bookingId)
+    .populate("client", "name phone whatsapp")
+    .populate("staffAssignment.staff", "name phone whatsapp")
+    .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
+    .populate("branch", "name code");
+  if (!booking || booking.isDeleted) return;
+  if (booking.status === "enquiry") return;
+
+  const clientName = booking.client?.name || "Client";
+  const clientPhone = booking.client?.phone || booking.client?.whatsapp || "-";
   const inventoryList =
     (booking.inventorySelection || [])
       .map((i) => i.name)
       .filter(Boolean)
+      .map((name, idx) => `${idx + 1}. ${name}`)
       .join(", ") || "-";
 
   const WhatsAppLog = require("../models/WhatsAppLog");
 
-  const staffToNotify = new Map();
-  for (const assignment of booking.staffAssignment || []) {
-    const staff = assignment.staff;
-    if (staff?._id) staffToNotify.set(String(staff._id), staff);
-  }
-  for (const eventFd of booking.functionDetailsList || []) {
-    for (const staff of eventFd.assignedStaff || []) {
-      if (staff?._id) staffToNotify.set(String(staff._id), staff);
-    }
-  }
-
-  for (const staff of staffToNotify.values()) {
+  const sendIfNotAlready = async (staff, fd, automationType) => {
+    if (!staff?._id) return;
     const phone = staff.whatsapp || staff.phone;
-    if (!phone) continue;
+    if (!phone) return;
 
-    const automationType = `staff_assignment_${staff._id}`;
     const alreadyNotified = await WhatsAppLog.findOne({
       entityId: booking._id,
       automationType,
     });
-    if (alreadyNotified) continue;
+    if (alreadyNotified) return;
+
+    const { eventDateTime, venueAndAddress, service } =
+      _formatEventInfoForStaffMessage(fd);
 
     await whatsappService.sendStaffAssignment({
       to: phone,
@@ -777,6 +776,33 @@ async function notifyAssignedStaffForBooking(bookingId) {
       branch: booking.branch,
       automationType,
     });
+  };
+
+  const fdList = booking.functionDetailsList || [];
+  const primaryFd = fdList[0] || booking.functionDetails || {};
+
+  // Legacy booking-level assignment (e.g. auto task assignment) — no
+  // specific service, so use the booking's primary event as context.
+  for (const assignment of booking.staffAssignment || []) {
+    await sendIfNotAlready(
+      assignment.staff,
+      primaryFd,
+      `staff_assignment_${assignment.staff?._id}`,
+    );
+  }
+
+  // Per-service assignment — one message per (staff, event) pair so a
+  // staff member working multiple services on the same booking is told
+  // about each one individually.
+  for (let i = 0; i < fdList.length; i++) {
+    const eventFd = fdList[i];
+    for (const staff of eventFd.assignedStaff || []) {
+      const automationType =
+        fdList.length > 1
+          ? `staff_assignment_${staff?._id}_event${i}`
+          : `staff_assignment_${staff?._id}`;
+      await sendIfNotAlready(staff, eventFd, automationType);
+    }
   }
 }
 

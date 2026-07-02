@@ -67,17 +67,33 @@ async function processEventReminders() {
     targetEnd.setHours(23, 59, 59, 999);
 
     const bookings = await Booking.find({
-      "functionDetails.date": { $gte: targetStart, $lte: targetEnd },
+      $or: [
+        { "functionDetails.date": { $gte: targetStart, $lte: targetEnd } },
+        {
+          "functionDetailsList.date": { $gte: targetStart, $lte: targetEnd },
+        },
+      ],
       status: { $nin: ["completed", "cancelled"] },
       isDeleted: { $ne: true },
     })
       .populate("client", "name phone whatsapp")
-      .populate("staffAssignment.staff", "name phone whatsapp");
+      .populate("staffAssignment.staff", "name phone whatsapp")
+      .populate("functionDetailsList.assignedStaff", "name phone whatsapp");
 
     for (const booking of bookings) {
       const client = booking.client;
+      // functionDetailsList entries whose own event date falls in the
+      // 2-day reminder window (a booking can have multiple services on
+      // different dates — only remind for the ones actually due).
+      const dueFdEntries = (booking.functionDetailsList || []).filter(
+        (entry) =>
+          entry.date && entry.date >= targetStart && entry.date <= targetEnd,
+      );
       const fd =
-        booking.functionDetailsList?.[0] || booking.functionDetails || {};
+        dueFdEntries[0] ||
+        booking.functionDetailsList?.[0] ||
+        booking.functionDetails ||
+        {};
       const date = fmt(fd.date || booking.functionDetails?.date);
       const venue =
         fd.venue?.name || booking.functionDetails?.venue?.name || "Venue";
@@ -142,44 +158,76 @@ async function processEventReminders() {
         }
       }
 
-      // Staff reminders — keep existing 6 vars
-      for (const assignment of booking.staffAssignment || []) {
-        const staff = assignment.staff;
-        if (!staff?.whatsapp && !staff?.phone) continue;
+      // Staff reminders — keep existing 6 vars. Send one reminder per
+      // (staff, event) pair so a staff member working multiple services
+      // on this booking is reminded about each due event separately.
+      const sendStaffReminder = async (staff, eventDate, eventVenue, eventTime, automationType) => {
+        if (!staff?.whatsapp && !staff?.phone) return;
 
-        const alreadySent = await wasRecentlySent(
-          booking._id,
-          `event_reminder_staff_${staff._id}`,
-          1,
-        );
-        if (!alreadySent) {
-          await whatsapp.sendTemplate({
-            to: staff.whatsapp || staff.phone,
-            recipientName: staff.name,
-            recipientType: "staff",
-            entityType: "booking",
-            entityId: booking._id,
-            templateName: "event_reminder_staff",
-            components: [
-              buildBody([
-                staff.name,
-                client?.name || "Client",
-                bookingNumber,
-                date,
-                venueAndAddress,
-                time,
-              ]),
-            ],
-            branch: booking.branch,
-            automationType: `event_reminder_staff_${staff._id}`,
-            metadata: {
-              staffName: staff.name,
+        const alreadySent = await wasRecentlySent(booking._id, automationType, 1);
+        if (alreadySent) return;
+
+        await whatsapp.sendTemplate({
+          to: staff.whatsapp || staff.phone,
+          recipientName: staff.name,
+          recipientType: "staff",
+          entityType: "booking",
+          entityId: booking._id,
+          templateName: "event_reminder_staff",
+          components: [
+            buildBody([
+              staff.name,
+              client?.name || "Client",
               bookingNumber,
-              eventDate: date,
-              venue: venueAndAddress,
-              time,
-            },
-          });
+              eventDate,
+              eventVenue,
+              eventTime,
+            ]),
+          ],
+          branch: booking.branch,
+          automationType,
+          metadata: {
+            staffName: staff.name,
+            bookingNumber,
+            eventDate,
+            venue: eventVenue,
+            time: eventTime,
+          },
+        });
+      };
+
+      // Legacy booking-level assignment — no specific service, use the
+      // due (or first) event's date/venue as context.
+      for (const assignment of booking.staffAssignment || []) {
+        await sendStaffReminder(
+          assignment.staff,
+          date,
+          venueAndAddress,
+          time,
+          `event_reminder_staff_${assignment.staff?._id}`,
+        );
+      }
+
+      // Per-service assignment — only remind for the events actually due
+      // in this window, using each event's own date/venue/time.
+      for (const entry of dueFdEntries) {
+        const entryVenueName = entry.venue?.name || "Venue";
+        const entryVenueAddr = entry.venue?.address || "";
+        const entryVenueAndAddress = entryVenueAddr
+          ? `${entryVenueName}, ${entryVenueAddr}`
+          : entryVenueName;
+        const entryDate = fmt(entry.date);
+        const entryTime = entry.time?.start || "TBD";
+        const entryIndex = booking.functionDetailsList.indexOf(entry);
+
+        for (const staff of entry.assignedStaff || []) {
+          await sendStaffReminder(
+            staff,
+            entryDate,
+            entryVenueAndAddress,
+            entryTime,
+            `event_reminder_staff_${staff?._id}_event${entryIndex}`,
+          );
         }
       }
     }
