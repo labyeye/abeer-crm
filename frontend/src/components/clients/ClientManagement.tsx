@@ -836,8 +836,7 @@ const ClientManagement = () => {
                                     setFormData({
                                       ...formData,
                                       category: opt.id as
-                                        | "individual"
-                                        | "professional",
+                                        "individual" | "professional",
                                     });
                                     setIsFormCategoryDropdownOpen(false);
                                   }}
@@ -1172,9 +1171,7 @@ const ClientManagement = () => {
                                     setFormData({
                                       ...formData,
                                       status: opt.id as
-                                        | "active"
-                                        | "inactive"
-                                        | "lead",
+                                        "active" | "inactive" | "lead",
                                     });
                                     setIsFormStatusDropdownOpen(false);
                                   }}

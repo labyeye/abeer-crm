@@ -55,7 +55,10 @@ const WhatsAppFeedbackPage: React.FC = () => {
 
   const avgScore =
     feedbacks.length > 0
-      ? (feedbacks.reduce((s, f) => s + (f.ratingScore || 0), 0) / feedbacks.length).toFixed(1)
+      ? (
+          feedbacks.reduce((s, f) => s + (f.ratingScore || 0), 0) /
+          feedbacks.length
+        ).toFixed(1)
       : "—";
 
   return (
@@ -64,7 +67,9 @@ const WhatsAppFeedbackPage: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-gray-900">WhatsApp Feedback</h1>
-          <p className="text-sm text-gray-500">{total} responses received via WhatsApp</p>
+          <p className="text-sm text-gray-500">
+            {total} responses received via WhatsApp
+          </p>
         </div>
         <button
           onClick={fetchFeedback}
@@ -83,8 +88,14 @@ const WhatsAppFeedbackPage: React.FC = () => {
         </div>
         {["Excellent", "Good", "Average"].map((r) => (
           <div key={r} className="bg-white rounded-xl border p-4 text-center">
-            <p className="text-2xl font-bold text-gray-900">{summary[r] || 0}</p>
-            <p className={`text-xs font-medium mt-1 px-2 py-0.5 rounded-full inline-block ${RATING_COLOR[r]}`}>{r}</p>
+            <p className="text-2xl font-bold text-gray-900">
+              {summary[r] || 0}
+            </p>
+            <p
+              className={`text-xs font-medium mt-1 px-2 py-0.5 rounded-full inline-block ${RATING_COLOR[r]}`}
+            >
+              {r}
+            </p>
           </div>
         ))}
       </div>
@@ -92,27 +103,46 @@ const WhatsAppFeedbackPage: React.FC = () => {
       {/* Filters */}
       <div className="bg-white rounded-xl border p-4 flex flex-wrap gap-3 items-end">
         <div>
-          <label className="text-xs font-medium text-gray-500 uppercase">From</label>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" />
+          <label className="text-xs font-medium text-gray-500 uppercase">
+            From
+          </label>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
+          />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-500 uppercase">To</label>
-          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400" />
+          <label className="text-xs font-medium text-gray-500 uppercase">
+            To
+          </label>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
+          />
         </div>
         <div>
-          <label className="text-xs font-medium text-gray-500 uppercase">Rating</label>
-          <select value={ratingFilter} onChange={(e) => setRatingFilter(e.target.value)}
-            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400">
+          <label className="text-xs font-medium text-gray-500 uppercase">
+            Rating
+          </label>
+          <select
+            value={ratingFilter}
+            onChange={(e) => setRatingFilter(e.target.value)}
+            className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
+          >
             <option value="">All</option>
             <option value="Excellent">Excellent</option>
             <option value="Good">Good</option>
             <option value="Average">Average</option>
           </select>
         </div>
-        <button onClick={fetchFeedback}
-          className="px-4 py-2 bg-[#25D366] text-white text-sm font-semibold rounded-xl hover:bg-[#20b858]">
+        <button
+          onClick={fetchFeedback}
+          className="px-4 py-2 bg-[#25D366] text-white text-sm font-semibold rounded-xl hover:bg-[#20b858]"
+        >
           Apply
         </button>
       </div>
@@ -125,17 +155,30 @@ const WhatsAppFeedbackPage: React.FC = () => {
           <div className="p-8 text-center text-gray-400">
             <Star className="w-10 h-10 mx-auto mb-2 opacity-30" />
             <p>No feedback received yet.</p>
-            <p className="text-xs mt-1">Feedback is collected automatically after work delivery via WhatsApp.</p>
+            <p className="text-xs mt-1">
+              Feedback is collected automatically after work delivery via
+              WhatsApp.
+            </p>
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Client</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Rating</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Stars</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Booking</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Date</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  Client
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  Rating
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  Stars
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  Booking
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">
+                  Date
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -144,11 +187,15 @@ const WhatsAppFeedbackPage: React.FC = () => {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <Phone className="w-3.5 h-3.5 text-gray-400" />
-                      <span className="font-mono text-xs text-gray-600">{f.phone}</span>
+                      <span className="font-mono text-xs text-gray-600">
+                        {f.phone}
+                      </span>
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${RATING_COLOR[f.rating] || "bg-gray-100 text-gray-600"}`}>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-medium ${RATING_COLOR[f.rating] || "bg-gray-100 text-gray-600"}`}
+                    >
                       {f.rating || "—"}
                     </span>
                   </td>
@@ -166,7 +213,15 @@ const WhatsAppFeedbackPage: React.FC = () => {
                     {f.bookingId?.bookingNumber || "—"}
                   </td>
                   <td className="px-4 py-3 text-gray-500 text-xs">
-                    {f.receivedAt ? new Date(f.receivedAt).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
+                    {f.receivedAt
+                      ? new Date(f.receivedAt).toLocaleString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—"}
                   </td>
                 </tr>
               ))}

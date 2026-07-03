@@ -1151,7 +1151,9 @@ const SpecialReports = () => {
                     return true;
                   });
                 }
-                const serviceLineAmount = Number(matchItem?.amount ?? matchItem?.rate ?? 0);
+                const serviceLineAmount = Number(
+                  matchItem?.amount ?? matchItem?.rate ?? 0,
+                );
                 const pricingSubtotal = Number(booking.pricing?.subtotal || 0);
 
                 let finalServiceAmount = 0;
@@ -1923,7 +1925,10 @@ const SpecialReports = () => {
                   : [];
                 const normalized = payments.map((p: any) => ({
                   // Use actual paidAt date for paid entries so month-start doesn't fall outside range
-                  date: (!!p.paid && p.paidAt) ? p.paidAt : (p.month || p.paidAt || null),
+                  date:
+                    !!p.paid && p.paidAt
+                      ? p.paidAt
+                      : p.month || p.paidAt || null,
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
                   paidAt: p.paidAt || null,
@@ -2359,7 +2364,10 @@ const SpecialReports = () => {
                   : [];
                 const normalized = payments.map((p: any) => ({
                   // Use actual paidAt date for paid entries so month-start doesn't fall outside range
-                  date: (!!p.paid && p.paidAt) ? p.paidAt : (p.month || p.paidAt || null),
+                  date:
+                    !!p.paid && p.paidAt
+                      ? p.paidAt
+                      : p.month || p.paidAt || null,
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
                 }));

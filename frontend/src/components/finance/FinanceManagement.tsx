@@ -1402,7 +1402,9 @@ const FinanceManagement = () => {
                           <p className="text-sm text-gray-500">
                             Due:{" "}
                             {invoice.dueDate
-                              ? new Date(invoice.dueDate).toLocaleDateString("en-GB")
+                              ? new Date(invoice.dueDate).toLocaleDateString(
+                                  "en-GB",
+                                )
                               : "N/A"}
                           </p>
                         </div>

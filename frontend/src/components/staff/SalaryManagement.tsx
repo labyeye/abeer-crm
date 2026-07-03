@@ -289,16 +289,15 @@ const SalaryManagement = () => {
     const salaryItems = filteredSalaryRecords.map((s: any) => ({
       ...s,
       recordType: "salary" as const,
-      _sortDate:
-        s.paymentDate
-          ? new Date(s.paymentDate).getTime()
-          : s.date
+      _sortDate: s.paymentDate
+        ? new Date(s.paymentDate).getTime()
+        : s.date
           ? new Date(s.date).getTime()
           : s.createdAt
-          ? new Date(s.createdAt).getTime()
-          : s.year && s.month
-          ? new Date(s.year, s.month - 1).getTime()
-          : 0,
+            ? new Date(s.createdAt).getTime()
+            : s.year && s.month
+              ? new Date(s.year, s.month - 1).getTime()
+              : 0,
     }));
     const advanceItems = filteredAdvances.map((a: any) => ({
       ...a,
@@ -306,8 +305,8 @@ const SalaryManagement = () => {
       _sortDate: a.date
         ? new Date(a.date).getTime()
         : a.createdAt
-        ? new Date(a.createdAt).getTime()
-        : 0,
+          ? new Date(a.createdAt).getTime()
+          : 0,
     }));
     return [...salaryItems, ...advanceItems].sort(
       (a, b) => b._sortDate - a._sortDate,
@@ -647,20 +646,31 @@ const SalaryManagement = () => {
     if (sType !== "per_task") return;
     try {
       const tasksRes: any = await staffAPI.getUnpaidTasks(staffId);
-      const tasksList = Array.isArray(tasksRes) ? tasksRes : tasksRes.data || tasksRes.data?.data || [];
+      const tasksList = Array.isArray(tasksRes)
+        ? tasksRes
+        : tasksRes.data || tasksRes.data?.data || [];
       setUnpaidTasks(tasksList);
     } catch (e) {
       setUnpaidTasks([]);
     }
     try {
       const advRes: any = await advanceAPI.listAdvancesForStaff(staffId);
-      const advs = Array.isArray(advRes) ? advRes : advRes.data || advRes.data?.data || [];
-      setAvailableAdvance(advs.reduce((s: number, a: any) => s + (a.remaining || 0), 0));
-      const remainingOnly = (advs || []).filter((a: any) => (a.remaining || 0) > 0);
+      const advs = Array.isArray(advRes)
+        ? advRes
+        : advRes.data || advRes.data?.data || [];
+      setAvailableAdvance(
+        advs.reduce((s: number, a: any) => s + (a.remaining || 0), 0),
+      );
+      const remainingOnly = (advs || []).filter(
+        (a: any) => (a.remaining || 0) > 0,
+      );
       setModalAdvances(remainingOnly);
       const selFlags: Record<string, boolean> = {};
       const selDeds: Record<string, number> = {};
-      (remainingOnly || []).forEach((a: any) => { selFlags[a._id] = false; selDeds[a._id] = 0; });
+      (remainingOnly || []).forEach((a: any) => {
+        selFlags[a._id] = false;
+        selDeds[a._id] = 0;
+      });
       setSelectedAdvanceFlags(selFlags);
       setSelectedAdvanceDeductions(selDeds);
     } catch (e) {
@@ -754,7 +764,9 @@ const SalaryManagement = () => {
                   fd.date
                     ? new Date(fd.date).toLocaleDateString("en-GB")
                     : b.functionDetails?.date
-                      ? new Date(b.functionDetails.date).toLocaleDateString("en-GB")
+                      ? new Date(b.functionDetails.date).toLocaleDateString(
+                          "en-GB",
+                        )
                       : "",
                 );
               }
@@ -1259,7 +1271,11 @@ const SalaryManagement = () => {
       });
       return;
     }
-    if (!editSalaryId && paymentForm.paymentMethod === "cheque" && !paymentForm.chequeNumber) {
+    if (
+      !editSalaryId &&
+      paymentForm.paymentMethod === "cheque" &&
+      !paymentForm.chequeNumber
+    ) {
       addNotification({
         type: "error",
         title: "Required",
@@ -1280,18 +1296,18 @@ const SalaryManagement = () => {
         const selectedTasks = editSalaryId
           ? [
               ...editSalaryPaidTasks.filter((t: any) =>
-                selectedKeys.includes(t.taskKey)
+                selectedKeys.includes(t.taskKey),
               ),
               ...unpaidTasks.filter(
                 (task: any) =>
                   selectedKeys.includes(task.taskKey) &&
                   !editSalaryPaidTasks.some(
-                    (ep: any) => ep.taskKey === task.taskKey
-                  )
+                    (ep: any) => ep.taskKey === task.taskKey,
+                  ),
               ),
             ]
           : unpaidTasks.filter((task: any) =>
-              selectedKeys.includes(task.taskKey)
+              selectedKeys.includes(task.taskKey),
             );
 
         const basicTotal = selectedTasks.reduce(
@@ -1866,74 +1882,154 @@ const SalaryManagement = () => {
             {/* Unified Salary + Advance Records Table */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-100">
-                <h4 className="font-semibold text-gray-800">All Records (Salary & Advances)</h4>
+                <h4 className="font-semibold text-gray-800">
+                  All Records (Salary & Advances)
+                </h4>
               </div>
 
               {/* Mobile card view */}
               <div className="md:hidden divide-y divide-gray-100">
                 {combinedRecords.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-gray-500">No records found</div>
+                  <div className="py-6 text-center text-sm text-gray-500">
+                    No records found
+                  </div>
                 ) : (
                   combinedRecords.map((rec: any, idx: number) => {
                     if (rec.recordType === "advance") {
                       const a = rec;
                       const staffObj = a.staff
-                        ? typeof a.staff === "object" ? a.staff : staffList.find((st: any) => st._id === a.staff)
-                        : staffList.find((st: any) => st._id === (a.staffId || selectedStaffId));
-                      const staffName = staffObj?.name || staffObj?.staffName || "-";
+                        ? typeof a.staff === "object"
+                          ? a.staff
+                          : staffList.find((st: any) => st._id === a.staff)
+                        : staffList.find(
+                            (st: any) =>
+                              st._id === (a.staffId || selectedStaffId),
+                          );
+                      const staffName =
+                        staffObj?.name || staffObj?.staffName || "-";
                       const statusText =
-                        a.status === "returned" ? "returned"
-                        : a.status === "deducted" ? "deducted"
-                        : a.repaymentStatus === "paid" ? "applied"
-                        : a.repaymentStatus === "partial" ? "partial"
-                        : "pending";
+                        a.status === "returned"
+                          ? "returned"
+                          : a.status === "deducted"
+                            ? "deducted"
+                            : a.repaymentStatus === "paid"
+                              ? "applied"
+                              : a.repaymentStatus === "partial"
+                                ? "partial"
+                                : "pending";
                       return (
-                        <div key={`adv-${a._id || idx}`} className="p-4 hover:bg-gray-50 transition">
+                        <div
+                          key={`adv-${a._id || idx}`}
+                          className="p-4 hover:bg-gray-50 transition"
+                        >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <p className="text-sm font-semibold text-gray-900">{staffName}</p>
-                              <p className="text-xs text-gray-500">{new Date(a.date || a.createdAt).toLocaleDateString("en-GB")}</p>
+                              <p className="text-sm font-semibold text-gray-900">
+                                {staffName}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {new Date(
+                                  a.date || a.createdAt,
+                                ).toLocaleDateString("en-GB")}
+                              </p>
                             </div>
                             <div className="flex flex-col items-end gap-1">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Advance</span>
-                              <span className={getStatusBadgeClasses(statusText)}>{statusText}</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
+                                Advance
+                              </span>
+                              <span
+                                className={getStatusBadgeClasses(statusText)}
+                              >
+                                {statusText}
+                              </span>
                             </div>
                           </div>
-                          <p className="text-sm font-medium text-gray-900 mt-1">₹{(a.amount || 0).toLocaleString()}</p>
-                          {a.notes && <p className="text-xs text-gray-400 italic mt-1">{a.notes}</p>}
+                          <p className="text-sm font-medium text-gray-900 mt-1">
+                            ₹{(a.amount || 0).toLocaleString()}
+                          </p>
+                          {a.notes && (
+                            <p className="text-xs text-gray-400 italic mt-1">
+                              {a.notes}
+                            </p>
+                          )}
                         </div>
                       );
                     } else {
                       const s = rec;
                       const st = s.staff;
-                      const nameFromObj = st && (st.name || st.staffName || st.staff_name);
-                      const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
-                      const lookup = idFromObj ? staffList.find((x: any) => x._id === idFromObj) : null;
-                      const staffName = nameFromObj || lookup?.name || (typeof st === "string" ? st : "-");
-                      const sType = (lookup?.staffType || st?.staffType || "").toString().toLowerCase();
+                      const nameFromObj =
+                        st && (st.name || st.staffName || st.staff_name);
+                      const idFromObj =
+                        st && (st._id || (typeof st === "string" ? st : null));
+                      const lookup = idFromObj
+                        ? staffList.find((x: any) => x._id === idFromObj)
+                        : null;
+                      const staffName =
+                        nameFromObj ||
+                        lookup?.name ||
+                        (typeof st === "string" ? st : "-");
+                      const sType = (lookup?.staffType || st?.staffType || "")
+                        .toString()
+                        .toLowerCase();
                       const dateDisplay = s.paymentDate
                         ? new Date(s.paymentDate).toLocaleDateString("en-GB")
-                        : s.date ? new Date(s.date).toLocaleDateString("en-GB")
-                        : s.month && s.year ? `${s.month}/${s.year}` : "-";
+                        : s.date
+                          ? new Date(s.date).toLocaleDateString("en-GB")
+                          : s.month && s.year
+                            ? `${s.month}/${s.year}`
+                            : "-";
                       const details = sType.includes("task")
                         ? `${(s.paidTasks || []).length} task(s)`
                         : sType.includes("day")
-                        ? (s.date ? new Date(s.date).toLocaleDateString("en-GB") : "-")
-                        : (() => { const m = Number(s.month); const y = Number(s.year); return m && y ? new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "-"; })();
+                          ? s.date
+                            ? new Date(s.date).toLocaleDateString("en-GB")
+                            : "-"
+                          : (() => {
+                              const m = Number(s.month);
+                              const y = Number(s.year);
+                              return m && y
+                                ? new Date(y, m - 1, 1).toLocaleDateString(
+                                    "en-US",
+                                    { month: "short", year: "numeric" },
+                                  )
+                                : "-";
+                            })();
                       return (
-                        <div key={`sal-${s._id || idx}`} className="p-4 hover:bg-gray-50 transition">
+                        <div
+                          key={`sal-${s._id || idx}`}
+                          className="p-4 hover:bg-gray-50 transition"
+                        >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <p className="text-sm font-semibold text-gray-900">{staffName}</p>
-                              <p className="text-xs text-gray-500">{dateDisplay}</p>
+                              <p className="text-sm font-semibold text-gray-900">
+                                {staffName}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {dateDisplay}
+                              </p>
                             </div>
                             <div className="flex flex-col items-end gap-1">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">Salary</span>
-                              <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>{s.paymentStatus || "paid"}</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                Salary
+                              </span>
+                              <span
+                                className={getStatusBadgeClasses(
+                                  s.paymentStatus || "paid",
+                                )}
+                              >
+                                {s.paymentStatus || "paid"}
+                              </span>
                             </div>
                           </div>
                           <p className="text-xs text-gray-500">{details}</p>
-                          <p className="text-sm font-medium text-gray-900 mt-1">₹{(s.netSalary || s.basicSalary || 0).toLocaleString()}</p>
+                          <p className="text-sm font-medium text-gray-900 mt-1">
+                            ₹
+                            {(
+                              s.netSalary ||
+                              s.basicSalary ||
+                              0
+                            ).toLocaleString()}
+                          </p>
                         </div>
                       );
                     }
@@ -1946,21 +2042,38 @@ const SalaryManagement = () => {
                 <table className="min-w-full divide-y divide-gray-100 text-sm">
                   <thead className="bg-gray-50">
                     <tr>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Staff</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Date</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Type</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Details</th>
-                      <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Amount</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Status</th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Staff
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Type
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Details
+                      </th>
+                      <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Amount
+                      </th>
+                      <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                        Status
+                      </th>
                       {user?.role !== "staff" && (
-                        <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Actions</th>
+                        <th className="px-4 py-3 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                          Actions
+                        </th>
                       )}
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-100">
                     {combinedRecords.length === 0 ? (
                       <tr>
-                        <td colSpan={user?.role !== "staff" ? 7 : 6} className="py-8 text-center text-gray-500 text-sm">
+                        <td
+                          colSpan={user?.role !== "staff" ? 7 : 6}
+                          className="py-8 text-center text-gray-500 text-sm"
+                        >
                           No records found
                         </td>
                       </tr>
@@ -1969,27 +2082,56 @@ const SalaryManagement = () => {
                         if (rec.recordType === "advance") {
                           const a = rec;
                           const staffObj = a.staff
-                            ? typeof a.staff === "object" ? a.staff : staffList.find((st: any) => st._id === a.staff)
-                            : staffList.find((st: any) => st._id === (a.staffId || selectedStaffId));
-                          const staffName = staffObj?.name || staffObj?.staffName || "-";
+                            ? typeof a.staff === "object"
+                              ? a.staff
+                              : staffList.find((st: any) => st._id === a.staff)
+                            : staffList.find(
+                                (st: any) =>
+                                  st._id === (a.staffId || selectedStaffId),
+                              );
+                          const staffName =
+                            staffObj?.name || staffObj?.staffName || "-";
                           const statusText =
-                            a.status === "returned" ? "returned"
-                            : a.status === "deducted" ? "deducted"
-                            : a.repaymentStatus === "paid" ? "applied"
-                            : a.repaymentStatus === "partial" ? "partial"
-                            : "pending";
-                          const dateDisplay = new Date(a.date || a.createdAt).toLocaleDateString("en-GB");
+                            a.status === "returned"
+                              ? "returned"
+                              : a.status === "deducted"
+                                ? "deducted"
+                                : a.repaymentStatus === "paid"
+                                  ? "applied"
+                                  : a.repaymentStatus === "partial"
+                                    ? "partial"
+                                    : "pending";
+                          const dateDisplay = new Date(
+                            a.date || a.createdAt,
+                          ).toLocaleDateString("en-GB");
                           return (
-                            <tr key={`adv-${a._id || idx}`} className="hover:bg-amber-50/30 transition">
-                              <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">{staffName}</td>
-                              <td className="px-4 py-3 whitespace-nowrap text-gray-500">{dateDisplay}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Advance</span>
+                            <tr
+                              key={`adv-${a._id || idx}`}
+                              className="hover:bg-amber-50/30 transition"
+                            >
+                              <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
+                                {staffName}
                               </td>
-                              <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate">{a.notes || "-"}</td>
-                              <td className="px-4 py-3 whitespace-nowrap text-right font-medium text-gray-900">₹{(a.amount || 0).toLocaleString()}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-gray-500">
+                                {dateDisplay}
+                              </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className={getStatusBadgeClasses(statusText)}>{statusText}</span>
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+                                  Advance
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-gray-500 max-w-[200px] truncate">
+                                {a.notes || "-"}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-right font-medium text-gray-900">
+                                ₹{(a.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className={getStatusBadgeClasses(statusText)}
+                                >
+                                  {statusText}
+                                </span>
                               </td>
                               {user?.role !== "staff" && (
                                 <td className="px-4 py-3 whitespace-nowrap text-right">
@@ -1998,46 +2140,126 @@ const SalaryManagement = () => {
                                     <div className="relative">
                                       <button
                                         type="button"
-                                        onClick={() => setOpenStatusDropdownId(openStatusDropdownId === a._id ? null : a._id)}
+                                        onClick={() =>
+                                          setOpenStatusDropdownId(
+                                            openStatusDropdownId === a._id
+                                              ? null
+                                              : a._id,
+                                          )
+                                        }
                                         className={`flex items-center gap-1.5 px-3 py-1.5 border rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
                                           a.status === "returned"
                                             ? "bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100"
-                                            : a.status === "deducted" || a.repaymentStatus === "paid"
-                                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                                            : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                                            : a.status === "deducted" ||
+                                                a.repaymentStatus === "paid"
+                                              ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                                              : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
                                         }`}
                                       >
-                                        <span>{a.status === "returned" ? "Returned" : a.status === "deducted" || a.repaymentStatus === "paid" ? "Deducted" : "Pending"}</span>
-                                        <ChevronDown className={`w-3 h-3 transition-transform ${openStatusDropdownId === a._id ? "rotate-180" : ""}`} />
+                                        <span>
+                                          {a.status === "returned"
+                                            ? "Returned"
+                                            : a.status === "deducted" ||
+                                                a.repaymentStatus === "paid"
+                                              ? "Deducted"
+                                              : "Pending"}
+                                        </span>
+                                        <ChevronDown
+                                          className={`w-3 h-3 transition-transform ${openStatusDropdownId === a._id ? "rotate-180" : ""}`}
+                                        />
                                       </button>
                                       {openStatusDropdownId === a._id && (
                                         <>
-                                          <div className="fixed inset-0 z-[60]" onClick={() => setOpenStatusDropdownId(null)} />
+                                          <div
+                                            className="fixed inset-0 z-[60]"
+                                            onClick={() =>
+                                              setOpenStatusDropdownId(null)
+                                            }
+                                          />
                                           <div className="absolute right-0 top-full mt-1 w-40 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-1 duration-200">
-                                            {[{ id: "pending", label: "Pending" }, { id: "deducted", label: "Deduct Salary" }, { id: "returned", label: "Returned" }].map((opt) => (
+                                            {[
+                                              {
+                                                id: "pending",
+                                                label: "Pending",
+                                              },
+                                              {
+                                                id: "deducted",
+                                                label: "Deduct Salary",
+                                              },
+                                              {
+                                                id: "returned",
+                                                label: "Returned",
+                                              },
+                                            ].map((opt) => (
                                               <button
                                                 key={opt.id}
                                                 type="button"
                                                 onClick={async () => {
                                                   const status = opt.id;
                                                   if (status === "returned") {
-                                                    if (!window.confirm("Are you sure? This will mark the advance as returned and reverse any salary deduction.")) return;
+                                                    if (
+                                                      !window.confirm(
+                                                        "Are you sure? This will mark the advance as returned and reverse any salary deduction.",
+                                                      )
+                                                    )
+                                                      return;
                                                   }
                                                   try {
                                                     setLoading(true);
-                                                    setOpenStatusDropdownId(null);
-                                                    await advanceAPI.updateAdvance(a._id, { status });
-                                                    const advancePromises = staffList.map(async (s: any) => {
-                                                      try {
-                                                        const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
-                                                        const advs = Array.isArray(ar) ? ar : ar.data || ar.data?.data || [];
-                                                        return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
-                                                      } catch (e) { return []; }
-                                                    });
-                                                    const advanceResults = await Promise.all(advancePromises);
-                                                    setAdvances(advanceResults.flat().filter(Boolean));
+                                                    setOpenStatusDropdownId(
+                                                      null,
+                                                    );
+                                                    await advanceAPI.updateAdvance(
+                                                      a._id,
+                                                      { status },
+                                                    );
+                                                    const advancePromises =
+                                                      staffList.map(
+                                                        async (s: any) => {
+                                                          try {
+                                                            const ar: any =
+                                                              await advanceAPI.listAdvancesForStaff(
+                                                                s._id,
+                                                              );
+                                                            const advs =
+                                                              Array.isArray(ar)
+                                                                ? ar
+                                                                : ar.data ||
+                                                                  ar.data
+                                                                    ?.data ||
+                                                                  [];
+                                                            return advs.map(
+                                                              (adv: any) => ({
+                                                                ...adv,
+                                                                staff:
+                                                                  adv.staff ||
+                                                                  s,
+                                                              }),
+                                                            );
+                                                          } catch (e) {
+                                                            return [];
+                                                          }
+                                                        },
+                                                      );
+                                                    const advanceResults =
+                                                      await Promise.all(
+                                                        advancePromises,
+                                                      );
+                                                    setAdvances(
+                                                      advanceResults
+                                                        .flat()
+                                                        .filter(Boolean),
+                                                    );
                                                   } catch (err: any) {
-                                                    addNotification({ type: "error", title: "Error", message: err?.response?.data?.message || err?.message || "Failed to update advance" });
+                                                    addNotification({
+                                                      type: "error",
+                                                      title: "Error",
+                                                      message:
+                                                        err?.response?.data
+                                                          ?.message ||
+                                                        err?.message ||
+                                                        "Failed to update advance",
+                                                    });
                                                   } finally {
                                                     setLoading(false);
                                                   }
@@ -2058,20 +2280,46 @@ const SalaryManagement = () => {
                                         setEditAdvanceId(a._id);
                                         setAdvanceForm((f) => ({
                                           ...f,
-                                          staffId: a.staff?._id || a.staff || f.staffId,
+                                          staffId:
+                                            a.staff?._id ||
+                                            a.staff ||
+                                            f.staffId,
                                           amount: a.amount || 0,
-                                          date: a.date ? new Date(a.date).toISOString().slice(0, 10) : a.createdAt ? new Date(a.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+                                          date: a.date
+                                            ? new Date(a.date)
+                                                .toISOString()
+                                                .slice(0, 10)
+                                            : a.createdAt
+                                              ? new Date(a.createdAt)
+                                                  .toISOString()
+                                                  .slice(0, 10)
+                                              : new Date()
+                                                  .toISOString()
+                                                  .slice(0, 10),
                                           notes: a.notes || "",
                                         }));
                                         setShowAdvanceModal(true);
                                       }}
                                       className="px-2 py-1 border rounded text-xs bg-white hover:bg-gray-50"
-                                    >Edit</button>
+                                    >
+                                      Edit
+                                    </button>
                                     {/* WhatsApp advance */}
                                     {(() => {
-                                      const staffObj2 = staffList.find((s: any) => s._id === (a.staff?._id || a.staff));
-                                      const phone = staffObj2?.whatsapp || staffObj2?.phone || a.staff?.whatsapp || a.staff?.phone || "";
-                                      const name = staffObj2?.name || a.staff?.name || "Staff";
+                                      const staffObj2 = staffList.find(
+                                        (s: any) =>
+                                          s._id === (a.staff?._id || a.staff),
+                                      );
+                                      const phone =
+                                        staffObj2?.whatsapp ||
+                                        staffObj2?.phone ||
+                                        a.staff?.whatsapp ||
+                                        a.staff?.phone ||
+                                        "";
+                                      const name =
+                                        staffObj2?.name ||
+                                        a.staff?.name ||
+                                        "Staff";
                                       return phone ? (
                                         <WhatsAppButton
                                           entityType="salary"
@@ -2085,10 +2333,22 @@ const SalaryManagement = () => {
                                           label=""
                                           variablePreview={[
                                             { label: "Staff", value: name },
-                                            { label: "Amount", value: `₹${a.amount || 0}` },
-                                            { label: "Status", value: a.repaymentStatus || "not_repaid" },
+                                            {
+                                              label: "Amount",
+                                              value: `₹${a.amount || 0}`,
+                                            },
+                                            {
+                                              label: "Status",
+                                              value:
+                                                a.repaymentStatus ||
+                                                "not_repaid",
+                                            },
                                           ]}
-                                          sendFn={() => advanceAPI.sendWhatsAppAdvance(a._id)}
+                                          sendFn={() =>
+                                            advanceAPI.sendWhatsAppAdvance(
+                                              a._id,
+                                            )
+                                          }
                                         />
                                       ) : null;
                                     })()}
@@ -2096,28 +2356,60 @@ const SalaryManagement = () => {
                                     <button
                                       type="button"
                                       onClick={async () => {
-                                        if (!confirm("Delete this advance?")) return;
+                                        if (!confirm("Delete this advance?"))
+                                          return;
                                         try {
                                           setLoading(true);
                                           await advanceAPI.deleteAdvance(a._id);
-                                          const advancePromises = staffList.map(async (s: any) => {
-                                            try {
-                                              const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
-                                              const advs = Array.isArray(ar) ? ar : ar.data || ar.data?.data || [];
-                                              return advs.map((adv: any) => ({ ...adv, staff: adv.staff || s }));
-                                            } catch (e) { return []; }
+                                          const advancePromises = staffList.map(
+                                            async (s: any) => {
+                                              try {
+                                                const ar: any =
+                                                  await advanceAPI.listAdvancesForStaff(
+                                                    s._id,
+                                                  );
+                                                const advs = Array.isArray(ar)
+                                                  ? ar
+                                                  : ar.data ||
+                                                    ar.data?.data ||
+                                                    [];
+                                                return advs.map((adv: any) => ({
+                                                  ...adv,
+                                                  staff: adv.staff || s,
+                                                }));
+                                              } catch (e) {
+                                                return [];
+                                              }
+                                            },
+                                          );
+                                          const advanceResults =
+                                            await Promise.all(advancePromises);
+                                          setAdvances(
+                                            advanceResults
+                                              .flat()
+                                              .filter(Boolean),
+                                          );
+                                          addNotification({
+                                            type: "success",
+                                            title: "Deleted",
+                                            message: "Advance removed",
                                           });
-                                          const advanceResults = await Promise.all(advancePromises);
-                                          setAdvances(advanceResults.flat().filter(Boolean));
-                                          addNotification({ type: "success", title: "Deleted", message: "Advance removed" });
                                         } catch (err: any) {
-                                          addNotification({ type: "error", title: "Error", message: err?.message || "Failed to delete advance" });
+                                          addNotification({
+                                            type: "error",
+                                            title: "Error",
+                                            message:
+                                              err?.message ||
+                                              "Failed to delete advance",
+                                          });
                                         } finally {
                                           setLoading(false);
                                         }
                                       }}
                                       className="px-2 py-1 border rounded text-xs text-red-600 bg-white hover:bg-red-50"
-                                    >Delete</button>
+                                    >
+                                      Delete
+                                    </button>
                                   </div>
                                 </td>
                               )}
@@ -2126,56 +2418,129 @@ const SalaryManagement = () => {
                         } else {
                           const s = rec;
                           const st = s.staff;
-                          const nameFromObj = st && (st.name || st.staffName || st.staff_name);
-                          const idFromObj = st && (st._id || (typeof st === "string" ? st : null));
-                          const lookup = idFromObj ? staffList.find((x: any) => x._id === idFromObj) : null;
-                          const staffName = nameFromObj || lookup?.name || lookup?.staffName || (typeof st === "string" ? st : null) || "-";
-                          const sType = (lookup?.staffType || st?.staffType || "").toString().toLowerCase();
+                          const nameFromObj =
+                            st && (st.name || st.staffName || st.staff_name);
+                          const idFromObj =
+                            st &&
+                            (st._id || (typeof st === "string" ? st : null));
+                          const lookup = idFromObj
+                            ? staffList.find((x: any) => x._id === idFromObj)
+                            : null;
+                          const staffName =
+                            nameFromObj ||
+                            lookup?.name ||
+                            lookup?.staffName ||
+                            (typeof st === "string" ? st : null) ||
+                            "-";
+                          const sType = (
+                            lookup?.staffType ||
+                            st?.staffType ||
+                            ""
+                          )
+                            .toString()
+                            .toLowerCase();
                           const dateDisplay = s.paymentDate
-                            ? new Date(s.paymentDate).toLocaleDateString("en-GB")
-                            : s.date ? new Date(s.date).toLocaleDateString("en-GB")
-                            : s.month && s.year ? `${s.month}/${s.year}` : "-";
+                            ? new Date(s.paymentDate).toLocaleDateString(
+                                "en-GB",
+                              )
+                            : s.date
+                              ? new Date(s.date).toLocaleDateString("en-GB")
+                              : s.month && s.year
+                                ? `${s.month}/${s.year}`
+                                : "-";
                           const details = sType.includes("task")
                             ? (() => {
                                 const tasks = s.paidTasks || [];
-                                const bookings = [...new Set(tasks.map((t: any) => t.bookingNumber).filter(Boolean))];
-                                return `${tasks.length} task(s)${bookings.length ? ` | ${bookings.slice(0,2).join(", ")}${bookings.length > 2 ? "…" : ""}` : ""}`;
+                                const bookings = [
+                                  ...new Set(
+                                    tasks
+                                      .map((t: any) => t.bookingNumber)
+                                      .filter(Boolean),
+                                  ),
+                                ];
+                                return `${tasks.length} task(s)${bookings.length ? ` | ${bookings.slice(0, 2).join(", ")}${bookings.length > 2 ? "…" : ""}` : ""}`;
                               })()
                             : sType.includes("day")
-                            ? (s.date ? `Day: ${new Date(s.date).toLocaleDateString("en-GB")}` : "-")
-                            : (() => {
-                                const m = Number(s.month);
-                                const y = Number(s.year);
-                                return m && y ? new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : "-";
-                              })();
+                              ? s.date
+                                ? `Day: ${new Date(s.date).toLocaleDateString("en-GB")}`
+                                : "-"
+                              : (() => {
+                                  const m = Number(s.month);
+                                  const y = Number(s.year);
+                                  return m && y
+                                    ? new Date(y, m - 1, 1).toLocaleDateString(
+                                        "en-US",
+                                        { month: "short", year: "numeric" },
+                                      )
+                                    : "-";
+                                })();
                           const staffIdForWA = idFromObj;
-                          const staffObjForWA = staffIdForWA ? staffList.find((x: any) => x._id === staffIdForWA) : null;
-                          const phoneForWA = staffObjForWA?.whatsapp || staffObjForWA?.phone || st?.phone || "";
-                          const staffNameForWA = st?.name || staffObjForWA?.name || "";
+                          const staffObjForWA = staffIdForWA
+                            ? staffList.find((x: any) => x._id === staffIdForWA)
+                            : null;
+                          const phoneForWA =
+                            staffObjForWA?.whatsapp ||
+                            staffObjForWA?.phone ||
+                            st?.phone ||
+                            "";
+                          const staffNameForWA =
+                            st?.name || staffObjForWA?.name || "";
                           const netSalary = s.netSalary || s.basicSalary || 0;
                           const m = Number(s.month);
                           const y = Number(s.year);
-                          let period = s.period || (m && y && !Number.isNaN(m) && !Number.isNaN(y)
-                            ? new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
-                            : `${s.month || ""}/${s.year || ""}`);
+                          let period =
+                            s.period ||
+                            (m && y && !Number.isNaN(m) && !Number.isNaN(y)
+                              ? new Date(y, m - 1, 1).toLocaleDateString(
+                                  "en-US",
+                                  { month: "long", year: "numeric" },
+                                )
+                              : `${s.month || ""}/${s.year || ""}`);
                           if (sType === "per_task" || sType.includes("task")) {
-                            const taskCount = (s.paidTasks || []).reduce((acc: number, t: any) => acc + (Number(t.taskCount) || 1), 0);
-                            if (taskCount > 0) period = `${period} (${taskCount} Tasks)`;
+                            const taskCount = (s.paidTasks || []).reduce(
+                              (acc: number, t: any) =>
+                                acc + (Number(t.taskCount) || 1),
+                              0,
+                            );
+                            if (taskCount > 0)
+                              period = `${period} (${taskCount} Tasks)`;
                           } else if (/daily|per_day|per-day|day/.test(sType)) {
                             const days = s.attendance?.presentDays || 0;
                             if (days > 0) period = `${period} (${days} Days)`;
                           }
                           return (
-                            <tr key={`sal-${s._id || idx}`} className="hover:bg-primary/5 transition">
-                              <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">{staffName}</td>
-                              <td className="px-4 py-3 whitespace-nowrap text-gray-500">{dateDisplay}</td>
-                              <td className="px-4 py-3 whitespace-nowrap">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary">Salary</span>
+                            <tr
+                              key={`sal-${s._id || idx}`}
+                              className="hover:bg-primary/5 transition"
+                            >
+                              <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
+                                {staffName}
                               </td>
-                              <td className="px-4 py-3 text-gray-500 max-w-[220px] truncate" title={details}>{details}</td>
-                              <td className="px-4 py-3 whitespace-nowrap text-right font-medium text-gray-900">₹{netSalary.toLocaleString()}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-gray-500">
+                                {dateDisplay}
+                              </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className={getStatusBadgeClasses(s.paymentStatus || "paid")}>{s.paymentStatus || "paid"}</span>
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary">
+                                  Salary
+                                </span>
+                              </td>
+                              <td
+                                className="px-4 py-3 text-gray-500 max-w-[220px] truncate"
+                                title={details}
+                              >
+                                {details}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-right font-medium text-gray-900">
+                                ₹{netSalary.toLocaleString()}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap">
+                                <span
+                                  className={getStatusBadgeClasses(
+                                    s.paymentStatus || "paid",
+                                  )}
+                                >
+                                  {s.paymentStatus || "paid"}
+                                </span>
                               </td>
                               {user?.role !== "staff" && (
                                 <td className="px-4 py-3 whitespace-nowrap text-right">
@@ -2192,12 +2557,25 @@ const SalaryManagement = () => {
                                         size="sm"
                                         label=""
                                         variablePreview={[
-                                          { label: "Staff", value: staffNameForWA },
-                                          { label: "Net Salary", value: `₹${netSalary.toLocaleString()}` },
-                                          { label: "Method", value: s.paymentMethod || "Bank Transfer" },
+                                          {
+                                            label: "Staff",
+                                            value: staffNameForWA,
+                                          },
+                                          {
+                                            label: "Net Salary",
+                                            value: `₹${netSalary.toLocaleString()}`,
+                                          },
+                                          {
+                                            label: "Method",
+                                            value:
+                                              s.paymentMethod ||
+                                              "Bank Transfer",
+                                          },
                                           { label: "Period", value: period },
                                         ]}
-                                        sendFn={() => staffAPI.sendWhatsAppSalary(s._id)}
+                                        sendFn={() =>
+                                          staffAPI.sendWhatsAppSalary(s._id)
+                                        }
                                       />
                                     )}
                                     <button
@@ -2659,15 +3037,23 @@ const SalaryManagement = () => {
                     const isEditMode = !!editSalaryId;
                     const sortedTasks = isEditMode
                       ? [...editSalaryPaidTasks].sort((a, b) => {
-                          const dateA = a.taskDate ? new Date(a.taskDate).getTime() : 0;
-                          const dateB = b.taskDate ? new Date(b.taskDate).getTime() : 0;
+                          const dateA = a.taskDate
+                            ? new Date(a.taskDate).getTime()
+                            : 0;
+                          const dateB = b.taskDate
+                            ? new Date(b.taskDate).getTime()
+                            : 0;
                           return dateB - dateA;
                         })
                       : [...unpaidTasks].sort((a, b) => {
                           if (!a.isPaid && b.isPaid) return -1;
                           if (a.isPaid && !b.isPaid) return 1;
-                          const dateA = a.taskDate ? new Date(a.taskDate).getTime() : 0;
-                          const dateB = b.taskDate ? new Date(b.taskDate).getTime() : 0;
+                          const dateA = a.taskDate
+                            ? new Date(a.taskDate).getTime()
+                            : 0;
+                          const dateB = b.taskDate
+                            ? new Date(b.taskDate).getTime()
+                            : 0;
                           return dateB - dateA;
                         });
 
@@ -2675,7 +3061,9 @@ const SalaryManagement = () => {
                       <div className="mt-4">
                         <div className="flex items-center justify-between">
                           <h4 className="font-medium mb-2">
-                            {isEditMode ? "Tasks in this Payment (uncheck to remove)" : "Select Tasks to Pay"}
+                            {isEditMode
+                              ? "Tasks in this Payment (uncheck to remove)"
+                              : "Select Tasks to Pay"}
                           </h4>
                           {loadingAssigned && (
                             <Loader2 className="w-5 h-5 text-gray-500 animate-spin" />
@@ -2696,13 +3084,18 @@ const SalaryManagement = () => {
                                     }
                                     onChange={(e) => {
                                       const checked = e.target.checked;
-                                      const newSel: Record<string, boolean> = {};
+                                      const newSel: Record<string, boolean> =
+                                        {};
                                       sortedTasks.forEach((t) => {
                                         newSel[t.taskKey] = checked;
                                       });
                                       setSelectedTaskRows(newSel);
                                     }}
-                                    title={isEditMode ? "Select/deselect all tasks" : "Select/deselect all unpaid tasks"}
+                                    title={
+                                      isEditMode
+                                        ? "Select/deselect all tasks"
+                                        : "Select/deselect all unpaid tasks"
+                                    }
                                   />
                                 </th>
                                 <th className="p-2">Booking #</th>
@@ -2731,10 +3124,13 @@ const SalaryManagement = () => {
                                     key={task.taskKey}
                                     className={`hover:bg-gray-50 ${
                                       isEditMode
-                                        ? selectedTaskRows[task.taskKey] === false
+                                        ? selectedTaskRows[task.taskKey] ===
+                                          false
                                           ? "bg-red-50 opacity-60"
                                           : ""
-                                        : task.isPaid ? "bg-green-50" : ""
+                                        : task.isPaid
+                                          ? "bg-green-50"
+                                          : ""
                                     }`}
                                   >
                                     <td className="p-2">
@@ -2742,7 +3138,8 @@ const SalaryManagement = () => {
                                         type="checkbox"
                                         checked={
                                           isEditMode
-                                            ? selectedTaskRows[task.taskKey] !== false
+                                            ? selectedTaskRows[task.taskKey] !==
+                                              false
                                             : !!selectedTaskRows[task.taskKey]
                                         }
                                         disabled={!isEditMode && task.isPaid}
@@ -2785,7 +3182,8 @@ const SalaryManagement = () => {
                                     </td>
                                     <td className="p-2">
                                       {isEditMode ? (
-                                        selectedTaskRows[task.taskKey] === false ? (
+                                        selectedTaskRows[task.taskKey] ===
+                                        false ? (
                                           <span className="px-2 py-1 bg-red-100 text-red-700 rounded text-xs font-medium">
                                             Will remove
                                           </span>
@@ -2815,11 +3213,21 @@ const SalaryManagement = () => {
                                 </td>
                                 <td className="p-2 text-right text-green-700 text-lg">
                                   {(() => {
-                                    const taskSource = isEditMode ? editSalaryPaidTasks : unpaidTasks;
-                                    const selectedTotal = Object.keys(selectedTaskRows)
-                                      .filter((k) => selectedTaskRows[k] !== false && selectedTaskRows[k])
+                                    const taskSource = isEditMode
+                                      ? editSalaryPaidTasks
+                                      : unpaidTasks;
+                                    const selectedTotal = Object.keys(
+                                      selectedTaskRows,
+                                    )
+                                      .filter(
+                                        (k) =>
+                                          selectedTaskRows[k] !== false &&
+                                          selectedTaskRows[k],
+                                      )
                                       .reduce((sum, key) => {
-                                        const task = taskSource.find((t: any) => t.taskKey === key);
+                                        const task = taskSource.find(
+                                          (t: any) => t.taskKey === key,
+                                        );
                                         return sum + (task?.amount || 0);
                                       }, 0);
                                     const advanceApplied = Math.min(

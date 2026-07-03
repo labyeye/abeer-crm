@@ -288,9 +288,15 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
   if (directSend) {
     return (
       <button
-        onClick={() => { if (!sending) handleSend(); }}
+        onClick={() => {
+          if (!sending) handleSend();
+        }}
         disabled={disabled || !recipientPhone || sending}
-        title={!recipientPhone ? "No phone number" : `Send ${displayName} via WhatsApp`}
+        title={
+          !recipientPhone
+            ? "No phone number"
+            : `Send ${displayName} via WhatsApp`
+        }
         className={
           isIconOnly
             ? `inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${className}`
@@ -305,15 +311,37 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
       >
         {sending ? (
           <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+            <circle
+              className="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              strokeWidth="4"
+            />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8v8H4z"
+            />
           </svg>
         ) : (
-          <WhatsAppIcon className={isIconOnly ? "w-4 h-4" : size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"} />
+          <WhatsAppIcon
+            className={
+              isIconOnly ? "w-4 h-4" : size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4"
+            }
+          />
         )}
-        {!isIconOnly && (
-          result?.success ? "Sent!" : result ? "Failed" : sending ? "Sending…" : (label !== undefined ? label : "Send via WhatsApp")
-        )}
+        {!isIconOnly &&
+          (result?.success
+            ? "Sent!"
+            : result
+              ? "Failed"
+              : sending
+                ? "Sending…"
+                : label !== undefined
+                  ? label
+                  : "Send via WhatsApp")}
       </button>
     );
   }
@@ -432,9 +460,15 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
         const res = await captureSendFn(selected.templateName);
         if (res.success) {
           setResult({ success: true, message: "Sent!" });
-          setTimeout(() => { setSelected(null); setResult(null); }, 2000);
+          setTimeout(() => {
+            setSelected(null);
+            setResult(null);
+          }, 2000);
         } else {
-          setResult({ success: false, message: res.data?.error || "Failed to send." });
+          setResult({
+            success: false,
+            message: res.data?.error || "Failed to send.",
+          });
         }
       } catch (err: any) {
         setResult({ success: false, message: err?.message || "Send failed." });

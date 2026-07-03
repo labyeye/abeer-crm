@@ -891,9 +891,9 @@ const ReimbursementManagement: React.FC = () => {
                       <div className="flex justify-between">
                         <span className="text-gray-500">Date</span>
                         <span>
-                          {new Date(
-                            reimbursement.createdAt,
-                          ).toLocaleDateString("en-GB")}
+                          {new Date(reimbursement.createdAt).toLocaleDateString(
+                            "en-GB",
+                          )}
                         </span>
                       </div>
                     </div>

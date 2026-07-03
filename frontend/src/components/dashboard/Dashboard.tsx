@@ -464,7 +464,11 @@ const Dashboard = () => {
           fixedExpenseAPI.getMonthlyStatus(fixedExpenseParams),
           reimbursementAPI.getReimbursements(),
           loanAPI.listLoans({ limit: 100 }),
-          staffAPI.getAllSalaries({ month: today.getMonth() + 1, year: today.getFullYear(), limit: 200 }),
+          staffAPI.getAllSalaries({
+            month: today.getMonth() + 1,
+            year: today.getFullYear(),
+            limit: 200,
+          }),
         ]);
 
         setInventoryStats(inventoryRes.data);
@@ -896,7 +900,10 @@ const Dashboard = () => {
         if (item.status !== "approved") return false;
         if (!item.date) return false;
         const d = new Date(item.date);
-        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        return (
+          d.getMonth() === now.getMonth() &&
+          d.getFullYear() === now.getFullYear()
+        );
       });
       return (
         sum +
@@ -911,7 +918,12 @@ const Dashboard = () => {
     const salaries = Number(salaryThisMonth || 0);
 
     const total =
-      expSum + dailySum + fixedTotal + reimbursementSum + loanRepayments + salaries;
+      expSum +
+      dailySum +
+      fixedTotal +
+      reimbursementSum +
+      loanRepayments +
+      salaries;
 
     console.log("[Monthly Expense Breakdown]", {
       expenses: expSum,

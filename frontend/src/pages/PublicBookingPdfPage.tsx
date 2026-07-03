@@ -27,7 +27,9 @@ const PublicBookingPdfPage = () => {
   // Bare render mode: used by the backend's headless-browser PDF capture
   // (server-side WhatsApp send) — no toolbar/background, just the document.
   const renderOnly = useMemo(() => {
-    return new URLSearchParams(window.location.search).get("renderOnly") === "1";
+    return (
+      new URLSearchParams(window.location.search).get("renderOnly") === "1"
+    );
   }, []);
 
   useEffect(() => {

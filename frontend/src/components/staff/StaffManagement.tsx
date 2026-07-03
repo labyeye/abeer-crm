@@ -440,8 +440,7 @@ const StaffManagement = () => {
           ? staff.salary
           : { basic: staff.salary || 0, allowances: 0 },
       maritalStatus: (staff.maritalStatus || "unmarried") as
-        | "married"
-        | "unmarried",
+        "married" | "unmarried",
       grandfatherName: staff.grandfatherName || "",
       children: {
         boysCount: staff.children?.boys?.count || 0,

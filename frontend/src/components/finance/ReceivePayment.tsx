@@ -100,7 +100,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       });
     } catch (err) {
       console.error("Failed to download receipt", err);
-      addNotification({ type: "error", title: "Error", message: "Failed to download receipt" });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to download receipt",
+      });
     }
   };
 
@@ -113,7 +117,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       });
     } catch (err) {
       console.error("Failed to preview receipt", err);
-      addNotification({ type: "error", title: "Error", message: "Failed to preview receipt" });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to preview receipt",
+      });
     }
   };
 
@@ -233,8 +241,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     }
     if (filterSearch.trim()) {
       const q = filterSearch.trim().toLowerCase();
-      const clientName = (typeof p.client === "object" ? p.client?.name : clients.find((c) => c._id === p.client)?.name) || "";
-      const bookingNum = p.booking?.bookingNumber || p.bookings?.[0]?.bookingNumber || "";
+      const clientName =
+        (typeof p.client === "object"
+          ? p.client?.name
+          : clients.find((c) => c._id === p.client)?.name) || "";
+      const bookingNum =
+        p.booking?.bookingNumber || p.bookings?.[0]?.bookingNumber || "";
       const notes = p.notes || "";
       const ref = p.transactionId || p.reference || p.chequeNumber || "";
       if (
@@ -242,7 +254,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         !bookingNum.toLowerCase().includes(q) &&
         !notes.toLowerCase().includes(q) &&
         !ref.toLowerCase().includes(q)
-      ) return false;
+      )
+        return false;
     }
     return true;
   });
@@ -512,7 +525,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
       setSaving(false);
       if (onDone) onDone();
-      addNotification({ type: "success", title: editingPaymentId ? "Payment Updated" : "Payment Saved", message: editingPaymentId ? "Payment updated and booking balance refreshed." : "Payment recorded successfully." });
+      addNotification({
+        type: "success",
+        title: editingPaymentId ? "Payment Updated" : "Payment Saved",
+        message: editingPaymentId
+          ? "Payment updated and booking balance refreshed."
+          : "Payment recorded successfully.",
+      });
       setEditingPaymentId(null);
       setShowModal(false);
 
@@ -636,24 +655,35 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       await paymentAPI.deletePayment(p._id);
 
       if (selectedBooking) {
-        const res2 = await paymentAPI.getPayments({ booking: selectedBooking, limit: 100 });
-        const list2 = Array.isArray(res2) ? res2 : res2?.data ?? [];
+        const res2 = await paymentAPI.getPayments({
+          booking: selectedBooking,
+          limit: 100,
+        });
+        const list2 = Array.isArray(res2) ? res2 : (res2?.data ?? []);
         setBookingPayments(list2);
       }
 
       if (selectedClient) {
         const resb = await paymentAPI.getClientBookings(selectedClient);
-        const listb = Array.isArray(resb) ? resb : resb?.data ?? [];
+        const listb = Array.isArray(resb) ? resb : (resb?.data ?? []);
         setBookings(listb);
       }
 
       await refreshAllPayments();
       window.dispatchEvent(new CustomEvent("payment:updated"));
 
-      addNotification({ type: "success", title: "Payment Deleted", message: "Payment deleted and booking balance updated." });
+      addNotification({
+        type: "success",
+        title: "Payment Deleted",
+        message: "Payment deleted and booking balance updated.",
+      });
     } catch (e) {
       console.error("Failed to delete payment", e);
-      addNotification({ type: "error", title: "Error", message: "Failed to delete payment." });
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to delete payment.",
+      });
     } finally {
       setDeleting(false);
       setDeleteConfirmPayment(null);
@@ -718,7 +748,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     : "All Payment History & Bills"}
                 </h3>
                 <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
-                  {filteredPayments.length}{allPayments.length !== filteredPayments.length ? ` of ${allPayments.length}` : ""} records | ₹
+                  {filteredPayments.length}
+                  {allPayments.length !== filteredPayments.length
+                    ? ` of ${allPayments.length}`
+                    : ""}{" "}
+                  records | ₹
                   {filteredPayments
                     .reduce((sum, p) => sum + Number(p.amount || 0), 0)
                     .toLocaleString("en-IN")}
@@ -747,20 +781,47 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     <div className="relative min-w-[130px]">
                       <button
                         type="button"
-                        onClick={() => { setIsFilterMethodOpen(!isFilterMethodOpen); setIsFilterClientOpen(false); }}
+                        onClick={() => {
+                          setIsFilterMethodOpen(!isFilterMethodOpen);
+                          setIsFilterClientOpen(false);
+                        }}
                         className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterMethodOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                       >
-                        <span className="truncate">{filterMethod === "all" ? "All Methods" : filterMethod.replace("_", " ").toUpperCase()}</span>
-                        <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isFilterMethodOpen ? "rotate-180" : ""}`} />
+                        <span className="truncate">
+                          {filterMethod === "all"
+                            ? "All Methods"
+                            : filterMethod.replace("_", " ").toUpperCase()}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-gray-400 transition-transform ${isFilterMethodOpen ? "rotate-180" : ""}`}
+                        />
                       </button>
                       {isFilterMethodOpen && (
                         <>
-                          <div className="fixed inset-0 z-[60]" onClick={() => setIsFilterMethodOpen(false)} />
+                          <div
+                            className="fixed inset-0 z-[60]"
+                            onClick={() => setIsFilterMethodOpen(false)}
+                          />
                           <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1">
-                            {["all", "cash", "upi", "bank_transfer", "cheque", "advance"].map((m) => (
-                              <button key={m} onClick={() => { setFilterMethod(m); setIsFilterMethodOpen(false); }}
-                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterMethod === m ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
-                                {m === "all" ? "All Methods" : m.replace("_", " ").toUpperCase()}
+                            {[
+                              "all",
+                              "cash",
+                              "upi",
+                              "bank_transfer",
+                              "cheque",
+                              "advance",
+                            ].map((m) => (
+                              <button
+                                key={m}
+                                onClick={() => {
+                                  setFilterMethod(m);
+                                  setIsFilterMethodOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterMethod === m ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
+                                {m === "all"
+                                  ? "All Methods"
+                                  : m.replace("_", " ").toUpperCase()}
                               </button>
                             ))}
                           </div>
@@ -773,23 +834,47 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       <div className="relative min-w-[140px]">
                         <button
                           type="button"
-                          onClick={() => { setIsFilterClientOpen(!isFilterClientOpen); setIsFilterMethodOpen(false); }}
+                          onClick={() => {
+                            setIsFilterClientOpen(!isFilterClientOpen);
+                            setIsFilterMethodOpen(false);
+                          }}
                           className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterClientOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                         >
-                          <span className="truncate">{filterClient === "all" ? "All Clients" : clients.find((c) => c._id === filterClient)?.name || "All Clients"}</span>
-                          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isFilterClientOpen ? "rotate-180" : ""}`} />
+                          <span className="truncate">
+                            {filterClient === "all"
+                              ? "All Clients"
+                              : clients.find((c) => c._id === filterClient)
+                                  ?.name || "All Clients"}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-gray-400 transition-transform ${isFilterClientOpen ? "rotate-180" : ""}`}
+                          />
                         </button>
                         {isFilterClientOpen && (
                           <>
-                            <div className="fixed inset-0 z-[60]" onClick={() => setIsFilterClientOpen(false)} />
+                            <div
+                              className="fixed inset-0 z-[60]"
+                              onClick={() => setIsFilterClientOpen(false)}
+                            />
                             <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto">
-                              <button onClick={() => { setFilterClient("all"); setIsFilterClientOpen(false); }}
-                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
+                              <button
+                                onClick={() => {
+                                  setFilterClient("all");
+                                  setIsFilterClientOpen(false);
+                                }}
+                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                              >
                                 All Clients
                               </button>
                               {clients.map((c) => (
-                                <button key={c._id} onClick={() => { setFilterClient(c._id); setIsFilterClientOpen(false); }}
-                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}>
+                                <button
+                                  key={c._id}
+                                  onClick={() => {
+                                    setFilterClient(c._id);
+                                    setIsFilterClientOpen(false);
+                                  }}
+                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                                >
                                   {c.name}
                                 </button>
                               ))}
@@ -800,16 +885,38 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     )}
 
                     {/* Date range */}
-                    <input type="date" value={filterDateFrom} onChange={(e) => setFilterDateFrom(e.target.value)}
-                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary" />
-                    <span className="text-gray-400 text-sm hidden sm:inline">–</span>
-                    <input type="date" value={filterDateTo} onChange={(e) => setFilterDateTo(e.target.value)}
-                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary" />
+                    <input
+                      type="date"
+                      value={filterDateFrom}
+                      onChange={(e) => setFilterDateFrom(e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    />
+                    <span className="text-gray-400 text-sm hidden sm:inline">
+                      –
+                    </span>
+                    <input
+                      type="date"
+                      value={filterDateTo}
+                      onChange={(e) => setFilterDateTo(e.target.value)}
+                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    />
 
                     {/* Clear */}
-                    {(filterSearch || filterMethod !== "all" || filterClient !== "all" || filterDateFrom || filterDateTo) && (
-                      <button onClick={() => { setFilterSearch(""); setFilterMethod("all"); setFilterClient("all"); setFilterDateFrom(""); setFilterDateTo(""); }}
-                        className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap">
+                    {(filterSearch ||
+                      filterMethod !== "all" ||
+                      filterClient !== "all" ||
+                      filterDateFrom ||
+                      filterDateTo) && (
+                      <button
+                        onClick={() => {
+                          setFilterSearch("");
+                          setFilterMethod("all");
+                          setFilterClient("all");
+                          setFilterDateFrom("");
+                          setFilterDateTo("");
+                        }}
+                        className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap"
+                      >
                         <X className="w-3 h-3" /> Clear
                       </button>
                     )}
@@ -827,279 +934,294 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   <div className="text-center py-12 text-gray-400">
                     <Search className="w-10 h-10 mx-auto mb-3 opacity-30" />
                     <p className="font-medium">No payments match the filters</p>
-                    <button onClick={() => { setFilterSearch(""); setFilterMethod("all"); setFilterClient("all"); setFilterDateFrom(""); setFilterDateTo(""); }}
-                      className="mt-3 text-sm text-primary underline">Clear filters</button>
+                    <button
+                      onClick={() => {
+                        setFilterSearch("");
+                        setFilterMethod("all");
+                        setFilterClient("all");
+                        setFilterDateFrom("");
+                        setFilterDateTo("");
+                      }}
+                      className="mt-3 text-sm text-primary underline"
+                    >
+                      Clear filters
+                    </button>
                   </div>
-                ) :
-                <div className="overflow-x-auto rounded-lg border border-gray-100">
-                  <table className="w-full text-sm table-auto border-collapse">
-                    <thead>
-                      <tr className="text-left text-gray-700 bg-gray-50/80 backdrop-blur-sm sticky top-0">
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Date
-                        </th>
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Amount (₹)
-                        </th>
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Method
-                        </th>
-                        {user?.role !== "client" && (
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border border-gray-100">
+                    <table className="w-full text-sm table-auto border-collapse">
+                      <thead>
+                        <tr className="text-left text-gray-700 bg-gray-50/80 backdrop-blur-sm sticky top-0">
                           <th className="px-4 py-4 font-bold border-b border-gray-200">
-                            Client
+                            Date
                           </th>
-                        )}
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Booking
-                        </th>
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Advance Credit
-                        </th>
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Notes
-                        </th>
-                        <th className="px-4 py-4 font-bold border-b border-gray-200">
-                          Action
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 bg-white">
-                      {filteredPayments.map((p: any) => {
-                        const advanceCredit = Number(p.advanceCredit || 0);
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Amount (₹)
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Method
+                          </th>
+                          {user?.role !== "client" && (
+                            <th className="px-4 py-4 font-bold border-b border-gray-200">
+                              Client
+                            </th>
+                          )}
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Booking
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Advance Credit
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Notes
+                          </th>
+                          <th className="px-4 py-4 font-bold border-b border-gray-200">
+                            Action
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 bg-white">
+                        {filteredPayments.map((p: any) => {
+                          const advanceCredit = Number(p.advanceCredit || 0);
 
-                        return (
-                          <tr
-                            key={p._id}
-                            className="hover:bg-gray-50/80 transition-all duration-150"
-                          >
-                            <td className="px-4 py-4 text-gray-600 font-medium">
-                              {new Date(
-                                p.date || p.createdAt,
-                              ).toLocaleDateString("en-IN")}
-                            </td>
-                            <td className="px-4 py-4 font-bold text-gray-900">
-                              ₹{Number(p.amount).toLocaleString("en-IN")}
-                            </td>
-                            <td className="px-4 py-4">
-                              <span className="inline-flex items-center px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-md text-xs font-bold ring-1 ring-inset ring-indigo-700/10">
-                                {String(p.method).toUpperCase()}
-                              </span>
-                              {(p.method === "upi" ||
-                                p.method === "bank_transfer") &&
-                                (p.transactionId || p.reference) && (
-                                  <span className="block text-[10px] text-gray-400 mt-1.5 font-medium truncate max-w-[120px]">
-                                    Ref: {p.transactionId || p.reference}
+                          return (
+                            <tr
+                              key={p._id}
+                              className="hover:bg-gray-50/80 transition-all duration-150"
+                            >
+                              <td className="px-4 py-4 text-gray-600 font-medium">
+                                {new Date(
+                                  p.date || p.createdAt,
+                                ).toLocaleDateString("en-IN")}
+                              </td>
+                              <td className="px-4 py-4 font-bold text-gray-900">
+                                ₹{Number(p.amount).toLocaleString("en-IN")}
+                              </td>
+                              <td className="px-4 py-4">
+                                <span className="inline-flex items-center px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-md text-xs font-bold ring-1 ring-inset ring-indigo-700/10">
+                                  {String(p.method).toUpperCase()}
+                                </span>
+                                {(p.method === "upi" ||
+                                  p.method === "bank_transfer") &&
+                                  (p.transactionId || p.reference) && (
+                                    <span className="block text-[10px] text-gray-400 mt-1.5 font-medium truncate max-w-[120px]">
+                                      Ref: {p.transactionId || p.reference}
+                                    </span>
+                                  )}
+                                {p.method === "cheque" && p.chequeNumber && (
+                                  <span className="block text-[10px] text-gray-400 mt-1.5 font-medium">
+                                    Chq: {p.chequeNumber}
                                   </span>
                                 )}
-                              {p.method === "cheque" && p.chequeNumber && (
-                                <span className="block text-[10px] text-gray-400 mt-1.5 font-medium">
-                                  Chq: {p.chequeNumber}
-                                </span>
-                              )}
-                            </td>
-                            {user?.role !== "client" && (
-                              <td className="px-4 py-4 text-gray-600 font-medium">
-                                {(p.client &&
-                                  (p.client.name || p.client.displayName)) ||
-                                  clients.find((c) => c._id === p.client)
-                                    ?.name ||
-                                  "—"}
                               </td>
-                            )}
-                            <td className="px-4 py-4">
-                              {p.bookings &&
-                              Array.isArray(p.bookings) &&
-                              p.bookings.length > 1 ? (
-                                <span className="text-xs bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-bold ring-1 ring-inset ring-purple-700/10">
-                                  Multi ({p.bookings.length})
-                                </span>
-                              ) : (
-                                <span className="text-gray-600 font-medium">
-                                  {(p.booking &&
-                                    (p.booking.bookingNumber ||
-                                      p.booking.title)) ||
-                                    bookings.find((b) => b._id === p.booking)
-                                      ?.bookingNumber ||
-                                    (p.bookings &&
-                                      p.bookings[0] &&
-                                      (p.bookings[0].bookingNumber ||
-                                        p.bookings[0].title)) ||
+                              {user?.role !== "client" && (
+                                <td className="px-4 py-4 text-gray-600 font-medium">
+                                  {(p.client &&
+                                    (p.client.name || p.client.displayName)) ||
+                                    clients.find((c) => c._id === p.client)
+                                      ?.name ||
                                     "—"}
-                                </span>
+                                </td>
                               )}
-                            </td>
-                            <td className="px-4 py-4">
-                              {advanceCredit > 0 ? (
-                                <span className="inline-flex items-center px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md text-xs font-bold ring-1 ring-inset ring-emerald-700/10">
-                                  +₹{advanceCredit.toLocaleString("en-IN")}
-                                </span>
-                              ) : (
-                                <span className="text-gray-300">—</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-4">
-                              <span className="text-xs text-gray-500 font-medium italic truncate max-w-[150px] block">
-                                {p.notes || "No notes"}
-                              </span>
-                            </td>
-                            <td className="px-4 py-4">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handlePreviewReceipt(p)}
-                                  className="p-2 bg-sky-50 text-sky-700 rounded-lg translate hover:bg-sky-100"
-                                  title="Preview Receipt"
-                                >
-                                  <Eye className="w-4.5 h-4.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDownloadReceipt(p)}
-                                  className="p-2 bg-primary-50 text-primary-600 rounded-lg translate hover:bg-primary-100"
-                                  title="Download Receipt"
-                                >
-                                  <Download className="w-4.5 h-4.5" />
-                                </button>
-                                {/* WhatsApp payment confirmation */}
-                                {user?.role !== "client" &&
-                                  (() => {
-                                    const clientObj =
-                                      typeof p.client === "object"
-                                        ? p.client
-                                        : clients.find(
-                                            (c: any) =>
-                                              c._id ===
-                                              (p.client?._id || p.client),
-                                          );
-                                    const phone =
-                                      clientObj?.whatsapp ||
-                                      clientObj?.phone ||
-                                      "";
-                                    const dateStr = p.date
-                                      ? new Date(p.date).toLocaleDateString(
-                                          "en-IN",
-                                          {
-                                            day: "2-digit",
-                                            month: "short",
-                                            year: "numeric",
-                                          },
-                                        )
-                                      : new Date().toLocaleDateString("en-IN");
-                                    return phone ? (
-                                      <WhatsAppButton
-                                        entityType="payment"
-                                        entityId={p._id}
-                                        templateName="payment_confirmation"
-                                        templateDisplayName="Payment Confirmation"
-                                        recipientPhone={phone}
-                                        recipientName={clientObj?.name || ""}
-                                        recipientType="client"
-                                        size="sm"
-                                        label=""
-                                        variablePreview={[
-                                          {
-                                            label: "Client",
-                                            value: clientObj?.name || "",
-                                          },
-                                          {
-                                            label: "Receipt No.",
-                                            value: p.receiptNumber || "",
-                                          },
-                                          {
-                                            label: "Paid Amount",
-                                            value: `₹${p.amount || 0}`,
-                                          },
-                                          {
-                                            label: "Remaining",
-                                            value: `₹${p.remainingAmount ?? p.booking?.pricing?.remainingAmount ?? 0}`,
-                                          },
-                                          { label: "Date", value: dateStr },
-                                        ]}
-                                        sendFn={async () => {
-                                          const publicUrl =
-                                            await getReceiptPublicUrl(p);
-                                          const bytes =
-                                            await buildReceivePaymentPdfBytes(
-                                              p,
-                                              {
-                                                qrPublicUrl: publicUrl,
-                                                qrPositionMm:
-                                                  DEFAULT_RECEIPT_QR_POSITION_MM,
-                                              },
-                                            );
-                                          const pdfBlob = new Blob(
-                                            [bytes.buffer as ArrayBuffer],
-                                            { type: "application/pdf" },
-                                          );
-                                          return whatsappAPI.sendWithPdf({
-                                            pdfBlob,
-                                            filename: `Receipt_${p.receiptNumber || p._id}.pdf`,
-                                            to:
-                                              clientObj?.whatsapp ||
-                                              clientObj?.phone ||
-                                              "",
-                                            recipientName:
-                                              clientObj?.name || "",
-                                            recipientType: "client",
-                                            entityType: "payment",
-                                            entityId: p._id,
-                                            templateName:
-                                              "payment_confirmation",
-                                            // payment_confirmation: clientName, receiptNo, invoiceNo, paid, remaining, method, txnId, date
-                                            bodyParams: [
-                                              clientObj?.name || "",
-                                              p.receiptNumber || "",
-                                              (p.booking as any)
-                                                ?.bookingNumber ||
-                                                (p.bookings as any)?.[0]
-                                                  ?.bookingNumber ||
-                                                "-",
-                                              `₹${(p.amount || 0).toLocaleString("en-IN")}`,
-                                              `₹${(p.remainingAmount ?? (p.booking as any)?.pricing?.remainingAmount ?? 0).toLocaleString("en-IN")}`,
-                                              (p.method || "cash")
-                                                .replace(/_/g, " ")
-                                                .replace(/\b\w/g, (c: string) =>
-                                                  c.toUpperCase(),
-                                                ),
-                                              p.transactionId ||
-                                                p.chequeNumber ||
-                                                p.reference ||
-                                                "-",
-                                              dateStr,
-                                            ],
-                                          });
-                                        }}
-                                      />
-                                    ) : null;
-                                  })()}
-                                {user?.role !== "client" && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleEdit(p)}
-                                      className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100"
-                                      title="Edit Payment"
-                                    >
-                                      <Pencil className="w-4.5 h-4.5" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDelete(p)}
-                                      className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
-                                      title="Delete Payment"
-                                    >
-                                      <Trash className="w-4.5 h-4.5" />
-                                    </button>
-                                  </>
+                              <td className="px-4 py-4">
+                                {p.bookings &&
+                                Array.isArray(p.bookings) &&
+                                p.bookings.length > 1 ? (
+                                  <span className="text-xs bg-purple-50 text-purple-700 px-3 py-1 rounded-full font-bold ring-1 ring-inset ring-purple-700/10">
+                                    Multi ({p.bookings.length})
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-600 font-medium">
+                                    {(p.booking &&
+                                      (p.booking.bookingNumber ||
+                                        p.booking.title)) ||
+                                      bookings.find((b) => b._id === p.booking)
+                                        ?.bookingNumber ||
+                                      (p.bookings &&
+                                        p.bookings[0] &&
+                                        (p.bookings[0].bookingNumber ||
+                                          p.bookings[0].title)) ||
+                                      "—"}
+                                  </span>
                                 )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              </td>
+                              <td className="px-4 py-4">
+                                {advanceCredit > 0 ? (
+                                  <span className="inline-flex items-center px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-md text-xs font-bold ring-1 ring-inset ring-emerald-700/10">
+                                    +₹{advanceCredit.toLocaleString("en-IN")}
+                                  </span>
+                                ) : (
+                                  <span className="text-gray-300">—</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-4">
+                                <span className="text-xs text-gray-500 font-medium italic truncate max-w-[150px] block">
+                                  {p.notes || "No notes"}
+                                </span>
+                              </td>
+                              <td className="px-4 py-4">
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePreviewReceipt(p)}
+                                    className="p-2 bg-sky-50 text-sky-700 rounded-lg translate hover:bg-sky-100"
+                                    title="Preview Receipt"
+                                  >
+                                    <Eye className="w-4.5 h-4.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDownloadReceipt(p)}
+                                    className="p-2 bg-primary-50 text-primary-600 rounded-lg translate hover:bg-primary-100"
+                                    title="Download Receipt"
+                                  >
+                                    <Download className="w-4.5 h-4.5" />
+                                  </button>
+                                  {/* WhatsApp payment confirmation */}
+                                  {user?.role !== "client" &&
+                                    (() => {
+                                      const clientObj =
+                                        typeof p.client === "object"
+                                          ? p.client
+                                          : clients.find(
+                                              (c: any) =>
+                                                c._id ===
+                                                (p.client?._id || p.client),
+                                            );
+                                      const phone =
+                                        clientObj?.whatsapp ||
+                                        clientObj?.phone ||
+                                        "";
+                                      const dateStr = p.date
+                                        ? new Date(p.date).toLocaleDateString(
+                                            "en-IN",
+                                            {
+                                              day: "2-digit",
+                                              month: "short",
+                                              year: "numeric",
+                                            },
+                                          )
+                                        : new Date().toLocaleDateString(
+                                            "en-IN",
+                                          );
+                                      return phone ? (
+                                        <WhatsAppButton
+                                          entityType="payment"
+                                          entityId={p._id}
+                                          templateName="payment_confirmation"
+                                          templateDisplayName="Payment Confirmation"
+                                          recipientPhone={phone}
+                                          recipientName={clientObj?.name || ""}
+                                          recipientType="client"
+                                          size="sm"
+                                          label=""
+                                          variablePreview={[
+                                            {
+                                              label: "Client",
+                                              value: clientObj?.name || "",
+                                            },
+                                            {
+                                              label: "Receipt No.",
+                                              value: p.receiptNumber || "",
+                                            },
+                                            {
+                                              label: "Paid Amount",
+                                              value: `₹${p.amount || 0}`,
+                                            },
+                                            {
+                                              label: "Remaining",
+                                              value: `₹${p.remainingAmount ?? p.booking?.pricing?.remainingAmount ?? 0}`,
+                                            },
+                                            { label: "Date", value: dateStr },
+                                          ]}
+                                          sendFn={async () => {
+                                            const publicUrl =
+                                              await getReceiptPublicUrl(p);
+                                            const bytes =
+                                              await buildReceivePaymentPdfBytes(
+                                                p,
+                                                {
+                                                  qrPublicUrl: publicUrl,
+                                                  qrPositionMm:
+                                                    DEFAULT_RECEIPT_QR_POSITION_MM,
+                                                },
+                                              );
+                                            const pdfBlob = new Blob(
+                                              [bytes.buffer as ArrayBuffer],
+                                              { type: "application/pdf" },
+                                            );
+                                            return whatsappAPI.sendWithPdf({
+                                              pdfBlob,
+                                              filename: `Receipt_${p.receiptNumber || p._id}.pdf`,
+                                              to:
+                                                clientObj?.whatsapp ||
+                                                clientObj?.phone ||
+                                                "",
+                                              recipientName:
+                                                clientObj?.name || "",
+                                              recipientType: "client",
+                                              entityType: "payment",
+                                              entityId: p._id,
+                                              templateName:
+                                                "payment_confirmation",
+                                              // payment_confirmation: clientName, receiptNo, invoiceNo, paid, remaining, method, txnId, date
+                                              bodyParams: [
+                                                clientObj?.name || "",
+                                                p.receiptNumber || "",
+                                                (p.booking as any)
+                                                  ?.bookingNumber ||
+                                                  (p.bookings as any)?.[0]
+                                                    ?.bookingNumber ||
+                                                  "-",
+                                                `₹${(p.amount || 0).toLocaleString("en-IN")}`,
+                                                `₹${(p.remainingAmount ?? (p.booking as any)?.pricing?.remainingAmount ?? 0).toLocaleString("en-IN")}`,
+                                                (p.method || "cash")
+                                                  .replace(/_/g, " ")
+                                                  .replace(
+                                                    /\b\w/g,
+                                                    (c: string) =>
+                                                      c.toUpperCase(),
+                                                  ),
+                                                p.transactionId ||
+                                                  p.chequeNumber ||
+                                                  p.reference ||
+                                                  "-",
+                                                dateStr,
+                                              ],
+                                            });
+                                          }}
+                                        />
+                                      ) : null;
+                                    })()}
+                                  {user?.role !== "client" && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleEdit(p)}
+                                        className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100"
+                                        title="Edit Payment"
+                                      >
+                                        <Pencil className="w-4.5 h-4.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDelete(p)}
+                                        className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
+                                        title="Delete Payment"
+                                      >
+                                        <Trash className="w-4.5 h-4.5" />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )
               ) : (
                 <div className="text-center py-16 bg-gray-50/50 rounded-lg border-2 border-dashed border-gray-200">
                   <ReceiptIndianRupee className="h-14 w-14 text-gray-300 mx-auto mb-4" />
@@ -1770,9 +1892,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   b._id,
                                 );
                                 const rowValue = bookingRowAmounts[b._id] || 0;
-                                const overLimit = checked && rowValue > remainingAmt + 0.01;
+                                const overLimit =
+                                  checked && rowValue > remainingAmt + 0.01;
                                 return (
-                                  <tr key={b._id} className={`border-gray-100 ${overLimit ? "bg-red-50" : ""}`}>
+                                  <tr
+                                    key={b._id}
+                                    className={`border-gray-100 ${overLimit ? "bg-red-50" : ""}`}
+                                  >
                                     <td className="px-3 py-2 align-middle">
                                       <input
                                         type="checkbox"
@@ -1853,7 +1979,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       />
                                       {overLimit ? (
                                         <div className="text-xs text-red-600 mt-1 font-semibold">
-                                          Exceeds balance ₹{Number(remainingAmt).toLocaleString("en-IN")}!
+                                          Exceeds balance ₹
+                                          {Number(remainingAmt).toLocaleString(
+                                            "en-IN",
+                                          )}
+                                          !
                                         </div>
                                       ) : (
                                         <div className="text-xs text-gray-400 mt-1">
@@ -2175,15 +2305,21 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 <Trash className="w-5 h-5 text-rose-600" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Delete Payment</h3>
+                <h3 className="text-lg font-bold text-gray-900">
+                  Delete Payment
+                </h3>
                 <p className="text-sm text-gray-500 mt-1">
                   This will permanently delete the payment of{" "}
                   <span className="font-semibold text-gray-700">
-                    ₹{Number(deleteConfirmPayment.amount).toLocaleString("en-IN")}
+                    ₹
+                    {Number(deleteConfirmPayment.amount).toLocaleString(
+                      "en-IN",
+                    )}
                   </span>{" "}
                   and revert the booking balance. This cannot be undone.
                 </p>
-                {deleteConfirmPayment.booking || deleteConfirmPayment.bookings?.length > 0 ? (
+                {deleteConfirmPayment.booking ||
+                deleteConfirmPayment.bookings?.length > 0 ? (
                   <p className="text-xs text-amber-600 bg-amber-50 rounded-lg px-3 py-2 mt-3 font-medium">
                     ⚠ Booking balance due will be updated automatically.
                   </p>
@@ -2203,7 +2339,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 disabled={deleting}
                 className="px-5 py-2 text-sm font-medium text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition flex items-center gap-2 disabled:opacity-60"
               >
-                {deleting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash className="w-4 h-4" />}
+                {deleting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Trash className="w-4 h-4" />
+                )}
                 {deleting ? "Deleting..." : "Delete Payment"}
               </button>
             </div>

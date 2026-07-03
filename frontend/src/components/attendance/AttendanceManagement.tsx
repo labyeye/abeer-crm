@@ -1696,7 +1696,9 @@ const AttendanceManagement = () => {
                               : "-"}
                           </td>
                           <td className="p-2 whitespace-nowrap">
-                            {g.to ? new Date(g.to).toLocaleDateString("en-GB") : "-"}
+                            {g.to
+                              ? new Date(g.to).toLocaleDateString("en-GB")
+                              : "-"}
                           </td>
                           <td className="p-2 whitespace-nowrap">
                             {g.staffName || "-"}

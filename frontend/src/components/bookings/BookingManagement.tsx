@@ -1576,7 +1576,9 @@ const BookingManagement = () => {
       }
     };
     run();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [waPdfData]);
 
   // Prepare booking data off-screen and return captured PDF blob
@@ -1587,7 +1589,10 @@ const BookingManagement = () => {
         const publicUrl =
           shareRes?.data?.publicUrl ||
           `${window.location.origin}/public/booking-pdf/${booking._id}`;
-        const qrCodeDataUrl = await QRCode.toDataURL(publicUrl, CLEAN_QR_OPTIONS);
+        const qrCodeDataUrl = await QRCode.toDataURL(
+          publicUrl,
+          CLEAN_QR_OPTIONS,
+        );
         const pdfData = {
           ...buildBookingPdfData(booking),
           pdfPublicUrl: publicUrl,
@@ -2602,11 +2607,11 @@ const BookingManagement = () => {
                                     (booking.client as any)?.whatsapp ||
                                     booking.client?.phone ||
                                     "";
-                                  const clientName =
-                                    booking.client?.name || "";
+                                  const clientName = booking.client?.name || "";
                                   const bookingNumber =
                                     (booking as any).bookingNumber || "";
-                                  const safeBookingNumber = bookingNumber.replace(/\//g, "-");
+                                  const safeBookingNumber =
+                                    bookingNumber.replace(/\//g, "-");
                                   const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
                                   const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
                                   // booking_quotation: 3 params | booking_confirmation: 4 params
@@ -2614,7 +2619,8 @@ const BookingManagement = () => {
                                     templateName === "booking_quotation"
                                       ? [clientName, bookingNumber, total]
                                       : [clientName, bookingNumber, total, due];
-                                  const isQuotation = templateName === "booking_quotation";
+                                  const isQuotation =
+                                    templateName === "booking_quotation";
                                   const pdfBlob =
                                     await captureBookingPdfBlobOffScreen(
                                       booking,
@@ -5489,11 +5495,22 @@ const BookingManagement = () => {
                       : "booking_confirmation";
                     const total = `₹${(pdfBookingData.pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
                     const due = `₹${(pdfBookingData.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
-                    const safeBookingNumber = (pdfBookingData.bookingNumber || "").replace(/\//g, "-");
+                    const safeBookingNumber = (
+                      pdfBookingData.bookingNumber || ""
+                    ).replace(/\//g, "-");
                     // booking_quotation: 3 params | booking_confirmation: 4 params
                     const bodyParams = isEnquiry
-                      ? [pdfBookingData.clientName || "", pdfBookingData.bookingNumber || "", total]
-                      : [pdfBookingData.clientName || "", pdfBookingData.bookingNumber || "", total, due];
+                      ? [
+                          pdfBookingData.clientName || "",
+                          pdfBookingData.bookingNumber || "",
+                          total,
+                        ]
+                      : [
+                          pdfBookingData.clientName || "",
+                          pdfBookingData.bookingNumber || "",
+                          total,
+                          due,
+                        ];
                     return clientPhone ? (
                       <WhatsAppButton
                         entityType="booking"
