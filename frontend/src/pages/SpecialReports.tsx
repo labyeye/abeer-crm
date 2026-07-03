@@ -89,6 +89,11 @@ const SpecialReports = () => {
   const [clientServiceRows, setClientServiceRows] = useState<any[]>([]);
   const [clientPayments, setClientPayments] = useState<any[]>([]);
   const [selectedClient, setSelectedClient] = useState<any>(null);
+  const [clientTrueTotals, setClientTrueTotals] = useState<{
+    totalAmount: number;
+    totalReceived: number;
+    totalRemaining: number;
+  } | null>(null);
 
   const [incomeData, setIncomeData] = useState<any[]>([]);
   const [expenseData, setExpenseData] = useState<any>({
@@ -1017,6 +1022,47 @@ const SpecialReports = () => {
                 String(b.client?._id || b.client || "") ===
                   String(selectedClientId) && !shouldExcludeFromClientReport(b),
             );
+
+            // The "Total Due" summary must reflect the client's TRUE outstanding
+            // balance, not just bookings whose event date falls inside the
+            // selected report period — otherwise a booking dated outside the
+            // range silently drops out and its due amount reads as ₹0 here even
+            // though the Booking record still shows it. So fetch this client's
+            // bookings without a date filter, and sum straight from each
+            // booking's own pricing fields (the same source the Booking page uses).
+            try {
+              const allClientBookingsRes = await bookingAPI.getBookings({
+                branch: selectedBranchId,
+                client: selectedClientId,
+                limit: 1000,
+              });
+              const allClientBookings = (
+                Array.isArray(allClientBookingsRes)
+                  ? allClientBookingsRes
+                  : allClientBookingsRes?.data ||
+                    allClientBookingsRes?.bookings ||
+                    []
+              ).filter(
+                (b: any) =>
+                  String(b.client?._id || b.client || "") ===
+                    String(selectedClientId) &&
+                  !shouldExcludeFromClientReport(b),
+              );
+
+              const trueTotals = allClientBookings.reduce(
+                (acc: any, b: any) => {
+                  acc.totalAmount += Number(b.pricing?.totalAmount) || 0;
+                  acc.totalReceived += Number(b.pricing?.totalReceived) || 0;
+                  acc.totalRemaining += Number(b.pricing?.remainingAmount) || 0;
+                  return acc;
+                },
+                { totalAmount: 0, totalReceived: 0, totalRemaining: 0 },
+              );
+              setClientTrueTotals(trueTotals);
+            } catch (e) {
+              console.warn("Failed to load true client totals:", e);
+              setClientTrueTotals(null);
+            }
 
             let invoiceDateByBooking: Record<string, string> = {};
             try {
@@ -2490,6 +2536,18 @@ const SpecialReports = () => {
               ? bookingsRes
               : bookingsRes?.data || bookingsRes?.bookings || [];
 
+            // A booking's due amount must not disappear just because its event
+            // date falls outside the selected report period (the Booking record
+            // itself shows the balance regardless of date) — so dues are summed
+            // from ALL of the branch's bookings, independent of the date filter.
+            const allBookingsRes = await bookingAPI.getBookings({
+              branch: selectedBranchId,
+              limit: 1000,
+            });
+            const allBookingsForDues = Array.isArray(allBookingsRes)
+              ? allBookingsRes
+              : allBookingsRes?.data || allBookingsRes?.bookings || [];
+
             const paymentsRes = await paymentAPI.getPayments({
               branch: selectedBranchId,
               limit: 10000,
@@ -2579,7 +2637,13 @@ const SpecialReports = () => {
               return clientDuesMap[cid];
             };
 
-            for (const booking of bookings) {
+            // Bookings within the selected date range — used only for the
+            // period-scoped booking count, not for the due-amount totals below.
+            const bookingIdsInPeriod = new Set(
+              bookings.map((b: any) => String(b._id || "")),
+            );
+
+            for (const booking of allBookingsForDues) {
               const status = String(booking.status || "").toLowerCase();
               if (status === "enquiry" || status === "cancelled") continue;
 
@@ -2596,7 +2660,9 @@ const SpecialReports = () => {
                 );
                 if (pClient) {
                   pClient.totalBookingAmount += totalAmount;
-                  pClient.bookingCount += 1;
+                  if (bookingIdsInPeriod.has(String(booking._id || ""))) {
+                    pClient.bookingCount += 1;
+                  }
                 }
               }
 
@@ -3323,6 +3389,7 @@ const SpecialReports = () => {
                     startDate={startDate}
                     endDate={endDate}
                     payments={clientPayments}
+                    trueTotals={clientTrueTotals}
                   />
                 )}
 

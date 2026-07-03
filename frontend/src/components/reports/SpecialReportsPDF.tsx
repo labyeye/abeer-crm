@@ -1872,11 +1872,25 @@ type ClientReportPDFProps = {
   startDate?: string;
   endDate?: string;
   payments?: any[];
+  trueTotals?: {
+    totalAmount: number;
+    totalReceived: number;
+    totalRemaining: number;
+  } | null;
 };
 
 export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
   (
-    { bookingRows, rows, client, branch, startDate, endDate, payments = [] },
+    {
+      bookingRows,
+      rows,
+      client,
+      branch,
+      startDate,
+      endDate,
+      payments = [],
+      trueTotals,
+    },
     ref,
   ) => {
     const isLandscape = true;
@@ -2004,7 +2018,11 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       0,
     );
 
-    // Booking-level totals (deduplicated) — used for Sales Summary
+    // Booking-level totals (deduplicated) — used for Sales Summary.
+    // When `trueTotals` is supplied (summed from ALL of the client's bookings,
+    // independent of the report's date range), it takes priority — a booking
+    // dated outside the selected period must not make its due amount vanish
+    // from this summary, even though the ledger table below stays period-scoped.
     const uniqueBookingMap = new Map<string, any>();
     (bookingRows || []).forEach((row) => {
       if (row.booking?._id) {
@@ -2012,17 +2030,25 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       }
     });
     const uniqueBookings = [...uniqueBookingMap.values()];
-    const bookingTotalAmount = uniqueBookings.reduce(
+    const periodBookingTotalAmount = uniqueBookings.reduce(
       (s, b) => s + Number(b.pricing?.totalAmount || 0), 0,
     );
 
     // Payments Received = sum of all payment_received ledger rows (same source as the table)
     // This ensures Summary always matches what is visible in the ledger table.
-    const bookingTotalReceived = ledgerTransactions
+    const periodBookingTotalReceived = ledgerTransactions
       .filter((t) => t.type === "payment_received")
       .reduce((s, t) => s + (t.credit || 0), 0);
 
-    const bookingTotalRemaining = Math.max(0, bookingTotalAmount - bookingTotalReceived);
+    const bookingTotalAmount = trueTotals
+      ? trueTotals.totalAmount
+      : periodBookingTotalAmount;
+    const bookingTotalReceived = trueTotals
+      ? trueTotals.totalReceived
+      : periodBookingTotalReceived;
+    const bookingTotalRemaining = trueTotals
+      ? Math.max(0, trueTotals.totalRemaining)
+      : Math.max(0, bookingTotalAmount - bookingTotalReceived);
 
     const rowsPerPage = 6;
     const pages: any[][] = [];
