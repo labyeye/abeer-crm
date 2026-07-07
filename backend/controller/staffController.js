@@ -1275,6 +1275,11 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         });
       }
 
+      // Auto-send salary_paid WhatsApp when salary is fully paid (fire-and-forget)
+      if (existingSalary.paymentStatus === "paid") {
+        sendSalaryPaidWhatsApp(existingSalary, { isPerTask, isDaily });
+      }
+
       return res.status(200).json({ success: true, data: existingSalary });
     } catch (err) {
       console.error("Failed to update existing salary:", err.message || err);
