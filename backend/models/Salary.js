@@ -203,7 +203,6 @@ salarySchema.index(
   { staff: 1, month: 1, year: 1 },
   { unique: true, sparse: true },
 );
-salarySchema.index({ staff: 1, date: 1 }, { unique: true, sparse: true });
 salarySchema.index(
   { staff: 1, date: 1 },
   {
