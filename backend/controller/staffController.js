@@ -28,6 +28,19 @@ const buildPerTaskKey = ({ bookingId, service, taskDate, taskId }) => {
   return `${String(bookingId || "")}_${String(service || "")}_${normalizedDate}_${String(taskId || "")}`;
 };
 
+// Same identity as buildPerTaskKey but WITHOUT the functionDetailsList
+// subdocument id. A booking edit can regenerate/shift that id (or nudge the
+// stored date), which silently breaks the full key match and makes an
+// already-paid task reappear as "Unpaid" — risking a double payment. This
+// loose key is used only as a fallback so a booking+service+date already
+// recorded as paid is never shown as payable again.
+const buildLoosePerTaskKey = ({ bookingId, service, taskDate }) => {
+  const normalizedDate = taskDate
+    ? new Date(taskDate).toISOString().split("T")[0]
+    : "";
+  return `${String(bookingId || "")}_${String(service || "")}_${normalizedDate}`;
+};
+
 const getAllStaff = asyncHandler(async (req, res) => {
   const { branch, status, department, search } = req.query;
 
@@ -1165,6 +1178,17 @@ const createStaffSalary = asyncHandler(async (req, res) => {
             )
             .filter(Boolean),
         );
+        // Fallback identity (no subdocument id) so a task already paid isn't
+        // re-saved just because the booking was edited since it was paid.
+        const existingPaidLooseTaskKeys = new Set(
+          existingSalary.paidTasks.map((task) =>
+            buildLoosePerTaskKey({
+              bookingId: task.booking,
+              service: task.service,
+              taskDate: task.taskDate,
+            }),
+          ),
+        );
 
         const totalTaskAmount = payload.paidTasks.reduce(
           (s, t) => s + (Number(t.amount || 0) || 0),
@@ -1181,8 +1205,17 @@ const createStaffSalary = asyncHandler(async (req, res) => {
               taskDate: task.taskDate,
               taskId: task.taskId,
             });
+          const looseTaskKey = buildLoosePerTaskKey({
+            bookingId: task.bookingId || task.booking,
+            service: task.service,
+            taskDate: task.taskDate,
+          });
 
-          if (!taskKey || existingPaidTaskKeys.has(taskKey)) {
+          if (
+            !taskKey ||
+            existingPaidTaskKeys.has(taskKey) ||
+            existingPaidLooseTaskKeys.has(looseTaskKey)
+          ) {
             return;
           }
 
@@ -1223,6 +1256,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
           });
 
           existingPaidTaskKeys.add(taskKey);
+          existingPaidLooseTaskKeys.add(looseTaskKey);
         });
       }
 
@@ -2212,6 +2246,7 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
     .sort({ "functionDetails.date": -1 });
 
   const paidTaskIds = new Set();
+  const paidLooseTaskIds = new Set();
   const salaryRecords = await Salary.find({
     staff: staffId,
     isDeleted: false,
@@ -2231,6 +2266,13 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
               taskId: task.taskId,
             });
           paidTaskIds.add(key);
+          paidLooseTaskIds.add(
+            buildLoosePerTaskKey({
+              bookingId: task.booking,
+              service: task.service,
+              taskDate: task.taskDate,
+            }),
+          );
         }
       });
     }
@@ -2254,7 +2296,13 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
               taskDate: fd.date,
               taskId: fd._id,
             });
-            const isPaid = paidTaskIds.has(taskKey);
+            const looseTaskKey = buildLoosePerTaskKey({
+              bookingId: booking._id,
+              service: fd.service,
+              taskDate: fd.date,
+            });
+            const isPaid =
+              paidTaskIds.has(taskKey) || paidLooseTaskIds.has(looseTaskKey);
 
             tasks.push({
               bookingId: booking._id,
