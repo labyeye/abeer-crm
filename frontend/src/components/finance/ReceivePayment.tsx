@@ -70,6 +70,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const [originalBookingAmounts, setOriginalBookingAmounts] = useState<
+    Record<string, number>
+  >({});
   const [showModal, setShowModal] = useState(false);
   const [deleteConfirmPayment, setDeleteConfirmPayment] = useState<any>(null);
   const [deleting, setDeleting] = useState(false);
@@ -298,6 +301,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   useEffect(() => {
     if (multiSelectMode) return;
     if (!selectedBooking) return;
+    // Don't auto-overwrite the amount when editing an existing payment —
+    // the amount should reflect what was actually recorded, not a fresh
+    // suggestion based on the booking's (already-reduced) remaining balance.
+    if (editingPaymentId) return;
     const b = bookings.find((x: any) => x._id === selectedBooking);
     if (b) {
       const pref =
@@ -308,7 +315,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
         "";
       setAmount(pref);
     }
-  }, [selectedBooking, bookings, multiSelectMode]);
+  }, [selectedBooking, bookings, multiSelectMode, editingPaymentId]);
 
   useEffect(() => {
     if (!bookings || bookings.length === 0) {
@@ -336,6 +343,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     0,
   );
 
+  // When editing an existing payment, the booking's stored remainingAmount
+  // already has this payment's own contribution subtracted out. Add it back
+  // so validation/display reflect what the balance would be without this
+  // payment, allowing the same (or adjusted) amount to be re-saved.
+  const getEffectiveRemaining = (b: any): number => {
+    const remaining = Number(b?.pricing?.remainingAmount ?? 0);
+    if (!editingPaymentId || !b?._id) return remaining;
+    return remaining + Number(originalBookingAmounts[b._id] || 0);
+  };
+
   useEffect(() => {
     if (multiSelectMode) {
       setAmount(totalSelectedAmount);
@@ -345,6 +362,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   useEffect(() => {
     if (multiSelectMode) return;
     if (!selectedBooking) return;
+    // Same as above: leave the amount alone when editing an existing payment.
+    if (editingPaymentId) return;
 
     const b = bookings.find((x: any) => x._id === selectedBooking);
     const remaining =
@@ -365,6 +384,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     selectedBooking,
     bookings,
     multiSelectMode,
+    editingPaymentId,
   ]);
 
   useEffect(() => {
@@ -418,7 +438,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     if (multiSelectMode && selectedBookings.length > 0) {
       for (const id of selectedBookings) {
         const b = bookings.find((x: any) => x._id === id);
-        const remaining = Number(b?.pricing?.remainingAmount ?? 0);
+        const remaining = getEffectiveRemaining(b);
         const entered = Number(bookingRowAmounts[id] || 0);
         if (entered > remaining + 0.01) {
           return setError(
@@ -533,6 +553,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           : "Payment recorded successfully.",
       });
       setEditingPaymentId(null);
+      setOriginalBookingAmounts({});
       setShowModal(false);
 
       setSelectedClient(null);
@@ -605,11 +626,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       }
       setBookingRowAmounts(map);
       setSelectedBooking(null);
+      setOriginalBookingAmounts(map);
     } else {
       setMultiSelectMode(false);
-      setSelectedBooking(p.booking?._id || p.booking || null);
+      const bookingId = p.booking?._id || p.booking || null;
+      setSelectedBooking(bookingId);
       setSelectedBookings([]);
       setBookingRowAmounts({});
+      setOriginalBookingAmounts(
+        bookingId ? { [bookingId]: Number(p.amount || 0) } : {},
+      );
     }
 
     setDate(
@@ -1348,6 +1374,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 onClick={() => {
                   setShowModal(false);
                   setEditingPaymentId(null);
+                  setOriginalBookingAmounts({});
                 }}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -1737,7 +1764,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       b.pricing?.finalAmount ||
                                       b.pricing?.totalAmount;
                                     const remainingAmt =
-                                      b.pricing?.remainingAmount ?? 0;
+                                      getEffectiveRemaining(b);
                                     const dateLabel = b.functionDetails?.date
                                       ? new Date(
                                           b.functionDetails.date,
@@ -1785,10 +1812,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   -- No specific booking (Advance Payment) --
                                 </button>
                                 {bookings
-                                  .filter(
-                                    (b) =>
-                                      (b.pricing?.remainingAmount ?? 0) > 0,
-                                  )
+                                  .filter((b) => getEffectiveRemaining(b) > 0)
                                   .map((b) => {
                                     const title =
                                       b.serviceName ||
@@ -1800,7 +1824,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       b.pricing?.finalAmount ||
                                       b.pricing?.totalAmount;
                                     const remainingAmt =
-                                      b.pricing?.remainingAmount ?? 0;
+                                      getEffectiveRemaining(b);
                                     const dateLabel = b.functionDetails?.date
                                       ? new Date(
                                           b.functionDetails.date,
@@ -1872,9 +1896,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                           </thead>
                           <tbody>
                             {bookings
-                              .filter(
-                                (b) => (b.pricing?.remainingAmount ?? 0) > 0,
-                              )
+                              .filter((b) => getEffectiveRemaining(b) > 0)
                               .map((b) => {
                                 const title =
                                   b.serviceName ||
@@ -1887,7 +1909,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   b.pricing?.totalAmount ||
                                   0;
                                 const remainingAmt =
-                                  b.pricing?.remainingAmount ?? 0;
+                                  getEffectiveRemaining(b);
                                 const checked = selectedBookings.includes(
                                   b._id,
                                 );
@@ -2052,12 +2074,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       const b = bookings.find(
                         (x: any) => x._id === selectedBooking,
                       );
-                      const remainingAmt =
-                        b?.pricing?.remainingAmount ??
-                        b?.pricing?.finalAmount ??
-                        b?.pricing?.totalAmount ??
-                        b?.amount ??
-                        0;
+                      const remainingAmt = b
+                        ? getEffectiveRemaining(b)
+                        : 0;
 
                       return (
                         <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded-lg">
@@ -2175,12 +2194,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     amount &&
                     (() => {
                       const b = bookings.find((x) => x._id === selectedBooking);
-                      const remainingAmt =
-                        b?.pricing?.remainingAmount ??
-                        b?.pricing?.finalAmount ??
-                        b?.pricing?.totalAmount ??
-                        b?.amount ??
-                        0;
+                      const remainingAmt = b ? getEffectiveRemaining(b) : 0;
                       const excessAmount =
                         Number(amount) - Number(remainingAmt);
 
@@ -2233,10 +2247,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         const b = bookings.find(
                           (x: any) => x._id === selectedBooking,
                         );
-                        const remaining =
-                          b?.pricing?.remainingAmount ??
-                          b?.pricing?.totalAmount ??
-                          null;
+                        const remaining = b
+                          ? getEffectiveRemaining(b)
+                          : (b?.pricing?.totalAmount ?? null);
                         return (
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                             <div className="flex items-center gap-3">
@@ -2271,6 +2284,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     onClick={() => {
                       setShowModal(false);
                       setEditingPaymentId(null);
+                      setOriginalBookingAmounts({});
                     }}
                     className="px-6 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors duration-200 flex items-center gap-2"
                   >
