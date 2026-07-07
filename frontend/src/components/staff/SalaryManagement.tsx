@@ -510,13 +510,20 @@ const SalaryManagement = () => {
                     Number(r.year) === year &&
                     r.staff._id === selectedStaffId,
                 );
+                if (existsIdx >= 0) {
+                  // A real Salary document already exists for this staff/period —
+                  // it is the source of truth (this is what the fix for
+                  // Abhishek Kumar addresses: a fixed-expense payment entry with
+                  // paid=false was silently overwriting an already-"paid" Salary
+                  // record's status). Don't let synthesized fixed-expense data
+                  // clobber it; leave the real record untouched.
+                  return;
+                }
                 const merged = {
                   month,
                   year,
                   basicSalary: Number(p.amount || fx.amount || 0),
-                  deductions: {
-                    ...(allSalaryRecords[existsIdx]?.deductions || {}),
-                  },
+                  deductions: {},
                   netSalary: Number(p.amount || fx.amount || 0),
                   paymentStatus: p.paid ? "paid" : "pending",
                   paymentDate:
@@ -527,14 +534,7 @@ const SalaryManagement = () => {
                   notes: `Fixed expense payment (${fx.title || "Salary"})`,
                   staff: staff,
                 };
-                if (existsIdx >= 0) {
-                  allSalaryRecords[existsIdx] = {
-                    ...allSalaryRecords[existsIdx],
-                    ...merged,
-                  };
-                } else {
-                  allSalaryRecords.push(merged as any);
-                }
+                allSalaryRecords.push(merged as any);
               });
             }
           } catch (e) {}

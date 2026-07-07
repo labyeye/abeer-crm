@@ -1557,78 +1557,82 @@ const createStaffSalary = asyncHandler(async (req, res) => {
 
   // Auto-send salary_paid WhatsApp when salary is fully paid (fire-and-forget)
   if (salaryDoc.paymentStatus === "paid") {
-    (async () => {
-      try {
-        const _waStaff = await Staff.findById(salaryDoc.staff).select(
-          "name phone whatsapp",
-        );
-        const _waPhone = _waStaff?.whatsapp || _waStaff?.phone;
-        if (!_waPhone) return;
-        const whatsappService = require("../services/whatsappService");
-        const _staffName = _waStaff.name || "";
-        const _payDate = salaryDoc.paymentDate
-          ? new Date(salaryDoc.paymentDate).toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
-          : new Date().toLocaleDateString("en-IN");
-        const _net = `₹${(salaryDoc.netSalary || 0).toLocaleString("en-IN")}`;
-        const _method = (salaryDoc.paymentMethod || "bank_transfer")
-          .replace(/_/g, " ")
-          .replace(/\b\w/g, (c) => c.toUpperCase());
-        const _txnRef =
-          salaryDoc.transactionId || salaryDoc.chequeNumber || "-";
-        let _period = salaryDoc.period || "-";
-        if (isPerTask) {
-          const taskCount = (salaryDoc.paidTasks || []).reduce(
-            (s, t) => s + (Number(t.taskCount) || 1),
-            0,
-          );
-          if (taskCount > 0) _period = `${_period} (${taskCount} Tasks)`;
-        } else if (isDaily) {
-          const days = salaryDoc.attendance?.presentDays || 0;
-          if (days > 0) _period = `${_period} (${days} Days)`;
-        }
-        // salary_paid has NO header — 6 body vars: staffName, paymentDate, netSalary, method, txnRef, period
-        await whatsappService.sendTemplate({
-          to: _waPhone,
-          recipientName: _staffName,
-          recipientType: "staff",
-          entityType: "salary",
-          entityId: String(salaryDoc._id),
-          templateName: "salary_paid",
-          components: [
-            {
-              type: "body",
-              parameters: [
-                { type: "text", text: _staffName },
-                { type: "text", text: _payDate },
-                { type: "text", text: _net },
-                { type: "text", text: _method },
-                { type: "text", text: _txnRef },
-                { type: "text", text: _period },
-              ],
-            },
-          ],
-          automationType: "auto_salary_paid",
-          metadata: {
-            staffName: _staffName,
-            paymentDate: _payDate,
-            netSalary: _net,
-            method: _method,
-            txnRef: _txnRef,
-            period: _period,
-          },
-        });
-      } catch (e) {
-        console.error("[WA Auto] salary_paid failed:", e.message);
-      }
-    })();
+    sendSalaryPaidWhatsApp(salaryDoc, { isPerTask, isDaily });
   }
 
   res.status(201).json({ success: true, data: salaryDoc });
 });
+
+// Sends the salary_paid WhatsApp template to a staff member (fire-and-forget).
+// Shared by createStaffSalary (initial payment) and updateSalary (corrections/
+// resends), so an edited salary that is/becomes "paid" notifies the staff too.
+async function sendSalaryPaidWhatsApp(salaryDoc, { isPerTask, isDaily } = {}) {
+  try {
+    const _waStaff = await Staff.findById(salaryDoc.staff).select(
+      "name phone whatsapp",
+    );
+    const _waPhone = _waStaff?.whatsapp || _waStaff?.phone;
+    if (!_waPhone) return;
+    const whatsappService = require("../services/whatsappService");
+    const _staffName = _waStaff.name || "";
+    const _payDate = salaryDoc.paymentDate
+      ? new Date(salaryDoc.paymentDate).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : new Date().toLocaleDateString("en-IN");
+    const _net = `₹${(salaryDoc.netSalary || 0).toLocaleString("en-IN")}`;
+    const _method = (salaryDoc.paymentMethod || "bank_transfer")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const _txnRef = salaryDoc.transactionId || salaryDoc.chequeNumber || "-";
+    let _period = salaryDoc.period || "-";
+    if (isPerTask) {
+      const taskCount = (salaryDoc.paidTasks || []).reduce(
+        (s, t) => s + (Number(t.taskCount) || 1),
+        0,
+      );
+      if (taskCount > 0) _period = `${_period} (${taskCount} Tasks)`;
+    } else if (isDaily) {
+      const days = salaryDoc.attendance?.presentDays || 0;
+      if (days > 0) _period = `${_period} (${days} Days)`;
+    }
+    // salary_paid has NO header — 6 body vars: staffName, paymentDate, netSalary, method, txnRef, period
+    await whatsappService.sendTemplate({
+      to: _waPhone,
+      recipientName: _staffName,
+      recipientType: "staff",
+      entityType: "salary",
+      entityId: String(salaryDoc._id),
+      templateName: "salary_paid",
+      components: [
+        {
+          type: "body",
+          parameters: [
+            { type: "text", text: _staffName },
+            { type: "text", text: _payDate },
+            { type: "text", text: _net },
+            { type: "text", text: _method },
+            { type: "text", text: _txnRef },
+            { type: "text", text: _period },
+          ],
+        },
+      ],
+      automationType: "auto_salary_paid",
+      metadata: {
+        staffName: _staffName,
+        paymentDate: _payDate,
+        netSalary: _net,
+        method: _method,
+        txnRef: _txnRef,
+        period: _period,
+      },
+    });
+  } catch (e) {
+    console.error("[WA Auto] salary_paid failed:", e.message);
+  }
+}
 
 const markBookingsPaid = asyncHandler(async (req, res) => {
   const staffId = req.params.id;
@@ -1879,6 +1883,15 @@ const updateSalary = asyncHandler(async (req, res, next) => {
   } catch (e) {}
 
   await salary.save();
+
+  // Resend salary_paid WhatsApp whenever an update leaves the salary as
+  // "paid" — covers both a status transition (pending/partial -> paid) and
+  // corrections to an already-paid record (amount/date/method fixed), so the
+  // staff always gets a message matching what's actually in the database.
+  if (salary.paymentStatus === "paid") {
+    const isPerTask = Array.isArray(salary.paidTasks) && salary.paidTasks.length > 0;
+    sendSalaryPaidWhatsApp(salary, { isPerTask, isDaily: false });
+  }
 
   res.status(200).json({ success: true, data: salary });
 });
