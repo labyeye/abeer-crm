@@ -615,8 +615,13 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       if (allocs.length > 0) {
         allocs.forEach((a: any) => {
           const bid = extractId(a.booking);
-          // Prefer appliedAmount (actual deducted) over requested amount
-          if (bid) map[bid] = Number(a.appliedAmount ?? a.amount ?? 0);
+          // Use the originally recorded amount, not just the portion that was
+          // applied to the booking's remaining balance — when a booking was
+          // already fully paid, the whole allocation goes to advance and
+          // appliedAmount is legitimately 0, which must not be mistaken for
+          // "nothing was recorded here" (that broke both the displayed row
+          // amount and the remaining-balance validation on edit).
+          if (bid) map[bid] = Number(a.amount ?? a.appliedAmount ?? 0);
         });
       } else if (Array.isArray(p.bookings)) {
         p.bookings.forEach((b: any) => {
