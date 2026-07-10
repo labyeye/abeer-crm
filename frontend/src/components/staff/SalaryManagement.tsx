@@ -849,6 +849,8 @@ const SalaryManagement = () => {
     const todayDate = new Date().toISOString().slice(0, 10);
     setPaymentForm((pf) => ({
       ...pf,
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
       basicSalary: 0,
       paymentDate: todayDate,
     }));
@@ -1556,7 +1558,13 @@ const SalaryManagement = () => {
           else if (Array.isArray(refreshed.data?.data))
             recs = refreshed.data.data;
           else recs = refreshed.data || refreshed.data?.data || [];
-          setSalaryRecords(sortSalaries(recs));
+          setSalaryRecords((prev) => {
+            const others = prev.filter((s: any) => {
+              const sid = s.staff?._id || s.staff;
+              return String(sid) !== String(refreshFor);
+            });
+            return sortSalaries([...others, ...recs]);
+          });
         } catch (e) {}
       }
     } catch (err: any) {
