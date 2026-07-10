@@ -2261,19 +2261,29 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
   salaryRecords.forEach((sal) => {
     if (sal.paidTasks && Array.isArray(sal.paidTasks)) {
       sal.paidTasks.forEach((task) => {
-        if (task.booking) {
-          const key =
-            task.taskKey ||
-            buildPerTaskKey({
-              bookingId: task.booking,
-              service: task.service,
-              taskDate: task.taskDate,
-              taskId: task.taskId,
-            });
-          paidTaskIds.add(key);
+        // Some legacy paidTasks entries were saved without a `booking`
+        // reference, but still carry a valid `taskKey` (which itself
+        // encodes the booking id as its first segment). Skipping those
+        // entirely made already-paid tasks reappear as unpaid, so fall
+        // back to recovering the booking id from taskKey when needed.
+        const bookingId =
+          task.booking ||
+          (task.taskKey ? String(task.taskKey).split("_")[0] : "");
+        if (!bookingId && !task.taskKey) return;
+
+        const key =
+          task.taskKey ||
+          buildPerTaskKey({
+            bookingId,
+            service: task.service,
+            taskDate: task.taskDate,
+            taskId: task.taskId,
+          });
+        paidTaskIds.add(key);
+        if (bookingId) {
           paidLooseTaskIds.add(
             buildLoosePerTaskKey({
-              bookingId: task.booking,
+              bookingId,
               service: task.service,
               taskDate: task.taskDate,
             }),
