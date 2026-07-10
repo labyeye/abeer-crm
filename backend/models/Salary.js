@@ -207,7 +207,7 @@ salarySchema.index(
   { staff: 1, date: 1 },
   {
     unique: true,
-    partialFilterExpression: { date: { $exists: true, $type: "+date" } },
+    partialFilterExpression: { date: { $exists: true, $type: "date" } },
     name: "staff_date_partial_unique",
   },
 );
