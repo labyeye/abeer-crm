@@ -249,6 +249,15 @@ class WhatsAppService {
         waMessageId: waMessageId || undefined,
       });
 
+      this._notifyAdminOfSend({
+        recipientType,
+        recipientName,
+        templateName,
+        automationType,
+        sentBy,
+        branch,
+      });
+
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
       const errorMessage = err?.message || "Unknown WhatsApp API error";
@@ -258,9 +267,53 @@ class WhatsAppService {
         failedAt: new Date(),
         errorMessage,
       });
+
+      this._notifyAdminOfSend({
+        recipientType,
+        recipientName,
+        templateName,
+        automationType,
+        sentBy,
+        branch,
+        errorMessage,
+      });
+
       // Don't throw — caller decides how to handle
       return { success: false, logId: log._id.toString(), error: errorMessage };
     }
+  }
+
+  /**
+   * Every outgoing message — whether triggered manually by a staff member
+   * or fired automatically by the scheduler — should also reach the admin,
+   * so the admin always has visibility regardless of how the message went out.
+   * Skips 'admin' recipients themselves to avoid notifying admin about
+   * admin notifications.
+   */
+  _notifyAdminOfSend({
+    recipientType,
+    recipientName,
+    templateName,
+    automationType,
+    sentBy,
+    branch,
+    errorMessage,
+  }) {
+    if (recipientType === "admin") return;
+
+    const source = automationType ? "Auto" : "Manual";
+    const eventTitle = errorMessage
+      ? `WhatsApp Send Failed (${source})`
+      : `WhatsApp Sent (${source})`;
+    const details = [
+      `To: ${recipientName || "unknown"} (${recipientType || "unknown"})`,
+      `Template: ${templateName}`,
+      errorMessage ? `Error: ${errorMessage}` : null,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    this.notifyAdmin({ eventTitle, details, sentBy, branch }).catch(() => {});
   }
 
   // ─────────────────────────────────────────────────────────────────────────────

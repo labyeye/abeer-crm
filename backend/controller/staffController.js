@@ -1275,8 +1275,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
         });
       }
 
-      // Auto-send salary_paid WhatsApp when salary is fully paid (fire-and-forget)
-      if (existingSalary.paymentStatus === "paid") {
+      // Auto-send salary_paid WhatsApp on both full and partial payment (fire-and-forget)
+      if (["paid", "partial"].includes(existingSalary.paymentStatus)) {
         sendSalaryPaidWhatsApp(existingSalary, { isPerTask, isDaily });
       }
 
@@ -1604,8 +1604,8 @@ const createStaffSalary = asyncHandler(async (req, res) => {
     });
   }
 
-  // Auto-send salary_paid WhatsApp when salary is fully paid (fire-and-forget)
-  if (salaryDoc.paymentStatus === "paid") {
+  // Auto-send salary_paid WhatsApp on both full and partial payment (fire-and-forget)
+  if (["paid", "partial"].includes(salaryDoc.paymentStatus)) {
     sendSalaryPaidWhatsApp(salaryDoc, { isPerTask, isDaily });
   }
 
@@ -1934,10 +1934,11 @@ const updateSalary = asyncHandler(async (req, res, next) => {
   await salary.save();
 
   // Resend salary_paid WhatsApp whenever an update leaves the salary as
-  // "paid" — covers both a status transition (pending/partial -> paid) and
-  // corrections to an already-paid record (amount/date/method fixed), so the
-  // staff always gets a message matching what's actually in the database.
-  if (salary.paymentStatus === "paid") {
+  // "paid" or "partial" — covers both a status transition (pending -> paid/
+  // partial) and corrections to an already-paid/partial record (amount/date/
+  // method fixed), so the staff always gets a message matching what's
+  // actually in the database.
+  if (["paid", "partial"].includes(salary.paymentStatus)) {
     const isPerTask = Array.isArray(salary.paidTasks) && salary.paidTasks.length > 0;
     sendSalaryPaidWhatsApp(salary, { isPerTask, isDaily: false });
   }
