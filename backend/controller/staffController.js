@@ -1419,6 +1419,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       branch: staff.branch,
       staff: staffId,
       ...(isDaily ? { date: new Date(payload.date) } : { month, year }),
+      isPerTask,
       basicSalary,
       allowances: 0,
       overtime: payload.overtime || { hours: 0, rate: 0, amount: 0 },

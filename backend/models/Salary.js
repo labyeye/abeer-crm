@@ -170,6 +170,10 @@ const salarySchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  isPerTask: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 salarySchema.pre("validate", function (next) {
@@ -201,7 +205,15 @@ salarySchema.index({ paymentStatus: 1 });
 
 salarySchema.index(
   { staff: 1, month: 1, year: 1 },
-  { unique: true, sparse: true },
+  {
+    unique: true,
+    partialFilterExpression: {
+      month: { $exists: true },
+      year: { $exists: true },
+      isPerTask: { $ne: true },
+    },
+    name: "staff_1_month_1_year_1",
+  },
 );
 salarySchema.index(
   { staff: 1, date: 1 },
