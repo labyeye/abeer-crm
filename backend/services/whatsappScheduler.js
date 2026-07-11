@@ -78,9 +78,28 @@ async function processEventReminders() {
     })
       .populate("client", "name phone whatsapp")
       .populate("staffAssignment.staff", "name phone whatsapp")
-      .populate("functionDetailsList.assignedStaff", "name phone whatsapp");
+      .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
+      .populate("quotation", "status");
+
+    // Undecided quotation statuses — client hasn't accepted or rejected yet,
+    // so hold off on the event reminder until they do.
+    const UNDECIDED_QUOTATION_STATUSES = [
+      "draft",
+      "pending",
+      "sent",
+      "viewed",
+      "approved",
+      "expired",
+    ];
 
     for (const booking of bookings) {
+      if (
+        booking.quotation &&
+        UNDECIDED_QUOTATION_STATUSES.includes(booking.quotation.status)
+      ) {
+        continue;
+      }
+
       const client = booking.client;
       // functionDetailsList entries whose own event date falls in the
       // 2-day reminder window (a booking can have multiple services on

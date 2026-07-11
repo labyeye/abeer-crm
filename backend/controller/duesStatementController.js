@@ -2,6 +2,8 @@ const jwt = require("jsonwebtoken");
 const asyncHandler = require("../utils/asyncHandler");
 const Booking = require("../models/Booking");
 const Client = require("../models/Client");
+const Payment = require("../models/Payment");
+const DailyExpense = require("../models/DailyExpense");
 
 // GET /api/dues-statement/public-data?token=xxx
 // Used by the headless-browser PDF renderer (server-side WhatsApp send)
@@ -30,35 +32,63 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     return res.status(404).json({ success: false, message: "Client not found" });
   }
 
+  // Same aggregation used by the "Dues Statement" special report, scoped to
+  // this one client, so the client-facing statement matches that template.
   const bookings = await Booking.find({
     client: client._id,
-    paymentStatus: { $in: ["pending", "partial"] },
+    status: { $nin: ["enquiry", "cancelled"] },
     isDeleted: { $ne: true },
-  }).select("bookingNumber functionDetails.date pricing.totalAmount pricing.remainingAmount paymentStatus");
+  }).select("functionDetailsList pricing.totalAmount");
 
-  const bookingRows = bookings.map((b) => ({
-    bookingNumber: b.bookingNumber,
-    eventDate: b.functionDetails?.date,
-    totalAmount: b.pricing?.totalAmount || 0,
-    remainingAmount: b.pricing?.remainingAmount || 0,
-    status: b.paymentStatus,
-  }));
-  const totalOutstanding = bookingRows.reduce(
-    (s, b) => s + (b.remainingAmount || 0),
-    0,
-  );
+  let totalBookingAmount = 0;
+  let totalRentAmount = 0;
+  bookings.forEach((b) => {
+    totalBookingAmount += b.pricing?.totalAmount || 0;
+    (b.functionDetailsList || []).forEach((fd) => {
+      (fd.outsourceStaff || []).forEach((os) => {
+        if (String(os.personId) === String(client._id)) {
+          totalRentAmount += os.rentingAmount || 0;
+        }
+      });
+      (fd.outsourceEquipment || []).forEach((oe) => {
+        if (String(oe.rentingFromPersonId) === String(client._id)) {
+          totalRentAmount += oe.rentingAmount || 0;
+        }
+      });
+    });
+  });
+
+  const [paidAgg, rentPaidAgg] = await Promise.all([
+    Payment.aggregate([
+      { $match: { client: client._id } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    DailyExpense.aggregate([
+      { $match: { client: client._id } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+  ]);
+
+  const totalPaidAmount = paidAgg[0]?.total || 0;
+  const totalRentPaid = rentPaidAgg[0]?.total || 0;
+  const netBookingDue = totalBookingAmount - totalPaidAmount;
+  const netRentDue = totalRentAmount - totalRentPaid;
+  const totalDuesAmount = netBookingDue - netRentDue;
 
   res.status(200).json({
     success: true,
-    data: {
-      client: {
-        name: client.name,
-        phone: client.phone || client.whatsapp,
-        email: client.email,
+    data: [
+      {
+        clientName: client.name,
+        clientPhone: client.phone || client.whatsapp || "-",
+        bookingCount: bookings.length,
+        totalBookingAmount,
+        totalRentAmount,
+        totalPaidAmount,
+        totalRentPaid,
+        totalDuesAmount,
       },
-      bookings: bookingRows,
-      totalOutstanding,
-    },
+    ],
   });
 });
 

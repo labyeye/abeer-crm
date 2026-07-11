@@ -387,7 +387,7 @@ const BookingManagement = () => {
         bookingsRes = await bookingAPI.getBookingsForStaff(user.id);
         console.log("📊 Staff bookings response:", bookingsRes);
       } else {
-        bookingsRes = await bookingAPI.getBookings();
+        bookingsRes = await bookingAPI.getBookings({ limit: 10000 });
       }
       const [clientsRes, staffRes, branchesRes] = await Promise.all([
         clientAPI.getClients(),

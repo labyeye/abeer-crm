@@ -3086,15 +3086,21 @@ const SalaryManagement = () => {
                                     type="checkbox"
                                     checked={
                                       sortedTasks.length > 0 &&
-                                      sortedTasks.every(
-                                        (t) => !!selectedTaskRows[t.taskKey],
-                                      )
+                                      sortedTasks
+                                        .filter(
+                                          (t) => isEditMode || !t.isPaid,
+                                        )
+                                        .every(
+                                          (t) =>
+                                            !!selectedTaskRows[t.taskKey],
+                                        )
                                     }
                                     onChange={(e) => {
                                       const checked = e.target.checked;
                                       const newSel: Record<string, boolean> =
                                         {};
                                       sortedTasks.forEach((t) => {
+                                        if (!isEditMode && t.isPaid) return;
                                         newSel[t.taskKey] = checked;
                                       });
                                       setSelectedTaskRows(newSel);

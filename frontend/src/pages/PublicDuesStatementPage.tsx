@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import ClientDuesStatementPDF from "../components/reports/ClientDuesStatementPDF";
+import { DuesStatementPDF } from "../components/reports/SpecialReportsPDF";
 
 const API_BASE =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env
@@ -57,7 +57,7 @@ const PublicDuesStatementPage = () => {
   if (renderOnly) {
     return (
       <div data-pdf-ready="true" className="bg-white">
-        <ClientDuesStatementPDF ref={pdfRef} data={data} />
+        <DuesStatementPDF ref={pdfRef} data={data} />
       </div>
     );
   }
@@ -65,7 +65,7 @@ const PublicDuesStatementPage = () => {
   return (
     <div className="min-h-screen bg-gray-100 p-4">
       <div className="max-w-4xl mx-auto bg-white shadow">
-        <ClientDuesStatementPDF ref={pdfRef} data={data} />
+        <DuesStatementPDF ref={pdfRef} data={data} />
       </div>
     </div>
   );

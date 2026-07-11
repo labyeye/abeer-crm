@@ -1966,7 +1966,16 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       }
     });
     (payments || []).forEach((payment: any) => {
-      const paymentAmount = Number(payment.amount || 0);
+      // Use appliedAmount from allocations (not raw payment.amount) so unapplied
+      // advance credit isn't shown as a credit against booking sales in this ledger.
+      const paymentAmount =
+        Array.isArray(payment.allocations) && payment.allocations.length > 0
+          ? payment.allocations.reduce(
+              (sum: number, a: any) =>
+                sum + Number(a.appliedAmount ?? a.amount ?? 0),
+              0,
+            )
+          : Number(payment.amount || 0);
       if (paymentAmount > 0) {
         const bookingRef =
           payment.bookingNumber ||
