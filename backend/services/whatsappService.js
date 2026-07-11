@@ -249,41 +249,6 @@ class WhatsAppService {
         waMessageId: waMessageId || undefined,
       });
 
-      // Auto-send feedback after every client-facing template (except admin/feedback/general)
-      const NO_FEEDBACK_TEMPLATES = [
-        "admin_notification",
-        "feedback_request",
-        "general_notice",
-        "salary_paid",
-        "salary_advance",
-        "staff_assignment",
-        "event_reminder_staff",
-        "send_report",
-      ];
-      if (
-        recipientType === "client" &&
-        !NO_FEEDBACK_TEMPLATES.includes(templateName)
-      ) {
-        const recent = await WhatsAppLog.findOne({
-          recipientPhone: phone,
-          templateName: "feedback_request",
-          createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-        });
-        if (!recent) {
-          setTimeout(() => {
-            this.sendFeedbackRequest({
-              to: phone,
-              recipientName,
-              bookingId: entityId || undefined,
-              entityId: entityId || undefined,
-              branch,
-            }).catch((e) =>
-              console.error("[WA Auto] feedback_request (post-send) failed:", e.message),
-            );
-          }, 5000);
-        }
-      }
-
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
       const errorMessage = err?.message || "Unknown WhatsApp API error";
@@ -384,6 +349,40 @@ class WhatsAppService {
       await this._request(payload);
     } catch (err) {
       console.error("[WhatsApp] Failed to send text reply:", err.message);
+    }
+  }
+
+  /**
+   * Send a free-form interactive quick-reply button message (session message,
+   * not a pre-approved template). WhatsApp caps interactive button messages
+   * at 3 buttons — used for the feedback drill-down follow-up.
+   * @param {string} to
+   * @param {string} bodyText
+   * @param {{id: string, title: string}[]} buttons  max 3
+   */
+  async sendInteractiveButtons(to, bodyText, buttons) {
+    if (!this.enabled) return;
+    const raw = String(to).replace(/[^0-9]/g, "");
+    const phone = raw.length === 10 ? `91${raw}` : raw;
+    const payload = {
+      messaging_product: "whatsapp",
+      to: phone,
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: bodyText },
+        action: {
+          buttons: buttons.slice(0, 3).map((b) => ({
+            type: "reply",
+            reply: { id: b.id, title: b.title },
+          })),
+        },
+      },
+    };
+    try {
+      await this._request(payload);
+    } catch (err) {
+      console.error("[WhatsApp] Failed to send interactive buttons:", err.message);
     }
   }
 
@@ -684,7 +683,7 @@ class WhatsAppService {
   /**
    * Send payment follow-up reminder.
    * Template: payment_followup
-   * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} dueAmount  {{4}} dueDate
+   * Params: {{1}} clientName  {{2}} pendingCount  {{3}} totalOutstanding  {{4}} dueDate  {{5}} breakdown
    */
   async sendPaymentFollowUp({
     to,
@@ -700,9 +699,10 @@ class WhatsAppService {
     const components = [
       WhatsAppService.buildBodyComponent([
         clientName,
-        bookingNumber,
+        "1 pending booking",
         dueAmount,
         dueDate || "soon",
+        `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
       ]),
     ];
     return this.sendTemplate({
@@ -1004,9 +1004,12 @@ class WhatsAppService {
 
   /**
    * Send feedback request after delivery/completion messages.
+   * Step 1 of a two-step 1-5 rating flow (WhatsApp templates cap quick-reply
+   * buttons at 3, so the exact number is collected via a follow-up
+   * sendInteractiveButtons() session message — see whatsappController.js).
    * Template: feedback_request
    * Params: {{1}} clientName
-   * Buttons: "⭐⭐⭐⭐⭐ Excellent" | "😊 Good" | "😐 Average"
+   * Buttons: "1-2 (Poor)" | "3 (Okay)" | "4-5 (Great)"
    */
   async sendFeedbackRequest({
     to,

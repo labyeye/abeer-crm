@@ -746,18 +746,20 @@ export function buildBookingOptions(booking: {
       templateDisplayName: "Payment Reminder",
       variablePreview: [
         { label: "Client", value: clientName },
-        { label: "Booking No.", value: bn },
+        { label: "Pending", value: "1 pending booking" },
         { label: "Outstanding", value: due },
         { label: "Due By", value: date },
+        { label: "Breakdown", value: `${bn} | ${date} | ${due} due` },
       ],
       components: [
         {
           type: "body",
           parameters: [
             { type: "text", text: clientName },
-            { type: "text", text: bn },
+            { type: "text", text: "1 pending booking" },
             { type: "text", text: due },
             { type: "text", text: date },
+            { type: "text", text: `${bn} | ${date} | ${due} due` },
           ],
         },
       ],

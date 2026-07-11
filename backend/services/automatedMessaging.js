@@ -166,16 +166,16 @@ class AutomatedMessagingService {
   }
 
   async sendPaymentReminder(paymentData) {
-    const { client, invoice, company, branch, dueTime } = paymentData;
+    const { client, booking, company, branch, dueTime } = paymentData;
 
     const smartLink = this.createSmartLink("payment", {
-      invoiceId: invoice._id,
+      bookingId: booking._id,
     });
 
     const variables = {
-      amount: invoice.finalAmount || invoice.total,
+      amount: booking.pricing?.remainingAmount || 0,
       time: dueTime || "6:00 PM",
-      invoiceNumber: invoice.invoiceNumber,
+      invoiceNumber: booking.bookingNumber,
       link: smartLink.url,
     };
 
@@ -196,13 +196,54 @@ class AutomatedMessagingService {
       message: getMessage("payment_reminder", variables),
       smartLink,
       relatedTo: {
-        invoice: invoice._id,
+        booking: booking._id,
       },
       automation: {
         isAutomated: true,
         trigger: "payment_due",
       },
       priority: "high",
+    });
+  }
+
+  async sendPhotoSelectionReminder(reminderData) {
+    const { client, booking, company, branch, link, pageCount, lastDate } =
+      reminderData;
+
+    const smartLink = link
+      ? { url: link }
+      : this.createSmartLink("photo_selection", { bookingId: booking._id });
+
+    const variables = {
+      link: smartLink.url,
+      pageCount: pageCount || booking.photoSelection?.totalPages || 50,
+      lastDate,
+    };
+
+    return await Notification.create({
+      company: company._id,
+      branch: branch._id,
+      type: "photo_selection_reminder",
+      recipient: {
+        type: "client",
+        client: client._id,
+        contact: {
+          phone: client.phone,
+          email: client.email,
+          whatsapp: client.whatsapp,
+        },
+      },
+      title: "Photo Selection Reminder",
+      message: getMessage("photo_selection_reminder", variables),
+      smartLink,
+      relatedTo: {
+        booking: booking._id,
+      },
+      automation: {
+        isAutomated: true,
+        trigger: "followup_scheduled",
+      },
+      priority: "medium",
     });
   }
 

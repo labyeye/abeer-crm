@@ -127,7 +127,7 @@ class FollowUpSchedulerService {
       ).populate("client company branch");
 
       if (!quotation || quotation.status !== "pending") {
-        notification.status = "completed";
+        notification.status = "delivered";
         await notification.save();
         return;
       }
@@ -150,6 +150,20 @@ class FollowUpSchedulerService {
     } catch (error) {
       console.error("Error handling quotation follow-up:", error);
     }
+  }
+
+  async handlePaymentReminder(notification) {
+    // Actual sending is handled by the dedicated paymentReminderJob cron
+    // (processPaymentReminders); this just retires the queued marker.
+    notification.status = "delivered";
+    await notification.save();
+  }
+
+  async handlePhotoSelectionReminder(notification) {
+    // Actual sending is handled by the dedicated photoReminderJob cron
+    // (processPhotoSelectionReminders); this just retires the queued marker.
+    notification.status = "delivered";
+    await notification.save();
   }
 
   async processQuotationFollowUps() {
@@ -192,38 +206,36 @@ class FollowUpSchedulerService {
 
   async processPaymentReminders() {
     try {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      const Invoice = require("../models/Invoice");
-      const overdueInvoices = await Invoice.find({
-        dueDate: { $lte: today },
-        status: { $nin: ["paid", "cancelled"] },
+      const bookingsWithDues = await Booking.find({
+        status: { $in: ["confirmed", "in_progress"] },
+        paymentStatus: { $in: ["pending", "partial"] },
         isDeleted: false,
       }).populate("client company branch");
 
       console.log(
-        `Found ${overdueInvoices.length} invoices needing payment reminders`,
+        `Found ${bookingsWithDues.length} bookings needing payment reminders`,
       );
 
-      for (const invoice of overdueInvoices) {
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const todayEnd = new Date();
-        todayEnd.setHours(23, 59, 59, 999);
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      for (const booking of bookingsWithDues) {
+        if (!booking.pricing?.remainingAmount) continue;
 
         const existingReminder = await Notification.findOne({
-          "relatedTo.invoice": invoice._id,
+          "relatedTo.booking": booking._id,
           type: "payment_reminder",
           createdAt: { $gte: todayStart, $lte: todayEnd },
         });
 
         if (!existingReminder) {
           await automatedMessaging.sendPaymentReminder({
-            client: invoice.client,
-            invoice: invoice,
-            company: invoice.company,
-            branch: invoice.branch,
+            client: booking.client,
+            booking: booking,
+            company: booking.company,
+            branch: booking.branch,
             dueTime: "6:00 PM",
           });
         }
@@ -236,11 +248,25 @@ class FollowUpSchedulerService {
   async processPhotoSelectionReminders() {
     try {
       const bookingsNeedingPhotoSelection = await Booking.find({
-        status: "delivered",
+        $or: [
+          { videoOutput: { $nin: [null, ""] } },
+          { photoOutput: { $nin: [null, ""] } },
+          { rawOutput: { $nin: [null, ""] } },
+        ],
         "photoSelection.isCompleted": false,
-        "photoSelection.reminderSent": {
-          $lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
-        },
+        $and: [
+          {
+            $or: [
+              { "photoSelection.reminderSent": { $exists: false } },
+              { "photoSelection.reminderSent": null },
+              {
+                "photoSelection.reminderSent": {
+                  $lt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+                },
+              },
+            ],
+          },
+        ],
         isDeleted: false,
       }).populate("client company branch");
 

@@ -1411,8 +1411,10 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       : null;
 
   let salaryDoc;
+  let upsertQuery;
+  let salaryData;
   try {
-    const salaryData = {
+    salaryData = {
       company: companyId,
       branch: staff.branch,
       staff: staffId,
@@ -1509,7 +1511,7 @@ const createStaffSalary = asyncHandler(async (req, res) => {
       // per_task: always create a new independent record
       salaryDoc = await Salary.create({ ...salaryData, isDeleted: false });
     } else {
-      const upsertQuery = { staff: staffId };
+      upsertQuery = { staff: staffId };
       if (isDaily) {
         upsertQuery.date = new Date(payload.date);
       } else {
@@ -1531,7 +1533,14 @@ const createStaffSalary = asyncHandler(async (req, res) => {
   } catch (err) {
     console.error("Salary upsert failed:", err.message || err);
 
-    if (err.name === "ValidationError") {
+    // Concurrent request already inserted the doc; update it instead.
+    if (err.code === 11000) {
+      salaryDoc = await Salary.findOneAndUpdate(
+        upsertQuery,
+        { $set: { ...salaryData, isDeleted: false } },
+        { new: true, runValidators: true },
+      );
+    } else if (err.name === "ValidationError") {
       const details = Object.keys(err.errors || {}).reduce((acc, k) => {
         acc[k] = err.errors[k].message;
         return acc;

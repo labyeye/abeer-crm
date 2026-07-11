@@ -341,6 +341,17 @@ const bookingSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    photoSelection: {
+      isCompleted: {
+        type: Boolean,
+        default: false,
+      },
+      totalPages: {
+        type: Number,
+        default: 50,
+      },
+      reminderSent: Date,
+    },
     isDeleted: {
       type: Boolean,
       default: false,

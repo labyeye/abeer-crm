@@ -894,6 +894,21 @@ async function _autoSendWorkCompleteWA(bookingId, sentBy, branchId) {
     automationType: "auto_work_complete",
     metadata: { clientName, bookingNumber, outstanding },
   });
+
+  // Ask for feedback only once the booking is actually completed
+  if (!(await _wasAutoSentRecently(bookingId, "feedback_request", 24 * 60))) {
+    setTimeout(() => {
+      whatsappService.sendFeedbackRequest({
+        to: phone,
+        recipientName: clientName,
+        bookingId: String(b._id),
+        entityId: String(b._id),
+        branch: branchId,
+      }).catch((e) =>
+        console.error("[WA Auto] feedback_request (post-completion) failed:", e.message),
+      );
+    }, 5000);
+  }
 }
 
 async function _autoSendWorkDeliverWA(bookingId, sentBy, branchId) {

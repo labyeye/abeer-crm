@@ -3,10 +3,20 @@ const ErrorResponse = require("../utils/ErrorResponse");
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("../services/whatsappService");
 
+// Meta's WhatsApp Manager "Custom" quick-reply buttons don't expose a
+// separate payload field — the webhook returns the exact button text as the
+// payload. These must stay byte-for-byte in sync with the "feedback_request"
+// template's Quick Reply button text in WhatsApp Manager.
+const FEEDBACK_LOW_TEXT = "1-2 (Poor/Fair)";
+const FEEDBACK_MID_TEXT = "3 (Okay)";
+const FEEDBACK_HIGH_TEXT = "4-5 (Good/Excellent)";
+
 const BUTTON_RATING_MAP = {
-  FEEDBACK_5: { label: "Excellent", score: 5 },
+  FEEDBACK_1: { label: "Poor", score: 1 },
+  FEEDBACK_2: { label: "Fair", score: 2 },
+  [FEEDBACK_MID_TEXT]: { label: "Okay", score: 3 },
   FEEDBACK_4: { label: "Good", score: 4 },
-  FEEDBACK_3: { label: "Average", score: 3 },
+  FEEDBACK_5: { label: "Excellent", score: 5 },
 };
 
 async function _saveFeedbackAndNotify({ from, buttonId, rating, lastLog }) {
@@ -248,10 +258,30 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               eventTitle: "Quotation Denied ❌",
               details: `Phone: ${from}`,
             }).catch(() => {});
+          } else if (buttonId === FEEDBACK_LOW_TEXT) {
+            await whatsapp.sendInteractiveButtons(
+              from,
+              "Got it — which number best describes your experience?",
+              [
+                { id: "FEEDBACK_1", title: "1 - Poor" },
+                { id: "FEEDBACK_2", title: "2 - Fair" },
+              ],
+            );
+          } else if (buttonId === FEEDBACK_HIGH_TEXT) {
+            await whatsapp.sendInteractiveButtons(
+              from,
+              "Great to hear! Which number best describes your experience?",
+              [
+                { id: "FEEDBACK_4", title: "4 - Good" },
+                { id: "FEEDBACK_5", title: "5 - Excellent" },
+              ],
+            );
           } else if (
-            buttonId === "FEEDBACK_5" ||
+            buttonId === FEEDBACK_MID_TEXT ||
+            buttonId === "FEEDBACK_1" ||
+            buttonId === "FEEDBACK_2" ||
             buttonId === "FEEDBACK_4" ||
-            buttonId === "FEEDBACK_3"
+            buttonId === "FEEDBACK_5"
           ) {
             await _saveFeedbackAndNotify({ from, buttonId });
           }
@@ -265,10 +295,14 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             "excellent": { label: "Excellent", score: 5 },
             "4": { label: "Good", score: 4 },
             "good": { label: "Good", score: 4 },
-            "3": { label: "Average", score: 3 },
-            "average": { label: "Average", score: 3 },
-            "ok": { label: "Average", score: 3 },
-            "okay": { label: "Average", score: 3 },
+            "3": { label: "Okay", score: 3 },
+            "okay": { label: "Okay", score: 3 },
+            "ok": { label: "Okay", score: 3 },
+            "average": { label: "Okay", score: 3 },
+            "2": { label: "Fair", score: 2 },
+            "fair": { label: "Fair", score: 2 },
+            "1": { label: "Poor", score: 1 },
+            "poor": { label: "Poor", score: 1 },
           };
           const matched = textRatingMap[text];
           if (matched) {

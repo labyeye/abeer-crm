@@ -151,6 +151,10 @@ initializeSocketIO(server);
 const waScheduler = require("./services/whatsappScheduler");
 waScheduler.start();
 
+// Start in-app notification follow-up scheduler (payment & photo-selection reminders)
+const followUpScheduler = require("./services/followUpScheduler");
+followUpScheduler.start();
+
 process.on("unhandledRejection", (err, promise) => {
   console.log(`Error: ${err.message}`.red);
 
