@@ -15,6 +15,7 @@ const {
   sendDataCollectionReminder,
   sendWorkComplete,
   sendWorkDeliver,
+  sendPaymentReminder,
 } = require("../controller/bookingController");
 
 router.get("/public/:id/pdf-data", getPublicBookingPdfData);
@@ -57,6 +58,12 @@ router.post(
   protect,
   authorize("chairman", "admin", "staff"),
   sendWorkDeliver,
+);
+router.post(
+  "/:id/whatsapp-payment-reminder",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  sendPaymentReminder,
 );
 
 router

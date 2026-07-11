@@ -480,6 +480,7 @@ const {
   generateBookingPdf,
   generateBookingPdfBuffer,
 } = require("../utils/bookingPdfGenerator");
+const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 // GET /api/bookings/public/:id/pdf-file?token=xxx  — stream PDF (used by WhatsApp document header)
@@ -1314,6 +1315,75 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     sentBy: req.user?._id,
     branch: req.user?.branch,
     metadata: { clientName, bookingNumber, deliveryDate },
+  });
+
+  return res.status(200).json({ success: result.success, data: result });
+});
+
+// POST /api/bookings/:id/whatsapp-payment-reminder
+const sendPaymentReminder = asyncHandler(async (req, res) => {
+  const booking = await Booking.findById(req.params.id)
+    .populate("branch", "name code")
+    .populate("bookingBranch", "name code")
+    .populate("client", "name phone whatsapp email address gstin")
+    .lean();
+  if (!booking || booking.isDeleted)
+    return res
+      .status(404)
+      .json({ success: false, message: "Booking not found" });
+
+  const phone = booking.client?.whatsapp || booking.client?.phone;
+  if (!phone)
+    return res
+      .status(400)
+      .json({ success: false, message: "Client has no phone number" });
+
+  const clientName = booking.client?.name || "";
+  const filename = `Dues_Statement_${clientName.replace(/\s+/g, "_") || booking.client?._id}.pdf`;
+
+  const pdfBuffer = await generateDuesStatementPdfBuffer({
+    clientId: booking.client?._id,
+  });
+  const mediaId = await whatsappService.uploadMedia(
+    pdfBuffer,
+    "application/pdf",
+    filename,
+  );
+
+  const result = await whatsappService.sendTemplate({
+    to: phone,
+    recipientName: clientName,
+    recipientType: "client",
+    entityType: "booking",
+    entityId: String(booking._id),
+    templateName: "send_report",
+    components: [
+      {
+        type: "header",
+        parameters: [
+          { type: "document", document: { id: mediaId, filename } },
+        ],
+      },
+      {
+        type: "body",
+        parameters: [
+          { type: "text", text: clientName },
+          { type: "text", text: "Dues Statement" },
+          {
+            type: "text",
+            text: new Date().toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            }),
+          },
+        ],
+      },
+    ],
+    sentBy: req.user?._id,
+    branch: req.user?.branch,
+    automationType: "payment_followup",
+    metadata: { clientName },
   });
 
   return res.status(200).json({ success: result.success, data: result });
@@ -2390,6 +2460,7 @@ module.exports = {
   sendDataCollectionReminder,
   sendWorkComplete,
   sendWorkDeliver,
+  sendPaymentReminder,
   notifyAssignedStaffForBooking,
   autoSendBookingConfirmationWA: _autoSendConfirmationWA,
   reallocateBookingNumberForStatus,

@@ -490,6 +490,8 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
           bookingAPI.sendWhatsAppDataCollection(entityId!),
         work_complete: () => bookingAPI.sendWhatsAppWorkComplete(entityId!),
         work_deliver: () => bookingAPI.sendWhatsAppWorkDeliver(entityId!),
+        payment_followup: () =>
+          bookingAPI.sendWhatsAppPaymentReminder(entityId!),
       };
 
       if (entityId && bookingEndpointTemplates[selected.templateName]) {
@@ -743,26 +745,13 @@ export function buildBookingOptions(booking: {
     {
       label: "Send Payment Reminder",
       templateName: "payment_followup",
-      templateDisplayName: "Payment Reminder",
+      templateDisplayName: "Payment Reminder (Dues Statement)",
       variablePreview: [
         { label: "Client", value: clientName },
-        { label: "Pending", value: "1 pending booking" },
+        { label: "Report", value: "Dues Statement PDF" },
         { label: "Outstanding", value: due },
-        { label: "Due By", value: date },
-        { label: "Breakdown", value: `${bn} | ${date} | ${due} due` },
       ],
-      components: [
-        {
-          type: "body",
-          parameters: [
-            { type: "text", text: clientName },
-            { type: "text", text: "1 pending booking" },
-            { type: "text", text: due },
-            { type: "text", text: date },
-            { type: "text", text: `${bn} | ${date} | ${due} due` },
-          ],
-        },
-      ],
+      components: [],
     },
     {
       label: "Data Collection Reminder",

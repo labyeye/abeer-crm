@@ -480,6 +480,10 @@ export const bookingAPI = {
     const response = await api.post(`/bookings/${id}/whatsapp-work-deliver`);
     return response.data;
   },
+  sendWhatsAppPaymentReminder: async (id: string) => {
+    const response = await api.post(`/bookings/${id}/whatsapp-payment-reminder`);
+    return response.data;
+  },
   createBooking: async (bookingData: APIData) => {
     const response = await api.post("/bookings", bookingData);
     return response.data;
