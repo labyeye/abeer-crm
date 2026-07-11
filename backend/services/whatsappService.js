@@ -681,9 +681,10 @@ class WhatsAppService {
   }
 
   /**
-   * Send payment follow-up reminder.
+   * Send payment follow-up reminder with the dues-statement PDF as a document header.
    * Template: payment_followup
-   * Params: {{1}} clientName  {{2}} pendingCount  {{3}} totalOutstanding  {{4}} dueDate  {{5}} breakdown
+   * Header: {{1}} document (dues statement PDF, referenced by WhatsApp media id)
+   * Body params: {{1}} clientName  {{2}} bookingNumber  {{3}} totalOutstanding  {{4}} dueDate  {{5}} breakdown
    */
   async sendPaymentFollowUp({
     to,
@@ -695,11 +696,22 @@ class WhatsAppService {
     sentBy,
     branch,
     entityId,
+    documentMediaId,
+    documentFilename,
   }) {
     const components = [
+      {
+        type: "header",
+        parameters: [
+          {
+            type: "document",
+            document: { id: documentMediaId, filename: documentFilename },
+          },
+        ],
+      },
       WhatsAppService.buildBodyComponent([
         clientName,
-        "1 pending booking",
+        bookingNumber,
         dueAmount,
         dueDate || "soon",
         `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,

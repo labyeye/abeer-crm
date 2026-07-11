@@ -352,32 +352,33 @@ async function processPaymentFollowUps() {
         0,
       );
 
-      // Only the send_report template with the real dues statement PDF is
-      // sent — no separate text-only payment_followup message.
+      // payment_followup template carries the dues statement PDF as a
+      // document header alongside its text body.
       try {
+        const filename = `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf`;
         const pdfBuffer = await generateDuesStatementPdfBuffer({
           clientId: client._id,
         });
+        const mediaId = await whatsapp.uploadMedia(
+          pdfBuffer,
+          "application/pdf",
+          filename,
+        );
 
-        const mediaId = await whatsapp.uploadMedia(pdfBuffer, "application/pdf", `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf`);
-
-        await whatsapp.sendTemplate({
+        await whatsapp.sendPaymentFollowUp({
           to: client.whatsapp || client.phone,
           recipientName: client.name,
-          recipientType: "client",
-          entityType: "booking",
+          clientName: client.name,
+          bookingNumber: firstBooking.bookingNumber,
+          dueAmount: `₹${totalOutstanding.toLocaleString("en-IN")}`,
+          dueDate: fmt(
+            firstBooking.functionDetails?.startDate ||
+              firstBooking.functionDetails?.date,
+          ),
           entityId: firstBooking._id,
-          templateName: "send_report",
-          components: [
-            {
-              type: "header",
-              parameters: [{ type: "document", document: { id: mediaId, filename: `Dues_Statement_${client.name.replace(/\s+/g, "_")}.pdf` } }],
-            },
-            buildBody([client.name, "Dues Statement", fmt(new Date())]),
-          ],
           branch: firstBooking.branch,
-          automationType: "payment_followup",
-          metadata: { clientName: client.name, totalOutstanding },
+          documentMediaId: mediaId,
+          documentFilename: filename,
         });
       } catch (pdfErr) {
         console.error(`[WA Scheduler] Dues PDF failed for ${client.name}:`, pdfErr.message);

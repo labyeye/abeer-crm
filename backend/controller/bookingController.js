@@ -1339,6 +1339,17 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Client has no phone number" });
 
   const clientName = booking.client?.name || "";
+  const bookingNumber = booking.bookingNumber || "";
+  const dueAmount = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+  const functionDate =
+    booking.functionDetails?.startDate || booking.functionDetails?.date;
+  const dueDate = functionDate
+    ? new Date(functionDate).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "soon";
   const filename = `Dues_Statement_${clientName.replace(/\s+/g, "_") || booking.client?._id}.pdf`;
 
   const pdfBuffer = await generateDuesStatementPdfBuffer({
@@ -1350,40 +1361,18 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
     filename,
   );
 
-  const result = await whatsappService.sendTemplate({
+  const result = await whatsappService.sendPaymentFollowUp({
     to: phone,
     recipientName: clientName,
-    recipientType: "client",
-    entityType: "booking",
+    clientName,
+    bookingNumber,
+    dueAmount,
+    dueDate,
     entityId: String(booking._id),
-    templateName: "send_report",
-    components: [
-      {
-        type: "header",
-        parameters: [
-          { type: "document", document: { id: mediaId, filename } },
-        ],
-      },
-      {
-        type: "body",
-        parameters: [
-          { type: "text", text: clientName },
-          { type: "text", text: "Dues Statement" },
-          {
-            type: "text",
-            text: new Date().toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            }),
-          },
-        ],
-      },
-    ],
     sentBy: req.user?._id,
     branch: req.user?.branch,
-    automationType: "payment_followup",
-    metadata: { clientName },
+    documentMediaId: mediaId,
+    documentFilename: filename,
   });
 
   return res.status(200).json({ success: result.success, data: result });
