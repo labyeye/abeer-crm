@@ -1972,7 +1972,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
         Array.isArray(payment.allocations) && payment.allocations.length > 0
           ? payment.allocations.reduce(
               (sum: number, a: any) =>
-                sum + Number(a.appliedAmount ?? a.amount ?? 0),
+                sum + Number(a.appliedAmount || a.amount || 0),
               0,
             )
           : Number(payment.amount || 0);

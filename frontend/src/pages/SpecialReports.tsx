@@ -2609,7 +2609,7 @@ const SpecialReports = () => {
                     paymentsByBooking[bookingId] =
                       (paymentsByBooking[bookingId] || 0) +
                       Number(
-                        allocation.appliedAmount ?? allocation.amount ?? 0,
+                        allocation.appliedAmount || allocation.amount || 0,
                       );
                   }
                 });
@@ -2640,7 +2640,7 @@ const SpecialReports = () => {
                 payment.allocations.forEach((allocation: any) => {
                   paymentsByClient[cId] =
                     (paymentsByClient[cId] || 0) +
-                    Number(allocation.appliedAmount ?? allocation.amount ?? 0);
+                    Number(allocation.appliedAmount || allocation.amount || 0);
                 });
               } else {
                 paymentsByClient[cId] =
