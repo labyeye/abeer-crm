@@ -73,7 +73,7 @@ async function processEventReminders() {
           "functionDetailsList.date": { $gte: targetStart, $lte: targetEnd },
         },
       ],
-      status: { $nin: ["completed", "cancelled"] },
+      status: { $in: ["confirmed", "in_progress"] },
       isDeleted: { $ne: true },
     })
       .populate("client", "name phone whatsapp")
