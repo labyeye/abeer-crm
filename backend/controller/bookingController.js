@@ -1238,12 +1238,37 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     year: "numeric",
   });
 
-  const pdfBufWD = await generateBookingPdfBuffer(booking);
-  const mediaIdWD = await whatsappService.uploadMedia(
-    pdfBufWD,
-    "application/pdf",
-    `Invoice-${bookingNumber || booking._id}.pdf`,
-  );
+  let pdfBufWD, mediaIdWD;
+  try {
+    pdfBufWD = await generateBookingPdfBuffer(booking);
+    mediaIdWD = await whatsappService.uploadMedia(
+      pdfBufWD,
+      "application/pdf",
+      `Invoice-${bookingNumber || booking._id}.pdf`,
+    );
+  } catch (err) {
+    const WhatsAppLog = require("../models/WhatsAppLog");
+    const errorMessage = `Invoice PDF generation/upload failed: ${err?.message || "Unknown error"}`;
+    console.error(`[WhatsApp] sendWorkDeliver failed for booking ${booking._id} —`, errorMessage);
+    const failedLog = await WhatsAppLog.create({
+      entityType: "booking",
+      entityId: booking._id,
+      recipientType: "client",
+      recipientName: clientName,
+      recipientPhone: phone,
+      templateName: "work_deliver",
+      status: "failed",
+      sentBy: req.user?._id,
+      branch: req.user?.branch,
+      metadata: { clientName, bookingNumber, deliveryDate },
+      errorMessage,
+      failedAt: new Date(),
+    });
+    return res.status(200).json({
+      success: false,
+      data: { success: false, logId: failedLog._id.toString(), error: errorMessage },
+    });
+  }
 
   const result = await whatsappService.sendTemplate({
     to: phone,
@@ -1311,14 +1336,39 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
     : "soon";
   const filename = `Dues_Statement_${clientName.replace(/\s+/g, "_") || booking.client?._id}.pdf`;
 
-  const pdfBuffer = await generateDuesStatementPdfBuffer({
-    clientId: booking.client?._id,
-  });
-  const mediaId = await whatsappService.uploadMedia(
-    pdfBuffer,
-    "application/pdf",
-    filename,
-  );
+  let pdfBuffer, mediaId;
+  try {
+    pdfBuffer = await generateDuesStatementPdfBuffer({
+      clientId: booking.client?._id,
+    });
+    mediaId = await whatsappService.uploadMedia(
+      pdfBuffer,
+      "application/pdf",
+      filename,
+    );
+  } catch (err) {
+    const WhatsAppLog = require("../models/WhatsAppLog");
+    const errorMessage = `Dues statement PDF generation/upload failed: ${err?.message || "Unknown error"}`;
+    console.error(`[WhatsApp] sendPaymentReminder failed for booking ${booking._id} —`, errorMessage);
+    const failedLog = await WhatsAppLog.create({
+      entityType: "booking",
+      entityId: booking._id,
+      recipientType: "client",
+      recipientName: clientName,
+      recipientPhone: phone,
+      templateName: "payment_followup",
+      status: "failed",
+      sentBy: req.user?._id,
+      branch: req.user?.branch,
+      metadata: { clientName, bookingNumber, dueAmount, dueDate },
+      errorMessage,
+      failedAt: new Date(),
+    });
+    return res.status(200).json({
+      success: false,
+      data: { success: false, logId: failedLog._id.toString(), error: errorMessage },
+    });
+  }
 
   const result = await whatsappService.sendPaymentFollowUp({
     to: phone,

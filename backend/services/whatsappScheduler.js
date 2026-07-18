@@ -317,9 +317,13 @@ async function processQuotationFollowUps() {
 async function processPaymentFollowUps() {
   try {
     const Booking = require("../models/Booking");
-    // Group all due bookings by client
+    // Group all due bookings by client. Status filter matches the dues
+    // statement report (duesStatementController.js) so a booking that's
+    // "completed" but still has an outstanding balance still gets reminded —
+    // previously this only matched confirmed/in_progress, so clients whose
+    // bookings had moved to "completed" never received reminders.
     const bookings = await Booking.find({
-      status: { $in: ["confirmed", "in_progress"] },
+      status: { $nin: ["enquiry", "cancelled"] },
       paymentStatus: { $in: ["pending", "partial"] },
       isDeleted: { $ne: true },
     }).populate("client", "name phone whatsapp email");
@@ -338,14 +342,16 @@ async function processPaymentFollowUps() {
     )) {
       if (!client?.whatsapp && !client?.phone) continue;
 
-      // Use first booking for dedup check
-      const firstBooking = clientBookings[0];
-      const alreadySent = await wasRecentlySent(
-        firstBooking._id,
-        "payment_followup",
-        2,
+      // Dedup: skip only if ANY of this client's due bookings already got a
+      // reminder recently — checking just the first booking let clients with
+      // multiple bookings get skipped entirely whenever an unrelated booking
+      // of theirs happened to be reminded recently.
+      const recentChecks = await Promise.all(
+        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 2)),
       );
-      if (alreadySent) continue;
+      if (recentChecks.some(Boolean)) continue;
+
+      const firstBooking = clientBookings[0];
 
       const totalOutstanding = clientBookings.reduce(
         (s, b) => s + (b.pricing?.remainingAmount || 0),
