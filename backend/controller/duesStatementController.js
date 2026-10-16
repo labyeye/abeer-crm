@@ -2,7 +2,6 @@ const jwt = require("jsonwebtoken");
 const asyncHandler = require("../utils/asyncHandler");
 const Booking = require("../models/Booking");
 const Client = require("../models/Client");
-const Payment = require("../models/Payment");
 const DailyExpense = require("../models/DailyExpense");
 
 // GET /api/dues-statement/public-data?token=xxx
@@ -38,12 +37,14 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     client: client._id,
     status: { $nin: ["enquiry", "cancelled"] },
     isDeleted: { $ne: true },
-  }).select("functionDetailsList pricing.totalAmount");
+  }).select("functionDetailsList pricing.totalAmount pricing.remainingAmount");
 
   let totalBookingAmount = 0;
+  let totalBookingDue = 0;
   let totalRentAmount = 0;
   bookings.forEach((b) => {
     totalBookingAmount += b.pricing?.totalAmount || 0;
+    totalBookingDue += b.pricing?.remainingAmount || 0; // same as Booking page
     (b.functionDetailsList || []).forEach((fd) => {
       (fd.outsourceStaff || []).forEach((os) => {
         if (String(os.personId) === String(client._id)) {
@@ -58,20 +59,16 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     });
   });
 
-  const [paidAgg, rentPaidAgg] = await Promise.all([
-    Payment.aggregate([
-      { $match: { client: client._id } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
+  const [rentPaidAgg] = await Promise.all([
     DailyExpense.aggregate([
       { $match: { client: client._id } },
       { $group: { _id: null, total: { $sum: "$amount" } } },
     ]),
   ]);
 
-  const totalPaidAmount = paidAgg[0]?.total || 0;
+  const totalPaidAmount = totalBookingAmount - totalBookingDue;
   const totalRentPaid = rentPaidAgg[0]?.total || 0;
-  const netBookingDue = totalBookingAmount - totalPaidAmount;
+  const netBookingDue = totalBookingDue;
   const netRentDue = totalRentAmount - totalRentPaid;
   const totalDuesAmount = netBookingDue - netRentDue;
 

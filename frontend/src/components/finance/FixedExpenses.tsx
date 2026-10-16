@@ -3,6 +3,7 @@ import { fixedExpenseAPI, inventoryAPI, staffAPI } from "../../services/api";
 import { Plus, Trash, X } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   const { addNotification } = useNotification();
   const [list, setList] = useState<any[]>([]);
@@ -347,7 +348,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                           <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
                             Status
                           </label>
-                          <select
+                          <SearchableSelect
                             value={isPaidThisMonth(f) ? "paid" : "unpaid"}
                             onChange={(e) => {
                               const paid = e.target.value === "paid";
@@ -365,7 +366,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                           >
                             <option value="unpaid">Unpaid</option>
                             <option value="paid">Paid</option>
-                          </select>
+                          </SearchableSelect>
                         </div>
 
                         <button
@@ -427,7 +428,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Recurrence
                 </label>
-                <select
+                <SearchableSelect
                   value={form.recurrence}
                   onChange={(e) =>
                     setForm({ ...form, recurrence: e.target.value })

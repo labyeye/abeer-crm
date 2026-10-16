@@ -1251,16 +1251,6 @@ export const StaffStatementPDF = forwardRef<
       data?.staff?.salaryPerTask ||
       0;
 
-    const salaryPaidByDay: Map<
-      string,
-      {
-        dateRaw: string;
-        credit: number;
-        paymentMethods: Set<string>;
-        transactionIds: Set<string>;
-      }
-    > = new Map();
-
     data.tasks.forEach((task: any) => {
       const taskDate = task.scheduledDate || task.date;
       const grossSalary =
@@ -1295,29 +1285,6 @@ export const StaffStatementPDF = forwardRef<
       });
 
       if (task.paymentStatus === "paid" && task.paymentDate) {
-        const raw = String(task.paymentDate);
-        const d = new Date(raw);
-        const dayKey = !isNaN(d.getTime())
-          ? d.toISOString().split("T")[0]
-          : raw.split("T")[0];
-
-        const existing = salaryPaidByDay.get(dayKey) || {
-          dateRaw: raw,
-          credit: 0,
-          paymentMethods: new Set<string>(),
-          transactionIds: new Set<string>(),
-        };
-
-        existing.credit += netPaid;
-
-        const method = task.paymentMethod || task.paymentMethodName || "-";
-        if (method) existing.paymentMethods.add(String(method));
-
-        const txId = task.transactionId || task.paymentId || task.paymentRef;
-        if (txId) existing.transactionIds.add(String(txId));
-
-        salaryPaidByDay.set(dayKey, existing);
-
         if (deduction > 0) {
           ledgerTransactions.push({
             date: task.paymentDate,
@@ -1332,27 +1299,51 @@ export const StaffStatementPDF = forwardRef<
         }
       }
     });
+  }
 
-    salaryPaidByDay.forEach((item) => {
+  // Payments come straight from the salary records, so they show even when
+  // not tied to a task in the report period (and for non per-task staff).
+  const inRange = (raw: any) => {
+    if (!raw) return true;
+    const t = new Date(raw).getTime();
+    if (startDate && t < new Date(startDate).getTime()) return false;
+    if (endDate && t > new Date(endDate).getTime() + 86399999) return false;
+    return true;
+  };
+  (Array.isArray(data?.salaries) ? data.salaries : []).forEach((sal: any) => {
+    const paidTasks = Array.isArray(sal.paidTasks) ? sal.paidTasks : [];
+    const pays = paidTasks.length
+      ? paidTasks.map((pt: any) => ({
+          date: pt.paymentDate || sal.paymentDate || sal.date,
+          amount: pt.amount,
+          method: pt.paymentMethod || sal.paymentMethod,
+          txn: pt.transactionId || sal.transactionId,
+        }))
+      : sal.paymentStatus === "paid"
+        ? [
+            {
+              date: sal.paymentDate || sal.date,
+              amount: sal.netSalary,
+              method: sal.paymentMethod,
+              txn: sal.transactionId || sal.chequeNumber,
+            },
+          ]
+        : [];
+    pays.forEach((p: any) => {
+      if (!Number(p.amount) || !inRange(p.date)) return;
       ledgerTransactions.push({
-        date: item.dateRaw || undefined,
+        date: p.date,
         particulars: `Salary Payment`,
         voucherType: "Payment",
         voucherNo: "-",
         debit: 0,
-        credit: item.credit,
+        credit: Number(p.amount),
         type: "salary_paid",
-        transactionId:
-          item.transactionIds.size > 0
-            ? Array.from(item.transactionIds).join(", ")
-            : "-",
-        paymentMethod:
-          item.paymentMethods.size > 0
-            ? Array.from(item.paymentMethods).join(", ")
-            : "-",
+        transactionId: p.txn || "-",
+        paymentMethod: p.method || "-",
       });
     });
-  }
+  });
 
   ledgerTransactions.sort((a, b) => {
     const dateA = new Date(a.date || "1900-01-01").getTime();

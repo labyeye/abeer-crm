@@ -17,6 +17,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { branchAPI } from "../../services/api";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface BranchAddress {
   street?: string;
   city?: string;
@@ -765,7 +766,7 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select
+                      <SearchableSelect
                         name="industry"
                         value={formData.industry}
                         onChange={handleInputChange}
@@ -776,7 +777,7 @@ const BranchManagement = () => {
                         <option>Catering</option>
                         <option>Hospitality</option>
                         <option>Other</option>
-                      </select>
+                      </SearchableSelect>
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
@@ -981,7 +982,7 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select
+                      <SearchableSelect
                         name="industry"
                         value={formData.industry}
                         onChange={handleInputChange}
@@ -992,7 +993,7 @@ const BranchManagement = () => {
                         <option>Catering</option>
                         <option>Hospitality</option>
                         <option>Other</option>
-                      </select>
+                      </SearchableSelect>
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>

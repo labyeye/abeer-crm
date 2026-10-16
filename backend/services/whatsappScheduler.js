@@ -4,7 +4,8 @@
  *
  * Runs every hour and checks:
  *  1. Bookings with event in exactly 2 days → send event reminders (client + staff)
- *  2. Pending/enquiry bookings → send quotation follow-up every 2 days
+ *  2. Pending/enquiry bookings → send quotation follow-up once a week; after 2 unanswered
+ *     follow-ups, cancel the booking a week later
  *  3. Confirmed bookings with pending/partial payment → send payment follow-up every 2 days
  */
 
@@ -273,12 +274,31 @@ async function processQuotationFollowUps() {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
 
-      const alreadySent = await wasRecentlySent(
-        booking._id,
-        "quotation_followup",
-        2,
-      );
-      if (alreadySent) continue;
+      const followUps = await WhatsAppLog.find({
+        entityId: booking._id,
+        automationType: "quotation_followup",
+        status: { $in: ["sent", "delivered", "read"] },
+      })
+        .sort({ createdAt: -1 })
+        .select("createdAt");
+      const weekMs = 7 * 24 * 60 * 60 * 1000;
+      if (
+        followUps.length &&
+        Date.now() - new Date(followUps[0].createdAt).getTime() < weekMs
+      )
+        continue;
+
+      // 2 follow-ups sent, a full week passed, still not accepted → cancel.
+      if (followUps.length >= 2) {
+        await Booking.updateOne(
+          { _id: booking._id },
+          { $set: { status: "cancelled" } },
+        );
+        console.log(
+          `[WA Scheduler] Booking ${booking.bookingNumber} auto-cancelled: quotation not accepted after 2 follow-ups`,
+        );
+        continue;
+      }
 
       // Only follow up once the original quotation has actually been
       // delivered for at least 24 hours — not immediately after sending it.

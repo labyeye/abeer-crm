@@ -3,6 +3,7 @@ import { staffAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
 import { useAuth } from "../../contexts/AuthContext";
 
+import { SearchableSelect } from "./SearchableSelect";
 interface StaffDropdownProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
@@ -58,7 +59,7 @@ export const StaffDropdown = ({
   }, [user?.branchId, user?.role]);
 
   return (
-    <select
+    <SearchableSelect
       name={name}
       value={value}
       onChange={onChange}
@@ -83,6 +84,6 @@ export const StaffDropdown = ({
           {s.isActive === false && " (Inactive)"}
         </option>
       ))}
-    </select>
+    </SearchableSelect>
   );
 };

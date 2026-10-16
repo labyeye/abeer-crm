@@ -9,9 +9,11 @@ import PublicDuesStatementPage from "./pages/PublicDuesStatementPage";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import LoadingSpinner from "./components/ui/LoadingSpinner";
 import LocationGuard from "./components/location/LocationGuard";
+import { useDropdownSearch } from "./hooks/useDropdownSearch";
 
 function AppContent() {
   const { user, loading } = useAuth();
+  useDropdownSearch();
   if (loading) {
     return <LoadingSpinner />;
   }

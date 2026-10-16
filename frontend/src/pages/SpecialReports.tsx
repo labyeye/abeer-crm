@@ -40,6 +40,7 @@ import {
   dailyExpensesAPI,
 } from "../services/api";
 
+import { SearchableSelect } from "../components/common/SearchableSelect";
 type ReportType =
   | "loan"
   | "task"
@@ -752,9 +753,23 @@ const SpecialReports = () => {
             console.error("Failed to load advances:", error);
           }
 
+          let salaries: any[] = [];
+          try {
+            const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
+              startDate,
+              endDate,
+            });
+            salaries = Array.isArray(salaryRes)
+              ? salaryRes
+              : salaryRes?.data || salaryRes?.salaries || [];
+          } catch (error) {
+            console.error("Failed to load salary payments:", error);
+          }
+
           let reportData: any = {
             staff,
             advances,
+            salaries,
           };
 
           if (isPerTask) {
@@ -778,15 +793,6 @@ const SpecialReports = () => {
                 ) {
                 }
               }
-
-              const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
-                startDate,
-                endDate,
-              });
-
-              const salaries = Array.isArray(salaryRes)
-                ? salaryRes
-                : salaryRes?.data || salaryRes?.salaries || [];
 
               if (salaries.length > 0) {
                 if (salaries[0].paidTasks && salaries[0].paidTasks[0]) {
@@ -2625,35 +2631,11 @@ const SpecialReports = () => {
               }
             });
 
-            // Sum payments per client directly from payment records (source of truth for "Total Booking Paid")
-            // Uses appliedAmount from allocations (not raw payment.amount) so unapplied advance
-            // credit isn't counted as paid against bookings — mirrors paymentsByBooking above.
-            const paymentsByClient: Record<string, number> = {};
-            allPayments.forEach((payment: any) => {
-              if (payment.isExpense || payment.vchType === "Payment") return;
-              const cId = String(payment.client?._id || payment.client || "");
-              if (!cId) return;
-              if (
-                Array.isArray(payment.allocations) &&
-                payment.allocations.length > 0
-              ) {
-                payment.allocations.forEach((allocation: any) => {
-                  paymentsByClient[cId] =
-                    (paymentsByClient[cId] || 0) +
-                    Number(allocation.appliedAmount || allocation.amount || 0);
-                });
-              } else {
-                paymentsByClient[cId] =
-                  (paymentsByClient[cId] || 0) + Number(payment.amount || 0);
-              }
-            });
-
             let dailyExpenses: any[] = [];
             try {
+              // No date filter: rent due above is all-time, so rent paid must be too.
               const expRes = await dailyExpensesAPI.getExpenses({
                 branch: selectedBranchId,
-                startDate,
-                endDate,
               });
               dailyExpenses = Array.isArray(expRes)
                 ? expRes
@@ -2677,6 +2659,7 @@ const SpecialReports = () => {
                   clientName: name || "Unknown Client",
                   clientPhone: phone || "-",
                   totalBookingAmount: 0,
+                  totalBookingDue: 0,
                   totalRentAmount: 0,
                   totalPaidAmount: 0,
                   totalRentPaid: 0,
@@ -2710,6 +2693,9 @@ const SpecialReports = () => {
                 );
                 if (pClient) {
                   pClient.totalBookingAmount += totalAmount;
+                  // Same source as the Booking page's Due column.
+                  pClient.totalBookingDue +=
+                    Number(booking.pricing?.remainingAmount) || 0;
                   if (bookingIdsInPeriod.has(String(booking._id || ""))) {
                     pClient.bookingCount += 1;
                   }
@@ -2775,9 +2761,9 @@ const SpecialReports = () => {
               }
             });
 
-            // Assign total paid from payment records (Receive Payment) per client
             Object.values(clientDuesMap).forEach((client: any) => {
-              client.totalPaidAmount = paymentsByClient[client.clientId] || 0;
+              client.totalPaidAmount =
+                client.totalBookingAmount - client.totalBookingDue;
             });
 
             const duesRows = Object.values(clientDuesMap)
@@ -3394,7 +3380,7 @@ const SpecialReports = () => {
                   })()}
                 {activeReport === "dues" && duesData.length > 0 && (
                   <>
-                    <select
+                    <SearchableSelect
                       value={manualDuesClientId}
                       onChange={(e) => setManualDuesClientId(e.target.value)}
                       className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -3408,7 +3394,7 @@ const SpecialReports = () => {
                           )}
                         </option>
                       ))}
-                    </select>
+                    </SearchableSelect>
                     {manualDuesClientId &&
                       (() => {
                         const row = duesData.find(

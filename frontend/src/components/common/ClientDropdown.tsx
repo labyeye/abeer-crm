@@ -3,6 +3,7 @@ import { clientAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
 import { useAuth } from "../../contexts/AuthContext";
 
+import { SearchableSelect } from "./SearchableSelect";
 interface ClientDropdownProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
@@ -56,7 +57,7 @@ export const ClientDropdown = ({
   }, [user?.branchId, user?.role, category]);
 
   return (
-    <select
+    <SearchableSelect
       name={name}
       value={value}
       onChange={onChange}
@@ -76,6 +77,6 @@ export const ClientDropdown = ({
           {c.contactNumber && ` - ${c.contactNumber}`}
         </option>
       ))}
-    </select>
+    </SearchableSelect>
   );
 };

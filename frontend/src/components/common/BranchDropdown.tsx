@@ -3,6 +3,7 @@ import { branchAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
 
+import { SearchableSelect } from "./SearchableSelect";
 interface BranchDropdownProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
@@ -55,7 +56,7 @@ export const BranchDropdown = ({
   }
 
   return (
-    <select
+    <SearchableSelect
       name={name}
       value={value}
       onChange={onChange}
@@ -75,6 +76,6 @@ export const BranchDropdown = ({
             {b.city && ` - ${b.city}`}
           </option>
         ))}
-    </select>
+    </SearchableSelect>
   );
 };
