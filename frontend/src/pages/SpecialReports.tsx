@@ -51,6 +51,63 @@ type ReportType =
   | "balanceSheet"
   | "dues";
 
+// Paid salary rows for the expense / P&L reports: only non-deleted paid or
+// partial salaries, dated by when they were paid; per-task salaries expand to
+// one row per paid task, monthly/daily salaries to a single row.
+const salaryExpenseRows = (
+  staff: any,
+  salaries: any[],
+  startDate?: string,
+  endDate?: string,
+) => {
+  const s = startDate ? new Date(startDate) : null;
+  const e = endDate ? new Date(new Date(endDate).getTime() + 86399999) : null;
+  const inRange = (d: any) => {
+    if (!s || !e) return true;
+    if (!d) return false;
+    const t = new Date(d);
+    return t >= s && t <= e;
+  };
+  const rows: any[] = [];
+  salaries.forEach((sal: any) => {
+    if (sal.isDeleted || !["paid", "partial"].includes(sal.paymentStatus))
+      return;
+    const base = {
+      staffName: staff.name,
+      staffType: staff.staffType || staff.salaryType,
+      status: sal.paymentStatus,
+    };
+    if (Array.isArray(sal.paidTasks) && sal.paidTasks.length > 0) {
+      sal.paidTasks.forEach((t: any) => {
+        const paid = t.paymentDate || sal.paymentDate || t.taskDate;
+        if (!inRange(paid)) return;
+        rows.push({
+          ...base,
+          paymentDate: paid,
+          taskDate: t.taskDate,
+          date: paid,
+          bookingNumber: t.bookingNumber || "-",
+          service: t.service || "-",
+          amount: t.amount || 0,
+        });
+      });
+    } else {
+      const paid = sal.paymentDate || sal.date;
+      if (!inRange(paid)) return;
+      rows.push({
+        ...base,
+        paymentDate: paid,
+        taskDate: sal.date || null,
+        date: paid,
+        bookingNumber: "-",
+        service: sal.period || "Salary",
+        amount: sal.netSalary || 0,
+      });
+    }
+  });
+  return rows;
+};
+
 const SpecialReports = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
@@ -1620,7 +1677,7 @@ const SpecialReports = () => {
                 clientPhone: p.client?.phone || "-",
                 amount: Number(p.amount || 0),
                 method: p.method || "",
-                reference: p.reference || "",
+                reference: p.transactionId || p.chequeNumber || p.reference || "",
                 notes: p.notes || "",
                 bookings: uniqueBookingNumbers.join(", "),
               };
@@ -1742,41 +1799,9 @@ const SpecialReports = () => {
                     ? salaryRes
                     : salaryRes?.data || salaryRes?.salaries || [];
 
-                  salaries.forEach((salary: any) => {
-                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
-                      salary.paidTasks.forEach((task: any) => {
-                        const taskDate = task.taskDate
-                          ? new Date(task.taskDate)
-                          : null;
-
-                        if (taskDate && sDate && eDate) {
-                          if (taskDate >= sDate && taskDate <= eDate) {
-                            expenseCategories.salary.push({
-                              staffName: staff.name,
-                              staffType: staff.staffType || staff.salaryType,
-                              paymentDate: salary.paymentDate || salary.date,
-                              taskDate: task.taskDate,
-                              bookingNumber: task.bookingNumber || "-",
-                              service: task.service || "-",
-                              amount: task.amount || 0,
-                              status: salary.paymentStatus || "pending",
-                            });
-                          }
-                        } else if (!sDate || !eDate) {
-                          expenseCategories.salary.push({
-                            staffName: staff.name,
-                            staffType: staff.staffType || staff.salaryType,
-                            paymentDate: salary.paymentDate || salary.date,
-                            taskDate: task.taskDate,
-                            bookingNumber: task.bookingNumber || "-",
-                            service: task.service || "-",
-                            amount: task.amount || 0,
-                            status: salary.paymentStatus || "pending",
-                          });
-                        }
-                      });
-                    }
-                  });
+                  expenseCategories.salary.push(
+                    ...salaryExpenseRows(staff, salaries, startDate, endDate),
+                  );
                 } catch (e) {
                   console.warn(
                     `Failed to load salary for staff ${staff._id}:`,
@@ -1865,60 +1890,6 @@ const SpecialReports = () => {
               console.warn("Failed to load loan expenses:", e);
             }
 
-            try {
-              const bookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bookings = Array.isArray(bookingsRes)
-                ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || [];
-
-              const sDate = startDate ? new Date(startDate) : null;
-              const eDate = endDate ? new Date(endDate) : null;
-
-              bookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && sDate && eDate) {
-                    if (svcDate < sDate || svcDate > eDate) return;
-                  }
-
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        booking: booking.bookingNumber,
-                        name: staff.name,
-                        phone: staff.phone,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        booking: booking.bookingNumber,
-                        name: equip.name || equip.modelNo,
-                        vendor: equip.rentingFromPersonName,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn("Failed to load outsource expenses:", e);
-            }
 
             try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
@@ -2193,24 +2164,9 @@ const SpecialReports = () => {
                     ? salaryRes
                     : salaryRes?.data || salaryRes?.salaries || [];
 
-                  salaries.forEach((salary: any) => {
-                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
-                      salary.paidTasks.forEach((task: any) => {
-                        const taskDate = task.taskDate
-                          ? new Date(task.taskDate)
-                          : null;
-                        if (taskDate && sDate && eDate) {
-                          if (taskDate < sDate || taskDate > eDate) return;
-                        }
-                        expenseCategories.salary.push({
-                          staffName: staff.name,
-                          amount: task.amount || 0,
-                          taskDate: task.taskDate || task.paymentDate || null,
-                          date: task.taskDate || task.paymentDate || null,
-                        });
-                      });
-                    }
-                  });
+                  expenseCategories.salary.push(
+                    ...salaryExpenseRows(staff, salaries, startDate, endDate),
+                  );
                 } catch (e) {
                   console.warn(`Failed to load salary for ${staff.name}:`, e);
                 }
@@ -2312,56 +2268,6 @@ const SpecialReports = () => {
               console.warn("Failed to load loan repayments:", e);
             }
 
-            try {
-              const bookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bookings = Array.isArray(bookingsRes)
-                ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || [];
-
-              const sDate = startDate ? new Date(startDate) : null;
-              const eDate = endDate ? new Date(endDate) : null;
-
-              bookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && sDate && eDate) {
-                    if (svcDate < sDate || svcDate > eDate) return;
-                  }
-
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        name: staff.name,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date || svcDate || null,
-                      });
-                    });
-                  }
-
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        name: equip.name || equip.modelNo,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date || svcDate || null,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn("Failed to load outsource expenses:", e);
-            }
 
             try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
@@ -2451,58 +2357,6 @@ const SpecialReports = () => {
               console.warn("Failed to load fixed expenses:", e);
             }
 
-            // Outsource staff/equipment from bookings
-            try {
-              const bsBookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bsBookings = Array.isArray(bsBookingsRes)
-                ? bsBookingsRes
-                : bsBookingsRes?.data || bsBookingsRes?.bookings || [];
-              const bsSDate = startDate ? new Date(startDate) : null;
-              const bsEDate = endDate ? new Date(endDate) : null;
-
-              bsBookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && bsSDate && bsEDate) {
-                    if (svcDate < bsSDate || svcDate > bsEDate) return;
-                  }
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        booking: booking.bookingNumber,
-                        name: staff.name,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        booking: booking.bookingNumber,
-                        name: equip.name || equip.modelNo,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn(
-                "Failed to load outsource expenses for balance sheet:",
-                e,
-              );
-            }
 
             const totalExpense =
               expenseCategories.inventory.reduce(

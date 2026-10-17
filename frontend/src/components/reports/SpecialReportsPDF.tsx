@@ -226,29 +226,26 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
     const width = isLandscape ? "297mm" : "210mm";
     const height = isLandscape ? "210mm" : "297mm";
     const minHeight = isLandscape ? "210mm" : "297mm";
-    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }`;
+    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }
+.loan-pdf-page td, .loan-pdf-page th { padding-top: 3px !important; padding-bottom: 3px !important; }`;
 
+    // Pack loans by estimated height (header block + one row per repayment) so
+    // a page never overflows its fixed A4 height and clips/overlaps the footer.
+    const PAGE_CAPACITY = 38;
+    const weight = (l: Loan) =>
+      7 + (Array.isArray(l.repayments) ? l.repayments.length : 0);
     const pages: Loan[][] = [];
     let currentPage: Loan[] = [];
-    const LARGE_REPAYMENT_THRESHOLD = 8;
+    let used = 0;
     for (const loan of loans) {
-      const repaymentsLen = Array.isArray(loan.repayments)
-        ? loan.repayments.length
-        : 0;
-      if (repaymentsLen > LARGE_REPAYMENT_THRESHOLD) {
-        if (currentPage.length > 0) {
-          pages.push(currentPage);
-          currentPage = [];
-        }
-        pages.push([loan]);
-        continue;
-      }
-
-      currentPage.push(loan);
-      if (currentPage.length >= loansPerPage) {
+      const w = weight(loan);
+      if (currentPage.length > 0 && used + w > PAGE_CAPACITY) {
         pages.push(currentPage);
         currentPage = [];
+        used = 0;
       }
+      currentPage.push(loan);
+      used += w;
     }
     if (currentPage.length > 0) pages.push(currentPage);
     if (pages.length === 0) pages.push([]);
@@ -522,47 +519,23 @@ export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
                 <table className="w-full border-collapse border border-gray-400 mt-2">
                   <tfoot>
                     <tr className="font-bold bg-gray-50">
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Loan Amount{" "}
-                        {totalLoanAmount.toLocaleString("en-IN")}/-
-                      </td>
-                      <td
-                        colSpan={3}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Interest Amount:{" "}
-                        {totalInterest.toLocaleString("en-IN", {
-                          maximumFractionDigits: 0,
-                        })}
-                        /-
-                      </td>
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Paid Amount:{" "}
-                        {loans
-                          .reduce(
-                            (sum, l) =>
-                              sum +
-                              ((l.amount || 0) - (l.remainingAmount || 0)),
-                            0,
-                          )
-                          .toLocaleString("en-IN", {
+                      {[
+                        ["Total Loan Amount", totalLoanAmount],
+                        ["Total Interest Amount", totalInterest],
+                        ["Total Paid Amount", totalLoanAmount - totalOutstanding],
+                        ["Total Outstanding Amount", totalOutstanding],
+                      ].map(([label, v]) => (
+                        <td
+                          key={label as string}
+                          className="border border-gray-400 p-2 text-xs"
+                        >
+                          {label}:{" "}
+                          {(v as number).toLocaleString("en-IN", {
                             maximumFractionDigits: 0,
                           })}
-                        /-
-                      </td>
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Outstanding Amount:{" "}
-                        {totalOutstanding.toLocaleString("en-IN")}/-
-                      </td>
+                          /-
+                        </td>
+                      ))}
                     </tr>
                   </tfoot>
                 </table>
