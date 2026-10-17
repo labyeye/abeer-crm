@@ -40,7 +40,6 @@ import {
   dailyExpensesAPI,
 } from "../services/api";
 
-import { SearchableSelect } from "../components/common/SearchableSelect";
 type ReportType =
   | "loan"
   | "task"
@@ -50,63 +49,6 @@ type ReportType =
   | "expense"
   | "balanceSheet"
   | "dues";
-
-// Paid salary rows for the expense / P&L reports: only non-deleted paid or
-// partial salaries, dated by when they were paid; per-task salaries expand to
-// one row per paid task, monthly/daily salaries to a single row.
-const salaryExpenseRows = (
-  staff: any,
-  salaries: any[],
-  startDate?: string,
-  endDate?: string,
-) => {
-  const s = startDate ? new Date(startDate) : null;
-  const e = endDate ? new Date(new Date(endDate).getTime() + 86399999) : null;
-  const inRange = (d: any) => {
-    if (!s || !e) return true;
-    if (!d) return false;
-    const t = new Date(d);
-    return t >= s && t <= e;
-  };
-  const rows: any[] = [];
-  salaries.forEach((sal: any) => {
-    if (sal.isDeleted || !["paid", "partial"].includes(sal.paymentStatus))
-      return;
-    const base = {
-      staffName: staff.name,
-      staffType: staff.staffType || staff.salaryType,
-      status: sal.paymentStatus,
-    };
-    if (Array.isArray(sal.paidTasks) && sal.paidTasks.length > 0) {
-      sal.paidTasks.forEach((t: any) => {
-        const paid = t.paymentDate || sal.paymentDate || t.taskDate;
-        if (!inRange(paid)) return;
-        rows.push({
-          ...base,
-          paymentDate: paid,
-          taskDate: t.taskDate,
-          date: paid,
-          bookingNumber: t.bookingNumber || "-",
-          service: t.service || "-",
-          amount: t.amount || 0,
-        });
-      });
-    } else {
-      const paid = sal.paymentDate || sal.date;
-      if (!inRange(paid)) return;
-      rows.push({
-        ...base,
-        paymentDate: paid,
-        taskDate: sal.date || null,
-        date: paid,
-        bookingNumber: "-",
-        service: sal.period || "Salary",
-        amount: sal.netSalary || 0,
-      });
-    }
-  });
-  return rows;
-};
 
 const SpecialReports = () => {
   const { user } = useAuth();
@@ -692,6 +634,11 @@ const SpecialReports = () => {
           const loans = Array.isArray(res)
             ? res
             : res?.data || res?.loans || [];
+          loans.sort(
+            (a: any, b: any) =>
+              new Date(b.startDate || b.date || b.createdAt || 0).getTime() -
+              new Date(a.startDate || a.date || a.createdAt || 0).getTime(),
+          );
           setLoanData(loans);
           break;
         }
@@ -810,23 +757,9 @@ const SpecialReports = () => {
             console.error("Failed to load advances:", error);
           }
 
-          let salaries: any[] = [];
-          try {
-            const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
-              startDate,
-              endDate,
-            });
-            salaries = Array.isArray(salaryRes)
-              ? salaryRes
-              : salaryRes?.data || salaryRes?.salaries || [];
-          } catch (error) {
-            console.error("Failed to load salary payments:", error);
-          }
-
           let reportData: any = {
             staff,
             advances,
-            salaries,
           };
 
           if (isPerTask) {
@@ -850,6 +783,15 @@ const SpecialReports = () => {
                 ) {
                 }
               }
+
+              const salaryRes = await staffAPI.getStaffSalary(selectedStaffId, {
+                startDate,
+                endDate,
+              });
+
+              const salaries = Array.isArray(salaryRes)
+                ? salaryRes
+                : salaryRes?.data || salaryRes?.salaries || [];
 
               if (salaries.length > 0) {
                 if (salaries[0].paidTasks && salaries[0].paidTasks[0]) {
@@ -1051,7 +993,7 @@ const SpecialReports = () => {
               tasks.sort((a: any, b: any) => {
                 const dateA = new Date(a.date || a.scheduledDate).getTime();
                 const dateB = new Date(b.date || b.scheduledDate).getTime();
-                return dateA - dateB;
+                return dateB - dateA;
               });
 
               reportData.tasks = tasks;
@@ -1599,7 +1541,7 @@ const SpecialReports = () => {
             rows.sort((a: any, b: any) => {
               const da = new Date(a.bookingDate || a.date || 0).getTime();
               const db = new Date(b.bookingDate || b.date || 0).getTime();
-              return da - db;
+              return db - da;
             });
 
             const bookingRows: any[] = [];
@@ -1630,7 +1572,7 @@ const SpecialReports = () => {
             bookingRows.sort((a, b) => {
               const da = new Date(a.bookingDate || 0).getTime();
               const db = new Date(b.bookingDate || 0).getTime();
-              return da - db;
+              return db - da;
             });
 
             setClientBookingRows(bookingRows);
@@ -1684,12 +1626,19 @@ const SpecialReports = () => {
                 clientPhone: p.client?.phone || "-",
                 amount: Number(p.amount || 0),
                 method: p.method || "",
-                reference: p.transactionId || p.chequeNumber || p.reference || "",
+                reference: p.reference || "",
+                transactionId: p.method === "upi" ? "" : p.transactionId || "",
+                upiRef: p.method === "upi" ? p.transactionId || "" : "",
                 notes: p.notes || "",
                 bookings: uniqueBookingNumbers.join(", "),
               };
             });
 
+            incomeRows.sort(
+              (a: any, b: any) =>
+                new Date(b.date || 0).getTime() -
+                new Date(a.date || 0).getTime(),
+            );
             setIncomeData(incomeRows);
           } catch (err) {
             console.error("Failed to generate income statement:", err);
@@ -1806,9 +1755,41 @@ const SpecialReports = () => {
                     ? salaryRes
                     : salaryRes?.data || salaryRes?.salaries || [];
 
-                  expenseCategories.salary.push(
-                    ...salaryExpenseRows(staff, salaries, startDate, endDate),
-                  );
+                  salaries.forEach((salary: any) => {
+                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
+                      salary.paidTasks.forEach((task: any) => {
+                        const taskDate = task.taskDate
+                          ? new Date(task.taskDate)
+                          : null;
+
+                        if (taskDate && sDate && eDate) {
+                          if (taskDate >= sDate && taskDate <= eDate) {
+                            expenseCategories.salary.push({
+                              staffName: staff.name,
+                              staffType: staff.staffType || staff.salaryType,
+                              paymentDate: salary.paymentDate || salary.date,
+                              taskDate: task.taskDate,
+                              bookingNumber: task.bookingNumber || "-",
+                              service: task.service || "-",
+                              amount: task.amount || 0,
+                              status: salary.paymentStatus || "pending",
+                            });
+                          }
+                        } else if (!sDate || !eDate) {
+                          expenseCategories.salary.push({
+                            staffName: staff.name,
+                            staffType: staff.staffType || staff.salaryType,
+                            paymentDate: salary.paymentDate || salary.date,
+                            taskDate: task.taskDate,
+                            bookingNumber: task.bookingNumber || "-",
+                            service: task.service || "-",
+                            amount: task.amount || 0,
+                            status: salary.paymentStatus || "pending",
+                          });
+                        }
+                      });
+                    }
+                  });
                 } catch (e) {
                   console.warn(
                     `Failed to load salary for staff ${staff._id}:`,
@@ -1896,7 +1877,6 @@ const SpecialReports = () => {
             } catch (e) {
               console.warn("Failed to load loan expenses:", e);
             }
-
 
             try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
@@ -2171,9 +2151,24 @@ const SpecialReports = () => {
                     ? salaryRes
                     : salaryRes?.data || salaryRes?.salaries || [];
 
-                  expenseCategories.salary.push(
-                    ...salaryExpenseRows(staff, salaries, startDate, endDate),
-                  );
+                  salaries.forEach((salary: any) => {
+                    if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
+                      salary.paidTasks.forEach((task: any) => {
+                        const taskDate = task.taskDate
+                          ? new Date(task.taskDate)
+                          : null;
+                        if (taskDate && sDate && eDate) {
+                          if (taskDate < sDate || taskDate > eDate) return;
+                        }
+                        expenseCategories.salary.push({
+                          staffName: staff.name,
+                          amount: task.amount || 0,
+                          taskDate: task.taskDate || task.paymentDate || null,
+                          date: task.taskDate || task.paymentDate || null,
+                        });
+                      });
+                    }
+                  });
                 } catch (e) {
                   console.warn(`Failed to load salary for ${staff.name}:`, e);
                 }
@@ -2275,7 +2270,6 @@ const SpecialReports = () => {
               console.warn("Failed to load loan repayments:", e);
             }
 
-
             try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
                 branch: selectedBranchId,
@@ -2363,7 +2357,6 @@ const SpecialReports = () => {
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
             }
-
 
             const totalExpense =
               expenseCategories.inventory.reduce(
@@ -2492,11 +2485,35 @@ const SpecialReports = () => {
               }
             });
 
+            // Sum payments per client directly from payment records (source of truth for "Total Booking Paid")
+            // Uses appliedAmount from allocations (not raw payment.amount) so unapplied advance
+            // credit isn't counted as paid against bookings — mirrors paymentsByBooking above.
+            const paymentsByClient: Record<string, number> = {};
+            allPayments.forEach((payment: any) => {
+              if (payment.isExpense || payment.vchType === "Payment") return;
+              const cId = String(payment.client?._id || payment.client || "");
+              if (!cId) return;
+              if (
+                Array.isArray(payment.allocations) &&
+                payment.allocations.length > 0
+              ) {
+                payment.allocations.forEach((allocation: any) => {
+                  paymentsByClient[cId] =
+                    (paymentsByClient[cId] || 0) +
+                    Number(allocation.appliedAmount || allocation.amount || 0);
+                });
+              } else {
+                paymentsByClient[cId] =
+                  (paymentsByClient[cId] || 0) + Number(payment.amount || 0);
+              }
+            });
+
             let dailyExpenses: any[] = [];
             try {
-              // No date filter: rent due above is all-time, so rent paid must be too.
               const expRes = await dailyExpensesAPI.getExpenses({
                 branch: selectedBranchId,
+                startDate,
+                endDate,
               });
               dailyExpenses = Array.isArray(expRes)
                 ? expRes
@@ -2520,7 +2537,6 @@ const SpecialReports = () => {
                   clientName: name || "Unknown Client",
                   clientPhone: phone || "-",
                   totalBookingAmount: 0,
-                  totalBookingDue: 0,
                   totalRentAmount: 0,
                   totalPaidAmount: 0,
                   totalRentPaid: 0,
@@ -2554,9 +2570,6 @@ const SpecialReports = () => {
                 );
                 if (pClient) {
                   pClient.totalBookingAmount += totalAmount;
-                  // Same source as the Booking page's Due column.
-                  pClient.totalBookingDue +=
-                    Number(booking.pricing?.remainingAmount) || 0;
                   if (bookingIdsInPeriod.has(String(booking._id || ""))) {
                     pClient.bookingCount += 1;
                   }
@@ -2622,9 +2635,9 @@ const SpecialReports = () => {
               }
             });
 
+            // Assign total paid from payment records (Receive Payment) per client
             Object.values(clientDuesMap).forEach((client: any) => {
-              client.totalPaidAmount =
-                client.totalBookingAmount - client.totalBookingDue;
+              client.totalPaidAmount = paymentsByClient[client.clientId] || 0;
             });
 
             const duesRows = Object.values(clientDuesMap)
@@ -3241,7 +3254,7 @@ const SpecialReports = () => {
                   })()}
                 {activeReport === "dues" && duesData.length > 0 && (
                   <>
-                    <SearchableSelect
+                    <select
                       value={manualDuesClientId}
                       onChange={(e) => setManualDuesClientId(e.target.value)}
                       className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -3255,7 +3268,7 @@ const SpecialReports = () => {
                           )}
                         </option>
                       ))}
-                    </SearchableSelect>
+                    </select>
                     {manualDuesClientId &&
                       (() => {
                         const row = duesData.find(
@@ -3274,7 +3287,10 @@ const SpecialReports = () => {
                             label="Send via WhatsApp"
                             directSend
                             variablePreview={[
-                              { label: "Recipient", value: row?.clientName || "" },
+                              {
+                                label: "Recipient",
+                                value: row?.clientName || "",
+                              },
                               { label: "Report", value: "Dues Statement" },
                               {
                                 label: "Outstanding",
@@ -3453,7 +3469,9 @@ const SpecialReports = () => {
         <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
           <DuesStatementPDF
             ref={duesManualPdfRef}
-            data={duesData.filter((d: any) => d.clientId === manualDuesClientId)}
+            data={duesData.filter(
+              (d: any) => d.clientId === manualDuesClientId,
+            )}
             branch={selectedBranch}
             startDate={startDate}
             endDate={endDate}
