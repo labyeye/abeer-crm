@@ -634,6 +634,11 @@ const SpecialReports = () => {
           const loans = Array.isArray(res)
             ? res
             : res?.data || res?.loans || [];
+          loans.sort(
+            (a: any, b: any) =>
+              new Date(b.startDate || b.date || b.createdAt || 0).getTime() -
+              new Date(a.startDate || a.date || a.createdAt || 0).getTime(),
+          );
           setLoanData(loans);
           break;
         }
@@ -988,7 +993,7 @@ const SpecialReports = () => {
               tasks.sort((a: any, b: any) => {
                 const dateA = new Date(a.date || a.scheduledDate).getTime();
                 const dateB = new Date(b.date || b.scheduledDate).getTime();
-                return dateA - dateB;
+                return dateB - dateA;
               });
 
               reportData.tasks = tasks;
@@ -1536,7 +1541,7 @@ const SpecialReports = () => {
             rows.sort((a: any, b: any) => {
               const da = new Date(a.bookingDate || a.date || 0).getTime();
               const db = new Date(b.bookingDate || b.date || 0).getTime();
-              return da - db;
+              return db - da;
             });
 
             const bookingRows: any[] = [];
@@ -1567,7 +1572,7 @@ const SpecialReports = () => {
             bookingRows.sort((a, b) => {
               const da = new Date(a.bookingDate || 0).getTime();
               const db = new Date(b.bookingDate || 0).getTime();
-              return da - db;
+              return db - da;
             });
 
             setClientBookingRows(bookingRows);
@@ -1622,11 +1627,18 @@ const SpecialReports = () => {
                 amount: Number(p.amount || 0),
                 method: p.method || "",
                 reference: p.reference || "",
+                transactionId: p.method === "upi" ? "" : p.transactionId || "",
+                upiRef: p.method === "upi" ? p.transactionId || "" : "",
                 notes: p.notes || "",
                 bookings: uniqueBookingNumbers.join(", "),
               };
             });
 
+            incomeRows.sort(
+              (a: any, b: any) =>
+                new Date(b.date || 0).getTime() -
+                new Date(a.date || 0).getTime(),
+            );
             setIncomeData(incomeRows);
           } catch (err) {
             console.error("Failed to generate income statement:", err);
@@ -1864,61 +1876,6 @@ const SpecialReports = () => {
               });
             } catch (e) {
               console.warn("Failed to load loan expenses:", e);
-            }
-
-            try {
-              const bookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bookings = Array.isArray(bookingsRes)
-                ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || [];
-
-              const sDate = startDate ? new Date(startDate) : null;
-              const eDate = endDate ? new Date(endDate) : null;
-
-              bookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && sDate && eDate) {
-                    if (svcDate < sDate || svcDate > eDate) return;
-                  }
-
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        booking: booking.bookingNumber,
-                        name: staff.name,
-                        phone: staff.phone,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        booking: booking.bookingNumber,
-                        name: equip.name || equip.modelNo,
-                        vendor: equip.rentingFromPersonName,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn("Failed to load outsource expenses:", e);
             }
 
             try {
@@ -2314,57 +2271,6 @@ const SpecialReports = () => {
             }
 
             try {
-              const bookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bookings = Array.isArray(bookingsRes)
-                ? bookingsRes
-                : bookingsRes?.data || bookingsRes?.bookings || [];
-
-              const sDate = startDate ? new Date(startDate) : null;
-              const eDate = endDate ? new Date(endDate) : null;
-
-              bookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && sDate && eDate) {
-                    if (svcDate < sDate || svcDate > eDate) return;
-                  }
-
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        name: staff.name,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date || svcDate || null,
-                      });
-                    });
-                  }
-
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        name: equip.name || equip.modelNo,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date || svcDate || null,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn("Failed to load outsource expenses:", e);
-            }
-
-            try {
               const fixedRes = await fixedExpenseAPI.getFixedExpenses({
                 branch: selectedBranchId,
               });
@@ -2450,59 +2356,6 @@ const SpecialReports = () => {
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
-            }
-
-            // Outsource staff/equipment from bookings
-            try {
-              const bsBookingsRes = await bookingAPI.getBookings({
-                branch: selectedBranchId,
-                startDate,
-                endDate,
-              });
-              const bsBookings = Array.isArray(bsBookingsRes)
-                ? bsBookingsRes
-                : bsBookingsRes?.data || bsBookingsRes?.bookings || [];
-              const bsSDate = startDate ? new Date(startDate) : null;
-              const bsEDate = endDate ? new Date(endDate) : null;
-
-              bsBookings.forEach((booking: any) => {
-                const fdl = Array.isArray(booking.functionDetailsList)
-                  ? booking.functionDetailsList
-                  : [];
-                fdl.forEach((svc: any) => {
-                  const svcDate = svc.date ? new Date(svc.date) : null;
-                  if (svcDate && bsSDate && bsEDate) {
-                    if (svcDate < bsSDate || svcDate > bsEDate) return;
-                  }
-                  if (Array.isArray(svc.outsourceStaff)) {
-                    svc.outsourceStaff.forEach((staff: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Staff",
-                        booking: booking.bookingNumber,
-                        name: staff.name,
-                        amount: staff.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                  if (Array.isArray(svc.outsourceEquipment)) {
-                    svc.outsourceEquipment.forEach((equip: any) => {
-                      expenseCategories.outsource.push({
-                        type: "Equipment",
-                        booking: booking.bookingNumber,
-                        name: equip.name || equip.modelNo,
-                        amount: equip.rentingAmount || 0,
-                        date: svc.date,
-                      });
-                    });
-                  }
-                });
-              });
-            } catch (e) {
-              console.warn(
-                "Failed to load outsource expenses for balance sheet:",
-                e,
-              );
             }
 
             const totalExpense =
@@ -3434,7 +3287,10 @@ const SpecialReports = () => {
                             label="Send via WhatsApp"
                             directSend
                             variablePreview={[
-                              { label: "Recipient", value: row?.clientName || "" },
+                              {
+                                label: "Recipient",
+                                value: row?.clientName || "",
+                              },
                               { label: "Report", value: "Dues Statement" },
                               {
                                 label: "Outstanding",
@@ -3613,7 +3469,9 @@ const SpecialReports = () => {
         <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
           <DuesStatementPDF
             ref={duesManualPdfRef}
-            data={duesData.filter((d: any) => d.clientId === manualDuesClientId)}
+            data={duesData.filter(
+              (d: any) => d.clientId === manualDuesClientId,
+            )}
             branch={selectedBranch}
             startDate={startDate}
             endDate={endDate}
