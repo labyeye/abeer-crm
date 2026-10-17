@@ -644,7 +644,7 @@ const SpecialReports = () => {
         }
 
         case "task": {
-          const res = await bookingAPI.getBookings(params);
+          const res = await bookingAPI.getBookings({ ...params, limit: 1000 });
           const bookings = Array.isArray(res)
             ? res
             : res?.data || res?.bookings || [];
@@ -1047,6 +1047,7 @@ const SpecialReports = () => {
               branch: selectedBranchId,
               startDate,
               endDate,
+              limit: 1000,
             });
             const allBookings = Array.isArray(bookingsRes)
               ? bookingsRes
@@ -1347,6 +1348,7 @@ const SpecialReports = () => {
                 branch: selectedBranchId,
                 startDate,
                 endDate,
+                limit: 1000,
               });
               const allBookings = (
                 Array.isArray(bookingsRes)
@@ -1360,6 +1362,7 @@ const SpecialReports = () => {
                   client: selectedClientId,
                   startDate,
                   endDate,
+                  limit: 1000,
                 });
               } catch (e) {
                 console.warn("Failed to load payments for professional:", e);
@@ -2429,6 +2432,7 @@ const SpecialReports = () => {
               branch: selectedBranchId,
               startDate,
               endDate,
+              limit: 1000,
             });
             const bookings = Array.isArray(bookingsRes)
               ? bookingsRes
