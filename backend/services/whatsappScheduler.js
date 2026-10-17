@@ -6,7 +6,7 @@
  *  1. Bookings with event in exactly 2 days → send event reminders (client + staff)
  *  2. Pending/enquiry bookings → send quotation follow-up once a week; after 2 unanswered
  *     follow-ups, cancel the booking a week later
- *  3. Confirmed bookings with pending/partial payment → send payment follow-up every 2 days
+ *  3. Clients with net dues > 0 (as in Dues Statement) → payment follow-up twice a week
  */
 
 const WhatsAppLog = require("../models/WhatsAppLog");
@@ -39,8 +39,7 @@ function daysDiff(dateA, dateB) {
 // Was an automated message of a given type already sent for this entity today
 // (or within the last 2 days for follow-ups)?
 async function wasRecentlySent(entityId, automationType, withinDays = 2) {
-  const since = new Date();
-  since.setDate(since.getDate() - withinDays);
+  const since = new Date(Date.now() - withinDays * 24 * 60 * 60 * 1000);
 
   const log = await WhatsAppLog.findOne({
     entityId,
@@ -334,6 +333,39 @@ async function processQuotationFollowUps() {
   }
 }
 
+async function netDues(clientId) {
+  const Booking = require("../models/Booking");
+  const DailyExpense = require("../models/DailyExpense");
+  const id = String(clientId);
+  const all = await Booking.find({
+    status: { $nin: ["enquiry", "cancelled"] },
+    isDeleted: { $ne: true },
+    $or: [
+      { client: clientId },
+      { "functionDetailsList.outsourceStaff.personId": clientId },
+      { "functionDetailsList.outsourceEquipment.rentingFromPersonId": clientId },
+    ],
+  }).select("client functionDetailsList pricing.remainingAmount");
+  let due = 0;
+  let rent = 0;
+  for (const b of all) {
+    if (String(b.client) === id) due += b.pricing?.remainingAmount || 0;
+    (b.functionDetailsList || []).forEach((fd) => {
+      (fd.outsourceStaff || []).forEach((o) => {
+        if (String(o.personId) === id) rent += o.rentingAmount || 0;
+      });
+      (fd.outsourceEquipment || []).forEach((o) => {
+        if (String(o.rentingFromPersonId) === id) rent += o.rentingAmount || 0;
+      });
+    });
+  }
+  const paid = await DailyExpense.aggregate([
+    { $match: { client: clientId } },
+    { $group: { _id: null, t: { $sum: "$amount" } } },
+  ]);
+  return due - (rent - (paid[0]?.t || 0));
+}
+
 async function processPaymentFollowUps() {
   try {
     const Booking = require("../models/Booking");
@@ -367,16 +399,17 @@ async function processPaymentFollowUps() {
       // multiple bookings get skipped entirely whenever an unrelated booking
       // of theirs happened to be reminded recently.
       const recentChecks = await Promise.all(
-        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 2)),
+        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 3.5)),
       );
       if (recentChecks.some(Boolean)) continue;
 
       const firstBooking = clientBookings[0];
 
-      const totalOutstanding = clientBookings.reduce(
-        (s, b) => s + (b.pricing?.remainingAmount || 0),
-        0,
-      );
+      // Net dues exactly as the Dues Statement computes them: booking dues
+      // minus rent owed to this person (as outsourced staff/equipment) net of
+      // rent already paid. Skip clients whose net dues are not positive.
+      const totalOutstanding = await netDues(client._id);
+      if (totalOutstanding <= 0.01) continue;
 
       // payment_followup template carries the dues statement PDF as a
       // document header alongside its text body.

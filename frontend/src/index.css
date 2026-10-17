@@ -955,3 +955,47 @@
 .animate-slide-in-right {
   animation: slide-in-right 0.3s ease-out;
 }
+
+/* Global entrance animations: cards, tables, rows, dropdown panels.
+   fill-mode is `backwards` (not `both`) so no lingering transform breaks
+   fixed-position descendants such as dropdown backdrops. */
+@keyframes uiRise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@keyframes uiFade {
+  from { opacity: 0; }
+}
+@keyframes uiPop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+.bg-white.rounded-xl:not(.fixed):not(.absolute),
+.bg-white.rounded-2xl:not(.fixed):not(.absolute),
+.bg-white.rounded-lg.shadow:not(.absolute),
+.bg-white.rounded-lg.shadow-sm:not(.absolute) {
+  animation: uiRise 0.4s ease-out backwards;
+}
+tbody > tr {
+  animation: uiFade 0.35s ease-out backwards;
+}
+tbody > tr:nth-child(1) { animation-delay: 0.02s; }
+tbody > tr:nth-child(2) { animation-delay: 0.05s; }
+tbody > tr:nth-child(3) { animation-delay: 0.08s; }
+tbody > tr:nth-child(4) { animation-delay: 0.11s; }
+tbody > tr:nth-child(5) { animation-delay: 0.14s; }
+tbody > tr:nth-child(6) { animation-delay: 0.17s; }
+tbody > tr:nth-child(7) { animation-delay: 0.2s; }
+tbody > tr:nth-child(8) { animation-delay: 0.23s; }
+tbody > tr:nth-child(n + 9) { animation-delay: 0.26s; }
+div.absolute.overflow-y-auto.shadow-xl,
+div.absolute.overflow-y-auto.shadow-lg {
+  animation: uiPop 0.15s ease-out backwards;
+}
+/* Don't animate PDF templates / print output */
+.task-pdf *, .staff-pdf-page *, .loan-pdf-page *, .dues-pdf-page *, .client-pdf-page *,
+.income-pdf-page *, .expense-pdf-page *, .balance-sheet-pdf-page * {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+}
+@media print { * { animation: none !important; } }
