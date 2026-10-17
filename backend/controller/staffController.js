@@ -761,7 +761,7 @@ const updateStaffPerformance = asyncHandler(async (req, res) => {
 const getAllSalaries = asyncHandler(async (req, res) => {
   const { year, month, limit = 100 } = req.query;
 
-  let query = {};
+  let query = { isDeleted: { $ne: true } };
 
   const userRole = String(req.user.role || "")
     .trim()
