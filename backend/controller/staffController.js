@@ -761,7 +761,7 @@ const updateStaffPerformance = asyncHandler(async (req, res) => {
 const getAllSalaries = asyncHandler(async (req, res) => {
   const { year, month, limit = 100 } = req.query;
 
-  let query = {};
+  let query = { isDeleted: { $ne: true } };
 
   const userRole = String(req.user.role || "")
     .trim()
@@ -863,7 +863,7 @@ const getStaffSalary = asyncHandler(async (req, res, next) => {
     }
   }
 
-  let query = { staff: staffId };
+  let query = { staff: staffId, isDeleted: { $ne: true } };
   if (year) {
     query.year = parseInt(year);
   }

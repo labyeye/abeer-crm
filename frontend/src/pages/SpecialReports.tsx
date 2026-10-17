@@ -813,8 +813,15 @@ const SpecialReports = () => {
 
                     const salaryInfo = {
                       amount: paidTask.amount || 0,
-                      paymentDate: paidTask.paymentDate,
-                      paymentStatus: salary.paymentStatus,
+                      paymentDate:
+                        paidTask.paymentDate ||
+                        salary.paymentDate ||
+                        salary.paidDate ||
+                        salary.date,
+                      paymentStatus:
+                        Number(paidTask.amount || 0) > 0
+                          ? "paid"
+                          : salary.paymentStatus,
                       bookingNumber: bookingNumber,
                       taskDate: taskDate,
                       service: serviceName,

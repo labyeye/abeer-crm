@@ -3,18 +3,45 @@ const puppeteer = require("puppeteer");
 
 const FRONTEND_BASE = process.env.FRONTEND_URL || "https://abeerobserver.in";
 
+const fs = require("fs");
+
+// System-installed Chrome, used when puppeteer's own download is missing.
+function findChromePath() {
+  const candidates = [
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p));
+}
+
 let browserPromise = null;
 async function getBrowser() {
   if (!browserPromise) {
-    browserPromise = puppeteer.launch({
+    const launchOptions = {
       headless: true,
       args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    };
+    browserPromise = puppeteer.launch(launchOptions).catch((err) => {
+      const executablePath = findChromePath();
+      if (!executablePath) throw err;
+      return puppeteer.launch({ ...launchOptions, executablePath });
     });
-    browserPromise.then((browser) => {
-      browser.on("disconnected", () => {
+    browserPromise.then(
+      (browser) => {
+        browser.on("disconnected", () => {
+          browserPromise = null;
+        });
+      },
+      () => {
+        // Launch failed: don't cache the rejection, let the caller's await
+        // surface it and let the next call retry.
         browserPromise = null;
-      });
-    });
+      },
+    );
   }
   return browserPromise;
 }
