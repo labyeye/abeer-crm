@@ -3000,7 +3000,7 @@ export const ExpenseStatementPDF = forwardRef<
   const mergedSalaryRows = Array.from(
     (data.salary || [])
       .reduce((acc: Map<string, any>, item: any) => {
-        const rawDate = item.taskDate || item.paymentDate || "";
+        const rawDate = item.paymentDate || item.taskDate || "";
         const parsedDate = rawDate ? new Date(rawDate) : null;
         const groupDate =
           parsedDate && !isNaN(parsedDate.getTime())
@@ -3411,7 +3411,12 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         >();
         items.forEach((item: any) => {
           const raw =
-            item.taskDate || item.paidDate || item.date || item.createdAt || "";
+            item.paymentDate ||
+            item.paidDate ||
+            item.date ||
+            item.taskDate ||
+            item.createdAt ||
+            "";
           let dayKey = "";
           try {
             const d = new Date(raw);
