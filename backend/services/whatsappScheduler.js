@@ -41,11 +41,20 @@ async function wasRecentlySent(entityId, automationType, withinDays = 2) {
   const since = new Date();
   since.setDate(since.getDate() - withinDays);
 
+  // Also count sends Meta itself refused (131049 throttling, undeliverable
+  // number) — otherwise the hourly job re-sends them every hour, which just
+  // hurts the number's quality rating without ever succeeding.
   const log = await WhatsAppLog.findOne({
     entityId,
     automationType,
-    status: { $in: ["sent", "delivered", "read"] },
     createdAt: { $gte: since },
+    $or: [
+      { status: { $in: ["sent", "delivered", "read"] } },
+      {
+        status: "failed",
+        errorMessage: /ecosystem engagement|undeliverable|131049|131026/i,
+      },
+    ],
   });
   return !!log;
 }
