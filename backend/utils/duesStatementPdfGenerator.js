@@ -68,10 +68,12 @@ async function generateDuesStatementPdfBuffer({ clientId }) {
   const page = await browser.newPage();
   try {
     await page.goto(buildDuesStatementUrl(clientId), {
-      waitUntil: "networkidle0",
+      // networkidle0 never settled for clients with many bookings; the
+      // explicit PDF-ready marker below is the real readiness signal.
+      waitUntil: "domcontentloaded",
       timeout: 30000,
     });
-    await page.waitForSelector('[data-pdf-ready="true"]', { timeout: 15000 });
+    await page.waitForSelector('[data-pdf-ready="true"]', { timeout: 60000 });
     const pdfBuffer = await page.pdf({
       format: "a4",
       printBackground: true,
