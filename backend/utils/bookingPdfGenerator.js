@@ -66,12 +66,15 @@ async function generateBookingPdfBuffer(booking) {
   const page = await browser.newPage();
   try {
     await page.goto(buildBookingPdfUrl(booking), {
-      waitUntil: "networkidle0",
+      // The public page can keep analytics/font requests open indefinitely.
+      // DOM readiness is sufficient because the explicit PDF-ready marker is
+      // checked immediately after navigation.
+      waitUntil: "domcontentloaded",
       timeout: 30000,
     });
     try {
       await page.waitForSelector('[data-pdf-ready="true"]', {
-        timeout: 15000,
+        timeout: 30000,
       });
     } catch (err) {
       // Frontend hasn't been redeployed with renderOnly support yet — fall

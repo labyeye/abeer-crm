@@ -560,25 +560,62 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
         <WhatsAppIcon className="w-4 h-4" />
       </button>
 
-      {/* Dropdown menu */}
+      {/* Template picker modal */}
       {menuOpen && (
-        <div className="absolute right-0 top-9 z-50 w-52 bg-white border border-gray-100 rounded-xl shadow-xl py-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
-          <p className="px-3 py-1.5 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-            Send via WhatsApp
-          </p>
-          {options.map((opt) => (
-            <button
-              key={opt.templateName}
-              onClick={() => {
-                setSelected(opt);
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-700 hover:bg-[#25D366]/5 hover:text-[#25D366] transition-colors text-left"
-            >
-              <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366] shrink-0" />
-              {opt.label}
-            </button>
-          ))}
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-4 bg-[#25D366]/10 border-b border-gray-100">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shrink-0">
+                  <WhatsAppIcon className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-gray-900">
+                    Send via WhatsApp
+                  </h3>
+                  <p className="text-xs text-gray-500 truncate">
+                    {recipientName || "Client"}
+                    {recipientPhone ? ` · ${recipientPhone}` : ""}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setMenuOpen(false)}
+                className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-3 max-h-[70vh] overflow-y-auto space-y-1.5">
+              {options.map((opt) => (
+                <button
+                  key={opt.templateName}
+                  onClick={() => {
+                    setSelected(opt);
+                    setMenuOpen(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 text-left hover:border-[#25D366] hover:bg-[#25D366]/5 transition-colors"
+                >
+                  <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-gray-800">
+                      {opt.label}
+                    </span>
+                    <span className="block text-xs text-gray-400 truncate">
+                      {opt.templateDisplayName}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       )}
 

@@ -638,7 +638,14 @@ class WhatsAppService {
       sentBy,
       branch,
       automationType: "event_reminder_client",
-      metadata: { clientName, bookingNumber, eventDate, venue, time },
+      metadata: {
+        clientName,
+        bookingNumber,
+        eventDateTime,
+        service,
+        venueAndAddress,
+        crewContacts,
+      },
     });
   }
 
@@ -992,7 +999,7 @@ class WhatsAppService {
       components,
       sentBy,
       branch,
-      metadata: { clientName, galleryLink, accessCode, expiryDate },
+      metadata: { clientName, galleryLink, accessCode, selectionDeadline },
     });
   }
 

@@ -4,13 +4,13 @@
  *
  * Runs every hour and checks:
  *  1. Bookings with event in exactly 2 days → send event reminders (client + staff)
- *  2. Pending/enquiry bookings → send quotation follow-up once a week; after 2 unanswered
- *     follow-ups, cancel the booking a week later
- *  3. Clients with net dues > 0 (as in Dues Statement) → payment follow-up twice a week
+ *  2. Pending/enquiry bookings → send quotation follow-up every 2 days
+ *  3. Confirmed bookings with pending/partial payment → send payment follow-up every 2 days
  */
 
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("./whatsappService");
+const { getClientNetDues } = require("../utils/clientDues");
 const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
 
 function buildBody(params) {
@@ -39,13 +39,23 @@ function daysDiff(dateA, dateB) {
 // Was an automated message of a given type already sent for this entity today
 // (or within the last 2 days for follow-ups)?
 async function wasRecentlySent(entityId, automationType, withinDays = 2) {
-  const since = new Date(Date.now() - withinDays * 24 * 60 * 60 * 1000);
+  const since = new Date();
+  since.setDate(since.getDate() - withinDays);
 
+  // Also count sends Meta itself refused (131049 throttling, undeliverable
+  // number) — otherwise the hourly job re-sends them every hour, which just
+  // hurts the number's quality rating without ever succeeding.
   const log = await WhatsAppLog.findOne({
     entityId,
     automationType,
-    status: { $in: ["sent", "delivered", "read"] },
     createdAt: { $gte: since },
+    $or: [
+      { status: { $in: ["sent", "delivered", "read"] } },
+      {
+        status: "failed",
+        errorMessage: /ecosystem engagement|undeliverable|131049|131026/i,
+      },
+    ],
   });
   return !!log;
 }
@@ -273,31 +283,12 @@ async function processQuotationFollowUps() {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
 
-      const followUps = await WhatsAppLog.find({
-        entityId: booking._id,
-        automationType: "quotation_followup",
-        status: { $in: ["sent", "delivered", "read"] },
-      })
-        .sort({ createdAt: -1 })
-        .select("createdAt");
-      const weekMs = 7 * 24 * 60 * 60 * 1000;
-      if (
-        followUps.length &&
-        Date.now() - new Date(followUps[0].createdAt).getTime() < weekMs
-      )
-        continue;
-
-      // 2 follow-ups sent, a full week passed, still not accepted → cancel.
-      if (followUps.length >= 2) {
-        await Booking.updateOne(
-          { _id: booking._id },
-          { $set: { status: "cancelled" } },
-        );
-        console.log(
-          `[WA Scheduler] Booking ${booking.bookingNumber} auto-cancelled: quotation not accepted after 2 follow-ups`,
-        );
-        continue;
-      }
+      const alreadySent = await wasRecentlySent(
+        booking._id,
+        "quotation_followup",
+        2,
+      );
+      if (alreadySent) continue;
 
       // Only follow up once the original quotation has actually been
       // delivered for at least 24 hours — not immediately after sending it.
@@ -333,39 +324,6 @@ async function processQuotationFollowUps() {
   }
 }
 
-async function netDues(clientId) {
-  const Booking = require("../models/Booking");
-  const DailyExpense = require("../models/DailyExpense");
-  const id = String(clientId);
-  const all = await Booking.find({
-    status: { $nin: ["enquiry", "cancelled"] },
-    isDeleted: { $ne: true },
-    $or: [
-      { client: clientId },
-      { "functionDetailsList.outsourceStaff.personId": clientId },
-      { "functionDetailsList.outsourceEquipment.rentingFromPersonId": clientId },
-    ],
-  }).select("client functionDetailsList pricing.remainingAmount");
-  let due = 0;
-  let rent = 0;
-  for (const b of all) {
-    if (String(b.client) === id) due += b.pricing?.remainingAmount || 0;
-    (b.functionDetailsList || []).forEach((fd) => {
-      (fd.outsourceStaff || []).forEach((o) => {
-        if (String(o.personId) === id) rent += o.rentingAmount || 0;
-      });
-      (fd.outsourceEquipment || []).forEach((o) => {
-        if (String(o.rentingFromPersonId) === id) rent += o.rentingAmount || 0;
-      });
-    });
-  }
-  const paid = await DailyExpense.aggregate([
-    { $match: { client: clientId } },
-    { $group: { _id: null, t: { $sum: "$amount" } } },
-  ]);
-  return due - (rent - (paid[0]?.t || 0));
-}
-
 async function processPaymentFollowUps() {
   try {
     const Booking = require("../models/Booking");
@@ -399,17 +357,19 @@ async function processPaymentFollowUps() {
       // multiple bookings get skipped entirely whenever an unrelated booking
       // of theirs happened to be reminded recently.
       const recentChecks = await Promise.all(
-        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 3.5)),
+        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 2)),
       );
       if (recentChecks.some(Boolean)) continue;
 
       const firstBooking = clientBookings[0];
 
-      // Net dues exactly as the Dues Statement computes them: booking dues
-      // minus rent owed to this person (as outsourced staff/equipment) net of
-      // rent already paid. Skip clients whose net dues are not positive.
-      const totalOutstanding = await netDues(client._id);
-      if (totalOutstanding <= 0.01) continue;
+      // Authoritative check: same net-dues formula as the Dues Statement PDF.
+      // Per-booking paymentStatus can be stale, so clients with no real dues
+      // (fully paid / advance paid) must not be reminded.
+      const { totalDuesAmount: totalOutstanding } = await getClientNetDues(
+        client._id,
+      );
+      if (!(totalOutstanding > 0)) continue;
 
       // payment_followup template carries the dues statement PDF as a
       // document header alongside its text body.

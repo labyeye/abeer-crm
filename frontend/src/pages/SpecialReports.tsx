@@ -1761,16 +1761,21 @@ const SpecialReports = () => {
                   salaries.forEach((salary: any) => {
                     if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                       salary.paidTasks.forEach((task: any) => {
-                        const taskDate = task.taskDate
-                          ? new Date(task.taskDate)
+                        const paymentDateValue =
+                          task.paymentDate ||
+                          salary.paymentDate ||
+                          salary.paidDate ||
+                          salary.date;
+                        const paymentDate = paymentDateValue
+                          ? new Date(paymentDateValue)
                           : null;
-
-                        if (taskDate && sDate && eDate) {
-                          if (taskDate >= sDate && taskDate <= eDate) {
+                        if (paymentDate && sDate && eDate) {
+                          eDate.setHours(23, 59, 59, 999);
+                          if (paymentDate >= sDate && paymentDate <= eDate) {
                             expenseCategories.salary.push({
                               staffName: staff.name,
                               staffType: staff.staffType || staff.salaryType,
-                              paymentDate: salary.paymentDate || salary.date,
+                              paymentDate: paymentDateValue,
                               taskDate: task.taskDate,
                               bookingNumber: task.bookingNumber || "-",
                               service: task.service || "-",
@@ -1782,7 +1787,7 @@ const SpecialReports = () => {
                           expenseCategories.salary.push({
                             staffName: staff.name,
                             staffType: staff.staffType || staff.salaryType,
-                            paymentDate: salary.paymentDate || salary.date,
+                            paymentDate: paymentDateValue,
                             taskDate: task.taskDate,
                             bookingNumber: task.bookingNumber || "-",
                             service: task.service || "-",
@@ -1960,6 +1965,22 @@ const SpecialReports = () => {
                   }
 
                   expenseCategories.fixed.push(row);
+                } else if (
+                  exp.isActive !== false &&
+                  exp.startDate &&
+                  (!sDate || new Date(exp.startDate) <= eDate!) &&
+                  (!eDate || !exp.endDate || new Date(exp.endDate) >= sDate!)
+                ) {
+                  expenseCategories.fixed.push({
+                    name: exp.title || exp.name,
+                    category: exp.category,
+                    frequency: exp.recurrence || exp.frequency,
+                    emiDetails: exp.emiDetails || exp.emiDetail || null,
+                    payments: normalized,
+                    paymentDates: [],
+                    paid: false,
+                    amount: Number(exp.amount) || 0,
+                  });
                 }
               });
             } catch (e) {
@@ -2157,17 +2178,25 @@ const SpecialReports = () => {
                   salaries.forEach((salary: any) => {
                     if (salary.paidTasks && Array.isArray(salary.paidTasks)) {
                       salary.paidTasks.forEach((task: any) => {
-                        const taskDate = task.taskDate
-                          ? new Date(task.taskDate)
+                        const paymentDateValue =
+                          task.paymentDate ||
+                          salary.paymentDate ||
+                          salary.paidDate ||
+                          salary.date;
+                        const paymentDate = paymentDateValue
+                          ? new Date(paymentDateValue)
                           : null;
-                        if (taskDate && sDate && eDate) {
-                          if (taskDate < sDate || taskDate > eDate) return;
+                        if (paymentDate && sDate && eDate) {
+                          eDate.setHours(23, 59, 59, 999);
+                          if (paymentDate < sDate || paymentDate > eDate)
+                            return;
                         }
                         expenseCategories.salary.push({
                           staffName: staff.name,
                           amount: task.amount || 0,
-                          taskDate: task.taskDate || task.paymentDate || null,
-                          date: task.taskDate || task.paymentDate || null,
+                          taskDate: task.taskDate || null,
+                          paymentDate: paymentDateValue || null,
+                          date: paymentDateValue || task.taskDate || null,
                         });
                       });
                     }
@@ -2344,16 +2373,17 @@ const SpecialReports = () => {
                       null,
                   });
                 } else if (inRange.length === 0) {
-                  const expDate = exp.startDate || exp.createdAt || null;
-                  if (expDate) {
-                    const d = new Date(expDate);
-                    if (!sDate || !eDate || (d >= sDate && d <= eDate)) {
-                      expenseCategories.fixed.push({
-                        name: exp.title || exp.name,
-                        amount: exp.amount || 0,
-                        date: expDate || null,
-                      });
-                    }
+                  const activeInRange =
+                    exp.isActive !== false &&
+                    exp.startDate &&
+                    (!sDate || new Date(exp.startDate) <= eDate!) &&
+                    (!eDate || !exp.endDate || new Date(exp.endDate) >= sDate!);
+                  if (activeInRange) {
+                    expenseCategories.fixed.push({
+                      name: exp.title || exp.name,
+                      amount: Number(exp.amount) || 0,
+                      date: exp.startDate || exp.createdAt || null,
+                    });
                   }
                 }
               });
