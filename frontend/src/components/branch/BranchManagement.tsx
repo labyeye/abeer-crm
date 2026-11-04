@@ -16,6 +16,7 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { branchAPI } from "../../services/api";
 import LoadingSpinner from "../ui/LoadingSpinner";
+import PasswordInput from "../ui/PasswordInput";
 
 import { SearchableSelect } from "../common/SearchableSelect";
 interface BranchAddress {
@@ -380,7 +381,7 @@ const BranchManagement = () => {
           </div>
           <button
             onClick={() => setShowCreateModal(true)}
-            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
+            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
           >
             <Plus className="w-5 h-5" />
             <span>Add Branch</span>
@@ -871,9 +872,8 @@ const BranchManagement = () => {
                       <label className="text-sm">
                         Password (for branch admin)
                       </label>
-                      <input
+                      <PasswordInput
                         name="password"
-                        type="password"
                         value={formData.password}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -1087,9 +1087,8 @@ const BranchManagement = () => {
                       <label className="text-sm">
                         Password (only change to reset)
                       </label>
-                      <input
+                      <PasswordInput
                         name="password"
-                        type="password"
                         value={formData.password}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"

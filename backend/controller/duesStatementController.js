@@ -10,25 +10,33 @@ const DailyExpense = require("../models/DailyExpense");
 const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   const { token } = req.query;
   if (!token) {
-    return res.status(400).json({ success: false, message: "Token is required" });
+    return res
+      .status(400)
+      .json({ success: false, message: "Token is required" });
   }
 
   let decoded;
   try {
     decoded = jwt.verify(String(token), process.env.JWT_SECRET);
   } catch {
-    return res.status(401).json({ success: false, message: "Invalid or expired token" });
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid or expired token" });
   }
 
   if (!decoded || decoded.purpose !== "dues_statement" || !decoded.clientId) {
-    return res.status(401).json({ success: false, message: "Invalid token payload" });
+    return res
+      .status(401)
+      .json({ success: false, message: "Invalid token payload" });
   }
 
   const client = await Client.findById(decoded.clientId).select(
     "name phone whatsapp email",
   );
   if (!client) {
-    return res.status(404).json({ success: false, message: "Client not found" });
+    return res
+      .status(404)
+      .json({ success: false, message: "Client not found" });
   }
 
   // Same aggregation used by the "Dues Statement" special report, scoped to

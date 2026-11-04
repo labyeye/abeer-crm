@@ -93,6 +93,7 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(require("./middleware/activityLogger"));
 app.use("/api/auth", auth);
 app.use("/api/inventory", inventory);
 app.use("/api/staff", staff);
@@ -120,6 +121,7 @@ app.use("/api/mobile", mobile);
 app.use("/api/automation", automation);
 app.use("/api/integrations", integrations);
 app.use("/api/whatsapp", whatsapp);
+app.use("/api/activity-logs", require("./routes/activityLogRoutes"));
 app.use("/api/dues-statement", require("./routes/duesStatementRoutes"));
 
 app.use(errorHandler);

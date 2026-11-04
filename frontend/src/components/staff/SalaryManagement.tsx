@@ -1735,7 +1735,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-4">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -3087,12 +3087,9 @@ const SalaryManagement = () => {
                                     checked={
                                       sortedTasks.length > 0 &&
                                       sortedTasks
-                                        .filter(
-                                          (t) => isEditMode || !t.isPaid,
-                                        )
+                                        .filter((t) => isEditMode || !t.isPaid)
                                         .every(
-                                          (t) =>
-                                            !!selectedTaskRows[t.taskKey],
+                                          (t) => !!selectedTaskRows[t.taskKey],
                                         )
                                     }
                                     onChange={(e) => {

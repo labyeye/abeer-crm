@@ -25,10 +25,12 @@ async function _saveFeedbackAndNotify({ from, buttonId, rating, lastLog }) {
   const r = rating || BUTTON_RATING_MAP[buttonId];
   if (!r) return;
 
-  const log = lastLog || await WhatsAppLog.findOne({
-    recipientPhone: from,
-    templateName: "feedback_request",
-  }).sort({ createdAt: -1 });
+  const log =
+    lastLog ||
+    (await WhatsAppLog.findOne({
+      recipientPhone: from,
+      templateName: "feedback_request",
+    }).sort({ createdAt: -1 }));
 
   await WhatsAppFeedback.create({
     phone: from,
@@ -44,11 +46,13 @@ async function _saveFeedbackAndNotify({ from, buttonId, rating, lastLog }) {
     `Thank you for your ${r.label} rating! 🙏 Your feedback means a lot to us. — Abeer Motion`,
   );
 
-  whatsapp.notifyAdmin({
-    eventTitle: "New Feedback Received",
-    details: `${r.score}/5 — ${r.label} | from: ${from}${log?.entityId ? " | Booking: " + log.entityId : ""}`,
-    branch: log?.branch,
-  }).catch(() => {});
+  whatsapp
+    .notifyAdmin({
+      eventTitle: "New Feedback Received",
+      details: `${r.score}/5 — ${r.label} | from: ${from}${log?.entityId ? " | Booking: " + log.entityId : ""}`,
+      branch: log?.branch,
+    })
+    .catch(() => {});
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,13 +117,17 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             update.failedAt = ts;
             update.errorMessage = errors?.[0]?.message || "Delivery failed";
 
-            WhatsAppLog.findOne({ waMessageId }).then((failedLog) => {
-              whatsapp.notifyAdmin({
-                eventTitle: "Message Delivery Failed ⚠️",
-                details: `To: ${failedLog?.recipientPhone || "unknown"} | Template: ${failedLog?.templateName || "unknown"} | Error: ${update.errorMessage}`,
-                branch: failedLog?.branch,
-              }).catch(() => {});
-            }).catch(() => {});
+            WhatsAppLog.findOne({ waMessageId })
+              .then((failedLog) => {
+                whatsapp
+                  .notifyAdmin({
+                    eventTitle: "Message Delivery Failed ⚠️",
+                    details: `To: ${failedLog?.recipientPhone || "unknown"} | Template: ${failedLog?.templateName || "unknown"} | Error: ${update.errorMessage}`,
+                    branch: failedLog?.branch,
+                  })
+                  .catch(() => {});
+              })
+              .catch(() => {});
             break;
           default:
             break;
@@ -156,8 +164,12 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             // Find the quotation linked to this phone's last quotation template
             try {
               const quotationLog = await WhatsAppLog.findOne({
-                recipientPhone: { $in: [from, `+${from}`, from.replace(/^\+/, "")] },
-                templateName: { $in: ["booking_quotation", "quotation_followup"] },
+                recipientPhone: {
+                  $in: [from, `+${from}`, from.replace(/^\+/, "")],
+                },
+                templateName: {
+                  $in: ["booking_quotation", "quotation_followup"],
+                },
               }).sort({ createdAt: -1 });
 
               if (quotationLog?.entityId) {
@@ -171,7 +183,9 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
                 if (!booking) {
                   // Fall back to the standalone Quotation module flow.
                   const Quotation = require("../models/Quotation");
-                  const quotation = await Quotation.findById(quotationLog.entityId);
+                  const quotation = await Quotation.findById(
+                    quotationLog.entityId,
+                  );
                   if (
                     quotation &&
                     quotation.status !== "accepted" &&
@@ -234,19 +248,26 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
                   );
                 }
 
-                whatsapp.notifyAdmin({
-                  eventTitle: "Quotation Accepted ✅",
-                  details: `Phone: ${from}${quotationLog.entityId ? " | Quotation: " + quotationLog.entityId : ""}${booking ? " | Booking: " + (booking.bookingNumber || booking._id) : ""}`,
-                  branch: quotationLog.branch,
-                }).catch(() => {});
+                whatsapp
+                  .notifyAdmin({
+                    eventTitle: "Quotation Accepted ✅",
+                    details: `Phone: ${from}${quotationLog.entityId ? " | Quotation: " + quotationLog.entityId : ""}${booking ? " | Booking: " + (booking.bookingNumber || booking._id) : ""}`,
+                    branch: quotationLog.branch,
+                  })
+                  .catch(() => {});
               } else {
-                whatsapp.notifyAdmin({
-                  eventTitle: "Quotation Accepted ✅",
-                  details: `Phone: ${from} | No linked quotation found`,
-                }).catch(() => {});
+                whatsapp
+                  .notifyAdmin({
+                    eventTitle: "Quotation Accepted ✅",
+                    details: `Phone: ${from} | No linked quotation found`,
+                  })
+                  .catch(() => {});
               }
             } catch (err) {
-              console.error("[WhatsApp] ACCEPT_QUOTATION — failed to update booking status:", err.message);
+              console.error(
+                "[WhatsApp] ACCEPT_QUOTATION — failed to update booking status:",
+                err.message,
+              );
             }
           } else if (buttonId === "DENY_QUOTATION") {
             await whatsapp.sendTextReply(
@@ -254,10 +275,12 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
               "We understand. Could you please let us know the reason for not proceeding? Your feedback helps us serve you better. 🙏",
             );
 
-            whatsapp.notifyAdmin({
-              eventTitle: "Quotation Denied ❌",
-              details: `Phone: ${from}`,
-            }).catch(() => {});
+            whatsapp
+              .notifyAdmin({
+                eventTitle: "Quotation Denied ❌",
+                details: `Phone: ${from}`,
+              })
+              .catch(() => {});
           } else if (buttonId === FEEDBACK_LOW_TEXT) {
             await whatsapp.sendInteractiveButtons(
               from,
@@ -291,18 +314,18 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
         if (message.type === "text") {
           const text = (message.text?.body || "").trim().toLowerCase();
           const textRatingMap = {
-            "5": { label: "Excellent", score: 5 },
-            "excellent": { label: "Excellent", score: 5 },
-            "4": { label: "Good", score: 4 },
-            "good": { label: "Good", score: 4 },
-            "3": { label: "Okay", score: 3 },
-            "okay": { label: "Okay", score: 3 },
-            "ok": { label: "Okay", score: 3 },
-            "average": { label: "Okay", score: 3 },
-            "2": { label: "Fair", score: 2 },
-            "fair": { label: "Fair", score: 2 },
-            "1": { label: "Poor", score: 1 },
-            "poor": { label: "Poor", score: 1 },
+            5: { label: "Excellent", score: 5 },
+            excellent: { label: "Excellent", score: 5 },
+            4: { label: "Good", score: 4 },
+            good: { label: "Good", score: 4 },
+            3: { label: "Okay", score: 3 },
+            okay: { label: "Okay", score: 3 },
+            ok: { label: "Okay", score: 3 },
+            average: { label: "Okay", score: 3 },
+            2: { label: "Fair", score: 2 },
+            fair: { label: "Fair", score: 2 },
+            1: { label: "Poor", score: 1 },
+            poor: { label: "Poor", score: 1 },
           };
           const matched = textRatingMap[text];
           if (matched) {
@@ -310,11 +333,17 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             const recentFeedbackLog = await WhatsAppLog.findOne({
               recipientPhone: from,
               templateName: "feedback_request",
-              createdAt: { $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
+              createdAt: {
+                $gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
+              },
             }).sort({ createdAt: -1 });
 
             if (recentFeedbackLog) {
-              await _saveFeedbackAndNotify({ from, rating: matched, lastLog: recentFeedbackLog });
+              await _saveFeedbackAndNotify({
+                from,
+                rating: matched,
+                lastLog: recentFeedbackLog,
+              });
             }
           }
         }

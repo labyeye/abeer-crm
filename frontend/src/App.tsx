@@ -9,11 +9,10 @@ import PublicDuesStatementPage from "./pages/PublicDuesStatementPage";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import LoadingSpinner from "./components/ui/LoadingSpinner";
 import LocationGuard from "./components/location/LocationGuard";
-import { useDropdownSearch } from "./hooks/useDropdownSearch";
+import FeedbackHost from "./components/ui/Feedback";
 
 function AppContent() {
   const { user, loading } = useAuth();
-  useDropdownSearch();
   if (loading) {
     return <LoadingSpinner />;
   }
@@ -55,6 +54,7 @@ function App() {
         <NotificationProvider>
           <LocationProvider>
             <AppContent />
+            <FeedbackHost />
           </LocationProvider>
         </NotificationProvider>
       </ThemeProvider>

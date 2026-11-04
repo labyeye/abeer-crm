@@ -357,7 +357,7 @@ const DailyExpenses = () => {
         <div className="flex items-center gap-3 w-full md:w-auto">
           <button
             onClick={() => setShowForm(true)}
-            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
+            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
           >
             <Plus className="w-5 h-5" />
             <span>Add Expense</span>

@@ -16,6 +16,7 @@ import {
   Wallet,
   MapPin,
   MessageCircle,
+  Activity,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import logo from "../../images/abeer-mobile.png";
@@ -224,6 +225,13 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "purple",
     },
 
+    {
+      id: "activity-logs",
+      name: "Activity Logs",
+      icon: Activity,
+      roles: ["chairman", "admin"],
+      color: "primary",
+    },
     {
       id: "whatsapp-logs",
       name: "WhatsApp Logs",

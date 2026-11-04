@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { staffAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
 import { useAuth } from "../../contexts/AuthContext";
+import SearchableSelect from "../ui/SearchableSelect";
 
-import { SearchableSelect } from "./SearchableSelect";
 interface StaffDropdownProps {
   value: string;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
@@ -65,25 +65,13 @@ export const StaffDropdown = ({
       onChange={onChange}
       required={required}
       disabled={disabled || loading}
-      className={
-        className ||
-        "w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-      }
-    >
-      <option value="">{loading ? "Loading..." : placeholder}</option>
-      {staff.map((s) => (
-        <option
-          key={s._id}
-          value={s._id}
-          disabled={s.isActive === false}
-          style={s.isActive === false ? { color: "red" } : undefined}
-        >
-          {s.name}
-          {canSelectBranch() && s.branchName && ` (${s.branchName})`}
-          {s.designation && ` - ${s.designation}`}
-          {s.isActive === false && " (Inactive)"}
-        </option>
-      ))}
-    </SearchableSelect>
+      className={className || undefined}
+      placeholder={loading ? "Loading..." : placeholder}
+      options={staff.map((s) => ({
+        value: s._id,
+        disabled: s.isActive === false,
+        label: `${s.name}${canSelectBranch() && s.branchName ? ` (${s.branchName})` : ""}${s.designation ? ` - ${s.designation}` : ""}${s.isActive === false ? " (Inactive)" : ""}`,
+      }))}
+    />
   );
 };

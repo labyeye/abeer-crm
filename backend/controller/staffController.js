@@ -1939,7 +1939,8 @@ const updateSalary = asyncHandler(async (req, res, next) => {
   // method fixed), so the staff always gets a message matching what's
   // actually in the database.
   if (["paid", "partial"].includes(salary.paymentStatus)) {
-    const isPerTask = Array.isArray(salary.paidTasks) && salary.paidTasks.length > 0;
+    const isPerTask =
+      Array.isArray(salary.paidTasks) && salary.paidTasks.length > 0;
     sendSalaryPaidWhatsApp(salary, { isPerTask, isDaily: false });
   }
 

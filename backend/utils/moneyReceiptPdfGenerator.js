@@ -217,17 +217,12 @@ async function generateMoneyReceiptPdfBuffer(payment, options = {}) {
   const amount = Number(payment.amount || 0);
   const client = payment.client;
   const clientName =
-    typeof client === "object"
-      ? client.name || client.displayName || "-"
-      : "-";
+    typeof client === "object" ? client.name || client.displayName || "-" : "-";
   const clientAddress =
     typeof client === "object" ? formatClientAddress(client.address) : "-";
   const clientPhone = typeof client === "object" ? client.phone || "-" : "-";
   const referenceValue =
-    payment.transactionId ||
-    payment.reference ||
-    payment.chequeNumber ||
-    "-";
+    payment.transactionId || payment.reference || payment.chequeNumber || "-";
   const receiptNo =
     payment.receiptNumber ||
     (payment._id ? String(payment._id).slice(-8).toUpperCase() : "-");
@@ -243,10 +238,17 @@ async function generateMoneyReceiptPdfBuffer(payment, options = {}) {
     POSITIONS.receiptDate,
     { size: 9, gapMm: 4.2 },
   );
-  drawText(page, fontRegular, pageHeight, ` ${clientName}`, POSITIONS.clientName, {
-    size: 9,
-    maxWidthMm: 120,
-  });
+  drawText(
+    page,
+    fontRegular,
+    pageHeight,
+    ` ${clientName}`,
+    POSITIONS.clientName,
+    {
+      size: 9,
+      maxWidthMm: 120,
+    },
+  );
   drawText(
     page,
     fontRegular,

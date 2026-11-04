@@ -17,6 +17,8 @@ import { clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { branchAPI } from "../../services/api";
 import StatCard from "../ui/StatCard";
+import PasswordInput from "../ui/PasswordInput";
+import ImportButton from "../ui/ImportButton";
 
 interface Branch {
   _id: string;
@@ -353,13 +355,59 @@ const ClientManagement = () => {
               Manage your client relationships and information
             </p>
           </div>
-          <button
-            onClick={handleAddClient}
-            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            <span>Add Client</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <ImportButton
+              templateName="clients"
+              columns={[
+                "name",
+                "phone",
+                "email",
+                "whatsapp",
+                "street",
+                "city",
+                "state",
+                "pincode",
+                "category",
+                "password",
+                "branch",
+              ]}
+              onDone={fetchClients}
+              onRow={(r) => {
+                if (!r.name || !r.phone)
+                  throw new Error("name and phone are required");
+                const branch = isChairman
+                  ? branches.find(
+                      (b) => b.name.toLowerCase() === (r.branch || "").toLowerCase(),
+                    )?._id
+                  : user?.branchId;
+                if (!branch) throw new Error("branch missing or not found");
+                return clientAPI.createClient({
+                  name: r.name,
+                  phone: r.phone,
+                  email: r.email || undefined,
+                  whatsapp: r.whatsapp || r.phone,
+                  address: {
+                    street: r.street,
+                    city: r.city,
+                    state: r.state,
+                    pincode: r.pincode,
+                  },
+                  category:
+                    r.category === "professional" ? "professional" : "individual",
+                  password: r.password || r.phone,
+                  branch,
+                  status: "active",
+                });
+              }}
+            />
+            <button
+              onClick={handleAddClient}
+              className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Add Client</span>
+            </button>
+          </div>
         </div>
 
         {}
@@ -758,8 +806,7 @@ const ClientManagement = () => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Password {selectedClient ? "" : "*"}
                       </label>
-                      <input
-                        type="password"
+                      <PasswordInput
                         required={!selectedClient}
                         value={formData.password}
                         onChange={(e) =>
@@ -1031,7 +1078,7 @@ const ClientManagement = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
                     Address
                   </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-2 gap-6">
+                  <div className="gap-6">
                     <div className="md:col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Street Address
@@ -1051,64 +1098,66 @@ const ClientManagement = () => {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        City
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.address.city}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              city: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
+                    <div className="grid grid-cols-3 gap-6 mt-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          City
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.address.city}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              address: {
+                                ...formData.address,
+                                city: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                      </div>
 
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        State
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.address.state}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              state: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          State
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.address.state}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              address: {
+                                ...formData.address,
+                                state: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                      </div>
 
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        PIN Code
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.address.pincode}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              pincode: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          PIN Code
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.address.pincode}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              address: {
+                                ...formData.address,
+                                pincode: e.target.value,
+                              },
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>

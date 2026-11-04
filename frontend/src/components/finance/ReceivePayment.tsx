@@ -1370,7 +1370,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       {}
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-8xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl max-w-8xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
               <h3 className="text-xl font-bold text-gray-900">
                 {editingPaymentId ? "Edit Payment" : "Record New Payment"}
@@ -1913,8 +1913,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   b.pricing?.finalAmount ||
                                   b.pricing?.totalAmount ||
                                   0;
-                                const remainingAmt =
-                                  getEffectiveRemaining(b);
+                                const remainingAmt = getEffectiveRemaining(b);
                                 const checked = selectedBookings.includes(
                                   b._id,
                                 );
@@ -2079,9 +2078,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       const b = bookings.find(
                         (x: any) => x._id === selectedBooking,
                       );
-                      const remainingAmt = b
-                        ? getEffectiveRemaining(b)
-                        : 0;
+                      const remainingAmt = b ? getEffectiveRemaining(b) : 0;
 
                       return (
                         <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded-lg">

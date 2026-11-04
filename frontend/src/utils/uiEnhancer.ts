@@ -1,0 +1,548 @@
+/**
+ * App-wide UI behaviour that would otherwise have to be repeated on every
+ * page: placeholders, label icons, phone/Aadhaar limits, stat-card entrance,
+ * table export buttons, and modal-based replacements for alert()/confirm().
+ * Installed once from main.tsx. Everything here only sets attributes or adds
+ * sibling nodes, so it never fights React's own rendering.
+ */
+import { confirmAction, notify } from "../components/ui/Feedback";
+
+export const uiState = {
+  lastConfirmMsg: "",
+  lastConfirmAt: 0,
+  lastCancelAt: 0,
+  lastSuccessAt: 0,
+  bulk: false, // true while a bulk delete is running: no per-request modals
+  deleteDone: 0, // count of finished DELETE requests
+};
+
+const OVERLAY = 'div.fixed.inset-0[class*="bg-black"]';
+
+// ── alert()/confirm() → modals ──────────────────────────────────────────────
+// confirm() can't be async, so it just records its message; the axios request
+// interceptor (services/api.ts) then shows the real confirm modal with it
+// right before the mutation is sent.
+function patchNative() {
+  window.confirm = (msg?: string) => {
+    uiState.lastConfirmMsg = String(msg ?? "Are you sure?");
+    uiState.lastConfirmAt = Date.now();
+    return true;
+  };
+  window.alert = (msg?: unknown) => {
+    const m = String(msg ?? "");
+    if (Date.now() - uiState.lastCancelAt < 1500) return;
+    if (Date.now() - uiState.lastSuccessAt < 1500 && /success/i.test(m)) return;
+    (/fail|error|invalid|cannot|unable|not |required|please/i.test(m)
+      ? notify.error
+      : notify.success)(m);
+  };
+}
+
+// ── label icons (lucide paths, drawn via CSS mask) ──────────────────────────
+const ICONS: Record<string, string> = {
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  phone:
+    '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  calendar:
+    '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  rupee:
+    '<path d="M6 3h12M6 8h12M6 13l7.5 8M6 13h3M9 13c6.667 0 6.667-10 0-10"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  building:
+    '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>',
+  text: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5"/>',
+  hash: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+};
+const ICON_RULES: [RegExp, string][] = [
+  [/password|passcode/, "lock"],
+  [/e-?mail/, "mail"],
+  [/phone|mobile|whatsapp|contact/, "phone"],
+  [/address|location|venue|city|state|pin ?code|zip|area/, "pin"],
+  [/date|time|deadline|day|month|year|period/, "calendar"],
+  [
+    /amount|price|salary|fee|cost|rate|balance|due|paid|total|expense|payment|advance|loan|emi|discount|tax|₹/,
+    "rupee",
+  ],
+  [/branch|company|organi[sz]ation|business|firm|gst/, "building"],
+  [/aadha?ar|pan\b|number|\bid\b|code|ref|invoice|no\.?$/, "hash"],
+  [
+    /description|notes?|remarks?|comments?|reason|purpose|title|subject|message|details?/,
+    "text",
+  ],
+  [/name|client|staff|person|user|employee|customer|manager|assigned/, "user"],
+];
+const iconUrl = (name: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>${ICONS[name]}</svg>`,
+  )}")`;
+
+const SKIP_TYPES =
+  /^(checkbox|radio|file|hidden|range|color|submit|button|image|reset)$/;
+const FIELD = "input, select, textarea";
+
+function labelFor(el: HTMLElement): HTMLLabelElement | null {
+  if (el.id) {
+    const l = document.querySelector<HTMLLabelElement>(
+      `label[for="${CSS.escape(el.id)}"]`,
+    );
+    if (l) return l;
+  }
+  const wrap = el.closest("label");
+  if (wrap) return wrap as HTMLLabelElement;
+  let p: Element | null = el.parentElement;
+  for (let i = 0; i < 2 && p; i++, p = p.parentElement) {
+    const l = Array.from(p.children).find((c) => c.tagName === "LABEL");
+    if (l) return l as HTMLLabelElement;
+  }
+  return null;
+}
+const cleanLabel = (l: HTMLElement | null) =>
+  (l?.textContent || "").replace(/[*:]/g, "").replace(/\s+/g, " ").trim();
+
+function enhanceFields() {
+  document.querySelectorAll<HTMLInputElement>(FIELD).forEach((el) => {
+    const type = el.type || "";
+    if (SKIP_TYPES.test(type) || el.tagName === "SELECT") return;
+    const label = cleanLabel(labelFor(el));
+    const hint =
+      `${label} ${el.getAttribute("name") || ""} ${el.id}`.toLowerCase();
+
+    if (!el.getAttribute("placeholder") && !/date|time|month|week/.test(type)) {
+      const ph =
+        type === "email"
+          ? "name@example.com"
+          : type === "password"
+            ? "Enter password"
+            : type === "tel" || /phone|mobile|whatsapp/.test(hint)
+              ? "10-digit mobile number"
+              : label
+                ? `Enter ${label.toLowerCase()}`
+                : "";
+      if (ph) el.setAttribute("placeholder", ph);
+    }
+
+    if (el.dataset.limited || el.tagName === "TEXTAREA" || type === "search")
+      return;
+    if (/search/.test((el.getAttribute("placeholder") || "").toLowerCase()))
+      return;
+    let digits = false;
+    let max = 0;
+    if (/aadha?ar|uidai/.test(hint)) [digits, max] = [true, 12];
+    else if (/pin ?code|zip|postal/.test(hint)) [digits, max] = [true, 6];
+    else if (
+      (type === "tel" || /phone|mobile|whatsapp/.test(hint)) &&
+      !/country|code|extension/.test(hint)
+    )
+      [digits, max] = [true, 10];
+    else if (/\bpan\b/.test(hint)) max = 10;
+    else if (/\bgst(in)?\b/.test(hint)) max = 15;
+    else if (/ifsc/.test(hint)) max = 11;
+    if (max) {
+      el.maxLength = max;
+      if (digits) {
+        el.inputMode = "numeric";
+        el.dataset.digits = String(max);
+      }
+      el.dataset.limited = "1";
+    }
+  });
+
+  document
+    .querySelectorAll<HTMLLabelElement>("label:not([data-fi])")
+    .forEach((l) => {
+      if (
+        !l.querySelector(FIELD) &&
+        !l.htmlFor &&
+        !l.nextElementSibling?.matches(`${FIELD}, div`)
+      )
+        return;
+      const text = cleanLabel(l).toLowerCase();
+      if (!text || text.length > 40) return;
+      const name = ICON_RULES.find(([re]) => re.test(text))?.[1] || "tag";
+      l.dataset.fi = name;
+      l.style.setProperty("--fi", iconUrl(name));
+    });
+}
+
+// Digits-only + length cap for phone / Aadhaar / pincode. Uses the prototype
+// setter so React still sees a changed value and fires its own onChange.
+function limitDigits(e: Event) {
+  const t = e.target as HTMLInputElement;
+  const max = Number(t?.dataset?.digits);
+  if (!max) return;
+  const clean = t.value.replace(/\D/g, "").slice(0, max);
+  if (clean !== t.value)
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!.call(t, clean);
+}
+
+function tagStatCards() {
+  document
+    .querySelectorAll<HTMLElement>(".grid:not([data-sc])")
+    .forEach((g) => {
+      g.dataset.sc = "1";
+      if (g.closest(OVERLAY)) return;
+      const kids = Array.from(g.children) as HTMLElement[];
+      if (kids.length < 2 || kids.length > 6) return;
+      const isStat = kids.every(
+        (k) =>
+          /rounded/.test(k.className) &&
+          k.querySelector("svg") &&
+          (k.textContent || "").length < 80,
+      );
+      if (isStat) kids.forEach((k) => k.classList.add("stat-card-in"));
+    });
+}
+
+// ── table toolbar: filters, bulk delete, export (PDF / Excel) ───────────────
+interface TState {
+  q: string;
+  from: string;
+  to: string;
+  col: number;
+  min: string;
+  max: string;
+  bulk: boolean;
+}
+const states = new WeakMap<HTMLTableElement, TState>();
+const exportWraps = new WeakMap<HTMLTableElement, HTMLElement>();
+const TRASH = 'button svg[class*="lucide-trash"]';
+
+// Data cells only — ignores the checkbox column we inject for bulk select.
+const cellsOf = (tr: Element) =>
+  Array.from(tr.children).filter((c) => !c.classList.contains("bulk-cell")) as HTMLElement[];
+const bodyRows = (t: HTMLTableElement) =>
+  Array.from(t.querySelectorAll<HTMLTableRowElement>("tbody tr")).filter((r) => cellsOf(r).some((c) => c.tagName === "TD") && cellsOf(r).length > 1);
+const headCells = (t: HTMLTableElement) =>
+  Array.from(t.querySelectorAll("thead tr:last-child th")).filter((c) => !c.classList.contains("bulk-cell")) as HTMLElement[];
+const visible = (r: HTMLElement) => r.style.display !== "none";
+
+function parseDate(s: string): number {
+  const t = s.trim();
+  let m = t.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1]).getTime();
+  m = t.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  m = t.match(/(\d{1,2}) ([A-Za-z]{3,9}),? (\d{4})/);
+  return m ? Date.parse(`${m[1]} ${m[2]} ${m[3]}`) : NaN;
+}
+const parseNum = (s: string) => {
+  const c = s.replace(/[₹,\s]/g, "");
+  return /^-?\d+(\.\d+)?$/.test(c) ? Number(c) : NaN;
+};
+
+function detectCols(t: HTMLTableElement) {
+  const sample = bodyRows(t).slice(0, 5).map((r) => cellsOf(r).map((c) => c.innerText));
+  const heads = headCells(t).map((h) => h.innerText.trim());
+  const dateCol = heads.findIndex((_, i) => sample.some((r) => r[i] && r[i].length < 40 && !isNaN(parseDate(r[i]))));
+  const numCols = heads
+    .map((h, i) => ({ h, i }))
+    .filter(({ h, i }) => {
+      const vals = sample.map((r) => r[i] || "").filter(Boolean);
+      return (
+        h &&
+        vals.length &&
+        vals.every((v) => !isNaN(parseNum(v))) &&
+        (vals.some((v) => v.includes("₹")) || /amount|price|total|paid|due|balance|salary|fee|cost|rate|qty|quantity|stock|days|tasks/i.test(h))
+      );
+    });
+  return { dateCol, numCols };
+}
+
+function applyFilters(t: HTMLTableElement) {
+  const st = states.get(t);
+  if (!st) return;
+  const q = st.q.trim().toLowerCase();
+  const from = st.from ? new Date(st.from).getTime() : -Infinity;
+  const to = st.to ? new Date(st.to).setHours(23, 59, 59, 999) : Infinity;
+  const min = st.min !== "" ? Number(st.min) : -Infinity;
+  const max = st.max !== "" ? Number(st.max) : Infinity;
+  const { dateCol } = detectCols(t);
+  bodyRows(t).forEach((r) => {
+    const cells = cellsOf(r);
+    let ok = !q || cells.map((c) => c.innerText).join(" ").toLowerCase().includes(q);
+    if (ok && (st.from || st.to)) {
+      const d = dateCol >= 0 ? parseDate(cells[dateCol]?.innerText || "") : NaN;
+      ok = !isNaN(d) && d >= from && d <= to;
+    }
+    if (ok && st.col >= 0 && (st.min !== "" || st.max !== "")) {
+      const n = parseNum(cells[st.col]?.innerText || "");
+      ok = !isNaN(n) && n >= min && n <= max;
+    }
+    r.style.display = ok ? "" : "none";
+  });
+}
+
+function syncBulk(t: HTMLTableElement, bar: HTMLElement) {
+  const st = states.get(t)!;
+  const delBtn = bar.querySelector<HTMLButtonElement>("[data-del]");
+  if (!st.bulk) {
+    t.querySelectorAll(".bulk-cell").forEach((c) => c.remove());
+    if (delBtn) delBtn.hidden = true;
+    return;
+  }
+  const headRow = t.querySelector("thead tr:last-child");
+  if (headRow && !headRow.querySelector(".bulk-cell")) {
+    const th = document.createElement("th");
+    th.className = "bulk-cell px-3";
+    const all = document.createElement("input");
+    all.type = "checkbox";
+    all.onchange = () =>
+      bodyRows(t).forEach((r) => {
+        const cb = r.querySelector<HTMLInputElement>(".bulk-cell input:not(:disabled)");
+        if (cb && visible(r)) cb.checked = all.checked;
+        syncBulk(t, bar);
+      });
+    th.appendChild(all);
+    headRow.insertBefore(th, headRow.firstChild);
+  }
+  bodyRows(t).forEach((r) => {
+    if (r.querySelector(".bulk-cell")) return;
+    const td = document.createElement("td");
+    td.className = "bulk-cell px-3";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.disabled = !r.querySelector(TRASH);
+    cb.onchange = () => syncBulk(t, bar);
+    td.appendChild(cb);
+    r.insertBefore(td, r.firstChild);
+  });
+  const n = t.querySelectorAll("tbody .bulk-cell input:checked").length;
+  if (delBtn) {
+    delBtn.hidden = false;
+    delBtn.textContent = `Delete selected (${n})`;
+    delBtn.disabled = !n;
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Deletes each ticked row by pressing that row's own trash button, so every
+// page's normal delete handler (and its API call) is reused. The per-request
+// confirm/success modals are suppressed (uiState.bulk) in favour of one summary.
+async function bulkDelete(t: HTMLTableElement, bar: HTMLElement) {
+  const rows = bodyRows(t).filter((r) => r.querySelector<HTMLInputElement>(".bulk-cell input:checked"));
+  if (!rows.length || !(await confirmAction(`Delete ${rows.length} selected record(s)? This cannot be undone.`))) return;
+  uiState.bulk = true;
+  let done = 0;
+  try {
+    for (const r of rows) {
+      const btn = r.querySelector(TRASH)?.closest("button");
+      if (!btn) continue;
+      const before = uiState.deleteDone;
+      const overlays = document.querySelectorAll(OVERLAY).length;
+      btn.click();
+      await sleep(400);
+      // pages with their own "are you sure" modal: press its confirm button
+      const ov = document.querySelectorAll(OVERLAY);
+      if (ov.length > overlays) {
+        Array.from(ov[ov.length - 1].querySelectorAll("button"))
+          .reverse()
+          .find((b) => /^(yes|confirm|delete|ok|remove)/i.test(b.textContent?.trim() || ""))
+          ?.click();
+      }
+      for (let i = 0; i < 40 && uiState.deleteDone === before; i++) await sleep(250);
+      if (uiState.deleteDone > before) done++;
+    }
+  } finally {
+    uiState.bulk = false;
+    syncBulk(t, bar);
+  }
+  (done === rows.length ? notify.success : notify.error)(`${done} of ${rows.length} record(s) deleted`);
+}
+
+function tableData(table: HTMLTableElement) {
+  const heads = headCells(table).map((h) => h.innerText.trim());
+  const rows = bodyRows(table)
+    .filter(visible)
+    .map((r) => cellsOf(r).map((c) => c.innerText.replace(/\s+/g, " ").trim()));
+  // drop a trailing empty-header column (row action buttons)
+  if (heads.length && !heads[heads.length - 1]) {
+    heads.pop();
+    rows.forEach((r) => r.pop());
+  }
+  return { heads, rows };
+}
+const download = (blob: Blob, name: string) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+async function exportTable(table: HTMLTableElement, kind: "pdf" | "xls") {
+  const { heads, rows } = tableData(table);
+  const title = document.querySelector("h1,h2")?.textContent?.trim() || "Export";
+  const base = `${title.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}`;
+  if (kind === "xls") {
+    const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
+    return download(new Blob([html], { type: "application/vnd.ms-excel" }), `${base}.xls`);
+  }
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const doc = new jsPDF({ orientation: heads.length > 6 ? "landscape" : "portrait" });
+  doc.text(title, 14, 12);
+  autoTable(doc, { head: [heads], body: rows, startY: 18, styles: { fontSize: 8 } });
+  doc.save(`${base}.pdf`);
+}
+
+const BTN = "text-xs font-medium px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50";
+const INP = "text-xs px-2 py-1.5 rounded-md border border-gray-300 bg-white";
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, props: Partial<HTMLElementTagNameMap[K]> = {}) {
+  return Object.assign(document.createElement(tag), { className: cls }, props) as HTMLElementTagNameMap[K];
+}
+
+function buildToolbar(table: HTMLTableElement) {
+  const st: TState = { q: "", from: "", to: "", col: -1, min: "", max: "", bulk: false };
+  states.set(table, st);
+  const { dateCol, numCols } = detectCols(table);
+  const bar = el("div", "flex flex-wrap items-center gap-2 px-3 py-2");
+  bar.dataset.exportBar = "1";
+  const refilter = () => applyFilters(table);
+
+  const search = el("input", `${INP} w-44`, { type: "search", placeholder: "Filter rows..." });
+  search.oninput = () => ((st.q = search.value), refilter());
+  bar.appendChild(search);
+
+  if (dateCol >= 0) {
+    const from = el("input", INP, { type: "date", title: "From date" });
+    const to = el("input", INP, { type: "date", title: "To date" });
+    from.onchange = () => ((st.from = from.value), refilter());
+    to.onchange = () => ((st.to = to.value), refilter());
+    bar.append(from, to);
+  }
+  if (numCols.length) {
+    const heads = headCells(table).map((h) => h.innerText.trim());
+    const sel = el("select", INP);
+    numCols.forEach(({ i }) => sel.appendChild(el("option", "", { value: String(i), textContent: heads[i] })));
+    st.col = numCols[0].i;
+    const min = el("input", `${INP} w-20`, { type: "number", placeholder: "Min" });
+    const max = el("input", `${INP} w-20`, { type: "number", placeholder: "Max" });
+    sel.onchange = () => ((st.col = Number(sel.value)), refilter());
+    min.oninput = () => ((st.min = min.value), refilter());
+    max.oninput = () => ((st.max = max.value), refilter());
+    bar.append(sel, min, max);
+  }
+
+  const spacer = el("div", "flex-1");
+  bar.appendChild(spacer);
+
+  if (table.querySelector(TRASH) && !table.dataset.nativeBulk) {
+    const sel = el("button", BTN, { type: "button", textContent: "Select" });
+    const del = el("button", "text-xs font-medium px-3 py-1.5 rounded-md bg-red-600 text-white disabled:opacity-40", {
+      type: "button",
+      textContent: "Delete selected (0)",
+    });
+    del.dataset.del = "1";
+    del.hidden = true;
+    sel.onclick = () => {
+      st.bulk = !st.bulk;
+      sel.textContent = st.bulk ? "Done" : "Select";
+      syncBulk(table, bar);
+    };
+    del.onclick = () => bulkDelete(table, bar);
+    bar.append(sel, del);
+  }
+  // Export: one icon button; clicking it opens a small PDF / Excel menu.
+  const wrap = el("div", "relative");
+  const exp = el("button", "inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 font-medium", { type: "button", title: "Export" });
+  exp.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span>';
+  const menu = el("div", "absolute right-0 mt-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1");
+  menu.hidden = true;
+  (["pdf", "xls"] as const).forEach((kind) => {
+    const item = el("button", "w-full text-left text-xs px-3 py-2 hover:bg-gray-50", {
+      type: "button",
+      textContent: kind === "pdf" ? "PDF" : "Excel",
+    });
+    item.onclick = () => {
+      menu.hidden = true;
+      exportTable(table, kind).catch((e) => notify.error(String(e?.message || e)));
+    };
+    menu.appendChild(item);
+  });
+  exp.onclick = (e) => {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden;
+  };
+  document.addEventListener("click", () => (menu.hidden = true));
+  wrap.append(exp, menu);
+  bar.appendChild(wrap);
+  exportWraps.set(table, wrap);
+  return bar;
+}
+
+// Put Export in the same row as the page's "Add ..." button (when there is one).
+function placeExport(table: HTMLTableElement) {
+  const wrap = exportWraps.get(table);
+  if (!wrap || wrap.dataset.placed) return;
+  const addBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+    (b) =>
+      !b.closest(OVERLAY) &&
+      !b.closest("[data-export-bar]") &&
+      !b.closest("table") &&
+      b.querySelector('svg[class*="lucide-plus"]') &&
+      /add|new|create/i.test(b.textContent || ""),
+  );
+  if (!addBtn?.parentElement || addBtn.parentElement.querySelector(":scope > [data-placed]")) return;
+  addBtn.parentElement.insertBefore(wrap, addBtn);
+  wrap.dataset.placed = "1";
+  wrap.dataset.table = "1";
+}
+
+function addExportBars() {
+  // an export control that was moved to a header goes away with its table
+  document.querySelectorAll<HTMLElement>("[data-placed]").forEach((w) => {
+    const alive = Array.from(document.querySelectorAll<HTMLTableElement>("table[data-exp]")).some(
+      (t) => exportWraps.get(t) === w,
+    );
+    if (!alive) w.remove();
+  });
+  document.querySelectorAll<HTMLElement>("[data-export-bar]").forEach((bar) => {
+    if (!bar.nextElementSibling?.querySelector("table")) bar.remove();
+  });
+  document.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
+    if (table.closest(OVERLAY)) return;
+    if (!table.dataset.exp) {
+      if (bodyRows(table).length < 2 || table.querySelectorAll("thead th").length < 2) return;
+      table.dataset.exp = "1";
+      const wrap = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement!;
+      const bar = buildToolbar(table);
+      wrap.parentElement?.insertBefore(bar, wrap);
+    }
+    // rows re-render when data changes: keep filters and bulk cells in step
+    const bar = (table.closest(".overflow-x-auto") || table.parentElement)?.previousElementSibling as HTMLElement | null;
+    if (bar?.dataset.exportBar && states.has(table)) {
+      applyFilters(table);
+      syncBulk(table, bar);
+      placeExport(table);
+    }
+  });
+}
+
+export function installUiEnhancer() {
+  if (window.location.pathname.startsWith("/public/")) return; // headless PDF pages
+  patchNative();
+  document.addEventListener("input", limitDigits, true);
+  let t: number | undefined;
+  const run = () => {
+    clearTimeout(t);
+    t = window.setTimeout(() => {
+      enhanceFields();
+      tagStatCards();
+      addExportBars();
+    }, 120);
+  };
+  new MutationObserver(run).observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+  run();
+}

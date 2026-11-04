@@ -12,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Trash2,
+  ListChecks,
 } from "lucide-react";
 import { whatsappAPI } from "../../services/api";
 
@@ -207,6 +209,30 @@ const WhatsAppLogs: React.FC = () => {
     setPage(1);
   }, [search, statusFilter, entityFilter, startDate, endDate]);
 
+  const [bulkMode, setBulkMode] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  const toggleBulk = () => {
+    setBulkMode((b) => !b);
+    setSelected([]);
+  };
+
+  const removeLogs = async (
+    body: { ids?: string[]; all?: boolean },
+    msg: string,
+  ) => {
+    // confirm() records the message; the API layer shows the confirm modal
+    window.confirm(msg);
+    try {
+      await whatsappAPI.deleteLogs(body);
+      setSelected([]);
+      fetchLogs();
+      fetchStats();
+    } catch {
+      // cancelled or failed — the API layer already told the user
+    }
+  };
+
   const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearch(e.target.value);
   };
@@ -237,6 +263,41 @@ const WhatsAppLogs: React.FC = () => {
             <WhatsAppIcon className="w-4 h-4" />
             Send Notice
           </button>
+          <button
+            onClick={toggleBulk}
+            className={`flex items-center gap-2 px-3 py-2 text-sm border rounded-lg ${bulkMode ? "bg-gray-900 text-white" : "text-gray-600 hover:bg-gray-50"}`}
+          >
+            <ListChecks className="w-4 h-4" />
+            {bulkMode ? "Done" : "Select"}
+          </button>
+          {bulkMode && (
+            <>
+              <button
+                disabled={!selected.length}
+                onClick={() =>
+                  removeLogs(
+                    { ids: selected },
+                    `Delete ${selected.length} selected log(s)? Reminders sent recently may be sent again.`,
+                  )
+                }
+                className="flex items-center gap-2 px-3 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-40"
+              >
+                <Trash2 className="w-4 h-4" />
+                Delete selected ({selected.length})
+              </button>
+              <button
+                onClick={() =>
+                  removeLogs(
+                    { all: true },
+                    "Delete ALL WhatsApp logs? This cannot be undone and reminders may be sent again.",
+                  )
+                }
+                className="px-3 py-2 text-sm text-red-600 border border-red-300 rounded-lg hover:bg-red-50"
+              >
+                Delete all
+              </button>
+            </>
+          )}
           <button
             onClick={() => {
               fetchLogs();
@@ -497,9 +558,24 @@ const WhatsAppLogs: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table data-native-bulk="1" className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
+                  {bulkMode && (
+                    <th className="px-4 py-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={
+                          logs.length > 0 && selected.length === logs.length
+                        }
+                        onChange={(e) =>
+                          setSelected(
+                            e.target.checked ? logs.map((l) => l._id) : [],
+                          )
+                        }
+                      />
+                    </th>
+                  )}
                   <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
                     Recipient
                   </th>
@@ -530,6 +606,21 @@ const WhatsAppLogs: React.FC = () => {
                     key={log._id}
                     className="hover:bg-gray-50 transition-colors"
                   >
+                    {bulkMode && (
+                      <td className="px-4 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(log._id)}
+                          onChange={() =>
+                            setSelected((s) =>
+                              s.includes(log._id)
+                                ? s.filter((x) => x !== log._id)
+                                : [...s, log._id],
+                            )
+                          }
+                        />
+                      </td>
+                    )}
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900 text-sm">
                         {log.recipientName || "—"}
@@ -578,6 +669,15 @@ const WhatsAppLogs: React.FC = () => {
                       >
                         Details
                       </button>
+                      <button
+                        onClick={() =>
+                          removeLogs({ ids: [log._id] }, "Delete this log?")
+                        }
+                        className="p-1 text-red-500 hover:bg-red-50 rounded"
+                        title="Delete log"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -622,11 +722,11 @@ const WhatsAppLogs: React.FC = () => {
       {/* Detail drawer / modal */}
       {selectedLog && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-end p-4 bg-black/30"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/30"
           onClick={() => setSelectedLog(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-sm mt-16 mr-2"
+            className="bg-white rounded-xl shadow-2xl w-full max-w-sm"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b">
