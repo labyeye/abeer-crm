@@ -480,7 +480,9 @@ const {
   generateBookingPdf,
   generateBookingPdfBuffer,
 } = require("../utils/bookingPdfGenerator");
-const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
+const {
+  generateDuesStatementPdfBuffer,
+} = require("../utils/duesStatementPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 // GET /api/bookings/public/:id/pdf-file?token=xxx  — stream PDF (used by WhatsApp document header)
@@ -696,7 +698,6 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
       dueAmount,
     },
   });
-
 }
 
 function _formatEventInfoForStaffMessage(fd) {
@@ -819,8 +820,12 @@ async function _autoSendDataCollectionWA(bookingId, sentBy, branchId) {
 
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
-  const deadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN", {
-    day: "2-digit", month: "short", year: "numeric",
+  const deadline = new Date(
+    Date.now() + 7 * 24 * 60 * 60 * 1000,
+  ).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   });
 
   await whatsappService.sendTemplate({
@@ -849,7 +854,8 @@ async function _autoSendDataCollectionWA(bookingId, sentBy, branchId) {
 
 async function _autoSendCompletionFeedbackWA(bookingId, branchId) {
   // Ask for feedback only once the booking is actually completed
-  if (await _wasAutoSentRecently(bookingId, "feedback_request", 24 * 60)) return;
+  if (await _wasAutoSentRecently(bookingId, "feedback_request", 24 * 60))
+    return;
 
   const b = await Booking.findById(bookingId)
     .populate("client", "name phone whatsapp")
@@ -859,15 +865,20 @@ async function _autoSendCompletionFeedbackWA(bookingId, branchId) {
   if (!phone) return;
 
   setTimeout(() => {
-    whatsappService.sendFeedbackRequest({
-      to: phone,
-      recipientName: b.client?.name || "",
-      bookingId: String(bookingId),
-      entityId: String(bookingId),
-      branch: branchId,
-    }).catch((e) =>
-      console.error("[WA Auto] feedback_request (post-completion) failed:", e.message),
-    );
+    whatsappService
+      .sendFeedbackRequest({
+        to: phone,
+        recipientName: b.client?.name || "",
+        bookingId: String(bookingId),
+        entityId: String(bookingId),
+        branch: branchId,
+      })
+      .catch((e) =>
+        console.error(
+          "[WA Auto] feedback_request (post-completion) failed:",
+          e.message,
+        ),
+      );
   }, 5000);
 }
 
@@ -886,12 +897,15 @@ async function _autoSendWorkDeliverWA(bookingId, sentBy, branchId) {
   const clientName = b.client?.name || "";
   const bookingNumber = b.bookingNumber || "";
   const deliveryDate = new Date().toLocaleDateString("en-IN", {
-    day: "2-digit", month: "short", year: "numeric",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
   });
 
   const pdfBuf = await generateBookingPdfBuffer(b);
   const mediaId = await whatsappService.uploadMedia(
-    pdfBuf, "application/pdf",
+    pdfBuf,
+    "application/pdf",
     `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
   );
 
@@ -905,7 +919,15 @@ async function _autoSendWorkDeliverWA(bookingId, sentBy, branchId) {
     components: [
       {
         type: "header",
-        parameters: [{ type: "document", document: { id: mediaId, filename: `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf` } }],
+        parameters: [
+          {
+            type: "document",
+            document: {
+              id: mediaId,
+              filename: `Invoice-${(bookingNumber || String(b._id)).replace(/\//g, "-")}.pdf`,
+            },
+          },
+        ],
       },
       {
         type: "body",
@@ -1191,7 +1213,10 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
         parameters: [
           {
             type: "document",
-            document: { id: mediaIdWC, filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf` },
+            document: {
+              id: mediaIdWC,
+              filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf`,
+            },
           },
         ],
       },
@@ -1249,7 +1274,10 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
   } catch (err) {
     const WhatsAppLog = require("../models/WhatsAppLog");
     const errorMessage = `Invoice PDF generation/upload failed: ${err?.message || "Unknown error"}`;
-    console.error(`[WhatsApp] sendWorkDeliver failed for booking ${booking._id} —`, errorMessage);
+    console.error(
+      `[WhatsApp] sendWorkDeliver failed for booking ${booking._id} —`,
+      errorMessage,
+    );
     const failedLog = await WhatsAppLog.create({
       entityType: "booking",
       entityId: booking._id,
@@ -1266,7 +1294,11 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
     });
     return res.status(200).json({
       success: false,
-      data: { success: false, logId: failedLog._id.toString(), error: errorMessage },
+      data: {
+        success: false,
+        logId: failedLog._id.toString(),
+        error: errorMessage,
+      },
     });
   }
 
@@ -1283,7 +1315,10 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
         parameters: [
           {
             type: "document",
-            document: { id: mediaIdWD, filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf` },
+            document: {
+              id: mediaIdWD,
+              filename: `Invoice-${(bookingNumber || String(booking._id)).replace(/\//g, "-")}.pdf`,
+            },
           },
         ],
       },
@@ -1360,7 +1395,10 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
   } catch (err) {
     const WhatsAppLog = require("../models/WhatsAppLog");
     const errorMessage = `Dues statement PDF generation/upload failed: ${err?.message || "Unknown error"}`;
-    console.error(`[WhatsApp] sendPaymentReminder failed for booking ${booking._id} —`, errorMessage);
+    console.error(
+      `[WhatsApp] sendPaymentReminder failed for booking ${booking._id} —`,
+      errorMessage,
+    );
     const failedLog = await WhatsAppLog.create({
       entityType: "booking",
       entityId: booking._id,
@@ -1377,7 +1415,11 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
     });
     return res.status(200).json({
       success: false,
-      data: { success: false, logId: failedLog._id.toString(), error: errorMessage },
+      data: {
+        success: false,
+        logId: failedLog._id.toString(),
+        error: errorMessage,
+      },
     });
   }
 
@@ -1536,7 +1578,8 @@ async function reallocateBookingNumberForStatus(booking, nextStatus, applyGST) {
     status: nextStatus,
     applyGST: resolvedApplyGST,
   });
-  const prefixChanged = !oldParsedNumber || oldParsedNumber.prefix !== nextPrefix;
+  const prefixChanged =
+    !oldParsedNumber || oldParsedNumber.prefix !== nextPrefix;
   if (!prefixChanged) return null;
 
   const functionDate =
@@ -1776,7 +1819,10 @@ const createBooking = asyncHandler(async (req, res) => {
     // No-ops while status is "enquiry" — see notifyAssignedStaffForBooking.
     if (booking.staffAssignment?.length) {
       notifyAssignedStaffForBooking(booking._id).catch((err) =>
-        console.error("[WA] Staff assignment notify on create failed:", err.message),
+        console.error(
+          "[WA] Staff assignment notify on create failed:",
+          err.message,
+        ),
       );
     }
 
@@ -1995,8 +2041,8 @@ const updateBooking = asyncHandler(async (req, res) => {
   // (the booking-edit UI) — check both so the WhatsApp notify below doesn't miss it.
   const oldStaffIds = new Set(
     [
-      ...(oldBooking.staffAssignment || []).map(
-        (a) => String(a.staff?._id || a.staff),
+      ...(oldBooking.staffAssignment || []).map((a) =>
+        String(a.staff?._id || a.staff),
       ),
       ...(oldBooking.functionDetailsList || []).flatMap((fd) =>
         (fd.assignedStaff || []).map((s) => String(s?._id || s)),
@@ -2065,7 +2111,9 @@ const updateBooking = asyncHandler(async (req, res) => {
   // "enquiry" status. Staff can be pre-assigned while a booking is still an
   // enquiry; the notification is deferred until the client confirms.
   const newStaffIds = [
-    ...(booking.staffAssignment || []).map((a) => String(a.staff?._id || a.staff)),
+    ...(booking.staffAssignment || []).map((a) =>
+      String(a.staff?._id || a.staff),
+    ),
     ...(booking.functionDetailsList || []).flatMap((fd) =>
       (fd.assignedStaff || []).map((s) => String(s?._id || s)),
     ),
@@ -2073,7 +2121,10 @@ const updateBooking = asyncHandler(async (req, res) => {
   const staffAssignmentChanged = newStaffIds.some((id) => !oldStaffIds.has(id));
   const statusLeftEnquiry = oldStatus === "enquiry" && nextStatus !== "enquiry";
 
-  if (nextStatus !== "enquiry" && (staffAssignmentChanged || statusLeftEnquiry)) {
+  if (
+    nextStatus !== "enquiry" &&
+    (staffAssignmentChanged || statusLeftEnquiry)
+  ) {
     notifyAssignedStaffForBooking(booking._id).catch((err) =>
       console.error("[WA] Staff assignment notify error:", err.message),
     );
@@ -2089,15 +2140,20 @@ const updateBooking = asyncHandler(async (req, res) => {
 
   // Auto-send data_collection_reminder when status flips to "in_progress"
   if (req.body.status === "in_progress" && oldStatus !== "in_progress") {
-    _autoSendDataCollectionWA(booking._id, req.user?._id, req.user?.branch).catch(
-      (err) => console.error("[WA Auto] Data collection send failed:", err.message),
+    _autoSendDataCollectionWA(
+      booking._id,
+      req.user?._id,
+      req.user?.branch,
+    ).catch((err) =>
+      console.error("[WA Auto] Data collection send failed:", err.message),
     );
   }
 
   // Auto-send work_deliver (invoice PDF) when status flips to "completed"
   if (req.body.status === "completed" && oldStatus !== "completed") {
     _autoSendWorkDeliverWA(booking._id, req.user?._id, req.user?.branch).catch(
-      (err) => console.error("[WA Auto] Work deliver send failed:", err.message),
+      (err) =>
+        console.error("[WA Auto] Work deliver send failed:", err.message),
     );
     _autoSendCompletionFeedbackWA(booking._id, req.user?.branch).catch((err) =>
       console.error("[WA Auto] Completion feedback send failed:", err.message),
@@ -2105,11 +2161,14 @@ const updateBooking = asyncHandler(async (req, res) => {
   }
 
   // Auto-send work_deliver when any output link is newly set
-  const hadNoOutput = !oldBooking.videoOutput && !oldBooking.photoOutput && !oldBooking.rawOutput;
-  const hasOutputNow = req.body.videoOutput || req.body.photoOutput || req.body.rawOutput;
+  const hadNoOutput =
+    !oldBooking.videoOutput && !oldBooking.photoOutput && !oldBooking.rawOutput;
+  const hasOutputNow =
+    req.body.videoOutput || req.body.photoOutput || req.body.rawOutput;
   if (hadNoOutput && hasOutputNow) {
     _autoSendWorkDeliverWA(booking._id, req.user?._id, req.user?.branch).catch(
-      (err) => console.error("[WA Auto] Work deliver send failed:", err.message),
+      (err) =>
+        console.error("[WA Auto] Work deliver send failed:", err.message),
     );
   }
 

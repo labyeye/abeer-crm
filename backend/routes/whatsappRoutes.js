@@ -50,6 +50,32 @@ router.get("/stats", protect, authorize("chairman", "admin"), getStats);
 
 router.get("/logs/:id", protect, authorize("chairman", "admin"), getLog);
 
+// Delete logs: { ids: [...] } for selected rows, or { all: true } to clear every log.
+// Note: the scheduler de-duplicates reminders using these logs, so deleting
+// recent sent logs can cause those reminders to be sent again.
+router.delete(
+  "/logs",
+  protect,
+  authorize("chairman", "admin"),
+  require("../utils/asyncHandler")(async (req, res) => {
+    const WhatsAppLog = require("../models/WhatsAppLog");
+    const { ids, all } = req.body || {};
+    let filter;
+    if (all === true) filter = {};
+    else if (Array.isArray(ids) && ids.length) filter = { _id: { $in: ids } };
+    else
+      return res
+        .status(400)
+        .json({ success: false, message: "No logs selected" });
+    const { deletedCount } = await WhatsAppLog.deleteMany(filter);
+    res.json({
+      success: true,
+      message: `${deletedCount} log(s) deleted successfully`,
+      deletedCount,
+    });
+  }),
+);
+
 // ── WhatsApp Feedback ──────────────────────────────────────────────────────
 const WhatsAppFeedback = require("../models/WhatsAppFeedback");
 const asyncHandler = require("../utils/asyncHandler");

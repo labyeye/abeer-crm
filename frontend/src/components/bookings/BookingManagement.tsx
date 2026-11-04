@@ -2018,7 +2018,7 @@ const BookingManagement = () => {
     <>
       <div className="space-y-6 page-animate w-full">
         {}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
           <StatCard
             title="Total Bookings"
             value={stats.total}
@@ -2054,10 +2054,6 @@ const BookingManagement = () => {
             color={"bg-secondary"}
             gradient
           />
-        </div>
-
-        {}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
           <StatCard
             title="Total Booking Amount"
             value={`₹${financialStats.totalBookingAmount.toLocaleString(

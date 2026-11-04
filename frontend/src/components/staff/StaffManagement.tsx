@@ -17,6 +17,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { staffAPI, branchAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks";
 import { BranchDropdown } from "../common/BranchDropdown";
+import PasswordInput from "../ui/PasswordInput";
 
 interface StaffMember {
   _id: string;
@@ -1053,7 +1054,7 @@ const StaffManagement = () => {
         </div>
         <button
           onClick={handleAddStaff}
-          className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all shadow-md active:scale-95 gap-2 font-medium"
+          className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
         >
           <Plus className="w-5 h-5" />
           <span>Add Staff Member</span>
@@ -1551,7 +1552,7 @@ const StaffManagement = () => {
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Basic Information
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Full Name *
@@ -1574,6 +1575,7 @@ const StaffManagement = () => {
                     <input
                       type="tel"
                       required
+                      maxLength={10}
                       value={formData.phone}
                       onChange={(e) =>
                         setFormData({ ...formData, phone: e.target.value })
@@ -1588,6 +1590,7 @@ const StaffManagement = () => {
                     <input
                       type="tel"
                       required
+                      maxLength={10}
                       value={formData.contacts.staff}
                       onChange={(e) =>
                         setFormData({
@@ -1913,7 +1916,7 @@ const StaffManagement = () => {
                 <h3 className="text-lg font-semibold text-gray-900 mb-4">
                   Family Information
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Father's Name *
@@ -1928,23 +1931,6 @@ const StaffManagement = () => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Mother's Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.motherName}
-                      onChange={(e) =>
-                        setFormData({ ...formData, motherName: e.target.value })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                </div>
-                <div className="w-full grid grid-cols-4 gap-6 mt-10">
                   <div className="w-full">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Father's Contact *
@@ -1965,6 +1951,42 @@ const StaffManagement = () => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     />
                   </div>
+                  <div className="w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Father's Aadhar *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.aadharNumbers.father}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          aadharNumbers: {
+                            ...formData.aadharNumbers,
+                            father: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
+                </div>
+                <div className="w-full grid grid-cols-3 gap-6 mt-10">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Mother's Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.motherName}
+                      onChange={(e) =>
+                        setFormData({ ...formData, motherName: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                  </div>
 
                   <div className="w-full">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1980,26 +2002,6 @@ const StaffManagement = () => {
                           contacts: {
                             ...formData.contacts,
                             mother: e.target.value,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div className="w-full">
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Father's Aadhar *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.aadharNumbers.father}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          aadharNumbers: {
-                            ...formData.aadharNumbers,
-                            father: e.target.value,
                           },
                         })
                       }
@@ -2470,8 +2472,7 @@ const StaffManagement = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Password {selectedStaff ? "" : "*"}
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       required={!selectedStaff}
                       value={formData.password}
                       onChange={(e) =>

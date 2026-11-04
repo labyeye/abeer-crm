@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { branchAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
+import SearchableSelect from "../ui/SearchableSelect";
 
 interface BranchDropdownProps {
   value: string;
@@ -55,26 +56,18 @@ export const BranchDropdown = ({
   }
 
   return (
-    <select
+    <SearchableSelect
       name={name}
       value={value}
       onChange={onChange}
       required={required}
       disabled={disabled || loading}
-      className={
-        className ||
-        "w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-      }
-    >
-      <option value="">{loading ? "Loading..." : placeholder}</option>
-      {Array.isArray(branches) &&
-        branches.map((b) => (
-          <option key={b._id} value={b._id}>
-            {b.name}
-            {b.code && ` (${b.code})`}
-            {b.city && ` - ${b.city}`}
-          </option>
-        ))}
-    </select>
+      className={className || undefined}
+      placeholder={loading ? "Loading..." : placeholder}
+      options={(Array.isArray(branches) ? branches : []).map((b) => ({
+        value: b._id,
+        label: `${b.name}${b.code ? ` (${b.code})` : ""}${b.city ? ` - ${b.city}` : ""}`,
+      }))}
+    />
   );
 };

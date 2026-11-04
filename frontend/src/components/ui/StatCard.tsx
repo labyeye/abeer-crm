@@ -52,7 +52,7 @@ const StatCard: React.FC<StatCardProps> = ({
   };
 
   return (
-    <div className="relative bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden group hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
+    <div className="stat-card-in relative bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden group hover:shadow-lg transition-all duration-300 hover:-translate-y-1">
       {}
       <div
         className="h-1"

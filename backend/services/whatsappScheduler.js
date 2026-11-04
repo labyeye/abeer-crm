@@ -11,7 +11,9 @@
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("./whatsappService");
 const { getClientNetDues } = require("../utils/clientDues");
-const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
+const {
+  generateDuesStatementPdfBuffer,
+} = require("../utils/duesStatementPdfGenerator");
 
 function buildBody(params) {
   return {
@@ -190,10 +192,20 @@ async function processEventReminders() {
       // Staff reminders — keep existing 6 vars. Send one reminder per
       // (staff, event) pair so a staff member working multiple services
       // on this booking is reminded about each due event separately.
-      const sendStaffReminder = async (staff, eventDate, eventVenue, eventTime, automationType) => {
+      const sendStaffReminder = async (
+        staff,
+        eventDate,
+        eventVenue,
+        eventTime,
+        automationType,
+      ) => {
         if (!staff?.whatsapp && !staff?.phone) return;
 
-        const alreadySent = await wasRecentlySent(booking._id, automationType, 1);
+        const alreadySent = await wasRecentlySent(
+          booking._id,
+          automationType,
+          1,
+        );
         if (alreadySent) return;
 
         await whatsapp.sendTemplate({
@@ -357,7 +369,9 @@ async function processPaymentFollowUps() {
       // multiple bookings get skipped entirely whenever an unrelated booking
       // of theirs happened to be reminded recently.
       const recentChecks = await Promise.all(
-        clientBookings.map((b) => wasRecentlySent(b._id, "payment_followup", 2)),
+        clientBookings.map((b) =>
+          wasRecentlySent(b._id, "payment_followup", 2),
+        ),
       );
       if (recentChecks.some(Boolean)) continue;
 
@@ -400,7 +414,10 @@ async function processPaymentFollowUps() {
           documentFilename: filename,
         });
       } catch (pdfErr) {
-        console.error(`[WA Scheduler] Dues PDF failed for ${client.name}:`, pdfErr.message);
+        console.error(
+          `[WA Scheduler] Dues PDF failed for ${client.name}:`,
+          pdfErr.message,
+        );
       }
     }
 

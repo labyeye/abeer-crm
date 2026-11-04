@@ -15,6 +15,7 @@ import {
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { authAPI } from "../../services/api";
+import PasswordInput from "../ui/PasswordInput";
 
 const ProfilePage = () => {
   const { user } = useAuth();
@@ -537,8 +538,7 @@ const ProfilePage = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           New Password
                         </label>
-                        <input
-                          type="password"
+                        <PasswordInput
                           value={securitySettings.newPassword}
                           onChange={(e) =>
                             setSecuritySettings({
@@ -554,8 +554,7 @@ const ProfilePage = () => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Confirm New Password
                         </label>
-                        <input
-                          type="password"
+                        <PasswordInput
                           value={securitySettings.confirmPassword}
                           onChange={(e) =>
                             setSecuritySettings({

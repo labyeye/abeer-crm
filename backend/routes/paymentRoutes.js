@@ -172,7 +172,9 @@ router.get(
 
 // POST /api/payments/:id/whatsapp-confirmation
 // Generates styled Money Receipt PDF, uploads to WhatsApp Media API, sends payment_confirmation template.
-const { generateMoneyReceiptPdfBuffer } = require("../utils/moneyReceiptPdfGenerator");
+const {
+  generateMoneyReceiptPdfBuffer,
+} = require("../utils/moneyReceiptPdfGenerator");
 const whatsappService = require("../services/whatsappService");
 
 router.post(

@@ -25,6 +25,7 @@ import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
 import StaffLocationTracking from "../../pages/StaffLocationTracking";
 import ProfilePage from "../profile/ProfilePage";
 import WhatsAppLogs from "../whatsapp/WhatsAppLogs";
+import ActivityLogs from "../activity/ActivityLogs";
 import WhatsAppFeedbackPage from "../whatsapp/WhatsAppFeedbackPage";
 
 const DashboardLayout = () => {
@@ -59,6 +60,7 @@ const DashboardLayout = () => {
       "/location-tracking": "location-tracking",
       "/profile": "profile",
       "/whatsapp-logs": "whatsapp-logs",
+      "/activity-logs": "activity-logs",
     };
     return map[path] || "dashboard";
   };
@@ -179,6 +181,10 @@ const DashboardLayout = () => {
       case "profile":
         return <ProfilePage />;
 
+      case "activity-logs":
+        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        return <ActivityLogs />;
+
       case "whatsapp-logs":
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <WhatsAppLogs />;
@@ -221,6 +227,7 @@ const DashboardLayout = () => {
       "/location-tracking": "location-tracking",
       "/profile": "profile",
       "/whatsapp-logs": "whatsapp-logs",
+      "/activity-logs": "activity-logs",
     };
     if (map[path]) setActiveTab(map[path]);
   }, []);
@@ -251,6 +258,7 @@ const DashboardLayout = () => {
       "location-tracking": "/location-tracking",
       profile: "/profile",
       "whatsapp-logs": "/whatsapp-logs",
+      "activity-logs": "/activity-logs",
     };
     const next = reverseMap[activeTab] || "/";
     try {

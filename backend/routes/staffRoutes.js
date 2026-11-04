@@ -31,7 +31,10 @@ router
 
 router
   .route("/salaries")
-  .get(authorize("chairman", "admin", "manager", "company_admin", "branch_head"), getAllSalaries);
+  .get(
+    authorize("chairman", "admin", "manager", "company_admin", "branch_head"),
+    getAllSalaries,
+  );
 
 router
   .route("/:id")
@@ -132,7 +135,9 @@ router.post(
       "-";
 
     // Build descriptive period: monthly → "Nov 2025" | per-task → "Nov 2025 (5 Tasks)" | per-day → "Nov 2025 (25 Days)"
-    const _sType = (salary.staff?.staffType || "monthly").toString().toLowerCase();
+    const _sType = (salary.staff?.staffType || "monthly")
+      .toString()
+      .toLowerCase();
     let period = salary.period || "-";
     if (_sType === "per_task" || _sType.includes("task")) {
       const taskCount = (salary.paidTasks || []).reduce(

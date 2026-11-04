@@ -1383,7 +1383,7 @@ const ReimbursementManagement: React.FC = () => {
 
               <form onSubmit={handleSubmit} className="space-y-6">
                 {}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   {user?.role === "client" ? (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">

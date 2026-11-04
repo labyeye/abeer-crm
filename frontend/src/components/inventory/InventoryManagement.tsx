@@ -135,9 +135,7 @@ const InventoryManagement = () => {
     forBooking: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [, setAllInventory] = useState<InventoryItem[]>([]);
   const printRef = useRef<HTMLDivElement | null>(null);
-
   const [isFilterCategoryOpen, setIsFilterCategoryOpen] = useState(false);
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterBranchOpen, setIsFilterBranchOpen] = useState(false);
@@ -147,7 +145,7 @@ const InventoryManagement = () => {
   const [isModalBuyingMethodOpen, setIsModalBuyingMethodOpen] = useState(false);
   const [isModalUnitOpen, setIsModalUnitOpen] = useState(false);
   const [isModalStatusOpen, setIsModalStatusOpen] = useState(false);
-  const [selectedInventoryForPDF, setSelectedInventoryForPDF] = useState<
+  const [selectedInventoryForPDF] = useState<
     InventoryItem[] | null
   >(null);
 
@@ -288,34 +286,6 @@ const InventoryManagement = () => {
       setFormData((fd) => ({ ...fd, branch: user.branchId || "" }));
     }
     setShowCreateModal(true);
-  };
-
-  const handleExportData = async () => {
-    try {
-      const params: any = { page: 1, limit: 100000 };
-      if (user && user.role !== "chairman") {
-        if (user.branchId) params.branch = user.branchId;
-      } else if (filterBranch && filterBranch !== "all") {
-        params.branch = filterBranch;
-      }
-
-      const res = await inventoryAPI.getInventory(params);
-      const invData = res.data || res;
-      const docs =
-        invData.docs || invData.data || invData.items || invData || [];
-      const items = Array.isArray(docs) ? docs : [];
-      setAllInventory(items);
-      setSelectedInventoryForPDF(items);
-
-      console.log("[Inventory Export] items fetched:", items.length);
-    } catch (err) {
-      addNotification({
-        type: "error",
-        title: "Export Failed",
-        message:
-          err instanceof Error ? err.message : "Failed to fetch inventory",
-      });
-    }
   };
 
   const handleEditItem = (item: InventoryItem) => {
@@ -652,12 +622,6 @@ const InventoryManagement = () => {
             className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
           >
             Add Item
-          </button>
-          <button
-            onClick={handleExportData}
-            className="inline-flex items-center px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium"
-          >
-            Export Data
           </button>
         </div>
 
@@ -1293,7 +1257,7 @@ const InventoryManagement = () => {
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
                     Basic Information
                   </h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Item Name *

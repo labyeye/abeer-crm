@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
-const { getPublicDuesStatementData } = require("../controller/duesStatementController");
+const {
+  getPublicDuesStatementData,
+} = require("../controller/duesStatementController");
 
 router.get("/public-data", getPublicDuesStatementData);
 

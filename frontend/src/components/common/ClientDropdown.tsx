@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { clientAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks/useBranchFilter";
 import { useAuth } from "../../contexts/AuthContext";
+import SearchableSelect from "../ui/SearchableSelect";
 
 interface ClientDropdownProps {
   value: string;
@@ -56,26 +57,18 @@ export const ClientDropdown = ({
   }, [user?.branchId, user?.role, category]);
 
   return (
-    <select
+    <SearchableSelect
       name={name}
       value={value}
       onChange={onChange}
       required={required}
       disabled={disabled || loading}
-      className={
-        className ||
-        "w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-      }
-    >
-      <option value="">{loading ? "Loading..." : placeholder}</option>
-      {clients.map((c) => (
-        <option key={c._id} value={c._id}>
-          {c.name}
-          {c.category === "professional" && " (Professional)"}
-          {canSelectBranch() && c.branchName && ` - ${c.branchName}`}
-          {c.contactNumber && ` - ${c.contactNumber}`}
-        </option>
-      ))}
-    </select>
+      className={className || undefined}
+      placeholder={loading ? "Loading..." : placeholder}
+      options={clients.map((c) => ({
+        value: c._id,
+        label: `${c.name}${c.category === "professional" ? " (Professional)" : ""}${canSelectBranch() && c.branchName ? ` - ${c.branchName}` : ""}${c.contactNumber ? ` - ${c.contactNumber}` : ""}`,
+      }))}
+    />
   );
 };

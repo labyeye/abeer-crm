@@ -192,8 +192,14 @@ class WhatsAppService {
         errorMessage: `Invalid phone number "${to}" — too short after normalizing (${normalized.length} digits). Must be at least 10 digits.`,
         failedAt: new Date(),
       });
-      console.error(`[WhatsApp] Skipped — invalid phone number "${to}" for template "${templateName}"`);
-      return { success: false, logId: shortLog._id.toString(), error: "Invalid phone number" };
+      console.error(
+        `[WhatsApp] Skipped — invalid phone number "${to}" for template "${templateName}"`,
+      );
+      return {
+        success: false,
+        logId: shortLog._id.toString(),
+        error: "Invalid phone number",
+      };
     }
 
     // 1. Create a pending log entry first
@@ -261,7 +267,9 @@ class WhatsAppService {
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
       const errorMessage = err?.message || "Unknown WhatsApp API error";
-      console.error(`[WhatsApp] sendTemplate failed — template: "${templateName}", to: ${phone} — ${errorMessage}`);
+      console.error(
+        `[WhatsApp] sendTemplate failed — template: "${templateName}", to: ${phone} — ${errorMessage}`,
+      );
       await WhatsAppLog.findByIdAndUpdate(log._id, {
         status: "failed",
         failedAt: new Date(),
@@ -435,7 +443,10 @@ class WhatsAppService {
     try {
       await this._request(payload);
     } catch (err) {
-      console.error("[WhatsApp] Failed to send interactive buttons:", err.message);
+      console.error(
+        "[WhatsApp] Failed to send interactive buttons:",
+        err.message,
+      );
     }
   }
 
@@ -1090,9 +1101,7 @@ class WhatsAppService {
     branch,
     entityId,
   }) {
-    const components = [
-      WhatsAppService.buildBodyComponent([recipientName]),
-    ];
+    const components = [WhatsAppService.buildBodyComponent([recipientName])];
     return this.sendTemplate({
       to,
       recipientName,

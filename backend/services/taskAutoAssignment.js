@@ -332,7 +332,9 @@ class TaskAutoAssignmentService {
         // WhatsApp notification to assigned staff — shared helper handles
         // the enquiry-status gate and per-staff dedup (see bookingController.js).
         try {
-          const { notifyAssignedStaffForBooking } = require("../controller/bookingController");
+          const {
+            notifyAssignedStaffForBooking,
+          } = require("../controller/bookingController");
           await notifyAssignedStaffForBooking(booking._id);
         } catch (waErr) {
           console.error("[WA] Staff assignment WhatsApp error:", waErr.message);
@@ -410,10 +412,7 @@ class TaskAutoAssignmentService {
         .populate("booking")
         .populate({
           path: "booking",
-          populate: [
-            { path: "client" },
-            { path: "branch" },
-          ],
+          populate: [{ path: "client" }, { path: "branch" }],
         });
 
       if (!task) {

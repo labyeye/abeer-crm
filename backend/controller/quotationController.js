@@ -214,16 +214,20 @@ const createQuotation = asyncHandler(async (req, res, next) => {
   // Auto-send WhatsApp quotation to client
   const _qPhone = quotation.client?.whatsapp || quotation.client?.phone;
   if (_qPhone) {
-    whatsappService.sendBookingQuotation({
-      to: _qPhone,
-      recipientName: quotation.client?.name,
-      clientName: quotation.client?.name || "",
-      bookingNumber: quotation.quotationNumber || "",
-      totalAmount: `₹${(quotation.pricing?.finalAmount || quotation.pricing?.totalAmount || 0).toLocaleString("en-IN")}`,
-      sentBy: req.user?._id,
-      branch: quotation.branch?._id || quotation.branch,
-      entityId: String(quotation._id),
-    }).catch((err) => console.error("[WA Auto] Quotation WhatsApp failed:", err.message));
+    whatsappService
+      .sendBookingQuotation({
+        to: _qPhone,
+        recipientName: quotation.client?.name,
+        clientName: quotation.client?.name || "",
+        bookingNumber: quotation.quotationNumber || "",
+        totalAmount: `₹${(quotation.pricing?.finalAmount || quotation.pricing?.totalAmount || 0).toLocaleString("en-IN")}`,
+        sentBy: req.user?._id,
+        branch: quotation.branch?._id || quotation.branch,
+        entityId: String(quotation._id),
+      })
+      .catch((err) =>
+        console.error("[WA Auto] Quotation WhatsApp failed:", err.message),
+      );
   }
 
   res.status(201).json({
@@ -503,7 +507,9 @@ const getQuotationPdf = asyncHandler(async (req, res, next) => {
     .text(quotation.branch?.companyName || "Company", { align: "left" });
   doc.moveDown();
   doc.fontSize(14).text(`Quotation: ${quotation.quotationNumber || ""}`);
-  doc.text(`Date: ${new Date(quotation.createdAt).toLocaleDateString("en-GB")}`);
+  doc.text(
+    `Date: ${new Date(quotation.createdAt).toLocaleDateString("en-GB")}`,
+  );
   doc.moveDown();
 
   doc.fontSize(12).text(`To: ${quotation.client?.name || ""}`);

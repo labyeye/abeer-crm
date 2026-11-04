@@ -1,4 +1,6 @@
 import axios from "axios";
+import { confirmAction, notify } from "../components/ui/Feedback";
+import { uiState } from "../utils/uiEnhancer";
 
 interface BranchAddress {
   street?: string;
@@ -67,11 +69,52 @@ const api = axios.create({
   withCredentials: true,
 });
 
+// Requests that are actions/side effects, not CRUD on a record — no confirm
+// or success modal for these.
+const SKIP_CRUD_UI =
+  /\/auth\/|login|logout|refresh|whatsapp|location|track|search|filter|export|download|heartbeat|ping|check-?(in|out)|punch|notification|upload|calculate|preview|verify|otp|send|generate|public|report|\/read|seen/i;
+const VERBS: Record<string, [string, string]> = {
+  post: ["create", "created"],
+  put: ["update", "updated"],
+  patch: ["update", "updated"],
+  delete: ["delete", "deleted"],
+};
+const crudInfo = (cfg: { method?: string; url?: string }) => {
+  const method = (cfg.method || "get").toLowerCase();
+  const verb = VERBS[method];
+  const url = cfg.url || "";
+  if (
+    !verb ||
+    (cfg as { skipCrudUi?: boolean }).skipCrudUi ||
+    (method !== "delete" && SKIP_CRUD_UI.test(url))
+  )
+    return null;
+  const seg = url
+    .split("?")[0]
+    .split("/")
+    .filter((x) => x && !/^[0-9a-f]{24}$/i.test(x));
+  const entity = (seg[0] || "record").replace(/[-_]/g, " ").replace(/s$/, "");
+  return { verb, entity };
+};
+
 api.interceptors.request.use(
-  (config) => {
+  async (config) => {
     const token = localStorage.getItem("token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    const info = crudInfo(config);
+    if (info && !uiState.bulk) {
+      const recent = Date.now() - uiState.lastConfirmAt < 2000;
+      const ok = await confirmAction(
+        recent
+          ? uiState.lastConfirmMsg
+          : `Are you sure you want to ${info.verb[0]} this ${info.entity}?`,
+      );
+      if (!ok) {
+        uiState.lastCancelAt = Date.now();
+        throw new axios.CanceledError("Cancelled by user");
+      }
     }
     return config;
   },
@@ -81,8 +124,33 @@ api.interceptors.request.use(
 );
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const info = crudInfo(response.config);
+    if (response.config.method === "delete") uiState.deleteDone++;
+    if (info && !uiState.bulk) {
+      const m = response.data?.message;
+      uiState.lastSuccessAt = Date.now();
+      notify.success(
+        typeof m === "string" && m.length < 120
+          ? m
+          : `${info.entity.charAt(0).toUpperCase() + info.entity.slice(1)} ${info.verb[1]} successfully`,
+      );
+    }
+    return response;
+  },
   (error) => {
+    if (error.config?.method === "delete") uiState.deleteDone++;
+    if (!uiState.bulk && !axios.isCancel(error) && error.response?.status !== 401) {
+      const info = crudInfo(error.config || {});
+      if (info) {
+        const m = error.response?.data?.message;
+        notify.error(
+          typeof m === "string"
+            ? m
+            : `Failed to ${info.verb[0]} ${info.entity}`,
+        );
+      }
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
@@ -481,7 +549,9 @@ export const bookingAPI = {
     return response.data;
   },
   sendWhatsAppPaymentReminder: async (id: string) => {
-    const response = await api.post(`/bookings/${id}/whatsapp-payment-reminder`);
+    const response = await api.post(
+      `/bookings/${id}/whatsapp-payment-reminder`,
+    );
     return response.data;
   },
   createBooking: async (bookingData: APIData) => {
@@ -1128,6 +1198,13 @@ export const reimbursementAPI = {
 // ─────────────────────────────────────────────────────────────────────────────
 // WhatsApp API
 // ─────────────────────────────────────────────────────────────────────────────
+export const activityAPI = {
+  getLogs: async (params?: Record<string, unknown>) => {
+    const response = await api.get("/activity-logs", { params });
+    return response.data;
+  },
+};
+
 export const whatsappAPI = {
   send: async (data: {
     to: string;
@@ -1142,6 +1219,11 @@ export const whatsappAPI = {
     metadata?: Record<string, unknown>;
   }) => {
     const response = await api.post("/whatsapp/send", data);
+    return response.data;
+  },
+
+  deleteLogs: async (body: { ids?: string[]; all?: boolean }) => {
+    const response = await api.delete("/whatsapp/logs", { data: body });
     return response.data;
   },
 
