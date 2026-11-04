@@ -1324,7 +1324,18 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
 
   const clientName = booking.client?.name || "";
   const bookingNumber = booking.bookingNumber || "";
-  const dueAmount = `₹${(booking.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+  const { getClientNetDues } = require("../utils/clientDues");
+  const { totalDuesAmount } = await getClientNetDues(booking.client._id);
+  if (!(totalDuesAmount > 0)) {
+    return res.status(200).json({
+      success: false,
+      data: {
+        success: false,
+        error: `${clientName} has no pending dues (net dues ₹${Math.round(totalDuesAmount).toLocaleString("en-IN")}). Reminder not sent.`,
+      },
+    });
+  }
+  const dueAmount = `₹${totalDuesAmount.toLocaleString("en-IN")}`;
   const functionDate =
     booking.functionDetails?.startDate || booking.functionDetails?.date;
   const dueDate = functionDate

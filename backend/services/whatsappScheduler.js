@@ -10,6 +10,7 @@
 
 const WhatsAppLog = require("../models/WhatsAppLog");
 const whatsapp = require("./whatsappService");
+const { getClientNetDues } = require("../utils/clientDues");
 const { generateDuesStatementPdfBuffer } = require("../utils/duesStatementPdfGenerator");
 
 function buildBody(params) {
@@ -362,10 +363,13 @@ async function processPaymentFollowUps() {
 
       const firstBooking = clientBookings[0];
 
-      const totalOutstanding = clientBookings.reduce(
-        (s, b) => s + (b.pricing?.remainingAmount || 0),
-        0,
+      // Authoritative check: same net-dues formula as the Dues Statement PDF.
+      // Per-booking paymentStatus can be stale, so clients with no real dues
+      // (fully paid / advance paid) must not be reminded.
+      const { totalDuesAmount: totalOutstanding } = await getClientNetDues(
+        client._id,
       );
+      if (!(totalOutstanding > 0)) continue;
 
       // payment_followup template carries the dues statement PDF as a
       // document header alongside its text body.
