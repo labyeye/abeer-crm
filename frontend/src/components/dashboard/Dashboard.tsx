@@ -1243,7 +1243,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
