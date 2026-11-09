@@ -5467,7 +5467,7 @@ const BookingManagement = () => {
                       {submitting && (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                       )}
-                      {selectedBooking ? "Update Booking" : "Create Booking"}
+                      {selectedBooking ? "Update" : "Create"}
                     </button>
                   </div>
                 </div>

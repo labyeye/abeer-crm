@@ -107,6 +107,21 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
           case "delivered":
             update.status = "delivered";
             update.deliveredAt = ts;
+            // Notify admin once per message, and only for delivered ones.
+            // Read the previous state BEFORE the update below overwrites it.
+            try {
+              const dLog = await WhatsAppLog.findOne({ waMessageId });
+              if (dLog && !["delivered", "read"].includes(dLog.status)) {
+                whatsapp._notifyAdminOfSend({
+                  recipientType: dLog.recipientType,
+                  recipientName: dLog.recipientName,
+                  templateName: dLog.templateName,
+                  automationType: dLog.automationType,
+                  sentBy: dLog.sentBy,
+                  branch: dLog.branch,
+                });
+              }
+            } catch (e) {}
             break;
           case "read":
             update.status = "read";
@@ -117,17 +132,7 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
             update.failedAt = ts;
             update.errorMessage = errors?.[0]?.message || "Delivery failed";
 
-            WhatsAppLog.findOne({ waMessageId })
-              .then((failedLog) => {
-                whatsapp
-                  .notifyAdmin({
-                    eventTitle: "Message Delivery Failed ⚠️",
-                    details: `To: ${failedLog?.recipientPhone || "unknown"} | Template: ${failedLog?.templateName || "unknown"} | Error: ${update.errorMessage}`,
-                    branch: failedLog?.branch,
-                  })
-                  .catch(() => {});
-              })
-              .catch(() => {});
+            // no admin notification for failed deliveries
             break;
           default:
             break;

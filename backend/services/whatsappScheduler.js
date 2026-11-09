@@ -4,8 +4,8 @@
  *
  * Runs every hour and checks:
  *  1. Bookings with event in exactly 2 days → send event reminders (client + staff)
- *  2. Pending/enquiry bookings → send quotation follow-up every 2 days
- *  3. Confirmed bookings with pending/partial payment → send payment follow-up every 2 days
+ *  2. Pending/enquiry bookings → quotation follow-up: 4 times, once a week, within 30 days of the quotation
+ *  3. Clients with outstanding dues → payment follow-up once a week, on Monday
  */
 
 const WhatsAppLog = require("../models/WhatsAppLog");
@@ -281,6 +281,13 @@ async function processEventReminders() {
   }
 }
 
+// Quotation follow-ups: after the quotation goes out, send 4 reminders — one
+// per week (day 7, 14, 21, 28) — and stop for good 30 days after the quotation.
+const QUOTATION_FOLLOWUP_MAX = 4;
+const QUOTATION_FOLLOWUP_WINDOW_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const OK_STATUSES = ["sent", "delivered", "read"];
+
 async function processQuotationFollowUps() {
   try {
     const Booking = require("../models/Booking");
@@ -295,25 +302,31 @@ async function processQuotationFollowUps() {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
 
-      const alreadySent = await wasRecentlySent(
-        booking._id,
-        "quotation_followup",
-        2,
-      );
-      if (alreadySent) continue;
-
-      // Only follow up once the original quotation has actually been
-      // delivered for at least 24 hours — not immediately after sending it.
-      const quotationLog = await WhatsAppLog.findOne({
+      // Anchor = when the quotation was first sent for this booking
+      const firstQuotation = await WhatsAppLog.findOne({
         entityId: booking._id,
         templateName: "booking_quotation",
-        status: { $in: ["sent", "delivered", "read"] },
-      }).sort({ createdAt: -1 });
-      if (!quotationLog) continue;
+        status: { $in: OK_STATUSES },
+      }).sort({ createdAt: 1 });
+      if (!firstQuotation) continue;
+      const anchor = new Date(firstQuotation.createdAt).getTime();
+      const ageDays = (Date.now() - anchor) / DAY_MS;
 
-      const sentAt = quotationLog.deliveredAt || quotationLog.createdAt;
-      const oneDayMs = 24 * 60 * 60 * 1000;
-      if (Date.now() - new Date(sentAt).getTime() < oneDayMs) continue;
+      // Lifetime over: 1 month after the quotation was created
+      if (ageDays > QUOTATION_FOLLOWUP_WINDOW_DAYS) continue;
+
+      const doneCount = await WhatsAppLog.countDocuments({
+        entityId: booking._id,
+        automationType: "quotation_followup",
+        status: { $in: OK_STATUSES },
+      });
+      if (doneCount >= QUOTATION_FOLLOWUP_MAX) continue;
+
+      // follow-up #n is due n weeks after the quotation
+      if (ageDays < 7 * (doneCount + 1)) continue;
+
+      // don't retry hourly when Meta refused a recent attempt
+      if (await wasRecentlySent(booking._id, "quotation_followup", 6)) continue;
 
       await whatsapp.sendQuotationFollowUp({
         to: client.whatsapp || client.phone,
@@ -336,7 +349,14 @@ async function processQuotationFollowUps() {
   }
 }
 
+// Payment follow-ups go out once a week, on Monday (India time), for as long
+// as the client still owes money.
 async function processPaymentFollowUps() {
+  const weekday = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    timeZone: "Asia/Kolkata",
+  });
+  if (weekday !== "Monday") return;
   try {
     const Booking = require("../models/Booking");
     // Group all due bookings by client. Status filter matches the dues
@@ -370,7 +390,7 @@ async function processPaymentFollowUps() {
       // of theirs happened to be reminded recently.
       const recentChecks = await Promise.all(
         clientBookings.map((b) =>
-          wasRecentlySent(b._id, "payment_followup", 2),
+          wasRecentlySent(b._id, "payment_followup", 6),
         ),
       );
       if (recentChecks.some(Boolean)) continue;
