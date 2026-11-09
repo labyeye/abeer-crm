@@ -1644,7 +1644,7 @@ const BookingManagement = () => {
     return pdf.output("blob") as unknown as Blob;
   };
 
-  const handleExportGST = async () => {
+  const handleExportGST = async (format: "json" | "xls" = "json") => {
     try {
       setGstExportLoading(true);
 
@@ -1682,6 +1682,8 @@ const BookingManagement = () => {
 
       const detectSellerGstin = () => {
         const fromUser =
+          cleanGstin((user as any)?.gstNumber) ||
+          cleanGstin((user as any)?.branch?.gstNumber) ||
           cleanGstin((user as any)?.gstin) ||
           cleanGstin((user as any)?.companyGstin) ||
           cleanGstin((user as any)?.company?.gstin);
@@ -1690,6 +1692,8 @@ const BookingManagement = () => {
         const fromBranch = bookings
           .map(
             (b: any) =>
+              cleanGstin(b?.branch?.gstNumber) ||
+              cleanGstin(b?.bookingBranch?.gstNumber) ||
               cleanGstin(b?.branch?.gstin) ||
               cleanGstin(b?.bookingBranch?.gstin) ||
               cleanGstin(b?.company?.gstin),
@@ -1720,7 +1724,10 @@ const BookingManagement = () => {
 
       const getBuyerGstin = (booking: any) =>
         cleanGstin(
-          booking?.client?.gstin || booking?.clientGstin || booking?.gstin,
+          booking?.client?.gstNumber ||
+            booking?.client?.gstin ||
+            booking?.clientGstin ||
+            booking?.gstin,
         );
 
       const getPosStateCode = (booking: any, buyerStateCode: string) => {
@@ -1838,6 +1845,8 @@ const BookingManagement = () => {
 
       const b2bMap = new Map<string, any>();
       const b2csMap = new Map<string, any>();
+      const registerRows: Record<string, string | number>[] = [];
+      const HSN_SAC = "998386";
 
       dedupedBookings.forEach((booking: any) => {
         const buyerGstin = getBuyerGstin(booking);
@@ -1845,6 +1854,101 @@ const BookingManagement = () => {
         const pos = getPosStateCode(booking, buyerStateCode);
         const tax = computeTaxBreakup(booking, pos);
         if (!tax) return;
+
+        // One row per service line so service name / type / qty / rate show up;
+        // the invoice's tax is split across lines in proportion to line amount.
+        const fdList: any[] = Array.isArray(booking?.functionDetailsList)
+          ? booking.functionDetailsList
+          : [];
+        const svcList: any[] = Array.isArray(booking?.services)
+          ? booking.services
+          : [];
+        let lines: any[] = svcList.map((sv: any, i: number) => {
+          const fd = fdList[i] || fdList[0] || booking?.functionDetails || {};
+          return {
+            name: sv?.service || fd?.service || booking?.serviceNeeded || "",
+            type: Array.isArray(sv?.serviceType)
+              ? sv.serviceType.join(", ")
+              : sv?.serviceType || "",
+            description: sv?.description || "",
+            qty: sv?.quantity ?? 1,
+            rate: Number(sv?.rate) || 0,
+            amount: Number(sv?.amount) || 0,
+            fd,
+          };
+        });
+        if (!lines.length) {
+          lines = (fdList.length ? fdList : [booking?.functionDetails || {}]).map(
+            (fd: any) => ({
+              name:
+                fd?.service ||
+                booking?.serviceNeeded ||
+                fd?.type ||
+                "",
+              type: Array.isArray(fd?.serviceType)
+                ? fd.serviceType.join(", ")
+                : fd?.serviceType || "",
+              description: "",
+              qty: fd?.quantity ?? 1,
+              rate: Number(fd?.rate) || 0,
+              amount: Number(fd?.amount) || 0,
+              fd,
+            }),
+          );
+        }
+        const amtSum = lines.reduce((a: number, l: any) => a + l.amount, 0);
+        let txLeft = tax.txval,
+          cgLeft = tax.cgst,
+          sgLeft = tax.sgst,
+          igLeft = tax.igst;
+        lines.forEach((l: any, idx: number) => {
+          const last = idx === lines.length - 1;
+          const share = last
+            ? 1
+            : amtSum > 0
+              ? l.amount / amtSum
+              : 1 / lines.length;
+          const take = (left: number, total: number) =>
+            last ? round2(left) : round2(total * share);
+          const lt = take(txLeft, tax.txval);
+          const lc = take(cgLeft, tax.cgst);
+          const ls = take(sgLeft, tax.sgst);
+          const li = take(igLeft, tax.igst);
+          txLeft = round2(txLeft - lt);
+          cgLeft = round2(cgLeft - lc);
+          sgLeft = round2(sgLeft - ls);
+          igLeft = round2(igLeft - li);
+          const venue = l.fd?.venue
+            ? [l.fd.venue.name, l.fd.venue.address].filter(Boolean).join(", ")
+            : "";
+          registerRows.push({
+            "Invoice No": sanitizeInvoiceNumber(booking),
+            "Invoice Date": formatDateDDMMYYYY(booking?.createdAt),
+            "Client Name": booking?.client?.name || "",
+            "Client Phone": booking?.client?.phone || "",
+            "Client GSTIN": buyerGstin || "",
+            "Invoice Type": buyerGstin ? "B2B" : "B2C",
+            "Place of Supply": pos,
+            "Supply Type":
+              tax.sply_ty === "INTER" ? "Inter-State" : "Intra-State",
+            Service: l.name,
+            "Service Type": l.type,
+            Quantity: l.qty,
+            "Event Date": l.fd?.date ? formatDateDDMMYYYY(l.fd.date) : "",
+            Venue: venue,
+            "HSN/SAC": HSN_SAC,
+            "Taxable Value": lt,
+            "GST Rate %": tax.rt,
+            CGST: lc,
+            SGST: ls,
+            IGST: li,
+            "Total GST": round2(lc + ls + li),
+            "Invoice Value": round2(lt + lc + ls + li),
+            "Reverse Charge": "N",
+            "Booking Status": booking?.status || "",
+            "Payment Status": booking?.paymentStatus || "",
+          });
+        });
 
         if (buyerGstin) {
           const b2bEntry = b2bMap.get(buyerGstin) || {
@@ -1868,7 +1972,7 @@ const BookingManagement = () => {
                   igst: tax.igst,
                   cgst: tax.cgst,
                   sgst: tax.sgst,
-                  hsn_sc: "998386",
+                  hsn_sc: HSN_SAC,
                 },
               },
             ],
@@ -1902,6 +2006,69 @@ const BookingManagement = () => {
         b2b: Array.from(b2bMap.values()),
         b2cs: Array.from(b2csMap.values()),
       };
+
+      if (format === "xls") {
+        const esc = (v: unknown) =>
+          String(v ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        const heads = registerRows.length ? Object.keys(registerRows[0]) : [];
+        const numCols = new Set([
+          "Taxable Value",
+          "GST Rate %",
+          "CGST",
+          "SGST",
+          "IGST",
+          "Total GST",
+          "Invoice Value",
+        ]);
+        const sum = (k: string) =>
+          registerRows.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+        const totalsRow = heads
+          .map((h, i) =>
+            i === 0
+              ? "<td><b>TOTAL</b></td>"
+              : ["Taxable Value", "CGST", "SGST", "IGST", "Total GST", "Invoice Value"].includes(h)
+                ? `<td><b>${round2(sum(h)).toFixed(2)}</b></td>`
+                : "<td></td>",
+          )
+          .join("");
+        const html = `<html><head><meta charset="utf-8"></head><body>
+<table border="1"><tr><td colspan="${heads.length || 1}"><b>GST Sales Register - ${esc(
+          ["January","February","March","April","May","June","July","August","September","October","November","December"][gstExportMonth],
+        )} ${gstExportYear} | GSTIN: ${esc(sellerGstin)}</b></td></tr>
+<tr>${heads.map((h) => `<th style="background:#e5e7eb">${esc(h)}</th>`).join("")}</tr>
+${registerRows
+  .map(
+    (r) =>
+      `<tr>${heads
+        .map((h) =>
+          numCols.has(h)
+            ? `<td>${Number(r[h] || 0).toFixed(2)}</td>`
+            : `<td style="mso-number-format:'\\@'">${esc(r[h])}</td>`,
+        )
+        .join("")}</tr>`,
+  )
+  .join("")}
+${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
+        const xblob = new Blob([html], { type: "application/vnd.ms-excel" });
+        const xurl = URL.createObjectURL(xblob);
+        const xlink = document.createElement("a");
+        xlink.href = xurl;
+        xlink.download = `GST_Register_${gstExportYear}-${String(gstExportMonth + 1).padStart(2, "0")}.xls`;
+        document.body.appendChild(xlink);
+        xlink.click();
+        document.body.removeChild(xlink);
+        URL.revokeObjectURL(xurl);
+        addNotification({
+          type: "success",
+          title: "Success",
+          message: `GST register exported (${seenInvoiceNumbers.size} invoices, ${registerRows.length} lines)`,
+        });
+        setShowGstExportModal(false);
+        return;
+      }
 
       const jsonContent = JSON.stringify(gstData, null, 2);
 
@@ -2270,7 +2437,7 @@ const BookingManagement = () => {
 
         {showGstExportModal && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
-            <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-xl p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-blue-600" />
                 <h3 className="text-base font-semibold text-gray-900">
@@ -2317,7 +2484,7 @@ const BookingManagement = () => {
                   </select>
                 </div>
               </div>
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex flex-wrap justify-end gap-3 pt-2">
                 <button
                   onClick={() => setShowGstExportModal(false)}
                   className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
@@ -2325,7 +2492,15 @@ const BookingManagement = () => {
                   Cancel
                 </button>
                 <button
-                  onClick={handleExportGST}
+                  onClick={() => handleExportGST("xls")}
+                  disabled={gstExportLoading}
+                  className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 gap-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Export Excel (full details)</span>
+                </button>
+                <button
+                  onClick={() => handleExportGST("json")}
                   disabled={gstExportLoading}
                   className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 gap-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
@@ -2337,7 +2512,7 @@ const BookingManagement = () => {
                   ) : (
                     <>
                       <Download className="w-4 h-4" />
-                      <span>Export as JSON</span>
+                      <span>JSON for GST portal</span>
                     </>
                   )}
                 </button>
