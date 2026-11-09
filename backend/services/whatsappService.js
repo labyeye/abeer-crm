@@ -595,6 +595,147 @@ class WhatsAppService {
   }
 
   /**
+   * Tell the client their booking was cancelled.
+   * Template: booking_cancelled  — Params: {{1}} clientName  {{2}} bookingNumber
+   * If the template is not approved / fails, falls back to a plain text message
+   * (delivered when the client messaged us in the last 24h, e.g. right after
+   * tapping Accept by mistake).
+   */
+  async sendBookingCancelled({
+    to,
+    recipientName,
+    clientName,
+    bookingNumber,
+    sentBy,
+    branch,
+    entityId,
+  }) {
+    const res = await this.sendTemplate({
+      to,
+      recipientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId,
+      templateName: "booking_cancelled",
+      components: [
+        WhatsAppService.buildBodyComponent([clientName, bookingNumber]),
+      ],
+      sentBy,
+      branch,
+      automationType: "booking_cancelled_client",
+      metadata: { clientName, bookingNumber },
+    });
+    if (!res?.success) {
+      await this.sendTextReply(
+        to,
+        `Hello ${clientName}, your booking ${bookingNumber} has been cancelled as requested. If this was a mistake or you have any questions, please contact us.`,
+      );
+    }
+    return res;
+  }
+
+  /**
+   * Tell assigned staff a booking they were told about is cancelled.
+   * Template: staff_booking_cancelled — Params: {{1}} staffName  {{2}} bookingNumber
+   */
+  async sendStaffBookingCancelled({
+    to,
+    recipientName,
+    staffName,
+    bookingNumber,
+    sentBy,
+    branch,
+    entityId,
+    automationType,
+  }) {
+    const res = await this.sendTemplate({
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "booking",
+      entityId,
+      templateName: "staff_booking_cancelled",
+      components: [
+        WhatsAppService.buildBodyComponent([staffName, bookingNumber]),
+      ],
+      sentBy,
+      branch,
+      automationType,
+      metadata: { staffName, bookingNumber },
+    });
+    if (!res?.success) {
+      await this.sendTextReply(
+        to,
+        `Hello ${staffName}, booking ${bookingNumber} has been cancelled. You no longer need to attend it.`,
+      );
+    }
+    return res;
+  }
+
+  /**
+   * Tell a staff member they were removed from a booking, with the full
+   * booking details so there is no doubt which one.
+   * Template: staff_unassigned
+   * Params: {{1}} staffName  {{2}} bookingNumber  {{3}} clientName
+   *         {{4}} eventDateTime  {{5}} service  {{6}} venueAndAddress  {{7}} clientPhone
+   * Falls back to plain text if the template fails.
+   */
+  async sendStaffUnassigned({
+    to,
+    recipientName,
+    staffName,
+    bookingNumber,
+    clientName,
+    eventDateTime,
+    service,
+    venueAndAddress,
+    clientPhone,
+    sentBy,
+    branch,
+    entityId,
+    automationType,
+  }) {
+    const v = (x) => (x && String(x).trim() ? String(x) : "-");
+    const params = [
+      v(staffName),
+      v(bookingNumber),
+      v(clientName),
+      v(eventDateTime),
+      v(service),
+      v(venueAndAddress),
+      v(clientPhone),
+    ];
+    const res = await this.sendTemplate({
+      to,
+      recipientName,
+      recipientType: "staff",
+      entityType: "booking",
+      entityId,
+      templateName: "staff_unassigned",
+      components: [WhatsAppService.buildBodyComponent(params)],
+      sentBy,
+      branch,
+      automationType,
+      metadata: {
+        staffName,
+        bookingNumber,
+        clientName,
+        eventDateTime,
+        service,
+        venueAndAddress,
+        clientPhone,
+      },
+    });
+    if (!res?.success) {
+      await this.sendTextReply(
+        to,
+        `Hello ${params[0]}, you have been removed from booking ${params[1]}.\n\nClient: ${params[2]} (${params[6]})\nEvent: ${params[3]}\nService: ${params[4]}\nVenue: ${params[5]}\n\nYou no longer need to attend it.`,
+      );
+    }
+    return res;
+  }
+
+  /**
    * Send event reminder 2 days before event (to client).
    * Template: event_reminder_client
    * Params: {{1}} clientName  {{2}} bookingNumber  {{3}} eventDate  {{4}} venue  {{5}} time

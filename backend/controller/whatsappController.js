@@ -161,6 +161,22 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
 
         if (buttonId) {
           if (buttonId === "ACCEPT_QUOTATION") {
+            // Ask again before confirming — a stray tap must not confirm the
+            // booking, send the invoice and alert staff.
+            await whatsapp.sendInteractiveButtons(
+              from,
+              "Please confirm: do you want to accept this quotation and confirm your booking?",
+              [
+                { id: "CONFIRM_ACCEPT_QUOTATION", title: "Yes, Confirm" },
+                { id: "CANCEL_ACCEPT_QUOTATION", title: "No, Go Back" },
+              ],
+            );
+          } else if (buttonId === "CANCEL_ACCEPT_QUOTATION") {
+            await whatsapp.sendTextReply(
+              from,
+              "No problem — your booking has not been confirmed. Reach out to us anytime if you would like to proceed or change anything. 🙏",
+            );
+          } else if (buttonId === "CONFIRM_ACCEPT_QUOTATION") {
             await whatsapp.sendTextReply(
               from,
               "Thank you for accepting! 🎉 We will share the booking invoice and confirmation shortly. Looking forward to capturing your special moments!",
