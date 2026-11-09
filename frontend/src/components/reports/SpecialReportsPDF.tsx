@@ -212,6 +212,21 @@ const calculateEMI = (loan: Loan) => {
   return emi;
 };
 
+// First page of every report carries the header + summary, so it only gets
+// FIRST_PAGE_ROWS rows; the remaining pages use the normal rowsPerPage.
+const FIRST_PAGE_ROWS = 5;
+const paginate = <T,>(items: T[], perPage: number): T[][] => {
+  const out: T[][] = [];
+  const first = Math.min(FIRST_PAGE_ROWS, perPage);
+  if (items.length) out.push(items.slice(0, first));
+  for (let i = first; i < items.length; i += perPage)
+    out.push(items.slice(i, i + perPage));
+  return out;
+};
+// index of the first row of a page (for S.No / keys)
+const pageStart = (pageIndex: number, perPage: number) =>
+  pageIndex === 0 ? 0 : Math.min(FIRST_PAGE_ROWS, perPage) + (pageIndex - 1) * perPage;
+
 export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
   ({ loans = [], branch, startDate, endDate, loansPerPage = 2 }, ref) => {
     const totalLoanAmount = loans.reduce((s, l) => s + (l.amount || 0), 0);
@@ -663,10 +678,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
       }
     };
 
-    const pages: Task[][] = [];
-    for (let i = 0; i < tasks.length; i += rowsPerPage) {
-      pages.push(tasks.slice(i, i + rowsPerPage));
-    }
+    const pages: Task[][] = paginate(tasks, rowsPerPage);
     if (pages.length === 0) pages.push([]);
 
     return (
@@ -749,30 +761,52 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
             {pageIndex === 0 && (
               <div
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  border: "1px solid #9ca3af",
-                  backgroundColor: "#f9fafb",
-                  padding: "4px 8px",
-                  marginBottom: "6px",
-                  fontSize: "10px",
-                  fontWeight: "bold",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: "8px",
+                  marginBottom: "8px",
                 }}
               >
-                <span>Total Tasks: {tasks.length}</span>
-                <span>
-                  Bookings:{" "}
+                {[
+                  { label: "TOTAL TASKS", value: tasks.length },
                   {
-                    new Set(
+                    label: "BOOKINGS",
+                    value: new Set(
                       tasks.map(
                         (t: any) => t.bookingNumber || t.booking?.bookingId,
                       ),
-                    ).size
-                  }
-                </span>
-                <span>
-                  Clients: {new Set(tasks.map((t: any) => t.client?.name)).size}
-                </span>
+                    ).size,
+                  },
+                  {
+                    label: "CLIENTS",
+                    value: new Set(tasks.map((t: any) => t.client?.name)).size,
+                  },
+                ].map((c) => (
+                  <div
+                    key={c.label}
+                    style={{
+                      border: "1px solid #9ca3af",
+                      backgroundColor: "#f9fafb",
+                      padding: "6px 10px",
+                      textAlign: "center",
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: "9px",
+                        fontWeight: "bold",
+                        borderBottom: "1px solid #9ca3af",
+                        paddingBottom: "3px",
+                        marginBottom: "4px",
+                      }}
+                    >
+                      {c.label}
+                    </div>
+                    <div style={{ fontSize: "16px", fontWeight: "bold" }}>
+                      {c.value}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
 
@@ -1437,7 +1471,7 @@ export const StaffStatementPDF = forwardRef<
   } else {
     while (idx < ledgerRows.length) {
       if (pages.length === 0) {
-        const take = Math.max(0, rowsPerPage - 1);
+        const take = FIRST_PAGE_ROWS;
         pages.push(ledgerRows.slice(idx, idx + take));
         idx += take;
       } else {
@@ -2109,11 +2143,8 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       : Math.max(0, bookingTotalAmount - bookingTotalReceived);
 
     const rowsPerPage = 6;
-    const pages: any[][] = [];
     const ledgerDisplayRows = [...ledgerWithBalance].reverse();
-    for (let i = 0; i < ledgerDisplayRows.length; i += rowsPerPage) {
-      pages.push(ledgerDisplayRows.slice(i, i + rowsPerPage));
-    }
+    const pages: any[][] = paginate(ledgerDisplayRows, rowsPerPage);
     if (pages.length === 0) pages.push([]);
 
     const headerBlock = () => (
@@ -2466,7 +2497,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                   {pageRows.length > 0
                     ? pageRows.map((txn, idx) => (
                         <tr
-                          key={pageIndex * rowsPerPage + idx}
+                          key={pageStart(pageIndex, rowsPerPage) + idx}
                           className={
                             txn.type === "service_sale"
                               ? "bg-green-50"
@@ -2655,9 +2686,7 @@ export const IncomeStatementPDF = forwardRef<
   });
 
   const pages: (typeof data)[] = [];
-  for (let i = 0; i < data.length; i += rowsPerPage) {
-    pages.push(data.slice(i, i + rowsPerPage));
-  }
+  pages.push(...paginate(data, rowsPerPage));
   const totalPages = pages.length || 1;
 
   return (
@@ -2759,30 +2788,45 @@ export const IncomeStatementPDF = forwardRef<
                   <div className="font-semibold mb-1 text-[10px]">
                     PAYMENT METHODS:
                   </div>
-                  <table className="w-full border border-gray-400 text-[10px]">
-                    <tbody>
-                      {methodSummary.map((item, idx) => (
-                        <tr
-                          key={idx}
-                          className={idx % 2 === 0 ? "bg-white" : "bg-gray-50"}
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "nowrap" }}>
+                    {methodSummary.map((item, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          flex: "1 1 0",
+                          minWidth: 0,
+                          border: "1px solid #9ca3af",
+                          backgroundColor: "#f9fafb",
+                          padding: "6px 8px",
+                          textAlign: "center",
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: "9px",
+                            fontWeight: "bold",
+                            textTransform: "uppercase",
+                            borderBottom: "1px solid #9ca3af",
+                            paddingBottom: "3px",
+                            marginBottom: "4px",
+                            wordBreak: "break-word",
+                          }}
                         >
-                          <td className="border border-gray-300 px-1 py-0.5 text-[10px] break-words">
-                            {item.method}
-                          </td>
-                          <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[10px]">
-                            ₹
-                            {item.total.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            })}
-                          </td>
-                          <td className="border border-gray-300 px-1 py-0.5 text-center text-[10px] break-words">
-                            ({item.count})
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          {String(item.method).replace(/_/g, " ")}
+                        </div>
+                        <div style={{ fontSize: "12px", fontWeight: "bold" }}>
+                          ₹
+                          {item.total.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </div>
+                        <div style={{ fontSize: "9px", color: "#4b5563" }}>
+                          ({item.count})
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2994,6 +3038,7 @@ export const ExpenseStatementPDF = forwardRef<
     date: string;
     description: string;
     details: string;
+    transactionId?: string;
     amount: number;
   };
 
@@ -3088,6 +3133,7 @@ export const ExpenseStatementPDF = forwardRef<
       date: item.paymentDates?.[0] ? formatDate(item.paymentDates[0]) : "-",
       description: item.name || "-",
       details: `${item.category || ""} | ${item.frequency || ""}`,
+      transactionId: item.transactionId || "",
       amount: Number(item.amount) || 0,
     })),
     ...(data.reimbursements || []).map((item: any) => ({
@@ -3107,9 +3153,7 @@ export const ExpenseStatementPDF = forwardRef<
     return parseDate(b.date) - parseDate(a.date);
   });
   const pages: FlatExpense[][] = [];
-  for (let i = 0; i < allExpenses.length; i += rowsPerPage) {
-    pages.push(allExpenses.slice(i, i + rowsPerPage));
-  }
+  pages.push(...paginate(allExpenses, rowsPerPage));
   const totalPages = pages.length || 1;
 
   return (
@@ -3238,9 +3282,15 @@ export const ExpenseStatementPDF = forwardRef<
                 </th>
                 <th
                   className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
-                  style={{ width: "45%" }}
+                  style={{ width: "33%" }}
                 >
                   Details
+                </th>
+                <th
+                  className="border border-gray-600 px-1 py-1 text-left font-bold text-[10px]"
+                  style={{ width: "12%" }}
+                >
+                  Transaction ID
                 </th>
                 <th
                   className="border border-gray-600 px-1 py-1 text-right font-bold text-[10px]"
@@ -3269,6 +3319,9 @@ export const ExpenseStatementPDF = forwardRef<
                   </td>
                   <td className="border border-gray-300 px-1 py-0.5 text-[10px] break-words">
                     {row.details}
+                  </td>
+                  <td className="border border-gray-300 px-1 py-0.5 text-[10px] break-words">
+                    {row.transactionId || "-"}
                   </td>
                   <td className="border border-gray-300 px-1 py-0.5 text-right font-semibold text-[10px]">
                     {row.amount.toLocaleString("en-IN", {
@@ -3299,7 +3352,7 @@ export const ExpenseStatementPDF = forwardRef<
                     }}
                   >
                     <td
-                      colSpan={4}
+                      colSpan={5}
                       className="border border-gray-600 px-1 py-1 text-right text-[10px]"
                     >
                       GRAND TOTAL EXPENSES:
@@ -3393,6 +3446,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
       description: string;
       amount: number;
       date?: string;
+      transactionId?: string;
     };
 
     const allTransactions: FlatTransaction[] = [
@@ -3472,6 +3526,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         type: "expense" as const,
         category: "Fixed",
         description: item.name || "Fixed Expense",
+        transactionId: item.transactionId || "",
         amount: Number(item.amount) || 0,
         date:
           item.paidAt ||
@@ -3502,9 +3557,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
     });
 
     const pages: FlatTransaction[][] = [];
-    for (let i = 0; i < allTransactions.length; i += rowsPerPage) {
-      pages.push(allTransactions.slice(i, i + rowsPerPage));
-    }
+    pages.push(...paginate(allTransactions, rowsPerPage));
     return (
       <div ref={ref}>
         <style>{pageStyles}</style>
@@ -3636,9 +3689,15 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                   </th>
                   <th
                     className="border border-gray-600 px-1 text-left font-bold text-[10px]"
-                    style={{ width: "40%", padding: "3px 4px" }}
+                    style={{ width: "28%", padding: "3px 4px" }}
                   >
                     Description
+                  </th>
+                  <th
+                    className="border border-gray-600 px-1 text-left font-bold text-[10px]"
+                    style={{ width: "12%", padding: "3px 4px" }}
+                  >
+                    Transaction ID
                   </th>
                   <th
                     className="border border-gray-600 px-1 text-right font-bold text-[10px]"
@@ -3691,6 +3750,12 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
                       style={{ padding: "2px 4px" }}
                     >
                       {row.description}
+                    </td>
+                    <td
+                      className="border border-gray-300 px-1 text-[9px] break-words"
+                      style={{ padding: "2px 4px" }}
+                    >
+                      {row.transactionId || "-"}
                     </td>
                     <td
                       className="border border-gray-300 px-1 text-right font-semibold text-[9px]"
@@ -3752,9 +3817,7 @@ export const DuesStatementPDF = forwardRef<
     })}`;
   };
   const pages: DuesStatement[][] = [];
-  for (let i = 0; i < data.length; i += rowsPerPage) {
-    pages.push(data.slice(i, i + rowsPerPage));
-  }
+  pages.push(...paginate(data, rowsPerPage));
   if (pages.length === 0) pages.push([]);
 
   const isLandscape = false;
@@ -3860,7 +3923,7 @@ export const DuesStatementPDF = forwardRef<
               <tbody>
                 {pageRows.length > 0 ? (
                   pageRows.map((row: any, idx: number) => {
-                    const globalIndex = pageIndex * rowsPerPage + idx;
+                    const globalIndex = pageStart(pageIndex, rowsPerPage) + idx;
                     return (
                       <tr
                         key={globalIndex}

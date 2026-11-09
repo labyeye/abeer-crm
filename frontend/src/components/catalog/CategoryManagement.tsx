@@ -1,3 +1,4 @@
+import { Edit, Trash2 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { serviceCategoryAPI } from "../../services/api";
@@ -316,7 +317,7 @@ const CategoryManagement: React.FC = () => {
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-3">
                         <button
                           onClick={() => {
                             setEditingId(c._id);
@@ -331,15 +332,17 @@ const CategoryManagement: React.FC = () => {
                             setTypeInput("");
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
-                          className="px-3 py-1.5 text-primary-600 hover:bg-primary-50 rounded-lg transition font-medium"
+                          className="text-blue-600 hover:text-blue-900"
+                          title="Edit Category"
                         >
-                          Edit
+                          <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(c._id)}
-                          className="px-3 py-1.5 text-red-600 hover:bg-red-50 rounded-lg transition font-medium"
+                          className="text-red-600 hover:text-red-900"
+                          title="Delete Category"
                         >
-                          Delete
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     </td>

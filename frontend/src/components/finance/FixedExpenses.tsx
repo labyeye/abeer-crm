@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { fixedExpenseAPI, inventoryAPI, staffAPI } from "../../services/api";
 import { Plus, Trash, X } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -9,6 +10,9 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [paymentDates, setPaymentDates] = useState<Record<string, string>>({});
+  const [transactionIds, setTransactionIds] = useState<Record<string, string>>(
+    {},
+  );
 
   const [form, setForm] = useState<any>({
     title: "",
@@ -147,6 +151,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
     fxId: string,
     paid: boolean,
     selectedDate?: string,
+    transactionId?: string,
   ) => {
     try {
       const baseDate = selectedDate ? new Date(selectedDate) : new Date();
@@ -162,6 +167,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
         month: monthStart,
         paid: paid,
         paidAt: selectedDate,
+        transactionId: transactionId || undefined,
         amount: amountToSend,
       });
 
@@ -342,6 +348,36 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                           />
                         </div>
 
+                        <div className="flex flex-col items-end">
+                          <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
+                            Transaction ID
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Transaction ID"
+                            value={
+                              transactionIds[f._id] ??
+                              (f.payments || []).find((pp: any) => {
+                                if (!pp?.month) return false;
+                                const d = new Date(pp.month);
+                                const n = new Date();
+                                return (
+                                  d.getUTCMonth() === n.getUTCMonth() &&
+                                  d.getUTCFullYear() === n.getUTCFullYear()
+                                );
+                              })?.transactionId ??
+                              ""
+                            }
+                            onChange={(e) =>
+                              setTransactionIds((p) => ({
+                                ...p,
+                                [f._id]: e.target.value,
+                              }))
+                            }
+                            className="p-1.5 border border-gray-300 rounded text-sm w-36 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+                        </div>
+
                         {}
                         <div className="flex flex-col items-end">
                           <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
@@ -355,7 +391,12 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                                 paymentDates[f._id] ||
                                 new Date().toISOString().slice(0, 10);
 
-                              handleTogglePayment(f._id, paid, selectedDate);
+                              handleTogglePayment(
+                                f._id,
+                                paid,
+                                selectedDate,
+                                transactionIds[f._id],
+                              );
                             }}
                             className={`p-1.5 border rounded text-sm w-28 font-medium ${
                               isPaidThisMonth(f)
@@ -385,84 +426,90 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
         </div>
       </div>
 
-      {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full animate-in fade-in zoom-in duration-200">
-            <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-4 rounded-t-lg flex justify-between items-center">
-              <h3 className="text-lg font-bold">Add Fixed Expense</h3>
-              <button
-                onClick={() => setShowForm(false)}
-                className="text-white hover:text-emerald-100 transition"
-              >
-                <Plus className="w-6 h-6 rotate-45" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Title
-                </label>
-                <input
-                  placeholder="e.g. Office Rent"
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Amount
-                </label>
-                <input
-                  placeholder="0.00"
-                  type="text"
-                  value={form.amount}
-                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Recurrence
-                </label>
-                <select
-                  value={form.recurrence}
-                  onChange={(e) =>
-                    setForm({ ...form, recurrence: e.target.value })
-                  }
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Start Date
-                </label>
-                <input
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) =>
-                    setForm({ ...form, startDate: e.target.value })
-                  }
-                  className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-base"
-                  style={{ WebkitAppearance: "none", appearance: "none" }}
-                />
-              </div>
-
-              <div className="flex justify-end pt-2">
+      {showForm &&
+        createPortal(
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl max-w-md w-full animate-in fade-in zoom-in duration-200">
+              <div className="bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-4 rounded-t-lg flex justify-between items-center">
+                <h3 className="text-lg font-bold">Add Fixed Expense</h3>
                 <button
-                  onClick={handleCreate}
-                  className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-medium shadow-sm"
+                  onClick={() => setShowForm(false)}
+                  className="text-white hover:text-emerald-100 transition"
                 >
-                  Save Expense
+                  <Plus className="w-6 h-6 rotate-45" />
                 </button>
               </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Title
+                  </label>
+                  <input
+                    placeholder="e.g. Office Rent"
+                    value={form.title}
+                    onChange={(e) =>
+                      setForm({ ...form, title: e.target.value })
+                    }
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Amount
+                  </label>
+                  <input
+                    placeholder="0.00"
+                    type="text"
+                    value={form.amount}
+                    onChange={(e) =>
+                      setForm({ ...form, amount: e.target.value })
+                    }
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Recurrence
+                  </label>
+                  <select
+                    value={form.recurrence}
+                    onChange={(e) =>
+                      setForm({ ...form, recurrence: e.target.value })
+                    }
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) =>
+                      setForm({ ...form, startDate: e.target.value })
+                    }
+                    className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-base"
+                    style={{ WebkitAppearance: "none", appearance: "none" }}
+                  />
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <button
+                    onClick={handleCreate}
+                    className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-medium shadow-sm"
+                  >
+                    Save Expense
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

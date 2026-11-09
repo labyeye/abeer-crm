@@ -752,201 +752,202 @@ const StaffManagement = () => {
     }
   };
 
-  const generateStaffPrintHtml = (staff: StaffMember) => {
+  // Report card: prints only the details that were actually filled in.
+  const generateStaffPrintHtml = (staffMember: StaffMember) => {
+    const staff = staffMember as any;
+    const esc = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const filled = (v: unknown) =>
+      v !== undefined && v !== null && String(v).trim() !== "";
+    const fmtDate = (d: unknown) => {
+      if (!filled(d)) return "";
+      const dt = new Date(d as string);
+      return isNaN(dt.getTime()) ? "" : dt.toLocaleDateString("en-GB");
+    };
+    const cap = (v: unknown) =>
+      filled(v)
+        ? String(v).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
+        : "";
+
+    const rows = (pairs: [string, unknown][]) =>
+      pairs
+        .filter(([, v]) => filled(v))
+        .map(
+          ([k, v]) =>
+            `<div class="item"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`,
+        )
+        .join("");
+    const section = (title: string, body: string) =>
+      body
+        ? `<div class="card"><h3>${esc(title)}</h3><div class="grid">${body}</div></div>`
+        : "";
+
     const avatar = staff.avatarUrl
-      ? `<img src="${staff.avatarUrl}" alt="avatar" style="width:90px;height:90px;border-radius:50%;object-fit:cover;"/>`
+      ? `<img src="${esc(staff.avatarUrl)}" alt="" class="avatar"/>`
+      : `<div class="avatar ph">${esc((staff.name || "?").charAt(0).toUpperCase())}</div>`;
+    const branchLogo = staff.branch?.logoUrl || "";
+    const brandColor = staff.branch?.brandColor || staff.branch?.color || "#1f2937";
+
+    const a = staff.address || {};
+    const address = [a.street, a.city, a.state].filter(filled).join(", ") +
+      (filled(a.pincode) ? ` - ${a.pincode}` : "");
+    const salaryVal =
+      typeof staff.salary === "object" ? staff.salary?.basic : staff.salary;
+    const aadhar = staff.aadharNumbers || {};
+    const contacts = staff.contacts || {};
+    const boys = staff.children?.boys;
+    const girls = staff.children?.girls;
+    const kids = (c: any) =>
+      c && (c.count > 0 || (c.names || []).length)
+        ? `${c.count || (c.names || []).length}${(c.names || []).length ? ` (${c.names.join(", ")})` : ""}`
+        : "";
+
+    const personal = rows([
+      ["Father's Name", staff.fatherName],
+      ["Mother's Name", staff.motherName],
+      ["Grandfather's Name", staff.grandfatherName],
+      ["Marital Status", cap(staff.maritalStatus)],
+      ["Sons", kids(boys)],
+      ["Daughters", kids(girls)],
+      ["Address", address.replace(/^[,\s-]+$/, "")],
+      ["Referred By", staff.referredBy],
+    ]);
+    const contact = rows([
+      ["Phone", staff.phone],
+      ["Email", staff.user?.email],
+      ["Father's Contact", contacts.father],
+      ["Mother's Contact", contacts.mother],
+      ["Staff Alt. Contact", contacts.staff !== staff.phone ? contacts.staff : ""],
+    ]);
+    const ids = rows([
+      ["Staff Aadhar", aadhar.staff],
+      ["Father's Aadhar", aadhar.father],
+      ["Mother's Aadhar", aadhar.mother],
+    ]);
+    const job = rows([
+      ["Employee ID", staff.employeeId],
+      ["Designation", staff.designation],
+      ["Department", staff.department],
+      ["Staff Type", cap(staff.staffType)],
+      [
+        "Branch",
+        [staff.branch?.name, staff.branch?.code ? `(${staff.branch.code})` : ""]
+          .filter(filled)
+          .join(" "),
+      ],
+      ["Joining Date", fmtDate(staff.joiningDate)],
+      ["Salary", filled(salaryVal) ? `₹ ${Number(salaryVal).toLocaleString("en-IN")}` : ""],
+      ["Additional Roles", (staff.additionalRoles || []).map(cap).join(", ")],
+    ]);
+
+    const eduItems = (staff.education || []).filter(
+      (ed: any) => filled(ed.institution) || filled(ed.degree),
+    );
+    const educationHtml = eduItems.length
+      ? `<div class="card"><h3>Education</h3>${eduItems
+          .map((ed: any) => {
+            const subs = (ed.subjects || []).filter((x: any) => filled(x.name));
+            return `<div class="entry"><div class="et">${esc(
+              [cap(ed.type), ed.degree].filter(filled).join(" - ") || "Education",
+            )}</div><div class="es">${esc(
+              [
+                ed.institution,
+                ed.passingYear || ed.year,
+                ed.division ? `${cap(ed.division)} division` : "",
+              ]
+                .filter(filled)
+                .join(" · "),
+            )}</div>${
+              subs.length
+                ? `<table><tr><th>Subject</th><th>Marks</th></tr>${subs
+                    .map(
+                      (x: any) =>
+                        `<tr><td>${esc(x.name)}</td><td>${esc(x.marks ?? "")}</td></tr>`,
+                    )
+                    .join("")}</table>`
+                : ""
+            }</div>`;
+          })
+          .join("")}${
+          filled(staff.educationClassSubject)
+            ? `<div class="es">Class / Subject: ${esc(staff.educationClassSubject)}</div>`
+            : ""
+        }</div>`
       : "";
 
-    const branchLogo = (staff.branch as any)?.logoUrl || "";
-    const brandColor =
-      (staff.branch as any)?.brandColor || (staff.branch as any)?.color || "";
-
-    const childrenText = (() => {
-      const boys = staff.children?.boys?.names?.join(", ") || "";
-      const girls = staff.children?.girls?.names?.join(", ") || "";
-      return `Boys: ${boys || (staff.children?.boys?.count ?? 0)} | Girls: ${
-        girls || (staff.children?.girls?.count ?? 0)
-      }`;
-    })();
-
-    const educationHtml = (staff.education || [])
-      .map((ed) => {
-        const subjects = (ed.subjects || [])
+    const expItems = (staff.experience || []).filter(
+      (x: any) => filled(x.company) || filled(x.role),
+    );
+    const experienceHtml = expItems.length
+      ? `<div class="card"><h3>Experience</h3>${expItems
           .map(
-            (s: any) =>
-              `<tr><td style="padding:4px">${
-                s.name
-              }</td><td style="padding:4px">${s.marks ?? ""}</td></tr>`,
+            (x: any) =>
+              `<div class="entry"><div class="et">${esc(
+                [x.role, x.company].filter(filled).join(" at "),
+              )}</div><div class="es">${esc(
+                [
+                  x.location,
+                  [fmtDate(x.startDate), fmtDate(x.endDate)].filter(filled).join(" - "),
+                ]
+                  .filter(filled)
+                  .join(" · "),
+              )}</div>${filled(x.description) ? `<div class="ds">${esc(x.description)}</div>` : ""}</div>`,
           )
-          .join("");
-        return `<div style="margin-bottom:8px"><strong>${ed.degree || ""} - ${
-          ed.institution || ""
-        } (${
-          ed.year || ""
-        })</strong><table style="width:100%;border-collapse:collapse;border:1px solid #ddd;margin-top:6px">${subjects}</table></div>`;
-      })
-      .join("");
+          .join("")}</div>`
+      : "";
 
-    return `
-      <!doctype html>
-      <html>
-      <head>
-        <meta charset="utf-8" />
-        <title>Staff Details - ${staff.name}</title>
-        <style>
-          @page { size: A4; margin: 20mm; }
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; color: #111827; }
-          .banner { padding:16px 20px; color: #ffffff; display:flex; align-items:center; justify-content:space-between; }
-          .banner .left { display:flex; align-items:center; gap:12px; }
-          .banner .title { font-size:20px; font-weight:700; }
-          .container { max-width: 800px; margin: 18px auto; background: #ffffff; padding:18px; box-shadow: 0 0 0 rgba(0,0,0,0); }
-          .header { display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #e5e7eb; padding-bottom:12px; }
-          .section { margin-top:12px; }
-          table.details { width:100%; border-collapse:collapse; }
-          table.details td { padding:6px 8px; vertical-align:top; border:1px solid #eee; }
-          .label { font-weight:600; width:30%; background:#f9fafb; }
-          .logo-img { width:80px; height:80px; object-fit:contain; border-radius:6px; background:#fff; padding:6px; }
-        </style>
-      </head>
-      <body>
-        <div id="banner" class="banner" style="background:${
-          brandColor || "#1f2937"
-        }">
-          <div class="left">
-            ${
-              branchLogo
-                ? `<img id="companyLogo" src="${branchLogo}" class="logo-img"/>`
-                : ""
-            }
-            <div>
-              <div class="title">${
-                staff.branch?.companyName || "Organization"
-              }</div>
-              <div style="font-size:12px;color:rgba(255,255,255,0.9)">${
-                staff.branch?.name || ""
-              } ${staff.branch?.code ? "(" + staff.branch.code + ")" : ""}</div>
-            </div>
-          </div>
-          <div style="font-size:12px;opacity:0.95">Staff Information Form</div>
-        </div>
-
-        <div class="container">
-          <div class="header">
-            <div>
-              <div style="font-size:18px;font-weight:700">${
-                staff.name || ""
-              }</div>
-              <div style="color:#6b7280;">${staff.designation || ""} · ${
-                staff.department || ""
-              }</div>
-            </div>
-            <div>${avatar}</div>
-          </div>
-
-          <div class="section">
-            <table class="details">
-              <tr>
-                <td class="label">Full Name</td><td>${staff.name || ""}</td>
-              </tr>
-              <tr>
-                <td class="label">Employee ID</td><td>${
-                  staff.employeeId || ""
-                }</td>
-              </tr>
-              <tr>
-                <td class="label">Designation / Dept</td><td>${
-                  staff.designation || ""
-                } / ${staff.department || ""}</td>
-              </tr>
-              <tr>
-                <td class="label">Branch</td><td>${staff.branch?.name || ""} (${
-                  staff.branch?.code || ""
-                })</td>
-              </tr>
-              <tr>
-                <td class="label">Joining Date</td><td>${new Date(
-                  staff.joiningDate,
-                ).toLocaleDateString("en-GB")}</td>
-              </tr>
-              <tr>
-                <td class="label">Contact</td><td>${staff.phone || ""} / ${
-                  staff.user?.email || ""
-                }</td>
-              </tr>
-              <tr>
-                <td class="label">Address</td><td>${
-                  (staff.address &&
-                    `${staff.address.street}, ${staff.address.city}, ${staff.address.state} - ${staff.address.pincode}`) ||
-                  ""
-                }</td>
-              </tr>
-              <tr>
-                <td class="label">Father / Mother</td><td>${
-                  staff.fatherName || ""
-                } / ${staff.motherName || ""}</td>
-              </tr>
-              <tr>
-                <td class="label">Aadhar Numbers</td><td>Staff: ${
-                  staff.aadharNumbers?.staff || ""
-                } | Father: ${staff.aadharNumbers?.father || ""} | Mother: ${
-                  staff.aadharNumbers?.mother || ""
-                }</td>
-              </tr>
-              <tr>
-                <td class="label">Salary</td><td>₹ ${
-                  typeof (staff as any).salary === "object"
-                    ? (staff as any).salary.basic || 0
-                    : (staff as any).salary || 0
-                }</td>
-              </tr>
-              <tr>
-                <td class="label">Marital / Children</td><td>${
-                  staff.maritalStatus || ""
-                } | ${childrenText}</td>
-              </tr>
-            </table>
-          </div>
-
-          <div class="section">
-            <h4 style="margin:6px 0">Education</h4>
-            ${
-              educationHtml ||
-              "<div style='color:#6b7280'>No education details</div>"
-            }
-          </div>
-
-          <div style="margin-top:18px; color:#6b7280; font-size:12px;">Generated: ${new Date().toLocaleString()}</div>
-        </div>
-
-        <script>
-          (function(){
-            var brandColor = ${brandColor ? `'${brandColor}'` : "null"};
-            var logoSrc = ${branchLogo ? `'${branchLogo}'` : "null"};
-            function setBanner(color){ try{ document.getElementById('banner').style.background = color; }catch(e){} }
-            if(brandColor) setBanner(brandColor);
-            else if(logoSrc){
-              var img = new Image();
-              img.crossOrigin = 'Anonymous';
-              img.src = logoSrc;
-              img.onload = function(){
-                try{
-                  var canvas = document.createElement('canvas');
-                  canvas.width = img.width; canvas.height = img.height;
-                  var ctx = canvas.getContext('2d');
-                  ctx.drawImage(img,0,0);
-                  var data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-                  var r=0,g=0,b=0,count=0;
-                  for(var i=0;i<data.length;i+=4){ var alpha=data[i+3]; if(alpha<125) continue; r+=data[i]; g+=data[i+1]; b+=data[i+2]; count++; }
-                  if(count>0){ r=Math.round(r/count); g=Math.round(g/count); b=Math.round(b/count); setBanner('rgb('+r+','+g+','+b+')'); }
-                }catch(e){}
-              };
-              img.onerror = function(){};
-            }
-          })();
-        </script>
-      </body>
-      </html>
-    `;
+    return `<!doctype html>
+<html><head><meta charset="utf-8"/><title>Report Card - ${esc(staff.name)}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color:#111827; margin:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .wrap { max-width: 780px; margin: 0 auto; border:1px solid #d1d5db; border-radius:10px; overflow:hidden; }
+  .banner { background:${esc(brandColor)}; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+  .banner .co { font-size:18px; font-weight:700; }
+  .banner .sub { font-size:12px; opacity:.9; }
+  .logo { width:54px; height:54px; object-fit:contain; background:#fff; border-radius:6px; padding:4px; margin-right:12px; }
+  .hero { display:flex; align-items:center; gap:16px; padding:18px 20px; background:#f9fafb; border-bottom:1px solid #e5e7eb; }
+  .avatar { width:84px; height:84px; border-radius:50%; object-fit:cover; border:3px solid #fff; box-shadow:0 0 0 1px #d1d5db; }
+  .avatar.ph { display:flex; align-items:center; justify-content:center; background:#e5e7eb; font-size:32px; font-weight:700; color:#4b5563; }
+  .nm { font-size:22px; font-weight:700; }
+  .ds2 { color:#6b7280; margin-top:2px; }
+  .badge { display:inline-block; margin-top:6px; font-size:11px; padding:2px 10px; border-radius:99px; background:${staff.isActive === false ? "#fee2e2" : "#dcfce7"}; color:${staff.isActive === false ? "#b91c1c" : "#166534"}; font-weight:600; }
+  .body { padding:14px 20px 8px; }
+  .card { border:1px solid #e5e7eb; border-radius:8px; padding:10px 14px; margin-bottom:12px; break-inside:avoid; }
+  h3 { margin:0 0 8px; font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:${esc(brandColor)}; border-bottom:1px solid #e5e7eb; padding-bottom:5px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 20px; }
+  .k { font-size:10px; text-transform:uppercase; letter-spacing:.05em; color:#6b7280; }
+  .v { font-size:13px; font-weight:600; word-break:break-word; }
+  .entry { margin-bottom:8px; } .et { font-weight:700; font-size:13px; } .es { color:#4b5563; font-size:12px; } .ds { font-size:12px; margin-top:2px; }
+  table { width:100%; border-collapse:collapse; margin-top:4px; font-size:12px; }
+  th, td { border:1px solid #e5e7eb; padding:3px 8px; text-align:left; } th { background:#f3f4f6; }
+  .foot { padding:8px 20px 12px; color:#9ca3af; font-size:11px; text-align:right; }
+</style></head>
+<body><div class="wrap">
+  <div class="banner">
+    <div style="display:flex;align-items:center">${branchLogo ? `<img class="logo" src="${esc(branchLogo)}"/>` : ""}
+      <div><div class="co">${esc(staff.branch?.companyName || "Organization")}</div>
+      <div class="sub">Staff Report Card</div></div></div>
+  </div>
+  <div class="hero">${avatar}<div>
+    <div class="nm">${esc(staff.name)}</div>
+    <div class="ds2">${esc([staff.designation, staff.department].filter(filled).join(" · "))}</div>
+    <span class="badge">${staff.isActive === false ? "Inactive" : "Active"}</span>
+  </div></div>
+  <div class="body">
+    ${section("Job Details", job)}
+    ${section("Contact", contact)}
+    ${section("Personal & Family", personal)}
+    ${section("ID Details", ids)}
+    ${educationHtml}
+    ${experienceHtml}
+  </div>
+  <div class="foot">Generated: ${esc(new Date().toLocaleString())}</div>
+</div></body></html>`;
   };
 
   const printStaff = (staff: StaffMember) => {

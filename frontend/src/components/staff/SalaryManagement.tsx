@@ -1735,7 +1735,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -2618,7 +2618,7 @@ const SalaryManagement = () => {
 
       {/* Payment Modal */}
       {showPaymentModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center z-50 p-4 pt-8 backdrop-blur-sm overflow-y-auto">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm overflow-y-auto">
           <div className="bg-white shadow-2xl rounded-2xl w-full max-w-4xl my-auto">
             <div className="sticky top-0 bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4 border-b-2 border-green-700">
               <h3 className="text-xl font-bold text-white">

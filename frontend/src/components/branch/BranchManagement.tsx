@@ -173,8 +173,42 @@ const BranchManagement = () => {
     return () => window.removeEventListener("branchesUpdated", handler);
   }, [hasAccess, fetchBranches, fetchStats]);
 
+  // Field-by-field checks with a hint on how the value should look.
+  const validateForm = (isCreate: boolean): string | null => {
+    const f = formData;
+    const bad: string[] = [];
+    if (!f.name.trim()) bad.push("Name is required");
+    if (!f.code.trim()) bad.push("Code is required (e.g. BR001)");
+    if (!f.email.trim()) bad.push("Email is required");
+    else if (!/^\S+@\S+\.\S+$/.test(f.email.trim()))
+      bad.push("Email is invalid, use a format like name@example.com");
+    if (!f.phone.trim()) bad.push("Phone is required");
+    else if (!/^\d{10}$/.test(f.phone.trim()))
+      bad.push("Phone must be 10 digits, e.g. 9876543210");
+    if (f.website.trim() && !/^https?:\/\/.+\..+/.test(f.website.trim()))
+      bad.push("Website is invalid, start with http:// or https://, e.g. https://www.example.com");
+    if (!f.gstNumber.trim()) bad.push("GST number is required");
+    else if (
+      !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(f.gstNumber.trim())
+    )
+      bad.push("GST number is invalid, must be 15 characters like 22AAAAA0000A1Z5");
+    if (f.address.zipCode && !/^\d{6}$/.test(f.address.zipCode))
+      bad.push("Zip code must be 6 digits, e.g. 800001");
+    if (f.foundedYear && (+f.foundedYear < 1900 || +f.foundedYear > new Date().getFullYear()))
+      bad.push(`Founded year must be between 1900 and ${new Date().getFullYear()}`);
+    if (isCreate && !f.password) bad.push("Password is required");
+    else if (f.password && f.password.length < 6)
+      bad.push("Password must be at least 6 characters");
+    return bad.length ? bad.join("; ") : null;
+  };
+
   const handleCreateBranch = async (e: React.FormEvent) => {
     e.preventDefault();
+    const problem = validateForm(true);
+    if (problem) {
+      addNotification({ type: "error", title: "Please fix the form", message: problem });
+      return;
+    }
     try {
       const branchData = {
         ...formData,
@@ -210,6 +244,11 @@ const BranchManagement = () => {
   const handleUpdateBranch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBranch) return;
+    const problem = validateForm(false);
+    if (problem) {
+      addNotification({ type: "error", title: "Please fix the form", message: problem });
+      return;
+    }
 
     try {
       const branchData = {
@@ -378,13 +417,7 @@ const BranchManagement = () => {
               Manage your organization's branches and revenue
             </p>
           </div>
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            <span>Add Branch</span>
-          </button>
+          
         </div>
 
         {/* Stats Cards */}
@@ -448,6 +481,7 @@ const BranchManagement = () => {
                   className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
                 />
               </button>
+              
 
               {isStatusDropdownOpen && (
                 <>
@@ -476,6 +510,13 @@ const BranchManagement = () => {
                 </>
               )}
             </div>
+            <button
+            onClick={() => setShowCreateModal(true)}
+            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+          >
+            <Plus className="w-5 h-5" />
+            <span>Add Branch</span>
+          </button>
           </div>
         </div>
 
@@ -699,7 +740,7 @@ const BranchManagement = () => {
 
         {/* Create Modal */}
         {showCreateModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 mt-[-100px]">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[80vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
@@ -715,13 +756,14 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form onSubmit={handleCreateBranch} className="space-y-6">
+                <form noValidate onSubmit={handleCreateBranch} className="space-y-6">
                   {/* Form fields */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
                       <label className="text-sm">Name</label>
                       <input
                         name="name"
+                        required
                         value={formData.name}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -731,6 +773,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Code</label>
                       <input
                         name="code"
+                        required
                         value={formData.code}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -740,6 +783,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Email</label>
                       <input
                         name="email"
+                        required
                         type="email"
                         value={formData.email}
                         onChange={handleInputChange}
@@ -750,6 +794,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Phone</label>
                       <input
                         name="phone"
+                        required
                         value={formData.phone}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -768,14 +813,16 @@ const BranchManagement = () => {
                       <label className="text-sm">Industry</label>
                       <select
                         name="industry"
+                        required
                         value={formData.industry}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       >
                         <option>Photography</option>
-                        <option>Events</option>
-                        <option>Catering</option>
-                        <option>Hospitality</option>
+                        <option>Videography</option>
+                        <option>Event Planning</option>
+                        <option>Wedding Services</option>
+                        <option>Corporate</option>
                         <option>Other</option>
                       </select>
                     </div>
@@ -849,6 +896,7 @@ const BranchManagement = () => {
                       <label className="text-sm">GST Number</label>
                       <input
                         name="gstNumber"
+                        required
                         value={formData.gstNumber}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -873,6 +921,7 @@ const BranchManagement = () => {
                       </label>
                       <PasswordInput
                         name="password"
+                        required
                         value={formData.password}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -914,7 +963,7 @@ const BranchManagement = () => {
 
         {/* Edit Modal */}
         {showEditModal && selectedBranch && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 mt-[-100px]">
+          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-2xl max-h-[70vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
@@ -930,13 +979,14 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form onSubmit={handleUpdateBranch} className="space-y-6">
+                <form noValidate onSubmit={handleUpdateBranch} className="space-y-6">
                   {/* Form fields */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm">Name</label>
                       <input
                         name="name"
+                        required
                         value={formData.name}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -946,6 +996,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Code</label>
                       <input
                         name="code"
+                        required
                         value={formData.code}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -955,6 +1006,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Email</label>
                       <input
                         name="email"
+                        required
                         type="email"
                         value={formData.email}
                         onChange={handleInputChange}
@@ -965,6 +1017,7 @@ const BranchManagement = () => {
                       <label className="text-sm">Phone</label>
                       <input
                         name="phone"
+                        required
                         value={formData.phone}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
@@ -983,14 +1036,16 @@ const BranchManagement = () => {
                       <label className="text-sm">Industry</label>
                       <select
                         name="industry"
+                        required
                         value={formData.industry}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       >
                         <option>Photography</option>
-                        <option>Events</option>
-                        <option>Catering</option>
-                        <option>Hospitality</option>
+                        <option>Videography</option>
+                        <option>Event Planning</option>
+                        <option>Wedding Services</option>
+                        <option>Corporate</option>
                         <option>Other</option>
                       </select>
                     </div>
@@ -1064,6 +1119,7 @@ const BranchManagement = () => {
                       <label className="text-sm">GST Number</label>
                       <input
                         name="gstNumber"
+                        required
                         value={formData.gstNumber}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"

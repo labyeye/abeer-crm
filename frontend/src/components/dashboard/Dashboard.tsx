@@ -825,7 +825,13 @@ const Dashboard = () => {
           ? `₹${bookingStats
               .filter((b: BookingStat) => {
                 const s = String(b.status || "").toLowerCase();
-                return s !== "enquiry" && s !== "cancelled";
+                if (s === "enquiry" || s === "cancelled") return false;
+                const d = new Date(b.createdAt);
+                const now = new Date();
+                return (
+                  d.getMonth() === now.getMonth() &&
+                  d.getFullYear() === now.getFullYear()
+                );
               })
               .reduce(
                 (sum: number, b: BookingStat) =>
@@ -1243,7 +1249,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}

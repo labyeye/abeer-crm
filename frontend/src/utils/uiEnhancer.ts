@@ -150,6 +150,19 @@ function enhanceFields() {
     }
   });
 
+  // red * on the label of every required field
+  document.querySelectorAll<HTMLElement>(FIELD).forEach((el) => {
+    if (!(el as HTMLInputElement).required) return;
+    const l = labelFor(el);
+    if (!l || l.querySelector("[data-req]")) return;
+    const star = document.createElement("span");
+    star.dataset.req = "1";
+    star.textContent = " *";
+    star.style.color = "#dc2626";
+    star.style.fontWeight = "700";
+    l.appendChild(star);
+  });
+
   document
     .querySelectorAll<HTMLLabelElement>("label:not([data-fi])")
     .forEach((l) => {
@@ -386,9 +399,17 @@ async function exportTable(table: HTMLTableElement, kind: "pdf" | "xls") {
     return download(new Blob([html], { type: "application/vnd.ms-excel" }), `${base}.xls`);
   }
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
-  const doc = new jsPDF({ orientation: heads.length > 6 ? "landscape" : "portrait" });
-  doc.text(title, 14, 12);
-  autoTable(doc, { head: [heads], body: rows, startY: 18, styles: { fontSize: 8 } });
+  // jsPDF's built-in font has no ₹ or other non-Latin glyphs (they render as garbage)
+  const clean = (v: string) =>
+    v.replace(/₹/g, "Rs. ").replace(/[^\x20-\x7E\xA0-\xFF]/g, "").replace(/\s+/g, " ").trim();
+  const doc = new jsPDF({ orientation: "landscape" });
+  doc.text(clean(title), 14, 12);
+  autoTable(doc, {
+    head: [heads.map(clean)],
+    body: rows.map((r) => r.map(clean)),
+    startY: 18,
+    styles: { fontSize: 8 },
+  });
   doc.save(`${base}.pdf`);
 }
 
@@ -406,10 +427,6 @@ function buildToolbar(table: HTMLTableElement) {
   const bar = el("div", "flex flex-wrap items-center gap-2 px-3 py-2");
   bar.dataset.exportBar = "1";
   const refilter = () => applyFilters(table);
-
-  const search = el("input", `${INP} w-44`, { type: "search", placeholder: "Filter rows..." });
-  search.oninput = () => ((st.q = search.value), refilter());
-  bar.appendChild(search);
 
   if (dateCol >= 0) {
     const from = el("input", INP, { type: "date", title: "From date" });
@@ -489,15 +506,48 @@ function placeExport(table: HTMLTableElement) {
       !b.closest("[data-export-bar]") &&
       !b.closest("table") &&
       b.querySelector('svg[class*="lucide-plus"]') &&
-      /add|new|create/i.test(b.textContent || ""),
+      /add|new|create|record/i.test(b.textContent || ""),
   );
-  if (!addBtn?.parentElement || addBtn.parentElement.querySelector(":scope > [data-placed]")) return;
-  addBtn.parentElement.insertBefore(wrap, addBtn);
-  wrap.dataset.placed = "1";
-  wrap.dataset.table = "1";
+  if (addBtn?.parentElement) {
+    if (addBtn.parentElement.querySelector(":scope > [data-placed]")) return;
+    addBtn.parentElement.insertBefore(wrap, addBtn);
+    // title on the left; Export + Add pushed together to the right
+    wrap.style.marginLeft = "auto";
+    wrap.style.marginRight = "0.75rem";
+    wrap.dataset.placed = "1";
+    wrap.dataset.table = "1";
+    return;
+  }
+  // no "Add" button: pin Export to the right of the nearest heading above the table
+  const HEAD = "h1,h2,h3";
+  let node: HTMLElement | null = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement;
+  for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
+    for (let sib = node.previousElementSibling as HTMLElement | null; sib; sib = sib.previousElementSibling as HTMLElement | null) {
+      if (sib.dataset.exportBar || sib.dataset.placed) continue;
+      const h = sib.matches(HEAD) ? sib : sib.querySelector(HEAD);
+      if (!h) continue;
+      const host = (sib.matches(HEAD) ? sib.parentElement : sib) as HTMLElement;
+      if (!host || host.querySelector(":scope > [data-placed]")) return;
+      host.classList.add("relative");
+      wrap.className = "absolute top-0 right-0";
+      host.appendChild(wrap);
+      wrap.dataset.placed = "1";
+      wrap.dataset.table = "1";
+      return;
+    }
+  }
 }
 
+// pages that should not get the filter / export toolbar
+const NO_TOOLBAR_PATHS = ["/bookings"];
+// pages that keep only the Export button (moved beside the page's main button)
+const EXPORT_ONLY_PATHS = ["/receive-payments"];
+
 function addExportBars() {
+  if (NO_TOOLBAR_PATHS.includes(window.location.pathname.replace(/\/+$/, ""))) {
+    document.querySelectorAll<HTMLElement>("[data-export-bar], [data-placed]").forEach((n) => n.remove());
+    return;
+  }
   // an export control that was moved to a header goes away with its table
   document.querySelectorAll<HTMLElement>("[data-placed]").forEach((w) => {
     const alive = Array.from(document.querySelectorAll<HTMLTableElement>("table[data-exp]")).some(
@@ -509,7 +559,7 @@ function addExportBars() {
     if (!bar.nextElementSibling?.querySelector("table")) bar.remove();
   });
   document.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
-    if (table.closest(OVERLAY)) return;
+    if (table.closest(OVERLAY) || table.closest("[data-no-toolbar]")) return;
     if (!table.dataset.exp) {
       if (bodyRows(table).length < 2 || table.querySelectorAll("thead th").length < 2) return;
       table.dataset.exp = "1";
@@ -523,6 +573,10 @@ function addExportBars() {
       applyFilters(table);
       syncBulk(table, bar);
       placeExport(table);
+      // nothing left in the toolbar once Export moved to the header: drop the empty row
+      const exportOnly = EXPORT_ONLY_PATHS.includes(window.location.pathname.replace(/\/+$/, ""));
+      if (exportOnly && exportWraps.get(table)?.dataset.placed) bar.style.display = "none";
+      else bar.style.display = Array.from(bar.children).some((c) => !(c as HTMLElement).classList.contains("flex-1")) ? "" : "none";
     }
   });
 }

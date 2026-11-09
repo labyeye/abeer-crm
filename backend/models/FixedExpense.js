@@ -29,6 +29,7 @@ const FixedExpenseSchema = new mongoose.Schema(
         amount: { type: Number, default: 0 },
         paid: { type: Boolean, default: false },
         paidAt: { type: Date },
+        transactionId: { type: String, trim: true },
       },
     ],
   },

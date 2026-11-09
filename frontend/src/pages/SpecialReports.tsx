@@ -50,6 +50,36 @@ type ReportType =
   | "balanceSheet"
   | "dues";
 
+// Calendar-day key (YYYY-MM-DD) for a stored date. Fixed-expense paidAt values
+// are saved as UTC midnight of the chosen day, so those use the UTC date; real
+// timestamps use the local date. Comparing day keys avoids timezone drift that
+// dropped payments made on the end date of the range.
+const dayKey = (d: unknown): string => {
+  const dt = new Date(d as string);
+  if (isNaN(dt.getTime())) return "";
+  const utcMidnight =
+    dt.getUTCHours() === 0 && dt.getUTCMinutes() === 0 && dt.getUTCSeconds() === 0;
+  if (utcMidnight) return dt.toISOString().slice(0, 10);
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const day = String(dt.getDate()).padStart(2, "0");
+  return `${dt.getFullYear()}-${m}-${day}`;
+};
+const inDayRange = (d: unknown, from?: string, to?: string) => {
+  const k = dayKey(d);
+  if (!k) return false;
+  if (from && k < from.slice(0, 10)) return false;
+  if (to && k > to.slice(0, 10)) return false;
+  return true;
+};
+// Fixed expenses saved without a branch belong to every branch's report.
+const forBranch = (list: any[], branchId?: string) =>
+  !branchId
+    ? list
+    : list.filter((e) => {
+        const b = e?.branch?._id || e?.branch;
+        return !b || String(b) === String(branchId);
+      });
+
 const SpecialReports = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
@@ -1887,12 +1917,13 @@ const SpecialReports = () => {
             }
 
             try {
-              const fixedRes = await fixedExpenseAPI.getFixedExpenses({
-                branch: selectedBranchId,
-              });
-              let fixed = Array.isArray(fixedRes)
-                ? fixedRes
-                : fixedRes?.data || fixedRes?.expenses || [];
+              const fixedRes = await fixedExpenseAPI.getFixedExpenses({});
+              let fixed = forBranch(
+                Array.isArray(fixedRes)
+                  ? fixedRes
+                  : fixedRes?.data || fixedRes?.expenses || [],
+                selectedBranchId,
+              );
 
               try {
                 if (
@@ -1902,9 +1933,12 @@ const SpecialReports = () => {
                   const tryAll = await fixedExpenseAPI.getFixedExpenses({
                     active: true,
                   });
-                  const maybeAll = Array.isArray(tryAll)
-                    ? tryAll
-                    : tryAll?.data || tryAll?.expenses || [];
+                  const maybeAll = forBranch(
+                    Array.isArray(tryAll)
+                      ? tryAll
+                      : tryAll?.data || tryAll?.expenses || [],
+                    selectedBranchId,
+                  );
                   if (
                     Array.isArray(maybeAll) &&
                     maybeAll.length > (fixed?.length || 0)
@@ -1934,54 +1968,34 @@ const SpecialReports = () => {
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
                   paidAt: p.paidAt || null,
+                  transactionId: p.transactionId || "",
                 }));
 
                 // Only include paid payments in the expense report
                 const inRange = normalized.filter((p: any) => {
                   if (!p.paid) return false;
                   if (!p.date) return false;
-                  const pd = new Date(p.date);
-                  if (sDate && eDate) return pd >= sDate && pd <= eDate;
+                  if (sDate && eDate) return inDayRange(p.date, startDate, endDate);
                   return true;
                 });
 
-                if (inRange.length > 0 || (!sDate && !eDate)) {
-                  const row: any = {
-                    name: exp.title || exp.name,
-                    category: exp.category,
-                    frequency: exp.recurrence || exp.frequency,
-                    emiDetails: exp.emiDetails || exp.emiDetail || null,
-                    payments: normalized,
-                    paymentDates: inRange.map((p: any) => p.date),
-                    paid: true,
-                    amount: inRange.reduce(
-                      (s: number, p: any) => s + (Number(p.amount) || 0),
-                      0,
-                    ),
-                  };
-
-                  if (sDate && eDate && row.amount === 0) {
-                    return;
-                  }
-
-                  expenseCategories.fixed.push(row);
-                } else if (
-                  exp.isActive !== false &&
-                  exp.startDate &&
-                  (!sDate || new Date(exp.startDate) <= eDate!) &&
-                  (!eDate || !exp.endDate || new Date(exp.endDate) >= sDate!)
-                ) {
+                // one row per actual payment (paid entries in the payments array)
+                inRange.forEach((pay: any) => {
+                  const amt = Number(pay.amount) || 0;
+                  if (amt <= 0) return;
                   expenseCategories.fixed.push({
                     name: exp.title || exp.name,
                     category: exp.category,
                     frequency: exp.recurrence || exp.frequency,
                     emiDetails: exp.emiDetails || exp.emiDetail || null,
                     payments: normalized,
-                    paymentDates: [],
-                    paid: false,
-                    amount: Number(exp.amount) || 0,
+                    paymentDates: [pay.date],
+                    date: pay.date,
+                    transactionId: pay.transactionId || "",
+                    paid: true,
+                    amount: amt,
                   });
-                }
+                });
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
@@ -2303,12 +2317,13 @@ const SpecialReports = () => {
             }
 
             try {
-              const fixedRes = await fixedExpenseAPI.getFixedExpenses({
-                branch: selectedBranchId,
-              });
-              let fixed = Array.isArray(fixedRes)
-                ? fixedRes
-                : fixedRes?.data || fixedRes?.expenses || [];
+              const fixedRes = await fixedExpenseAPI.getFixedExpenses({});
+              let fixed = forBranch(
+                Array.isArray(fixedRes)
+                  ? fixedRes
+                  : fixedRes?.data || fixedRes?.expenses || [],
+                selectedBranchId,
+              );
 
               if (
                 (!Array.isArray(fixed) || fixed.length < 2) &&
@@ -2318,9 +2333,12 @@ const SpecialReports = () => {
                   const tryAll = await fixedExpenseAPI.getFixedExpenses({
                     active: true,
                   });
-                  const maybeAll = Array.isArray(tryAll)
-                    ? tryAll
-                    : tryAll?.data || tryAll?.expenses || [];
+                  const maybeAll = forBranch(
+                    Array.isArray(tryAll)
+                      ? tryAll
+                      : tryAll?.data || tryAll?.expenses || [],
+                    selectedBranchId,
+                  );
                   if (
                     Array.isArray(maybeAll) &&
                     maybeAll.length > (fixed?.length || 0)
@@ -2345,47 +2363,27 @@ const SpecialReports = () => {
                       : p.month || p.paidAt || null,
                   amount: p.amount || exp.amount || 0,
                   paid: !!p.paid,
+                  transactionId: p.transactionId || "",
                 }));
 
                 const inRange = normalized.filter((p: any) => {
                   if (!p.paid) return false;
                   if (!p.date) return false;
-                  const pd = new Date(p.date);
-                  if (sDate && eDate) return pd >= sDate && pd <= eDate;
+                  if (sDate && eDate) return inDayRange(p.date, startDate, endDate);
                   return true;
                 });
 
-                const amountInRange = inRange.reduce(
-                  (s: number, p: any) => s + (Number(p.amount) || 0),
-                  0,
-                );
-
-                if (amountInRange > 0) {
-                  const latestPayment =
-                    inRange.length > 0 ? inRange[inRange.length - 1] : null;
+                // one row per actual payment (paid entries in the payments array)
+                inRange.forEach((pay: any) => {
+                  const amt = Number(pay.amount) || 0;
+                  if (amt <= 0) return;
                   expenseCategories.fixed.push({
                     name: exp.title || exp.name,
-                    amount: amountInRange,
-                    date:
-                      latestPayment?.date ||
-                      exp.startDate ||
-                      exp.createdAt ||
-                      null,
+                    amount: amt,
+                    date: pay.date,
+                    transactionId: pay.transactionId || "",
                   });
-                } else if (inRange.length === 0) {
-                  const activeInRange =
-                    exp.isActive !== false &&
-                    exp.startDate &&
-                    (!sDate || new Date(exp.startDate) <= eDate!) &&
-                    (!eDate || !exp.endDate || new Date(exp.endDate) >= sDate!);
-                  if (activeInRange) {
-                    expenseCategories.fixed.push({
-                      name: exp.title || exp.name,
-                      amount: Number(exp.amount) || 0,
-                      date: exp.startDate || exp.createdAt || null,
-                    });
-                  }
-                }
+                });
               });
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
@@ -3177,7 +3175,7 @@ const SpecialReports = () => {
         </div>
 
         {showPreview && (
-          <div className="bg-white rounded-lg shadow-sm p-6">
+          <div data-no-toolbar className="bg-white rounded-lg shadow-sm p-6">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
               <div className="flex items-center gap-2">
