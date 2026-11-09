@@ -581,6 +581,50 @@ function addExportBars() {
   });
 }
 
+// Red "*" on every required field: labels that already end in "*" and labels
+// whose input / select / textarea has the `required` attribute.
+const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea';
+function markRequired() {
+  document.querySelectorAll<HTMLLabelElement>("label").forEach((label) => {
+    if (label.closest("[data-no-req]")) return;
+    const own = label.querySelector("[data-req]");
+    const redStar = Array.from(label.querySelectorAll("span")).some(
+      (sp) => sp.textContent?.trim() === "*" && !sp.hasAttribute("data-req"),
+    );
+    let control: Element | null = null;
+    if (label.htmlFor) control = document.getElementById(label.htmlFor);
+    if (!control) control = label.querySelector(FIELD);
+    if (!control) {
+      const parent = label.parentElement;
+      const cand = parent ? Array.from(parent.querySelectorAll(FIELD)) : [];
+      control = cand.find((c) => label.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
+    }
+    const isRequired = !!control && (control as HTMLInputElement).required;
+    // plain-text "*" at the end of the label text
+    let textStar = false;
+    const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    let n: Node | null;
+    while ((n = walker.nextNode())) {
+      if (/\*\s*$/.test(n.nodeValue || "") && !(n.parentElement && n.parentElement.hasAttribute("data-req"))) {
+        textStar = true;
+        n.nodeValue = (n.nodeValue || "").replace(/\s*\*\s*$/, " ");
+      }
+    }
+    if (redStar) return;
+    if (!(textStar || isRequired)) {
+      own?.remove();
+      return;
+    }
+    if (!own) {
+      const star = document.createElement("span");
+      star.dataset.req = "1";
+      star.className = "text-red-500";
+      star.textContent = "*";
+      label.appendChild(star);
+    }
+  });
+}
+
 export function installUiEnhancer() {
   if (window.location.pathname.startsWith("/public/")) return; // headless PDF pages
   patchNative();
@@ -590,6 +634,7 @@ export function installUiEnhancer() {
     clearTimeout(t);
     t = window.setTimeout(() => {
       enhanceFields();
+      markRequired();
       tagStatCards();
       addExportBars();
     }, 120);
