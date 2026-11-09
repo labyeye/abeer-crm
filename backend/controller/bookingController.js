@@ -808,6 +808,104 @@ async function notifyAssignedStaffForBooking(bookingId) {
   }
 }
 
+// Tell the client (and any staff who were already notified) that a booking was
+// cancelled. Client is only messaged if they had actually been given a
+// confirmed booking — cancelling a mere enquiry/quotation stays silent.
+async function notifyBookingCancelled(bookingId, oldStatus, sentBy) {
+  const WhatsAppLog = require("../models/WhatsAppLog");
+  const booking = await Booking.findById(bookingId)
+    .populate("client", "name phone whatsapp")
+    .lean();
+  if (!booking) return;
+  const bookingNumber = booking.bookingNumber || "";
+
+  const alreadyDone = await WhatsAppLog.findOne({
+    entityId: booking._id,
+    automationType: /^booking_cancelled_/,
+  });
+  if (alreadyDone) return;
+
+  if (["confirmed", "in_progress", "completed"].includes(oldStatus)) {
+    const phone = booking.client?.whatsapp || booking.client?.phone;
+    if (phone) {
+      await whatsappService.sendBookingCancelled({
+        to: phone,
+        recipientName: booking.client?.name,
+        clientName: booking.client?.name || "Customer",
+        bookingNumber,
+        entityId: booking._id,
+        branch: booking.branch,
+        sentBy,
+      });
+    }
+  }
+
+  // staff who received an assignment message for this booking
+  const assigned = await WhatsAppLog.find({
+    entityId: booking._id,
+    automationType: /^staff_assignment_/,
+    status: { $in: ["sent", "delivered", "read"] },
+  }).lean();
+  const seen = new Set();
+  for (const l of assigned) {
+    if (!l.recipientPhone || seen.has(l.recipientPhone)) continue;
+    seen.add(l.recipientPhone);
+    await whatsappService.sendStaffBookingCancelled({
+      to: l.recipientPhone,
+      recipientName: l.recipientName,
+      staffName: l.recipientName || "Team",
+      bookingNumber,
+      entityId: booking._id,
+      branch: booking.branch,
+      sentBy,
+      automationType: `booking_cancelled_staff_${l.recipientPhone}`,
+    });
+  }
+}
+
+// Staff who were told about a booking and have since been removed from it get
+// a "you've been unassigned" message.
+async function notifyRemovedStaff(bookingId, removedIds, sentBy) {
+  const WhatsAppLog = require("../models/WhatsAppLog");
+  const booking = await Booking.findById(bookingId).lean();
+  if (!booking) return;
+  const bookingNumber = booking.bookingNumber || "";
+
+  for (const id of removedIds) {
+    const lastAssign = await WhatsAppLog.findOne({
+      entityId: booking._id,
+      automationType: new RegExp(`^staff_assignment_${id}`),
+      status: { $in: ["sent", "delivered", "read"] },
+    }).sort({ createdAt: -1 });
+    if (!lastAssign?.recipientPhone) continue;
+
+    // already told after the most recent assignment message?
+    const told = await WhatsAppLog.findOne({
+      entityId: booking._id,
+      automationType: `staff_unassigned_${id}`,
+      createdAt: { $gt: lastAssign.createdAt },
+    });
+    if (told) continue;
+
+    await whatsappService.sendStaffUnassigned({
+      to: lastAssign.recipientPhone,
+      recipientName: lastAssign.recipientName,
+      staffName: lastAssign.recipientName || "Team",
+      bookingNumber,
+      // same details the staff member was originally told
+      clientName: lastAssign.metadata?.clientName,
+      eventDateTime: lastAssign.metadata?.eventDateTime,
+      service: lastAssign.metadata?.service,
+      venueAndAddress: lastAssign.metadata?.venueAndAddress,
+      clientPhone: lastAssign.metadata?.clientPhone,
+      entityId: booking._id,
+      branch: booking.branch,
+      sentBy,
+      automationType: `staff_unassigned_${id}`,
+    });
+  }
+}
+
 async function _autoSendDataCollectionWA(bookingId, sentBy, branchId) {
   if (await _wasAutoSentRecently(bookingId, "auto_data_collection", 60)) return;
 
@@ -2121,6 +2219,15 @@ const updateBooking = asyncHandler(async (req, res) => {
   const staffAssignmentChanged = newStaffIds.some((id) => !oldStaffIds.has(id));
   const statusLeftEnquiry = oldStatus === "enquiry" && nextStatus !== "enquiry";
 
+  // staff removed from the booking entirely (cancellation has its own message)
+  const newStaffSet = new Set(newStaffIds);
+  const removedStaffIds = [...oldStaffIds].filter((id) => !newStaffSet.has(id));
+  if (removedStaffIds.length && nextStatus !== "cancelled") {
+    notifyRemovedStaff(booking._id, removedStaffIds, req.user?._id).catch(
+      (err) => console.error("[WA] Staff unassign notify error:", err.message),
+    );
+  }
+
   if (
     nextStatus !== "enquiry" &&
     (staffAssignmentChanged || statusLeftEnquiry)
@@ -2201,6 +2308,11 @@ const updateBooking = asyncHandler(async (req, res) => {
     } catch (err) {
       console.error("Error updating branch stats after booking update:", err);
     }
+  }
+  if (req.body.status === "cancelled" && oldStatus !== "cancelled") {
+    notifyBookingCancelled(booking._id, oldStatus, req.user?._id).catch((err) =>
+      console.error("[WA] Booking cancelled notify failed:", err.message),
+    );
   }
   try {
     if (req.body.status === "cancelled" && oldStatus !== "cancelled") {
