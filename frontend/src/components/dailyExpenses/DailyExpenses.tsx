@@ -373,7 +373,7 @@ const DailyExpenses = () => {
       </div>
 
       {showForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center z-50 p-4 pt-8">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg flex justify-between items-center">
               <div>
@@ -999,7 +999,7 @@ const DailyExpenses = () => {
       )}
 
       {showFixedExpenses && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-top justify-center z-40 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
             <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
           </div>

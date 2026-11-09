@@ -161,6 +161,7 @@ const createClient = asyncHandler(async (req, res, next) => {
   const {
     name,
     phone,
+    alternatePhone,
     email,
     whatsapp,
     address,
@@ -240,6 +241,7 @@ const createClient = asyncHandler(async (req, res, next) => {
   const clientData = {
     name,
     phone,
+    alternatePhone,
     email,
     whatsapp,
     address,
@@ -286,7 +288,8 @@ const updateClient = asyncHandler(async (req, res) => {
   const payload = {};
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
-    if (v === "" || v === undefined) return;
+    if (v === undefined) return;
+    if (v === "" && k !== "alternatePhone") return;
     payload[k] = v;
   });
 

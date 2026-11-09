@@ -255,14 +255,8 @@ class WhatsAppService {
         waMessageId: waMessageId || undefined,
       });
 
-      this._notifyAdminOfSend({
-        recipientType,
-        recipientName,
-        templateName,
-        automationType,
-        sentBy,
-        branch,
-      });
+      // Admin is notified only once Meta confirms delivery (webhook), never
+      // on send or failure — see whatsappController webhook "delivered".
 
       return { success: true, logId: log._id.toString(), waMessageId };
     } catch (err) {
@@ -276,25 +270,15 @@ class WhatsAppService {
         errorMessage,
       });
 
-      this._notifyAdminOfSend({
-        recipientType,
-        recipientName,
-        templateName,
-        automationType,
-        sentBy,
-        branch,
-        errorMessage,
-      });
-
       // Don't throw — caller decides how to handle
       return { success: false, logId: log._id.toString(), error: errorMessage };
     }
   }
 
   /**
-   * Every outgoing message — whether triggered manually by a staff member
-   * or fired automatically by the scheduler — should also reach the admin,
-   * so the admin always has visibility regardless of how the message went out.
+   * Admin visibility for outgoing messages. Called from the delivery webhook
+   * only, so the admin hears about messages that were actually DELIVERED and
+   * never about failed ones.
    * Skips 'admin' recipients themselves to avoid notifying admin about
    * admin notifications.
    */

@@ -197,7 +197,7 @@ const ActivityLogs: React.FC = () => {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/40" onClick={() => setOpen(null)}>
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setOpen(null)}>
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5 space-y-2 text-sm" onClick={(e) => e.stopPropagation()}>
             <p className="font-semibold text-gray-900">{open.summary}</p>
             {[

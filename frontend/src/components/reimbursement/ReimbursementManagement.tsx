@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plus,
   Trash2,
@@ -25,8 +25,7 @@ import {
 } from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
-import { useReactToPrint } from "react-to-print";
-import ReimbursementPDFTemplate from "./ReimbursementPDFTemplate";
+import { previewReceivePaymentPdf } from "../finance/receivePaymentPdf";
 import { BranchDropdown } from "../common/BranchDropdown";
 import { useBranchFilter } from "../../hooks";
 import StatCard from "../ui/StatCard";
@@ -103,9 +102,6 @@ const ReimbursementManagement: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [showPDFModal, setShowPDFModal] = useState(false);
-  const [pdfReimbursementData, setPdfReimbursementData] =
-    useState<Reimbursement | null>(null);
 
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
   const [isFilterTypeOpen, setIsFilterTypeOpen] = useState(false);
@@ -115,14 +111,6 @@ const ReimbursementManagement: React.FC = () => {
   const [openReimbursementTypeIndex, setOpenReimbursementTypeIndex] = useState<
     number | null
   >(null);
-  const pdfRef = useRef<HTMLDivElement>(null);
-
-  const handlePrint = useReactToPrint({
-    contentRef: pdfRef,
-    documentTitle: `Reimbursement_${
-      pdfReimbursementData?._id?.slice(-8) || "Voucher"
-    }`,
-  });
 
   const [formData, setFormData] = useState<{
     staff: string;
@@ -544,9 +532,39 @@ const ReimbursementManagement: React.FC = () => {
     setShowViewModal(true);
   };
 
-  const handlePrintVoucher = (reimbursement: Reimbursement) => {
-    setPdfReimbursementData(reimbursement);
-    setShowPDFModal(true);
+  // Prints on the same cheque-style receipt sheet used for received payments
+  const handlePrintVoucher = async (reimbursement: Reimbursement) => {
+    try {
+      const items = reimbursement.items || [];
+      const types = Array.from(new Set(items.map((i) => i.reimbursementType)));
+      const first = items[0];
+      const reference =
+        first?.upiId || first?.bankAccountDetails?.accountNumber || "";
+      const purposes = items
+        .map((i) => i.purpose)
+        .filter(Boolean)
+        .join(", ");
+      const payee = reimbursement.staff || reimbursement.client;
+      await previewReceivePaymentPdf({
+        _id: reimbursement._id,
+        receiptNumber: reimbursement._id.slice(-8).toUpperCase(),
+        date: first?.date || reimbursement.createdAt,
+        amount: reimbursement.totalAmount,
+        method: types.length === 1 ? types[0].replace(" ", "_") : "",
+        reference,
+        notes: [purposes, reimbursement.notes].filter(Boolean).join(" | "),
+        client: payee
+          ? { name: payee.name, phone: payee.phone }
+          : undefined,
+        booking: reimbursement.booking,
+      });
+    } catch (e) {
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to generate reimbursement receipt",
+      });
+    }
   };
 
   const handleStatusChange = async (
@@ -673,38 +691,34 @@ const ReimbursementManagement: React.FC = () => {
           </div>
 
           {}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
             <StatCard
               title="Total"
               value={stats.total}
               icon={Wallet}
-              color="#3b82f6"
+              color="bg-primary"
               iconColor="text-white"
-              iconBg="bg-blue-500"
             />
             <StatCard
               title="Pending"
               value={stats.pending}
               icon={Clock}
-              color="#f59e0b"
+              color="bg-secondary"
               iconColor="text-white"
-              iconBg="bg-yellow-500"
             />
             <StatCard
               title="Approved"
               value={stats.approved}
               icon={CheckCircle}
-              color="#10b981"
+              color="bg-primary"
               iconColor="text-white"
-              iconBg="bg-green-500"
             />
             <StatCard
               title="Total Amount"
               value={`₹${stats.totalAmount.toLocaleString("en-IN")}`}
               icon={DollarSign}
-              color="#8b5cf6"
+              color="bg-secondary"
               iconColor="text-white"
-              iconBg="bg-purple-500"
             />
           </div>
 
@@ -901,14 +915,14 @@ const ReimbursementManagement: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleView(reimbursement)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-primary"
                         title="View"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handlePrintVoucher(reimbursement)}
-                        className="p-2 text-purple-600 hover:bg-purple-50 rounded-lg transition"
+                        className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-secondary"
                         title="Print"
                       >
                         <Printer className="w-4 h-4" />
@@ -917,14 +931,14 @@ const ReimbursementManagement: React.FC = () => {
                         <>
                           <button
                             onClick={() => handleEdit(reimbursement)}
-                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition"
+                            className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-primary"
                             title="Edit"
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDelete(reimbursement._id)}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                            className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-rose-600"
                             title="Delete"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -1067,35 +1081,35 @@ const ReimbursementManagement: React.FC = () => {
                           <div className="flex gap-2">
                             <button
                               onClick={() => handleView(reimbursement)}
-                              className="text-blue-600 hover:text-blue-900"
+                              className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-primary"
                               title="View"
                             >
-                              <Eye className="w-5 h-5" />
+                              <Eye className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => handlePrintVoucher(reimbursement)}
-                              className="text-purple-600 hover:text-purple-900"
+                              className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-secondary"
                               title="Print Voucher"
                             >
-                              <Printer className="w-5 h-5" />
+                              <Printer className="w-4 h-4" />
                             </button>
                             {user?.role !== "staff" && (
                               <>
                                 <button
                                   onClick={() => handleEdit(reimbursement)}
-                                  className="text-green-600 hover:text-green-900"
+                                  className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-primary"
                                   title="Edit"
                                 >
-                                  <Edit className="w-5 h-5" />
+                                  <Edit className="w-4 h-4" />
                                 </button>
                                 <button
                                   onClick={() =>
                                     handleDelete(reimbursement._id)
                                   }
-                                  className="text-red-600 hover:text-red-900"
+                                  className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-rose-600"
                                   title="Delete"
                                 >
-                                  <Trash2 className="w-5 h-5" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               </>
                             )}
@@ -1319,45 +1333,6 @@ const ReimbursementManagement: React.FC = () => {
           </div>
         )}
 
-        {}
-        {showPDFModal && pdfReimbursementData && (
-          <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex justify-between items-center mb-6">
-                  <h2 className="text-xl font-semibold">
-                    Reimbursement Voucher Preview
-                  </h2>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={handlePrint}
-                      className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors"
-                    >
-                      <Printer className="w-5 h-5" />
-                      <span className="font-semibold">Print</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowPDFModal(false);
-                        setPdfReimbursementData(null);
-                      }}
-                      className="text-gray-500 hover:text-gray-700"
-                    >
-                      <X className="w-6 h-6" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border border-gray-300 rounded-lg overflow-hidden">
-                  <ReimbursementPDFTemplate
-                    ref={pdfRef}
-                    data={pdfReimbursementData}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
@@ -1804,7 +1779,7 @@ const ReimbursementManagement: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handleRemoveRow(index)}
-                              className="text-red-600 hover:text-red-900"
+                              className="p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 bg-rose-600"
                             >
                               <Trash2 className="w-5 h-5" />
                             </button>

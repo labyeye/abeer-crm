@@ -59,7 +59,7 @@ export default function FeedbackHost() {
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-[10000]"
+      className="fixed inset-0 bg-black/50 z-[10000] flex items-center justify-center p-4"
       onClick={() => item.kind !== "confirm" && setItem(null)}
     >
       <div

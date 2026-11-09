@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Send, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { whatsappAPI, bookingAPI } from "../../services/api";
 
@@ -84,8 +85,10 @@ export const WhatsAppSendModal: React.FC<SendModalProps> = ({
   result,
 }) => {
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-[9999] flex items-start justify-center pt-6 px-4 bg-black/40">
+  // Portal to <body>: inside a transformed table/page wrapper `fixed` would be
+  // positioned relative to that wrapper and the modal would need scrolling.
+  return createPortal(
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center px-4 bg-black/40">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b">
@@ -203,7 +206,8 @@ export const WhatsAppSendModal: React.FC<SendModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -561,63 +565,65 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
       </button>
 
       {/* Template picker modal */}
-      {menuOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setMenuOpen(false)}
-        >
+      {menuOpen &&
+        createPortal(
           <div
-            className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setMenuOpen(false)}
           >
-            <div className="flex items-center justify-between px-5 py-4 bg-[#25D366]/10 border-b border-gray-100">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shrink-0">
-                  <WhatsAppIcon className="w-5 h-5" />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-base font-semibold text-gray-900">
-                    Send via WhatsApp
-                  </h3>
-                  <p className="text-xs text-gray-500 truncate">
-                    {recipientName || "Client"}
-                    {recipientPhone ? ` · ${recipientPhone}` : ""}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMenuOpen(false)}
-                className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1"
-                aria-label="Close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="p-3 max-h-[70vh] overflow-y-auto space-y-1.5">
-              {options.map((opt) => (
-                <button
-                  key={opt.templateName}
-                  onClick={() => {
-                    setSelected(opt);
-                    setMenuOpen(false);
-                  }}
-                  className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 text-left hover:border-[#25D366] hover:bg-[#25D366]/5 transition-colors"
-                >
-                  <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-800">
-                      {opt.label}
-                    </span>
-                    <span className="block text-xs text-gray-400 truncate">
-                      {opt.templateDisplayName}
-                    </span>
+            <div
+              className="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-5 py-4 bg-[#25D366]/10 border-b border-gray-100">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center shrink-0">
+                    <WhatsAppIcon className="w-5 h-5" />
                   </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-gray-900">
+                      Send via WhatsApp
+                    </h3>
+                    <p className="text-xs text-gray-500 truncate">
+                      {recipientName || "Client"}
+                      {recipientPhone ? ` · ${recipientPhone}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setMenuOpen(false)}
+                  className="text-gray-400 hover:text-gray-700 text-2xl leading-none px-1"
+                  aria-label="Close"
+                >
+                  ×
                 </button>
-              ))}
+              </div>
+              <div className="p-3 max-h-[70vh] overflow-y-auto space-y-1.5">
+                {options.map((opt) => (
+                  <button
+                    key={opt.templateName}
+                    onClick={() => {
+                      setSelected(opt);
+                      setMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 text-left hover:border-[#25D366] hover:bg-[#25D366]/5 transition-colors"
+                  >
+                    <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-gray-800">
+                        {opt.label}
+                      </span>
+                      <span className="block text-xs text-gray-400 truncate">
+                        {opt.templateDisplayName}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
 
       {/* Send modal */}
       {selected && (
@@ -738,9 +744,9 @@ export function buildBookingOptions(booking: {
       ],
     },
     {
-      label: "Send Confirmation",
+      label: "Send Invoice",
       templateName: "booking_confirmation",
-      templateDisplayName: "Booking Confirmation",
+      templateDisplayName: "Invoice",
       variablePreview: [
         { label: "Client", value: clientName },
         { label: "Invoice No.", value: bn },

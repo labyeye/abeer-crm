@@ -16,6 +16,7 @@ const clientSchema = new mongoose.Schema(
       required: true,
     },
     email: String,
+    alternatePhone: { type: String, trim: true },
     whatsapp: String,
     address: {
       street: String,

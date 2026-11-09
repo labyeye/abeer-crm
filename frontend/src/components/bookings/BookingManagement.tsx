@@ -214,8 +214,9 @@ const BookingManagement = () => {
     reject: (err: Error) => void;
   } | null>(null);
 
-  const [gstExportStartDate, setGstExportStartDate] = useState("");
-  const [gstExportEndDate, setGstExportEndDate] = useState("");
+  const [showGstExportModal, setShowGstExportModal] = useState(false);
+  const [gstExportMonth, setGstExportMonth] = useState(new Date().getMonth());
+  const [gstExportYear, setGstExportYear] = useState(new Date().getFullYear());
   const [gstExportLoading, setGstExportLoading] = useState(false);
 
   const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
@@ -1670,12 +1671,8 @@ const BookingManagement = () => {
       };
 
       const getReturnPeriod = () => {
-        const refDate = gstExportEndDate
-          ? new Date(gstExportEndDate)
-          : new Date();
-        const month = String(refDate.getMonth() + 1).padStart(2, "0");
-        const year = refDate.getFullYear();
-        return `${month}${year}`;
+        const month = String(gstExportMonth + 1).padStart(2, "0");
+        return `${month}${gstExportYear}`;
       };
 
       const sanitizeInvoiceNumber = (booking: any) =>
@@ -1706,11 +1703,18 @@ const BookingManagement = () => {
       const sellerStateCode = getStateCodeFromGstin(sellerGstin) || "10";
 
       const inDateRange = (bookingDateValue: any) => {
-        if (!gstExportStartDate || !gstExportEndDate) return true;
+        if (!bookingDateValue) return false;
         const bookingDate = new Date(bookingDateValue);
-        const startDate = new Date(gstExportStartDate);
-        const endDate = new Date(gstExportEndDate);
-        endDate.setHours(23, 59, 59, 999);
+        const startDate = new Date(gstExportYear, gstExportMonth, 1, 0, 0, 0, 0);
+        const endDate = new Date(
+          gstExportYear,
+          gstExportMonth + 1,
+          0,
+          23,
+          59,
+          59,
+          999,
+        );
         return bookingDate >= startDate && bookingDate <= endDate;
       };
 
@@ -1821,12 +1825,6 @@ const BookingManagement = () => {
         const status = String(booking?.status || "").toLowerCase();
         if (status === "enquiry") return false;
 
-        const applyGST =
-          (booking?.pricing as any)?.applyGST === true ||
-          Number((booking?.pricing as any)?.gstAmount || 0) > 0 ||
-          Number((booking?.pricing as any)?.gstRate || 0) > 0;
-        if (!applyGST) return false;
-
         return inDateRange(booking?.createdAt);
       });
 
@@ -1912,11 +1910,7 @@ const BookingManagement = () => {
       const link = document.createElement("a");
       link.href = url;
 
-      const dateRange =
-        gstExportStartDate && gstExportEndDate
-          ? `${gstExportStartDate}_to_${gstExportEndDate}`
-          : "all";
-      link.download = `GSTR1_${dateRange}.json`;
+      link.download = `GSTR1_${gstExportYear}-${String(gstExportMonth + 1).padStart(2, "0")}.json`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -1928,8 +1922,7 @@ const BookingManagement = () => {
         message: `GST data exported successfully (${seenInvoiceNumbers.size} invoices)`,
       });
 
-      setGstExportStartDate("");
-      setGstExportEndDate("");
+      setShowGstExportModal(false);
     } catch (error) {
       addNotification({
         type: "error",
@@ -2018,7 +2011,7 @@ const BookingManagement = () => {
     <>
       <div className="space-y-6 page-animate w-full">
         {}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
           <StatCard
             title="Total Bookings"
             value={stats.total}
@@ -2275,48 +2268,66 @@ const BookingManagement = () => {
           </div>
         </div>
 
-        {}
-        {user?.role !== "staff" && (
-          <div className="hidden sm:block bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 space-y-4">
-            <div className="flex items-center justify-between mb-3">
+        {showGstExportModal && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-blue-600" />
-                <h3 className="text-sm font-semibold text-gray-900">
+                <h3 className="text-base font-semibold text-gray-900">
                   Export GST Data for Tax Filing
                 </h3>
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-2">
-                  Start Date (Optional)
-                </label>
-                <input
-                  type="date"
-                  value={gstExportStartDate}
-                  onChange={(e) => setGstExportStartDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-2">
+                    Month
+                  </label>
+                  <select
+                    value={gstExportMonth}
+                    onChange={(e) => setGstExportMonth(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {[
+                      "January","February","March","April","May","June","July",
+                      "August","September","October","November","December",
+                    ].map((m, i) => (
+                      <option key={m} value={i}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-2">
+                    Year
+                  </label>
+                  <select
+                    value={gstExportYear}
+                    onChange={(e) => setGstExportYear(Number(e.target.value))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {Array.from(
+                      { length: 8 },
+                      (_, i) => new Date().getFullYear() - 5 + i,
+                    ).map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-2">
-                  End Date (Optional)
-                </label>
-                <input
-                  type="date"
-                  value={gstExportEndDate}
-                  onChange={(e) => setGstExportEndDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex items-end">
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  onClick={() => setShowGstExportModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
                 <button
                   onClick={handleExportGST}
                   disabled={gstExportLoading}
-                  className="w-full inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 active:scale-95 gap-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 gap-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {gstExportLoading ? (
                     <>
@@ -2336,7 +2347,14 @@ const BookingManagement = () => {
         )}
 
         {user?.role !== "staff" && (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => setShowGstExportModal(true)}
+              className="hidden sm:inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+            >
+              <Download className="w-5 h-5" />
+              <span>Export GST Data</span>
+            </button>
             <button
               onClick={handleAddBooking}
               className="inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
@@ -5449,7 +5467,7 @@ const BookingManagement = () => {
                       {submitting && (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                       )}
-                      {selectedBooking ? "Update Booking" : "Create Booking"}
+                      {selectedBooking ? "Update" : "Create"}
                     </button>
                   </div>
                 </div>

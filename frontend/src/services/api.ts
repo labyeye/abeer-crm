@@ -139,11 +139,16 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    // Surface the server's real reason instead of axios' "status code 400"
+    const d = error.response?.data;
+    const real = d?.message || d?.error;
+    const text = Array.isArray(real) ? real.join("; ") : real;
+    if (typeof text === "string" && text) error.message = text;
     if (error.config?.method === "delete") uiState.deleteDone++;
     if (!uiState.bulk && !axios.isCancel(error) && error.response?.status !== 401) {
       const info = crudInfo(error.config || {});
       if (info) {
-        const m = error.response?.data?.message;
+        const m = error.message && error.response ? error.message : undefined;
         notify.error(
           typeof m === "string"
             ? m
