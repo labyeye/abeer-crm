@@ -89,6 +89,23 @@ const bookingSchema = new mongoose.Schema(
             ref: "Staff",
           },
         ],
+        // Paying amount for each in-house staff member on this service
+        // (mirrors outsourceStaff[].rentingAmount for outside professionals)
+        staffPayments: [
+          {
+            staff: {
+              type: mongoose.Schema.Types.ObjectId,
+              ref: "Staff",
+            },
+            name: String,
+            amount: {
+              type: Number,
+              default: 0,
+              min: 0,
+            },
+          },
+        ],
+
         inventorySelection: [
           {
             type: mongoose.Schema.Types.ObjectId,

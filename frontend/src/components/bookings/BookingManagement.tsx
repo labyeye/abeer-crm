@@ -259,6 +259,7 @@ const BookingManagement = () => {
         venueName: "",
         venueAddress: "",
         assignedStaff: [] as string[],
+        staffPayments: [] as any[],
         inventorySelection: [] as string[],
         staffOutsource: false,
         equipOutsource: false,
@@ -279,6 +280,7 @@ const BookingManagement = () => {
       venueName?: string;
       venueAddress?: string;
       assignedStaff: string[];
+      staffPayments?: any[];
       inventorySelection: string[];
       staffOutsource: boolean;
       equipOutsource: boolean;
@@ -930,6 +932,14 @@ const BookingManagement = () => {
           ...s,
           serviceCategoryId: s.serviceCategoryId || s.serviceCategory || "",
           serviceType: s.serviceType || s.type || "",
+          staffPayments:
+            fd && Array.isArray(fd.staffPayments)
+              ? fd.staffPayments.map((p: any) => ({
+                  staff: String(p?.staff?._id || p?.staff || ""),
+                  name: p?.name || "",
+                  amount: p?.amount ?? 0,
+                }))
+              : [],
           staffOutsource: entryOutsourceStaff.length > 0,
           equipOutsource: entryOutsourceEquip.length > 0,
           outsourceStaff: entryOutsourceStaff,
@@ -1085,6 +1095,21 @@ const BookingManagement = () => {
               ? s.assignedStaff
               : []
             : [],
+          staffPayments: !s.staffOutsource
+            ? (Array.isArray(s.assignedStaff) ? s.assignedStaff : []).map(
+                (sid: string) => {
+                  const p = (s.staffPayments || []).find(
+                    (x: any) => x.staff === sid,
+                  );
+                  return {
+                    staff: sid,
+                    name:
+                      p?.name || staff.find((x) => x._id === sid)?.name || "",
+                    amount: Number(p?.amount) || 0,
+                  };
+                },
+              )
+            : [],
           inventorySelection: !s.equipOutsource
             ? Array.isArray(s.inventorySelection)
               ? s.inventorySelection
@@ -1092,6 +1117,27 @@ const BookingManagement = () => {
             : [],
         };
       });
+
+      const missingPay = (scheduleList || []).find(
+        (s: any) =>
+          !s.staffOutsource &&
+          (Array.isArray(s.assignedStaff) ? s.assignedStaff : []).some(
+            (sid: string) => {
+              const p = (s.staffPayments || []).find(
+                (x: any) => x.staff === sid,
+              );
+              return p === undefined || p.amount === "" || p.amount == null;
+            },
+          ),
+      );
+      if (missingPay) {
+        addNotification({
+          type: "error",
+          title: "Paying amount required",
+          message: `Enter a paying amount (0 is allowed) for every staff member selected on "${missingPay.serviceName || "the service"}".`,
+        });
+        return;
+      }
 
       const invalidEntry = (scheduleList || []).find(
         (s: any) =>
@@ -1491,14 +1537,10 @@ const BookingManagement = () => {
 
   const sendBookingWhatsApp = async (booking: any, templateName: string) => {
     const phone =
-      (booking.client as any)?.whatsapp ||
-      booking.client?.phone ||
-      "";
+      (booking.client as any)?.whatsapp || booking.client?.phone || "";
     const clientName = booking.client?.name || "";
-    const bookingNumber =
-      (booking as any).bookingNumber || "";
-    const safeBookingNumber =
-      bookingNumber.replace(/\//g, "-");
+    const bookingNumber = (booking as any).bookingNumber || "";
+    const safeBookingNumber = bookingNumber.replace(/\//g, "-");
     const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
     const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
     // booking_quotation: 3 params | booking_confirmation: 4 params
@@ -1506,12 +1548,8 @@ const BookingManagement = () => {
       templateName === "booking_quotation"
         ? [clientName, bookingNumber, total]
         : [clientName, bookingNumber, total, due];
-    const isQuotation =
-      templateName === "booking_quotation";
-    const pdfBlob =
-      await captureBookingPdfBlobOffScreen(
-        booking,
-      );
+    const isQuotation = templateName === "booking_quotation";
+    const pdfBlob = await captureBookingPdfBlobOffScreen(booking);
     return whatsappAPI.sendWithPdf({
       pdfBlob,
       filename: `${isQuotation ? "Quotation" : "Invoice"}-${safeBookingNumber}.pdf`,
@@ -1746,7 +1784,15 @@ const BookingManagement = () => {
       const inDateRange = (bookingDateValue: any) => {
         if (!bookingDateValue) return false;
         const bookingDate = new Date(bookingDateValue);
-        const startDate = new Date(gstExportYear, gstExportMonth, 1, 0, 0, 0, 0);
+        const startDate = new Date(
+          gstExportYear,
+          gstExportMonth,
+          1,
+          0,
+          0,
+          0,
+          0,
+        );
         const endDate = new Date(
           gstExportYear,
           gstExportMonth + 1,
@@ -1915,23 +1961,19 @@ const BookingManagement = () => {
           };
         });
         if (!lines.length) {
-          lines = (fdList.length ? fdList : [booking?.functionDetails || {}]).map(
-            (fd: any) => ({
-              name:
-                fd?.service ||
-                booking?.serviceNeeded ||
-                fd?.type ||
-                "",
-              type: Array.isArray(fd?.serviceType)
-                ? fd.serviceType.join(", ")
-                : fd?.serviceType || "",
-              description: "",
-              qty: fd?.quantity ?? 1,
-              rate: Number(fd?.rate) || 0,
-              amount: Number(fd?.amount) || 0,
-              fd,
-            }),
-          );
+          lines = (
+            fdList.length ? fdList : [booking?.functionDetails || {}]
+          ).map((fd: any) => ({
+            name: fd?.service || booking?.serviceNeeded || fd?.type || "",
+            type: Array.isArray(fd?.serviceType)
+              ? fd.serviceType.join(", ")
+              : fd?.serviceType || "",
+            description: "",
+            qty: fd?.quantity ?? 1,
+            rate: Number(fd?.rate) || 0,
+            amount: Number(fd?.amount) || 0,
+            fd,
+          }));
         }
         const amtSum = lines.reduce((a: number, l: any) => a + l.amount, 0);
         let txLeft = tax.txval,
@@ -2066,14 +2108,34 @@ const BookingManagement = () => {
           .map((h, i) =>
             i === 0
               ? "<td><b>TOTAL</b></td>"
-              : ["Taxable Value", "CGST", "SGST", "IGST", "Total GST", "Invoice Value"].includes(h)
+              : [
+                    "Taxable Value",
+                    "CGST",
+                    "SGST",
+                    "IGST",
+                    "Total GST",
+                    "Invoice Value",
+                  ].includes(h)
                 ? `<td><b>${round2(sum(h)).toFixed(2)}</b></td>`
                 : "<td></td>",
           )
           .join("");
         const html = `<html><head><meta charset="utf-8"></head><body>
 <table border="1"><tr><td colspan="${heads.length || 1}"><b>GST Sales Register - ${esc(
-          ["January","February","March","April","May","June","July","August","September","October","November","December"][gstExportMonth],
+          [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+          ][gstExportMonth],
         )} ${gstExportYear} | GSTIN: ${esc(sellerGstin)}</b></td></tr>
 <tr>${heads.map((h) => `<th style="background:#e5e7eb">${esc(h)}</th>`).join("")}</tr>
 ${registerRows
@@ -2492,8 +2554,18 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     {[
-                      "January","February","March","April","May","June","July",
-                      "August","September","October","November","December",
+                      "January",
+                      "February",
+                      "March",
+                      "April",
+                      "May",
+                      "June",
+                      "July",
+                      "August",
+                      "September",
+                      "October",
+                      "November",
+                      "December",
                     ].map((m, i) => (
                       <option key={m} value={i}>
                         {m}
@@ -3873,102 +3945,175 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                     }
 
                                     return (
-                                      <div className="relative">
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setStaffDropdownStates((prev) => ({
-                                              ...prev,
-                                              [idx]: !staffDropdownOpen,
-                                            }))
-                                          }
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
-                                        >
-                                          <span className="text-gray-500">
-                                            {selectedStaff.length === 0
-                                              ? "Select crew members..."
-                                              : `${selectedStaff.length} staff selected`}
-                                          </span>
-                                          <svg
-                                            className="w-5 h-5 text-gray-400"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            viewBox="0 0 24 24"
+                                      <>
+                                        <div className="relative">
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setStaffDropdownStates(
+                                                (prev) => ({
+                                                  ...prev,
+                                                  [idx]: !staffDropdownOpen,
+                                                }),
+                                              )
+                                            }
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-left flex items-center justify-between"
                                           >
-                                            <path
-                                              strokeLinecap="round"
-                                              strokeLinejoin="round"
-                                              strokeWidth={2}
-                                              d="M19 9l-7 7-7-7"
-                                            />
-                                          </svg>
-                                        </button>
+                                            <span className="text-gray-500">
+                                              {selectedStaff.length === 0
+                                                ? "Select crew members..."
+                                                : `${selectedStaff.length} staff selected`}
+                                            </span>
+                                            <svg
+                                              className="w-5 h-5 text-gray-400"
+                                              fill="none"
+                                              stroke="currentColor"
+                                              viewBox="0 0 24 24"
+                                            >
+                                              <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                strokeWidth={2}
+                                                d="M19 9l-7 7-7-7"
+                                              />
+                                            </svg>
+                                          </button>
 
-                                        {staffDropdownOpen && (
-                                          <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                            {staff.map((s) => {
-                                              const hasConflict = conflicts.has(
-                                                s._id,
-                                              );
-                                              const isInactive =
-                                                s.isActive === false;
-                                              const disabled =
-                                                hasConflict || isInactive;
-                                              const isSelected =
-                                                selectedStaff.includes(s._id);
-                                              return (
-                                                <label
-                                                  key={s._id}
-                                                  className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
-                                                    disabled
-                                                      ? "opacity-50 cursor-not-allowed"
-                                                      : ""
-                                                  }`}
-                                                >
-                                                  <input
-                                                    type="checkbox"
-                                                    disabled={disabled}
-                                                    checked={isSelected}
-                                                    onChange={(e) => {
-                                                      if (disabled) return;
-                                                      const checked =
-                                                        e.target.checked;
-                                                      const list = new Set(
-                                                        selectedStaff,
-                                                      );
-                                                      if (checked)
-                                                        list.add(s._id);
-                                                      else list.delete(s._id);
-                                                      updateScheduleEntry(
-                                                        idx,
-                                                        "assignedStaff",
-                                                        Array.from(list),
-                                                      );
-                                                    }}
-                                                    className="mr-2"
-                                                  />
-                                                  <span
-                                                    className={`text-sm ${
-                                                      isInactive
-                                                        ? "line-through text-red-500"
-                                                        : disabled
-                                                          ? "line-through text-gray-400"
-                                                          : ""
+                                          {staffDropdownOpen && (
+                                            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                              {staff.map((s) => {
+                                                const hasConflict =
+                                                  conflicts.has(s._id);
+                                                const isInactive =
+                                                  s.isActive === false;
+                                                const disabled =
+                                                  hasConflict || isInactive;
+                                                const isSelected =
+                                                  selectedStaff.includes(s._id);
+                                                return (
+                                                  <label
+                                                    key={s._id}
+                                                    className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
+                                                      disabled
+                                                        ? "opacity-50 cursor-not-allowed"
+                                                        : ""
                                                     }`}
                                                   >
-                                                    {s.name}
-                                                    {isInactive && (
-                                                      <span className="ml-2 text-xs text-red-600">
-                                                        (Inactive)
-                                                      </span>
-                                                    )}
-                                                  </span>
-                                                </label>
-                                              );
-                                            })}
+                                                    <input
+                                                      type="checkbox"
+                                                      disabled={disabled}
+                                                      checked={isSelected}
+                                                      onChange={(e) => {
+                                                        if (disabled) return;
+                                                        const checked =
+                                                          e.target.checked;
+                                                        const list = new Set(
+                                                          selectedStaff,
+                                                        );
+                                                        if (checked)
+                                                          list.add(s._id);
+                                                        else list.delete(s._id);
+                                                        updateScheduleEntry(
+                                                          idx,
+                                                          "assignedStaff",
+                                                          Array.from(list),
+                                                        );
+                                                      }}
+                                                      className="mr-2"
+                                                    />
+                                                    <span
+                                                      className={`text-sm ${
+                                                        isInactive
+                                                          ? "line-through text-red-500"
+                                                          : disabled
+                                                            ? "line-through text-gray-400"
+                                                            : ""
+                                                      }`}
+                                                    >
+                                                      {s.name}
+                                                      {isInactive && (
+                                                        <span className="ml-2 text-xs text-red-600">
+                                                          (Inactive)
+                                                        </span>
+                                                      )}
+                                                    </span>
+                                                  </label>
+                                                );
+                                              })}
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        {selectedStaff.length > 0 && (
+                                          <div className="mt-3 space-y-2">
+                                            <div className="text-xs font-medium text-gray-600">
+                                              Paying amount for this service
+                                            </div>
+                                            {selectedStaff.map(
+                                              (sid: string) => {
+                                                const st = staff.find(
+                                                  (x) => x._id === sid,
+                                                );
+                                                const pay = (
+                                                  entry.staffPayments || []
+                                                ).find(
+                                                  (p: any) => p.staff === sid,
+                                                );
+                                                return (
+                                                  <div
+                                                    key={sid}
+                                                    className="flex items-center gap-3"
+                                                  >
+                                                    <span className="flex-1 text-sm text-gray-800 truncate">
+                                                      {st?.name || "Staff"}
+                                                    </span>
+                                                    <label className="text-xs text-gray-600">
+                                                      Amount (₹)
+                                                    </label>
+                                                    <input
+                                                      type="number"
+                                                      min={0}
+                                                      required
+                                                      value={pay?.amount ?? ""}
+                                                      onChange={(e) => {
+                                                        const rest = (
+                                                          entry.staffPayments ||
+                                                          []
+                                                        ).filter(
+                                                          (p: any) =>
+                                                            p.staff !== sid,
+                                                        );
+                                                        updateScheduleEntry(
+                                                          idx,
+                                                          "staffPayments",
+                                                          [
+                                                            ...rest,
+                                                            {
+                                                              staff: sid,
+                                                              name:
+                                                                st?.name || "",
+                                                              amount:
+                                                                e.target
+                                                                  .value === ""
+                                                                  ? ""
+                                                                  : Number(
+                                                                      e.target
+                                                                        .value,
+                                                                    ),
+                                                            },
+                                                          ],
+                                                        );
+                                                      }}
+                                                      placeholder="0"
+                                                      className="w-28 px-2 py-1.5 border border-gray-300 rounded-lg text-sm"
+                                                    />
+                                                  </div>
+                                                );
+                                              },
+                                            )}
                                           </div>
                                         )}
-                                      </div>
+                                      </>
                                     );
                                   })()}
                                 </div>

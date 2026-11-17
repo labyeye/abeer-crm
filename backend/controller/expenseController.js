@@ -275,6 +275,18 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
             });
           });
         }
+        if (Array.isArray(svc.staffPayments)) {
+          svc.staffPayments.forEach((sp) => {
+            if (!(Number(sp.amount) > 0)) return;
+            outsourceList.push({
+              type: "In-house Staff",
+              booking: b.bookingNumber,
+              name: sp.name,
+              date: svcDate || svc.date || null,
+              amount: sp.amount || 0,
+            });
+          });
+        }
         if (Array.isArray(svc.outsourceEquipment)) {
           svc.outsourceEquipment.forEach((eq) => {
             outsourceList.push({
