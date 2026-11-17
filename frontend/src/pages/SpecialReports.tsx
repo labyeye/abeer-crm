@@ -80,6 +80,47 @@ const forBranch = (list: any[], branchId?: string) =>
         return !b || String(b) === String(branchId);
       });
 
+// In-house staff paid per booking service (Booking.functionDetailsList[].staffPayments).
+// Counted as an expense on the service's event date, like outsource pay.
+const loadInHouseStaffPay = async (
+  branchId: string,
+  from: string,
+  to: string,
+): Promise<any[]> => {
+  try {
+    const res = await bookingAPI.getBookings({
+      branch: branchId,
+      startDate: from,
+      endDate: to,
+      limit: 1000,
+    });
+    const list = Array.isArray(res) ? res : res?.data || res?.bookings || [];
+    const rows: any[] = [];
+    list.forEach((b: any) => {
+      const st = String(b.status || "").toLowerCase();
+      if (st === "enquiry" || st === "cancelled" || b.isDeleted) return;
+      (b.functionDetailsList || []).forEach((fd: any) => {
+        if (!inDayRange(fd.date, from, to)) return;
+        (fd.staffPayments || []).forEach((sp: any) => {
+          const amount = Number(sp.amount) || 0;
+          if (amount <= 0) return;
+          rows.push({
+            type: "In-house Staff",
+            booking: b.bookingNumber,
+            name: sp.name || sp.staff?.name || "Staff",
+            date: fd.date,
+            amount,
+          });
+        });
+      });
+    });
+    return rows;
+  } catch (e) {
+    console.warn("Failed to load in-house staff pay:", e);
+    return [];
+  }
+};
+
 const SpecialReports = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
@@ -960,6 +1001,15 @@ const SpecialReports = () => {
                         if (staffDefaultRate > 0) {
                           finalTaskRate = staffDefaultRate;
                         }
+                        // paying amount entered on the booking for this staff member wins
+                        const bookingPay = (service.staffPayments || []).find(
+                          (p: any) =>
+                            String(p.staff?._id || p.staff) ===
+                            String(selectedStaffId),
+                        );
+                        if (bookingPay && bookingPay.amount != null) {
+                          finalTaskRate = Number(bookingPay.amount) || 0;
+                        }
 
                         const grossSalary =
                           finalTaskRate * (salaryInfo.taskCount || 1);
@@ -1055,6 +1105,48 @@ const SpecialReports = () => {
 
               reportData.attendance = attendance;
               reportData.tasks = [];
+
+              // booking pay entered per service for this in-house staff member
+              try {
+                const bRes = await bookingAPI.getBookingsForStaff(
+                  selectedStaffId,
+                  { startDate, endDate },
+                );
+                const bList = Array.isArray(bRes)
+                  ? bRes
+                  : bRes?.data || bRes?.bookings || [];
+                const pay: any[] = [];
+                bList.forEach((b: any) => {
+                  const st = String(b.status || "").toLowerCase();
+                  if (st === "enquiry" || st === "cancelled") return;
+                  (b.functionDetailsList || []).forEach((fd: any) => {
+                    if (!inDayRange(fd.date, startDate, endDate)) return;
+                    (fd.staffPayments || []).forEach((sp: any) => {
+                      if (
+                        String(sp.staff?._id || sp.staff) !==
+                        String(selectedStaffId)
+                      )
+                        return;
+                      const amount = Number(sp.amount) || 0;
+                      if (amount <= 0) return;
+                      pay.push({
+                        date: fd.date,
+                        bookingNumber: b.bookingNumber,
+                        title: fd.service || b.serviceNeeded || "Service",
+                        serviceType: fd.serviceType || [],
+                        eventName: fd.event || "",
+                        venueName: fd.venue?.name || "",
+                        venueAddress: fd.venue?.address || "",
+                        amount,
+                      });
+                    });
+                  });
+                });
+                reportData.bookingPay = pay;
+              } catch (e) {
+                console.warn("Failed to load booking pay:", e);
+                reportData.bookingPay = [];
+              }
             } catch (attErr) {
               console.error("Error fetching attendance:", attErr);
               reportData.attendance = [];
@@ -2043,6 +2135,10 @@ const SpecialReports = () => {
               console.warn("Failed to load reimbursements:", e);
             }
 
+            expenseCategories.outsource.push(
+              ...(await loadInHouseStaffPay(selectedBranchId, startDate, endDate)),
+            );
+
             const total =
               expenseCategories.inventory.reduce(
                 (s: number, i: any) => s + (i.total || 0),
@@ -2398,6 +2494,10 @@ const SpecialReports = () => {
             } catch (e) {
               console.warn("Failed to load fixed expenses:", e);
             }
+
+            expenseCategories.outsource.push(
+              ...(await loadInHouseStaffPay(selectedBranchId, startDate, endDate)),
+            );
 
             const totalExpense =
               expenseCategories.inventory.reduce(

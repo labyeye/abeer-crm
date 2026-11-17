@@ -1438,6 +1438,29 @@ export const StaffStatementPDF = forwardRef<
     });
   }
 
+  // In-house (non per-task) staff: pay entered per booking service is owed on top of salary
+  if (!isPerTask && Array.isArray((data as any)?.bookingPay)) {
+    (data as any).bookingPay.forEach((bp: any) => {
+      ledgerTransactions.push({
+        date: bp.date,
+        particulars: `${bp.title || "Service"} - ${
+          Array.isArray(bp.serviceType)
+            ? bp.serviceType.join(", ")
+            : bp.serviceType || ""
+        }`,
+        voucherType: "Booking Pay",
+        voucherNo: bp.bookingNumber || "-",
+        debit: Number(bp.amount) || 0,
+        credit: 0,
+        type: "salary_earned",
+        paymentStatus: "unpaid",
+        eventName: bp.eventName || "-",
+        venueName: bp.venueName,
+        venueAddress: bp.venueAddress,
+      });
+    });
+  }
+
   ledgerTransactions.sort((a, b) => {
     const dateA = new Date(a.date || "1900-01-01").getTime();
     const dateB = new Date(b.date || "1900-01-01").getTime();
