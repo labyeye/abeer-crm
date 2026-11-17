@@ -46,39 +46,97 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     client: client._id,
     status: { $nin: ["enquiry", "cancelled"] },
     isDeleted: { $ne: true },
-  }).select("functionDetailsList pricing.totalAmount");
+  })
+    .select(
+      "bookingNumber createdAt functionDetailsList pricing.totalAmount",
+    )
+    .lean();
 
   let totalBookingAmount = 0;
   let totalRentAmount = 0;
+  // Lifetime ledger: every booking, payment and rent entry for this client.
+  // debit = client owes us more, credit = client owes us less. The running
+  // balance ends at exactly totalDuesAmount (same formula as getClientNetDues).
+  const ledger = [];
   bookings.forEach((b) => {
-    totalBookingAmount += b.pricing?.totalAmount || 0;
+    const bookingAmount = b.pricing?.totalAmount || 0;
+    totalBookingAmount += bookingAmount;
+    let bookingRent = 0;
+    const eventDates = [];
     (b.functionDetailsList || []).forEach((fd) => {
+      if (fd.date) eventDates.push(new Date(fd.date).getTime());
       (fd.outsourceStaff || []).forEach((os) => {
         if (String(os.personId) === String(client._id)) {
-          totalRentAmount += os.rentingAmount || 0;
+          bookingRent += os.rentingAmount || 0;
         }
       });
       (fd.outsourceEquipment || []).forEach((oe) => {
         if (String(oe.rentingFromPersonId) === String(client._id)) {
-          totalRentAmount += oe.rentingAmount || 0;
+          bookingRent += oe.rentingAmount || 0;
         }
       });
     });
+    totalRentAmount += bookingRent;
+    const date = eventDates.length
+      ? new Date(Math.min(...eventDates))
+      : b.createdAt;
+    ledger.push({
+      date,
+      particulars: `Booking ${b.bookingNumber || ""}`.trim(),
+      reference: b.bookingNumber || "",
+      debit: bookingAmount,
+      credit: 0,
+    });
+    if (bookingRent > 0) {
+      ledger.push({
+        date,
+        particulars: `Rent payable to client - ${b.bookingNumber || ""}`.trim(),
+        reference: b.bookingNumber || "",
+        debit: 0,
+        credit: bookingRent,
+      });
+    }
   });
 
-  const [paidAgg, rentPaidAgg] = await Promise.all([
-    Payment.aggregate([
-      { $match: { client: client._id } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
-    DailyExpense.aggregate([
-      { $match: { client: client._id } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
+  const [paymentDocs, rentPaidDocs] = await Promise.all([
+    Payment.find({ client: client._id })
+      .select("date amount method receiptNumber transactionId reference")
+      .lean(),
+    DailyExpense.find({ client: client._id })
+      .select("date amount purpose paymentMethod transactionId")
+      .lean(),
   ]);
 
-  const totalPaidAmount = paidAgg[0]?.total || 0;
-  const totalRentPaid = rentPaidAgg[0]?.total || 0;
+  const totalPaidAmount = paymentDocs.reduce((s, p) => s + (p.amount || 0), 0);
+  const totalRentPaid = rentPaidDocs.reduce((s, p) => s + (p.amount || 0), 0);
+
+  paymentDocs.forEach((p) => {
+    ledger.push({
+      date: p.date,
+      particulars: `Payment received${p.method ? ` (${String(p.method).replace("_", " ")})` : ""}`,
+      reference: p.receiptNumber || "",
+      transactionId: p.transactionId || p.reference || "",
+      debit: 0,
+      credit: p.amount || 0,
+    });
+  });
+  rentPaidDocs.forEach((r) => {
+    ledger.push({
+      date: r.date,
+      particulars: `Rent paid to client${r.purpose ? ` - ${r.purpose}` : ""}`,
+      reference: "",
+      transactionId: r.transactionId || "",
+      debit: r.amount || 0,
+      credit: 0,
+    });
+  });
+
+  ledger.sort((a, b) => new Date(a.date || 0) - new Date(b.date || 0));
+  let running = 0;
+  ledger.forEach((row) => {
+    running += row.debit - row.credit;
+    row.balance = running;
+  });
   const netBookingDue = totalBookingAmount - totalPaidAmount;
   const netRentDue = totalRentAmount - totalRentPaid;
   const totalDuesAmount = netBookingDue - netRentDue;
@@ -95,6 +153,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
         totalPaidAmount,
         totalRentPaid,
         totalDuesAmount,
+        ledger,
       },
     ],
   });

@@ -300,7 +300,7 @@ exports.getFinanceAnalytics = asyncHandler(async (req, res) => {
       dailyQuery.date = { $gte: dateFilter.start, $lte: dateFilter.end };
 
     dailyList = await DailyExpense.find(dailyQuery)
-      .select("date purpose amount notes paidBy branch")
+      .select("date purpose amount notes paidBy branch transactionId")
       .populate("paidBy", "name")
       .populate("branch", "name")
       .lean();

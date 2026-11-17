@@ -17,6 +17,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { branchAPI } from "../../services/api";
 import LoadingSpinner from "../ui/LoadingSpinner";
 import PasswordInput from "../ui/PasswordInput";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 interface BranchAddress {
   street?: string;
@@ -574,14 +575,14 @@ const BranchManagement = () => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => openEditModal(branch)}
-                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      className={ACTION_BTN.edit}
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteBranch(branch._id)}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      className={ACTION_BTN.delete}
                       title="Delete"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -717,14 +718,14 @@ const BranchManagement = () => {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEditModal(branch)}
-                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                          className={ACTION_BTN.edit}
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDeleteBranch(branch._id)}
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          className={ACTION_BTN.delete}
                           title="Delete"
                         >
                           <Trash2 className="w-4 h-4" />

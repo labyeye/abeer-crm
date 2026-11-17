@@ -18,6 +18,7 @@ import { staffAPI, branchAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks";
 import { BranchDropdown } from "../common/BranchDropdown";
 import PasswordInput from "../ui/PasswordInput";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 interface StaffMember {
   _id: string;
@@ -1274,14 +1275,14 @@ const StaffManagement = () => {
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => handleEditStaff(staff)}
-                      className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                      className={ACTION_BTN.edit}
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => printStaff(staff)}
-                      className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition"
+                      className={ACTION_BTN.print}
                       title="Print"
                     >
                       <Printer className="w-4 h-4" />
@@ -1297,7 +1298,7 @@ const StaffManagement = () => {
                     )}
                     <button
                       onClick={() => handleDeleteStaff(staff._id, staff.name)}
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      className={ACTION_BTN.delete}
                       title="Delete"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1457,14 +1458,14 @@ const StaffManagement = () => {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => handleEditStaff(staff)}
-                          className="p-2 text-primary-600 hover:bg-primary-50 rounded-lg transition"
+                          className={ACTION_BTN.edit}
                           title="Edit"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => printStaff(staff)}
-                          className="p-2 text-secondary-600 hover:bg-secondary-50 rounded-lg transition"
+                          className={ACTION_BTN.print}
                           title="Print/Download"
                         >
                           <Printer className="w-4 h-4" />
@@ -1482,7 +1483,7 @@ const StaffManagement = () => {
                           onClick={() =>
                             handleDeleteStaff(staff._id, staff.name)
                           }
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          className={ACTION_BTN.delete}
                           title="Delete"
                         >
                           <Trash2 className="w-4 h-4" />

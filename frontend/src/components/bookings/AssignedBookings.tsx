@@ -5,6 +5,7 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { Download, Eye, FileText, X, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import BookingPDFTemplate from "./BookingPDFTemplate";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 const statusLabel = (s: string) => {
   switch (s) {
@@ -349,7 +350,7 @@ const AssignedBookings: React.FC = () => {
                         <div className="flex space-x-3">
                           <button
                             onClick={() => generatePDF(b)}
-                            className="text-primary hover:text-blue-900 flex items-center gap-1"
+                            className={`${ACTION_BTN.view} gap-1 text-sm font-medium`}
                             title="Preview & Download"
                           >
                             <Eye className="w-4 h-4" />
@@ -357,7 +358,7 @@ const AssignedBookings: React.FC = () => {
                           </button>
                           <button
                             onClick={() => generatePDF(b)}
-                            className="text-green-600 hover:text-green-900 flex items-center gap-1"
+                            className={`${ACTION_BTN.download} gap-1 text-sm font-medium`}
                             title="Download"
                           >
                             <Download className="w-4 h-4" />
@@ -484,13 +485,13 @@ const AssignedBookings: React.FC = () => {
                       <div className="flex flex-col items-end gap-2">
                         <button
                           onClick={() => generatePDF(b)}
-                          className="text-primary hover:text-blue-900 flex items-center gap-2 text-sm"
+                          className={`${ACTION_BTN.view} gap-2 text-sm font-medium`}
                         >
                           <Eye className="w-4 h-4" /> Preview
                         </button>
                         <button
                           onClick={() => generatePDF(b)}
-                          className="text-green-600 hover:text-green-900 flex items-center gap-2 text-sm"
+                          className={`${ACTION_BTN.download} gap-2 text-sm font-medium`}
                         >
                           <Download className="w-4 h-4" /> Download
                         </button>

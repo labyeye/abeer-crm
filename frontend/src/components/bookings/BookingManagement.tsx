@@ -43,6 +43,7 @@ import WhatsAppButton, {
   buildBookingOptions,
 } from "../whatsapp/WhatsAppButton";
 import StatCard from "../ui/StatCard";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 interface Booking {
   _id: string;
@@ -1488,6 +1489,42 @@ const BookingManagement = () => {
     }
   };
 
+  const sendBookingWhatsApp = async (booking: any, templateName: string) => {
+    const phone =
+      (booking.client as any)?.whatsapp ||
+      booking.client?.phone ||
+      "";
+    const clientName = booking.client?.name || "";
+    const bookingNumber =
+      (booking as any).bookingNumber || "";
+    const safeBookingNumber =
+      bookingNumber.replace(/\//g, "-");
+    const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
+    const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+    // booking_quotation: 3 params | booking_confirmation: 4 params
+    const bodyParams =
+      templateName === "booking_quotation"
+        ? [clientName, bookingNumber, total]
+        : [clientName, bookingNumber, total, due];
+    const isQuotation =
+      templateName === "booking_quotation";
+    const pdfBlob =
+      await captureBookingPdfBlobOffScreen(
+        booking,
+      );
+    return whatsappAPI.sendWithPdf({
+      pdfBlob,
+      filename: `${isQuotation ? "Quotation" : "Invoice"}-${safeBookingNumber}.pdf`,
+      to: phone,
+      recipientName: clientName,
+      recipientType: "client",
+      entityType: "booking",
+      entityId: booking._id,
+      templateName,
+      bodyParams,
+    });
+  };
+
   const generatePDF = async (booking: Booking) => {
     try {
       const shareRes = await bookingAPI.getBookingPdfShareLink(booking._id);
@@ -2768,7 +2805,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                           <>
                             <button
                               onClick={() => handleEditBooking(booking)}
-                              className="text-blue-600 hover:text-blue-900 mr-2"
+                              className={ACTION_BTN.edit}
                               title="Edit Booking"
                             >
                               <Edit className="w-4 h-4" />
@@ -2791,41 +2828,9 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                 }
                                 recipientName={booking.client?.name || ""}
                                 options={buildBookingOptions(booking as any)}
-                                captureSendFn={async (templateName) => {
-                                  const phone =
-                                    (booking.client as any)?.whatsapp ||
-                                    booking.client?.phone ||
-                                    "";
-                                  const clientName = booking.client?.name || "";
-                                  const bookingNumber =
-                                    (booking as any).bookingNumber || "";
-                                  const safeBookingNumber =
-                                    bookingNumber.replace(/\//g, "-");
-                                  const total = `₹${((booking as any).pricing?.totalAmount || 0).toLocaleString("en-IN")}`;
-                                  const due = `₹${((booking as any).pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
-                                  // booking_quotation: 3 params | booking_confirmation: 4 params
-                                  const bodyParams =
-                                    templateName === "booking_quotation"
-                                      ? [clientName, bookingNumber, total]
-                                      : [clientName, bookingNumber, total, due];
-                                  const isQuotation =
-                                    templateName === "booking_quotation";
-                                  const pdfBlob =
-                                    await captureBookingPdfBlobOffScreen(
-                                      booking,
-                                    );
-                                  return whatsappAPI.sendWithPdf({
-                                    pdfBlob,
-                                    filename: `${isQuotation ? "Quotation" : "Invoice"}-${safeBookingNumber}.pdf`,
-                                    to: phone,
-                                    recipientName: clientName,
-                                    recipientType: "client",
-                                    entityType: "booking",
-                                    entityId: booking._id,
-                                    templateName,
-                                    bodyParams,
-                                  });
-                                }}
+                                captureSendFn={(t) =>
+                                  sendBookingWhatsApp(booking, t)
+                                }
                               />
                             </span>
                             <button
@@ -2835,7 +2840,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                   booking.bookingNumber,
                                 )
                               }
-                              className="text-red-600 hover:text-red-900"
+                              className={ACTION_BTN.delete}
                               title="Delete Booking"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -3030,18 +3035,29 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                       <>
                         <button
                           onClick={() => handleEditBooking(booking)}
-                          className="flex-1 px-3 py-2 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 text-sm font-medium flex items-center justify-center gap-2"
+                          className={`${ACTION_BTN.edit} flex-1 gap-2 text-sm font-medium`}
                         >
                           <Edit className="w-4 h-4" />
                           Edit
                         </button>
                         <button
                           onClick={() => generatePDF(booking)}
-                          className="flex-1 px-3 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 text-sm font-medium flex items-center justify-center gap-2"
+                          className={`${ACTION_BTN.download} flex-1 gap-2 text-sm font-medium`}
                         >
                           <FileText className="w-4 h-4" />
                           PDF
                         </button>
+                        <BookingWhatsAppMenu
+                          entityId={booking._id}
+                          recipientPhone={
+                            (booking.client as any)?.whatsapp ||
+                            booking.client?.phone ||
+                            ""
+                          }
+                          recipientName={booking.client?.name || ""}
+                          options={buildBookingOptions(booking as any)}
+                          captureSendFn={(t) => sendBookingWhatsApp(booking, t)}
+                        />
                         <button
                           onClick={() =>
                             handleDeleteBooking(
@@ -3049,7 +3065,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                               booking.bookingNumber,
                             )
                           }
-                          className="px-3 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 text-sm font-medium flex items-center justify-center"
+                          className={ACTION_BTN.delete}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
