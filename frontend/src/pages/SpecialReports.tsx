@@ -1811,6 +1811,10 @@ const SpecialReports = () => {
                               service: task.service || "-",
                               amount: task.amount || 0,
                               status: salary.paymentStatus || "pending",
+                              transactionId:
+                                task.transactionId ||
+                                salary.transactionId ||
+                                "",
                             });
                           }
                         } else if (!sDate || !eDate) {
@@ -1823,6 +1827,8 @@ const SpecialReports = () => {
                             service: task.service || "-",
                             amount: task.amount || 0,
                             status: salary.paymentStatus || "pending",
+                            transactionId:
+                              task.transactionId || salary.transactionId || "",
                           });
                         }
                       });
@@ -1868,6 +1874,7 @@ const SpecialReports = () => {
                   exp.branchName ||
                   "-",
                 notes: exp.notes || exp.note || exp.description || "",
+                transactionId: exp.transactionId || "",
               }));
             } catch (e) {
               console.warn("Failed to load daily expenses:", e);
@@ -2211,6 +2218,8 @@ const SpecialReports = () => {
                           taskDate: task.taskDate || null,
                           paymentDate: paymentDateValue || null,
                           date: paymentDateValue || task.taskDate || null,
+                          transactionId:
+                            task.transactionId || salary.transactionId || "",
                         });
                       });
                     }
@@ -2278,6 +2287,7 @@ const SpecialReports = () => {
                 purpose: exp.purpose,
                 amount: exp.amount || 0,
                 date: exp.date || exp.createdAt || null,
+                transactionId: exp.transactionId || "",
               }));
             } catch (e) {
               console.warn("Failed to load daily expenses:", e);
@@ -2431,6 +2441,7 @@ const SpecialReports = () => {
                   clientName: p.client?.name || "-",
                   amount: p.amount || 0,
                   receiptNumber: p.receiptNumber || "",
+                  transactionId: p.transactionId || "",
                 })),
               },
               expense: {

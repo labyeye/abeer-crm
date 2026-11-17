@@ -26,6 +26,7 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { inventoryAPI, branchAPI } from "../../services/api";
 import InventoryPDFTemplate from "./InventoryPDFTemplate";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 interface InventoryItem {
   _id: string;
@@ -927,14 +928,14 @@ const InventoryManagement = () => {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleEditItem(item)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        className={ACTION_BTN.edit}
                         title="Edit"
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDeleteItem(item._id, item.name)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                        className={ACTION_BTN.delete}
                         title="Delete"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1113,7 +1114,7 @@ const InventoryManagement = () => {
                           <div className="flex items-center space-x-2">
                             <button
                               onClick={() => handleEditItem(item)}
-                              className="text-blue-600 hover:text-blue-900"
+                              className={ACTION_BTN.edit}
                               title="Edit"
                             >
                               <Edit className="w-4 h-4" />
@@ -1122,7 +1123,7 @@ const InventoryManagement = () => {
                               onClick={() =>
                                 handleDeleteItem(item._id, item.name)
                               }
-                              className="text-red-600 hover:text-red-900"
+                              className={ACTION_BTN.delete}
                               title="Delete"
                             >
                               <Trash2 className="w-4 h-4" />

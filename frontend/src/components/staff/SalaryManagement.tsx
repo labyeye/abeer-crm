@@ -11,14 +11,17 @@ import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import {
   IndianRupee,
   Loader2,
-  Pencil,
+  Edit,
   Trash2,
   Search,
   Filter,
   Plus,
   ChevronDown,
+  Printer,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
+import { previewSalaryVoucherPdf } from "./salaryVoucherPdf";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 const SalaryManagement = () => {
   const { addNotification } = useNotification();
@@ -1234,6 +1237,88 @@ const SalaryManagement = () => {
       mounted = false;
     };
   }, [staffList, salaryRecords, advances]);
+
+  // Crew Member Payment Voucher (printed template) for one salary payment
+  const handlePrintSalaryVoucher = async (s: any) => {
+    try {
+      const idOf = (x: any) => (x && typeof x === "object" ? x._id : x);
+      const sid = String(idOf(s.staff) || "");
+      const staff: any =
+        staffList.find((x: any) => String(x._id) === sid) ||
+        (typeof s.staff === "object" ? s.staff : {}) ||
+        {};
+      const sum = (arr: any[], f: (r: any) => number) =>
+        arr.reduce((acc, r) => acc + (Number(f(r)) || 0), 0);
+
+      const mine = (salaryRecords || []).filter(
+        (r: any) => String(idOf(r.staff) || r.staffId || "") === sid,
+      );
+      const deducted = (r: any) =>
+        Number(r.deductions?.total) ||
+        sum([r.deductions || {}], (d) =>
+          Object.values(d)
+            .map(Number)
+            .filter((n) => Number.isFinite(n))
+            .reduce((a, b) => a + b, 0),
+        );
+      const isPending = (r: any) => r.paymentStatus === "pending";
+      const totalPaid = sum(
+        mine.filter((r: any) => !isPending(r)),
+        (r) => r.netSalary,
+      );
+      const totalPending = sum(mine.filter(isPending), (r) => r.netSalary);
+      const totalEarned = totalPaid + totalPending + sum(mine, deducted);
+
+      const myAdv = (advances || []).filter(
+        (a: any) =>
+          String(idOf(a.staff) || a.staffId || "") === sid &&
+          a.status !== "rejected",
+      );
+      const advanceTaken = sum(myAdv, (a) => a.amount);
+      const advanceBalance = sum(
+        myAdv.filter((a: any) => a.status !== "returned"),
+        (a) => a.remaining,
+      );
+      const advanceRepaid = Math.max(0, advanceTaken - advanceBalance);
+
+      const typeMap: Record<string, string> = {
+        per_task: "Per Task",
+        per_day: "Per Day",
+        monthly: "Monthly",
+      };
+      const sType = String(staff.staffType || "").toLowerCase();
+
+      await previewSalaryVoucherPdf({
+        name: staff.name || s.staff?.name,
+        employeeId: staff.employeeId,
+        phone: staff.phone || staff.whatsapp,
+        department: staff.department,
+        designation: staff.designation,
+        salaryType: typeMap[sType] || staff.staffType,
+        date: s.paymentDate || s.date || s.createdAt,
+        amount: Number(s.netSalary || s.basicSalary || 0),
+        method: s.paymentMethod,
+        transactionId:
+          s.transactionId || s.paymentReference || s.chequeNumber || "",
+        totalEarned,
+        totalPaid,
+        totalPending,
+        advanceTaken,
+        advanceRepaid,
+        advanceBalance,
+        // pending salary still owed minus advance still to be recovered
+        netBalance: totalPending - advanceBalance,
+        notes: s.notes,
+      });
+    } catch (e) {
+      console.error("Salary voucher failed", e);
+      addNotification({
+        type: "error",
+        title: "Error",
+        message: "Failed to generate salary voucher",
+      });
+    }
+  };
 
   const submitPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2587,15 +2672,24 @@ const SalaryManagement = () => {
                                       />
                                     )}
                                     <button
+                                      onClick={() =>
+                                        handlePrintSalaryVoucher(s)
+                                      }
+                                      className={ACTION_BTN.print}
+                                      title="Print Voucher"
+                                    >
+                                      <Printer className="w-4 h-4" />
+                                    </button>
+                                    <button
                                       onClick={() => openEditSalaryModal(s)}
-                                      className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                                      className={ACTION_BTN.edit}
                                       title="Edit"
                                     >
-                                      <Pencil className="w-4 h-4" />
+                                      <Edit className="w-4 h-4" />
                                     </button>
                                     <button
                                       onClick={() => handleDeleteSalary(s._id)}
-                                      className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                      className={ACTION_BTN.delete}
                                       title="Delete"
                                     >
                                       <Trash2 className="w-4 h-4" />

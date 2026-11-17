@@ -19,6 +19,7 @@ import { branchAPI } from "../../services/api";
 import StatCard from "../ui/StatCard";
 import PasswordInput from "../ui/PasswordInput";
 import ImportButton from "../ui/ImportButton";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 interface Branch {
   _id: string;
@@ -630,7 +631,7 @@ const ClientManagement = () => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleEditClient(client)}
-                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      className={ACTION_BTN.edit}
                       title="Edit Client"
                     >
                       <Edit className="w-4 h-4" />
@@ -639,7 +640,7 @@ const ClientManagement = () => {
                       onClick={() =>
                         handleDeleteClient(client._id, client.name)
                       }
-                      className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                      className={ACTION_BTN.delete}
                       title="Delete Client"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -725,7 +726,7 @@ const ClientManagement = () => {
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => handleEditClient(client)}
-                          className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition"
+                          className={ACTION_BTN.edit}
                           title="Edit Client"
                         >
                           <Edit className="w-4 h-4" />
@@ -734,7 +735,7 @@ const ClientManagement = () => {
                           onClick={() =>
                             handleDeleteClient(client._id, client.name)
                           }
-                          className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
+                          className={ACTION_BTN.delete}
                           title="Delete Client"
                         >
                           <Trash2 className="w-4 h-4" />

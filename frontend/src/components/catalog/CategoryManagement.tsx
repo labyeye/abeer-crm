@@ -2,6 +2,7 @@ import { Edit, Trash2 } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { serviceCategoryAPI } from "../../services/api";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 const CategoryManagement: React.FC = () => {
   const { addNotification } = useNotification();
@@ -332,14 +333,14 @@ const CategoryManagement: React.FC = () => {
                             setTypeInput("");
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
-                          className="text-blue-600 hover:text-blue-900"
+                          className={ACTION_BTN.edit}
                           title="Edit Category"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(c._id)}
-                          className="text-red-600 hover:text-red-900"
+                          className={ACTION_BTN.delete}
                           title="Delete Category"
                         >
                           <Trash2 className="w-4 h-4" />

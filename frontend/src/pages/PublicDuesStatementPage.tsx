@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DuesStatementPDF } from "../components/reports/SpecialReportsPDF";
+import {
+  DuesStatementPDF,
+  ClientLifetimeLedgerPDF,
+} from "../components/reports/SpecialReportsPDF";
 
 const API_BASE =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env
@@ -58,6 +61,10 @@ const PublicDuesStatementPage = () => {
     return (
       <div data-pdf-ready="true" className="bg-white">
         <DuesStatementPDF ref={pdfRef} data={data} />
+        <ClientLifetimeLedgerPDF
+          clientName={data[0]?.clientName || ""}
+          ledger={data[0]?.ledger || []}
+        />
       </div>
     );
   }
@@ -66,6 +73,10 @@ const PublicDuesStatementPage = () => {
     <div className="min-h-screen bg-gray-100 p-4">
       <div className="max-w-4xl mx-auto bg-white shadow">
         <DuesStatementPDF ref={pdfRef} data={data} />
+        <ClientLifetimeLedgerPDF
+          clientName={data[0]?.clientName || ""}
+          ledger={data[0]?.ledger || []}
+        />
       </div>
     </div>
   );

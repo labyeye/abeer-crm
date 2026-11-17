@@ -17,6 +17,7 @@ import { useNotification } from "../../contexts/NotificationContext";
 import FixedExpenses from "../finance/FixedExpenses";
 import { useReactToPrint } from "react-to-print";
 import ExpensePDFTemplate from "../finance/ExpensePDFTemplate";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 const DailyExpenses = () => {
   const { addNotification } = useNotification();
@@ -521,7 +522,7 @@ const DailyExpenses = () => {
                           );
                           setEditingPurposeName(selected.name || "");
                         }}
-                        className="px-3 py-2.5 border border-gray-300 rounded-lg bg-gray-50 hover:bg-gray-100 transition text-sm"
+                        className={ACTION_BTN.edit}
                         title="Edit purpose"
                       >
                         <Edit className="w-4 h-4" />
@@ -1472,120 +1473,6 @@ const DailyExpenses = () => {
         </div>
       )}
 
-      {/* Filter bar */}
-      {expenses.length > 0 && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Search purpose, client, notes..."
-                value={filterSearch}
-                onChange={(e) => setFilterSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/30 focus:border-transparent"
-              />
-            </div>
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <div className="hidden sm:flex items-center p-2 bg-gray-50 rounded-lg border border-gray-100">
-                <Filter className="w-4 h-4 text-gray-500" />
-              </div>
-
-              {/* Purpose filter */}
-              <div className="relative min-w-[140px]">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterPurposeOpen(!isFilterPurposeOpen)}
-                  className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterPurposeOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                >
-                  <span className="truncate">
-                    {filterPurpose === "all" ? "All Purposes" : filterPurpose}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform ${isFilterPurposeOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {isFilterPurposeOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-[60]"
-                      onClick={() => setIsFilterPurposeOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto">
-                      <button
-                        onClick={() => {
-                          setFilterPurpose("all");
-                          setIsFilterPurposeOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterPurpose === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        All Purposes
-                      </button>
-                      {Array.from(
-                        new Set(
-                          expenses.map((e: any) => e.purpose).filter(Boolean),
-                        ),
-                      )
-                        .sort()
-                        .map((p: any) => (
-                          <button
-                            key={p}
-                            onClick={() => {
-                              setFilterPurpose(p);
-                              setIsFilterPurposeOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterPurpose === p ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                          >
-                            {p}
-                          </button>
-                        ))}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Date range */}
-              <input
-                type="date"
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-              <span className="text-gray-400 text-sm hidden sm:inline">–</span>
-              <input
-                type="date"
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-
-              {/* Clear */}
-              {(filterSearch ||
-                filterPurpose !== "all" ||
-                filterDateFrom ||
-                filterDateTo) && (
-                <button
-                  onClick={() => {
-                    setFilterSearch("");
-                    setFilterPurpose("all");
-                    setFilterDateFrom("");
-                    setFilterDateTo("");
-                  }}
-                  className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap"
-                >
-                  <X className="w-3 h-3" /> Clear
-                </button>
-              )}
-            </div>
-          </div>
-          {expenses.length !== filteredExpenses.length && (
-            <p className="text-xs text-gray-400 mt-2">
-              Showing {filteredExpenses.length} of {expenses.length} expenses
-            </p>
-          )}
-        </div>
-      )}
-
       {}
       <div className="flex flex-col bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
@@ -1671,7 +1558,7 @@ const DailyExpenses = () => {
                     </button>
                     <button
                       onClick={() => handleEdit(exp)}
-                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      className={ACTION_BTN.edit}
                       title="Edit"
                     >
                       <Edit className="w-4 h-4" />
@@ -1824,7 +1711,7 @@ const DailyExpenses = () => {
                           })()}
                           <button
                             onClick={() => handleEdit(exp)}
-                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                            className={ACTION_BTN.edit}
                             title="Edit"
                           >
                             <Edit className="w-4 h-4" />

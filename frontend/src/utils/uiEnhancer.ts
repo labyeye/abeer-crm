@@ -511,9 +511,29 @@ function placeExport(table: HTMLTableElement) {
   if (addBtn?.parentElement) {
     if (addBtn.parentElement.querySelector(":scope > [data-placed]")) return;
     addBtn.parentElement.insertBefore(wrap, addBtn);
-    // title on the left; Export + Add pushed together to the right
-    wrap.style.marginLeft = "auto";
-    wrap.style.marginRight = "0.75rem";
+    // title on the left; Export + Add pushed together to the right on desktop,
+    // stacked left-aligned (full row start) on mobile. Mirror the Add button's
+    // vertical offset so the two stay on one line.
+    wrap.classList.add("self-start", "md:self-auto", "md:ml-auto", "md:mr-3", "shrink-0");
+    wrap.style.marginTop = getComputedStyle(addBtn).marginTop;
+    wrap.style.marginBottom = getComputedStyle(addBtn).marginBottom;
+    // Mobile: keep Export + Add on ONE row. Row-wrap the header, give the other
+    // children (title etc.) a full-width line of their own, and space the pair.
+    const row = addBtn.parentElement as HTMLElement;
+    row.style.flexDirection = "row";
+    row.style.flexWrap = "wrap";
+    row.style.alignItems = "center";
+    row.style.columnGap = "0.75rem";
+    row.style.rowGap = "0.75rem";
+    Array.from(row.children).forEach((c) => {
+      if (c !== wrap && c !== addBtn) c.classList.add("basis-full", "md:basis-auto");
+    });
+    wrap.classList.remove("self-start");
+    wrap.classList.add("mr-0");
+    wrap.style.marginRight = "0";
+    addBtn.style.marginTop = "0";
+    wrap.style.marginTop = "0";
+    wrap.style.marginBottom = "0";
     wrap.dataset.placed = "1";
     wrap.dataset.table = "1";
     return;
@@ -528,9 +548,31 @@ function placeExport(table: HTMLTableElement) {
       if (!h) continue;
       const host = (sib.matches(HEAD) ? sib.parentElement : sib) as HTMLElement;
       if (!host || host.querySelector(":scope > [data-placed]")) return;
-      host.classList.add("relative");
-      wrap.className = "absolute top-0 right-0";
-      host.appendChild(wrap);
+      // Join the header's existing right-hand controls (flow layout) instead of
+      // overlaying them; only pin absolutely when the header has nothing else.
+      const last = host.lastElementChild as HTMLElement | null;
+      const hostIsRow = getComputedStyle(host).display === "flex" && host.children.length > 1;
+      wrap.className = "relative shrink-0";
+      if (hostIsRow && last && !last.contains(h) && last !== h) {
+        const lastIsGroup = last.tagName !== "BUTTON" && last.tagName !== "A" && last.children.length > 0;
+        if (lastIsGroup) {
+          last.classList.add("flex", "flex-wrap", "items-center", "gap-2");
+          last.insertBefore(wrap, last.firstChild);
+        } else {
+          host.insertBefore(wrap, last);
+          wrap.style.marginLeft = "auto";
+          wrap.style.marginRight = "0.75rem";
+        }
+      } else if (hostIsRow) {
+        host.appendChild(wrap);
+        wrap.style.marginLeft = "auto";
+      } else {
+        host.classList.add("relative");
+        wrap.className = "absolute top-0 right-0";
+        const sub = host.querySelector<HTMLElement>("p");
+        if (sub) sub.style.paddingRight = "9rem"; // keep subtitle clear of the button
+        host.appendChild(wrap);
+      }
       wrap.dataset.placed = "1";
       wrap.dataset.table = "1";
       return;
@@ -583,7 +625,7 @@ function addExportBars() {
 
 // Red "*" on every required field: labels that already end in "*" and labels
 // whose input / select / textarea has the `required` attribute.
-const FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea';
+const REQ_FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea';
 function markRequired() {
   document.querySelectorAll<HTMLLabelElement>("label").forEach((label) => {
     if (label.closest("[data-no-req]")) return;
@@ -593,10 +635,10 @@ function markRequired() {
     );
     let control: Element | null = null;
     if (label.htmlFor) control = document.getElementById(label.htmlFor);
-    if (!control) control = label.querySelector(FIELD);
+    if (!control) control = label.querySelector(REQ_FIELD);
     if (!control) {
       const parent = label.parentElement;
-      const cand = parent ? Array.from(parent.querySelectorAll(FIELD)) : [];
+      const cand = parent ? Array.from(parent.querySelectorAll(REQ_FIELD)) : [];
       control = cand.find((c) => label.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
     }
     const isRequired = !!control && (control as HTMLInputElement).required;

@@ -16,6 +16,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { whatsappAPI } from "../../services/api";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 import { SearchableSelect } from "../common/SearchableSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -673,10 +674,10 @@ const WhatsAppLogs: React.FC = () => {
                         onClick={() =>
                           removeLogs({ ids: [log._id] }, "Delete this log?")
                         }
-                        className="p-1 text-red-500 hover:bg-red-50 rounded"
+                        className={ACTION_BTN.delete}
                         title="Delete log"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
                   </tr>

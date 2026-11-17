@@ -99,13 +99,29 @@ router.get(
     }
 
     const payment = await Payment.findById(req.params.id)
-      .populate("client", "name displayName address phone email gstin")
-      .populate("booking", "bookingNumber title functionDetails pricing")
+      .populate({
+        path: "client",
+        select: "name displayName address phone email gstin branch",
+        populate: { path: "branch", select: "name code" },
+      })
+      .populate({
+        path: "booking",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
+      })
       .populate("bookings", "bookingNumber title functionDetails pricing")
-      .populate(
-        "allocations.booking",
-        "bookingNumber title functionDetails pricing",
-      )
+      .populate({
+        path: "allocations.booking",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
+      })
+      .populate("branch", "name code")
       .populate("invoice")
       .lean();
 
@@ -574,13 +590,19 @@ router.post(
     }
 
     await payment.populate([
+      { path: "branch", select: "name code" },
       {
         path: "client",
-        select: "name displayName address phone whatsapp email gstin",
+        select: "name displayName address phone whatsapp email gstin branch",
+        populate: { path: "branch", select: "name code" },
       },
       {
         path: "booking",
-        select: "bookingNumber title functionDetails pricing",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
       },
       {
         path: "bookings",
@@ -588,7 +610,11 @@ router.post(
       },
       {
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
       },
       { path: "invoice" },
     ]);
@@ -755,13 +781,29 @@ router.get(
     const payments = await Payment.find(q)
       .sort({ date: -1 })
       .limit(Number(limit))
-      .populate("client", "name displayName address phone email gstin")
-      .populate("booking", "bookingNumber title functionDetails pricing")
+      .populate({
+        path: "client",
+        select: "name displayName address phone email gstin branch",
+        populate: { path: "branch", select: "name code" },
+      })
+      .populate({
+        path: "booking",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
+      })
       .populate("bookings", "bookingNumber title functionDetails pricing")
-      .populate(
-        "allocations.booking",
-        "bookingNumber title functionDetails pricing",
-      )
+      .populate({
+        path: "allocations.booking",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
+      })
+      .populate("branch", "name code")
       .populate("invoice");
     res.json(payments);
   }),
@@ -1023,10 +1065,18 @@ router.put(
     }
 
     await payment.populate([
-      { path: "client", select: "name displayName address phone email gstin" },
+      {
+        path: "client",
+        select: "name displayName address phone email gstin branch",
+        populate: { path: "branch", select: "name code" },
+      },
       {
         path: "booking",
-        select: "bookingNumber title functionDetails pricing",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
       },
       {
         path: "bookings",
@@ -1034,7 +1084,11 @@ router.put(
       },
       {
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing",
+        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        populate: [
+          { path: "bookingBranch", select: "name code" },
+          { path: "branch", select: "name code" },
+        ],
       },
       { path: "invoice" },
     ]);

@@ -3062,12 +3062,14 @@ export const ExpenseStatementPDF = forwardRef<
             taskCount: 0,
             bookingNumbers: new Set<string>(),
             services: new Set<string>(),
+            transactionIds: new Set<string>(),
           });
         }
 
         const group = acc.get(groupKey);
         group.amount += Number(item.amount) || 0;
         group.taskCount += 1;
+        if (item.transactionId) group.transactionIds.add(String(item.transactionId));
 
         if (item.bookingNumber && item.bookingNumber !== "-") {
           group.bookingNumbers.add(item.bookingNumber);
@@ -3095,6 +3097,7 @@ export const ExpenseStatementPDF = forwardRef<
     ]
       .filter(Boolean)
       .join(" | "),
+    transactionId: Array.from(group.transactionIds).join(", "),
     amount: Number(group.amount) || 0,
   }));
 
@@ -3112,6 +3115,7 @@ export const ExpenseStatementPDF = forwardRef<
       date: item.date ? formatDate(item.date) : "-",
       description: item.purpose || "-",
       details: item.notes || "-",
+      transactionId: item.transactionId || "",
       amount: Number(item.amount) || 0,
     })),
     ...data.loan.map((item: any) => ({
@@ -3461,7 +3465,12 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         const items = data.expense.categories.salary || [];
         const map = new Map<
           string,
-          { dateRaw?: string; amount: number; staffNames: Set<string> }
+          {
+            dateRaw?: string;
+            amount: number;
+            staffNames: Set<string>;
+            transactionIds: Set<string>;
+          }
         >();
         items.forEach((item: any) => {
           const raw =
@@ -3483,7 +3492,10 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
             dateRaw: raw,
             amount: 0,
             staffNames: new Set<string>(),
+            transactionIds: new Set<string>(),
           };
+          if (item.transactionId)
+            existing.transactionIds.add(String(item.transactionId));
           existing.amount += Number(item.amount) || 0;
           if (item.staffName) existing.staffNames.add(String(item.staffName));
           map.set(dayKey, existing);
@@ -3497,6 +3509,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
               ? Array.from(value.staffNames).slice(0, 3).join(", ") +
                 (value.staffNames.size > 3 ? ", ..." : "")
               : "Salary",
+          transactionId: Array.from(value.transactionIds).join(", "),
           amount: Number(value.amount) || 0,
           date: value.dateRaw || dayKey || undefined,
         }));
@@ -3505,6 +3518,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         type: "expense" as const,
         category: "Daily",
         description: item.purpose || "Expense",
+        transactionId: item.transactionId || "",
         amount: Number(item.amount) || 0,
         date: item.date || item.createdAt,
       })),
@@ -3546,6 +3560,7 @@ export const BalanceSheetPDF = forwardRef<HTMLDivElement, BalanceSheetPDFProps>(
         type: "income" as const,
         category: "",
         description: item.clientName || item.description || "Receipt",
+        transactionId: item.transactionId || "",
         amount: Number(item.amount) || 0,
         date: item.date || item.receiptDate || item.createdAt,
       })),
@@ -4050,3 +4065,124 @@ export const DuesStatementPDF = forwardRef<
 });
 
 DuesStatementPDF.displayName = "DuesStatementPDF";
+
+type LifetimeLedgerRow = {
+  date?: string;
+  particulars: string;
+  reference?: string;
+  transactionId?: string;
+  debit: number;
+  credit: number;
+  balance: number;
+};
+
+const LEDGER_ROWS_PER_PAGE = 24;
+
+/**
+ * Lifetime account statement for one client: every booking, payment and rent
+ * entry since the beginning, with a running balance. Sent after the dues
+ * summary page in payment-reminder PDFs.
+ */
+export const ClientLifetimeLedgerPDF = forwardRef<
+  HTMLDivElement,
+  { clientName: string; ledger: LifetimeLedgerRow[] }
+>(({ clientName, ledger }, ref) => {
+  const money = (n: number) =>
+    n
+      ? n.toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      : "-";
+  const pages: LifetimeLedgerRow[][] = [];
+  for (let i = 0; i < ledger.length; i += LEDGER_ROWS_PER_PAGE)
+    pages.push(ledger.slice(i, i + LEDGER_ROWS_PER_PAGE));
+  if (pages.length === 0) return <div ref={ref} />;
+
+  const totalDebit = ledger.reduce((s, r) => s + (r.debit || 0), 0);
+  const totalCredit = ledger.reduce((s, r) => s + (r.credit || 0), 0);
+  const closing = ledger[ledger.length - 1]?.balance || 0;
+
+  return (
+    <div ref={ref}>
+      {pages.map((rows, pageIndex) => (
+        <div
+          key={pageIndex}
+          className="bg-white pdf-page"
+          style={{
+            width: "210mm",
+            minHeight: "297mm",
+            fontSize: "9px",
+            padding: "12px",
+            boxSizing: "border-box",
+            pageBreakBefore: "always",
+            backgroundColor: "white",
+          }}
+        >
+          <h2 className="text-center text-lg font-bold mb-1 mt-4">
+            Account Statement (Lifetime)
+          </h2>
+          <div className="text-center text-xs mb-4">
+            {clientName} · Page {pageIndex + 1} of {pages.length}
+          </div>
+          <table className="w-full border-2 border-gray-600 text-[10px]">
+            <thead>
+              <tr className="bg-gray-200 border-b-2 border-gray-600">
+                <th className="border border-gray-400 px-2 py-1 text-left">Date</th>
+                <th className="border border-gray-400 px-2 py-1 text-left">Particulars</th>
+                <th className="border border-gray-400 px-2 py-1 text-left">Ref / Txn ID</th>
+                <th className="border border-gray-400 px-2 py-1 text-right">Charges</th>
+                <th className="border border-gray-400 px-2 py-1 text-right">Received</th>
+                <th className="border border-gray-400 px-2 py-1 text-right">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i} className="border-b border-gray-300">
+                  <td className="border border-gray-300 px-2 py-1 whitespace-nowrap">
+                    {r.date ? formatDate(r.date) : "-"}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1">{r.particulars}</td>
+                  <td className="border border-gray-300 px-2 py-1 break-words">
+                    {[r.reference, r.transactionId].filter(Boolean).join(" / ") || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 text-right">{money(r.debit)}</td>
+                  <td className="border border-gray-300 px-2 py-1 text-right text-green-700">
+                    {money(r.credit)}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 text-right font-semibold">
+                    {r.balance.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {pageIndex === pages.length - 1 && (
+              <tfoot>
+                <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
+                  <td colSpan={3} className="border border-gray-400 px-2 py-2 text-right">
+                    TOTAL / CLOSING BALANCE
+                  </td>
+                  <td className="border border-gray-400 px-2 py-2 text-right">{money(totalDebit)}</td>
+                  <td className="border border-gray-400 px-2 py-2 text-right text-green-700">
+                    {money(totalCredit)}
+                  </td>
+                  <td className="border border-gray-400 px-2 py-2 text-right text-red-800">
+                    {closing.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      ))}
+    </div>
+  );
+});
+
+ClientLifetimeLedgerPDF.displayName = "ClientLifetimeLedgerPDF";

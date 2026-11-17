@@ -11,7 +11,7 @@ import {
   Clock,
   AlertCircle,
   Eye,
-  Pencil,
+  Edit,
   Trash,
   Download,
   Plus,
@@ -28,6 +28,8 @@ import {
   previewReceivePaymentPdf,
 } from "./receivePaymentPdf";
 import { whatsappAPI } from "../../services/api";
+import { withResolvedBranch } from "./paymentBranch";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
@@ -97,7 +99,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const handleDownloadReceipt = async (payment: any) => {
     try {
       const publicUrl = await getReceiptPublicUrl(payment);
-      await downloadReceivePaymentPdf(payment, {
+      await downloadReceivePaymentPdf(await withResolvedBranch(payment), {
         qrPublicUrl: publicUrl,
         qrPositionMm: DEFAULT_RECEIPT_QR_POSITION_MM,
       });
@@ -114,7 +116,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const handlePreviewReceipt = async (payment: any) => {
     try {
       const publicUrl = await getReceiptPublicUrl(payment);
-      await previewReceivePaymentPdf(payment, {
+      await previewReceivePaymentPdf(await withResolvedBranch(payment), {
         qrPublicUrl: publicUrl,
         qrPositionMm: DEFAULT_RECEIPT_QR_POSITION_MM,
       });
@@ -1095,10 +1097,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   <button
                                     type="button"
                                     onClick={() => handlePreviewReceipt(p)}
-                                    className="p-2 bg-sky-50 text-sky-700 rounded-lg translate hover:bg-sky-100"
+                                    className={ACTION_BTN.view}
                                     title="Preview Receipt"
                                   >
-                                    <Eye className="w-4.5 h-4.5" />
+                                    <Eye className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
@@ -1170,7 +1172,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                               await getReceiptPublicUrl(p);
                                             const bytes =
                                               await buildReceivePaymentPdfBytes(
-                                                p,
+                                                await withResolvedBranch(p),
                                                 {
                                                   qrPublicUrl: publicUrl,
                                                   qrPositionMm:
@@ -1229,10 +1231,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       <button
                                         type="button"
                                         onClick={() => handleEdit(p)}
-                                        className="p-2 bg-amber-50 text-amber-600 rounded-lg hover:bg-amber-100"
+                                        className={ACTION_BTN.edit}
                                         title="Edit Payment"
                                       >
-                                        <Pencil className="w-4.5 h-4.5" />
+                                        <Edit className="w-4 h-4" />
                                       </button>
                                       <button
                                         type="button"

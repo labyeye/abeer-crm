@@ -1725,27 +1725,21 @@ const Dashboard = () => {
         </div>
       )}
       {}
-      <div className="bg-gray-50 rounded-2xl  p-1 transform transition-all duration-300 hover:shadow-xl">
-        <div className="mb-6 pb-4 border-b-2 border-gray-200">
+      <div className="bg-gray-50 rounded-2xl  p-1 transform transition-all duration-300">
+        <div>
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                 <Calendar className="w-7 h-7 text-primary" />
                 Schedule
               </h2>
-              <p className="text-sm text-gray-600 mt-2">
+              <p className="text-sm text-gray-600 mt-2 mb-4">
                 {user?.role === "staff" && !hasRole("chairman")
                   ? "Bookings assigned to you"
                   : user?.role === "client"
                     ? "Your upcoming schedule and tasks"
                     : "Upcoming bookings and assignments"}
               </p>
-            </div>
-            <div className="flex items-center gap-2 px-4 py-2 bg-primary/10 rounded-lg">
-              <Clock className="w-5 h-5 text-primary" />
-              <span className="text-sm font-semibold text-primary">
-                Live Updates
-              </span>
             </div>
           </div>
         </div>
