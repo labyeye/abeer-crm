@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { fixedExpenseAPI, inventoryAPI, staffAPI } from "../../services/api";
 import { Plus, Trash, X } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 import { SearchableSelect } from "../common/SearchableSelect";
 const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
@@ -371,10 +372,10 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
 
                         <button
                           onClick={() => handleDelete(f._id)}
-                          className="text-gray-400 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition"
+                          className={ACTION_BTN.delete}
                           title="Delete Expense"
                         >
-                          <Trash className="w-5 h-5" />
+                          <Trash className="w-4 h-4" />
                         </button>
                       </div>
                     </div>

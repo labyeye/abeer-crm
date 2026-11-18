@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Send, Loader2, CheckCircle, AlertCircle } from "lucide-react";
 import { whatsappAPI, bookingAPI } from "../../services/api";
+import { ACTION_BTN } from "../ui/ActionButton";
 
 // ─── Official WhatsApp SVG Icon ───────────────────────────────────────────────
 export const WhatsAppIcon: React.FC<{ className?: string }> = ({
@@ -303,7 +304,7 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
         }
         className={
           isIconOnly
-            ? `inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${className}`
+            ? `${ACTION_BTN.whatsapp} ${className}`
             : `inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                 result?.success
                   ? "bg-green-100 text-green-700"
@@ -365,7 +366,7 @@ const WhatsAppButton: React.FC<WhatsAppButtonProps> = ({
         }
         className={
           isIconOnly
-            ? `inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${className}`
+            ? `${ACTION_BTN.whatsapp} ${className}`
             : `inline-flex items-center gap-1.5 rounded-lg font-medium transition-colors bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed ${size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm"} ${className}`
         }
       >
@@ -559,7 +560,7 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
         onClick={() => setMenuOpen((v) => !v)}
         disabled={!recipientPhone}
         title={!recipientPhone ? "No phone number" : "Send via WhatsApp"}
-        className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        className={ACTION_BTN.whatsapp}
       >
         <WhatsAppIcon className="w-4 h-4" />
       </button>

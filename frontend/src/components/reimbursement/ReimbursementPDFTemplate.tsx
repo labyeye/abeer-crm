@@ -196,10 +196,9 @@ const ReimbursementPDFTemplate = forwardRef<
   return (
     <div ref={ref} className="bg-white font-sans text-black">
       <div
-        className="p-8"
+        className="p-6"
         style={{
           width: "210mm",
-          minHeight: "280mm",
           fontSize: "10px",
           display: "flex",
           flexDirection: "column",
@@ -357,7 +356,7 @@ const ReimbursementPDFTemplate = forwardRef<
             </div>
           </div>
 
-          <div className="min-h-[120px]" style={{ flex: 1 }}>
+          <div>
             {data.items.map((item, index) => (
               <div
                 key={item._id || index}
@@ -488,7 +487,7 @@ const ReimbursementPDFTemplate = forwardRef<
 
         {}
         <div
-          className="flex justify-between mt-auto pt-10 mb-4 px-4"
+          className="flex justify-between mt-4 pt-6 mb-3 px-4"
           style={{ pageBreakInside: "avoid", breakInside: "avoid" }}
         >
           <div className="text-center">

@@ -144,11 +144,23 @@ async function processEventReminders() {
       const bookingNumber = booking.bookingNumber;
 
       // Crew contacts for client reminder
-      const crewContacts =
-        (booking.staffAssignment || [])
-          .map((a) => a.staff?.phone || a.staff?.whatsapp)
-          .filter(Boolean)
-          .join(", ") || "-";
+      const crewSeen = new Set();
+      const crewList = [];
+      const addCrew = (st) => {
+        const ph = st?.phone || st?.whatsapp;
+        if (!ph || crewSeen.has(String(ph))) return;
+        crewSeen.add(String(ph));
+        crewList.push(st.name ? `${st.name} (${ph})` : String(ph));
+      };
+      (dueFdEntries.length ? dueFdEntries : booking.functionDetailsList || [])
+        .forEach((e) => {
+          (e.assignedStaff || []).forEach(addCrew);
+          (e.outsourceStaff || []).forEach((o) =>
+            addCrew({ name: o.name, phone: o.phone || o.contact }),
+          );
+        });
+      (booking.staffAssignment || []).forEach((a) => addCrew(a.staff));
+      const crewContacts = crewList.join(", ") || "-";
 
       // Client reminder — 6 vars
       if (client?.whatsapp || client?.phone) {
@@ -425,8 +437,14 @@ async function processPaymentFollowUps() {
           bookingNumber: firstBooking.bookingNumber,
           dueAmount: `₹${totalOutstanding.toLocaleString("en-IN")}`,
           dueDate: fmt(
-            firstBooking.functionDetails?.startDate ||
-              firstBooking.functionDetails?.date,
+            (() => {
+              const d = new Date(
+                firstBooking.functionDetails?.startDate ||
+                  firstBooking.functionDetails?.date ||
+                  0,
+              );
+              return d > new Date() ? d : new Date(Date.now() + 7 * 86400000);
+            })(),
           ),
           entityId: firstBooking._id,
           branch: firstBooking.branch,

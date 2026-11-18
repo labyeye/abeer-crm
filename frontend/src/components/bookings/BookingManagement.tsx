@@ -116,12 +116,18 @@ interface Client {
   phone: string;
 }
 
+// Monthly staff are paid a fixed salary; only per-day / per-task staff get a
+// paying amount entered per booking service.
+const needsBookingPay = (st?: { staffType?: string } | null) =>
+  !!st && String(st.staffType || "monthly").toLowerCase() !== "monthly";
+
 interface Staff {
   _id: string;
   name: string;
   designation: string;
   employeeId: string;
   isActive?: boolean;
+  staffType?: string;
 }
 
 interface InventoryItem {
@@ -1096,8 +1102,11 @@ const BookingManagement = () => {
               : []
             : [],
           staffPayments: !s.staffOutsource
-            ? (Array.isArray(s.assignedStaff) ? s.assignedStaff : []).map(
-                (sid: string) => {
+            ? (Array.isArray(s.assignedStaff) ? s.assignedStaff : [])
+                .filter((sid: string) =>
+                  needsBookingPay(staff.find((x) => x._id === sid)),
+                )
+                .map((sid: string) => {
                   const p = (s.staffPayments || []).find(
                     (x: any) => x.staff === sid,
                   );
@@ -1107,8 +1116,7 @@ const BookingManagement = () => {
                       p?.name || staff.find((x) => x._id === sid)?.name || "",
                     amount: Number(p?.amount) || 0,
                   };
-                },
-              )
+                })
             : [],
           inventorySelection: !s.equipOutsource
             ? Array.isArray(s.inventorySelection)
@@ -1123,6 +1131,8 @@ const BookingManagement = () => {
           !s.staffOutsource &&
           (Array.isArray(s.assignedStaff) ? s.assignedStaff : []).some(
             (sid: string) => {
+              if (!needsBookingPay(staff.find((x) => x._id === sid)))
+                return false;
               const p = (s.staffPayments || []).find(
                 (x: any) => x.staff === sid,
               );
@@ -2884,7 +2894,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                             </button>
                             <button
                               onClick={() => generatePDF(booking)}
-                              className="text-green-600 hover:text-green-900 mr-2"
+                              className={ACTION_BTN.print}
                               title="Generate PDF"
                             >
                               <FileText className="w-4 h-4" />
@@ -3981,70 +3991,85 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
 
                                           {staffDropdownOpen && (
                                             <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-                                              {staff.map((s) => {
-                                                const hasConflict =
-                                                  conflicts.has(s._id);
-                                                const isInactive =
-                                                  s.isActive === false;
-                                                const disabled =
-                                                  hasConflict || isInactive;
-                                                const isSelected =
-                                                  selectedStaff.includes(s._id);
-                                                return (
-                                                  <label
-                                                    key={s._id}
-                                                    className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
-                                                      disabled
-                                                        ? "opacity-50 cursor-not-allowed"
-                                                        : ""
-                                                    }`}
-                                                  >
-                                                    <input
-                                                      type="checkbox"
-                                                      disabled={disabled}
-                                                      checked={isSelected}
-                                                      onChange={(e) => {
-                                                        if (disabled) return;
-                                                        const checked =
-                                                          e.target.checked;
-                                                        const list = new Set(
-                                                          selectedStaff,
-                                                        );
-                                                        if (checked)
-                                                          list.add(s._id);
-                                                        else list.delete(s._id);
-                                                        updateScheduleEntry(
-                                                          idx,
-                                                          "assignedStaff",
-                                                          Array.from(list),
-                                                        );
-                                                      }}
-                                                      className="mr-2"
-                                                    />
-                                                    <span
-                                                      className={`text-sm ${
-                                                        isInactive
-                                                          ? "line-through text-red-500"
-                                                          : disabled
-                                                            ? "line-through text-gray-400"
-                                                            : ""
+                                              {staff
+                                                .filter(
+                                                  (s) =>
+                                                    s.isActive !== false ||
+                                                    selectedStaff.includes(
+                                                      s._id,
+                                                    ),
+                                                )
+                                                .map((s) => {
+                                                  const hasConflict =
+                                                    conflicts.has(s._id);
+                                                  const isInactive =
+                                                    s.isActive === false;
+                                                  const disabled =
+                                                    hasConflict || isInactive;
+                                                  const isSelected =
+                                                    selectedStaff.includes(
+                                                      s._id,
+                                                    );
+                                                  return (
+                                                    <label
+                                                      key={s._id}
+                                                      className={`flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer ${
+                                                        disabled
+                                                          ? "opacity-50 cursor-not-allowed"
+                                                          : ""
                                                       }`}
                                                     >
-                                                      {s.name}
-                                                      {isInactive && (
-                                                        <span className="ml-2 text-xs text-red-600">
-                                                          (Inactive)
-                                                        </span>
-                                                      )}
-                                                    </span>
-                                                  </label>
-                                                );
-                                              })}
+                                                      <input
+                                                        type="checkbox"
+                                                        disabled={disabled}
+                                                        checked={isSelected}
+                                                        onChange={(e) => {
+                                                          if (disabled) return;
+                                                          const checked =
+                                                            e.target.checked;
+                                                          const list = new Set(
+                                                            selectedStaff,
+                                                          );
+                                                          if (checked)
+                                                            list.add(s._id);
+                                                          else
+                                                            list.delete(s._id);
+                                                          updateScheduleEntry(
+                                                            idx,
+                                                            "assignedStaff",
+                                                            Array.from(list),
+                                                          );
+                                                        }}
+                                                        className="mr-2"
+                                                      />
+                                                      <span
+                                                        className={`text-sm ${
+                                                          isInactive
+                                                            ? "line-through text-red-500"
+                                                            : disabled
+                                                              ? "line-through text-gray-400"
+                                                              : ""
+                                                        }`}
+                                                      >
+                                                        {s.name}
+                                                        {isInactive && (
+                                                          <span className="ml-2 text-xs text-red-600">
+                                                            (Inactive)
+                                                          </span>
+                                                        )}
+                                                      </span>
+                                                    </label>
+                                                  );
+                                                })}
                                             </div>
                                           )}
                                         </div>
 
-                                        {selectedStaff.length > 0 && (
+                                        {selectedStaff.some((sid: string) =>
+                                          needsBookingPay(
+                                            staff.find((x) => x._id === sid),
+                                          ),
+                                        ) && (
                                           <div className="mt-3 space-y-2">
                                             <div className="text-xs font-medium text-gray-600">
                                               Paying amount for this service
@@ -4054,6 +4079,8 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                                 const st = staff.find(
                                                   (x) => x._id === sid,
                                                 );
+                                                if (!needsBookingPay(st))
+                                                  return null;
                                                 const pay = (
                                                   entry.staffPayments || []
                                                 ).find(
