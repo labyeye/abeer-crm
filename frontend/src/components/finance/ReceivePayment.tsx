@@ -1105,10 +1105,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                   <button
                                     type="button"
                                     onClick={() => handleDownloadReceipt(p)}
-                                    className="p-2 bg-primary-50 text-primary-600 rounded-lg translate hover:bg-primary-100"
+                                    className={ACTION_BTN.download}
                                     title="Download Receipt"
                                   >
-                                    <Download className="w-4.5 h-4.5" />
+                                    <Download className="w-4 h-4" />
                                   </button>
                                   {/* WhatsApp payment confirmation */}
                                   {user?.role !== "client" &&
@@ -1239,10 +1239,10 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                       <button
                                         type="button"
                                         onClick={() => handleDelete(p)}
-                                        className="p-2 bg-rose-50 text-rose-600 rounded-lg hover:bg-rose-100"
+                                        className={ACTION_BTN.delete}
                                         title="Delete Payment"
                                       >
-                                        <Trash className="w-4.5 h-4.5" />
+                                        <Trash className="w-4 h-4" />
                                       </button>
                                     </>
                                   )}

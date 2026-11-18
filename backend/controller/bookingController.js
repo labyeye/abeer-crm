@@ -754,9 +754,12 @@ async function notifyAssignedStaffForBooking(bookingId) {
     const phone = staff.whatsapp || staff.phone;
     if (!phone) return;
 
+    // Only a message that actually went out counts — a failed attempt must
+    // not block every later retry (e.g. after fixing the template/number).
     const alreadyNotified = await WhatsAppLog.findOne({
       entityId: booking._id,
       automationType,
+      status: { $in: ["pending", "sent", "delivered", "read"] },
     });
     if (alreadyNotified) return;
 
@@ -1471,8 +1474,13 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
   const dueAmount = `₹${totalDuesAmount.toLocaleString("en-IN")}`;
   const functionDate =
     booking.functionDetails?.startDate || booking.functionDetails?.date;
-  const dueDate = functionDate
-    ? new Date(functionDate).toLocaleDateString("en-IN", {
+  const fdDate = functionDate ? new Date(functionDate) : null;
+  const dueDateObj =
+    fdDate && fdDate > new Date()
+      ? fdDate
+      : new Date(Date.now() + 7 * 86400000);
+  const dueDate = dueDateObj
+    ? dueDateObj.toLocaleDateString("en-IN", {
         day: "2-digit",
         month: "short",
         year: "numeric",
@@ -1915,7 +1923,14 @@ const createBooking = asyncHandler(async (req, res) => {
     // Notify any staff already assigned at creation time (e.g. booking
     // created directly as "confirmed" with staff/equipment picked up front).
     // No-ops while status is "enquiry" — see notifyAssignedStaffForBooking.
-    if (booking.staffAssignment?.length) {
+    // Staff picked in the booking form live in functionDetailsList[].assignedStaff
+    // (not only the legacy staffAssignment list), so check both.
+    const hasAssignedStaff =
+      booking.staffAssignment?.length ||
+      (booking.functionDetailsList || []).some(
+        (fd) => Array.isArray(fd.assignedStaff) && fd.assignedStaff.length,
+      );
+    if (hasAssignedStaff) {
       notifyAssignedStaffForBooking(booking._id).catch((err) =>
         console.error(
           "[WA] Staff assignment notify on create failed:",

@@ -19,6 +19,7 @@ export const ACTION_BTN = {
   print: `${BASE} bg-secondary`,
   download: `${BASE} bg-secondary`,
   delete: `${BASE} bg-rose-600`,
+  whatsapp: `${BASE} bg-[#25D366]`,
 } as const;
 
 export type ActionVariant = keyof typeof ACTION_BTN;

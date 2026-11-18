@@ -428,12 +428,17 @@ function buildToolbar(table: HTMLTableElement) {
   bar.dataset.exportBar = "1";
   const refilter = () => applyFilters(table);
 
-  if (dateCol >= 0) {
-    const from = el("input", INP, { type: "date", title: "From date" });
-    const to = el("input", INP, { type: "date", title: "To date" });
+  // Date range lives with the Export button (header actions), not as a loose
+  // row above the table. Pages that already have their own date filter opt out.
+  let dateGroup: HTMLElement | null = null;
+  if (dateCol >= 0 && !document.querySelector("[data-own-filters]")) {
+    const DATE_INP = "text-sm px-2 py-2 rounded-lg border border-gray-300 bg-white w-[8.5rem]";
+    const from = el("input", DATE_INP, { type: "date", title: "From date" });
+    const to = el("input", DATE_INP, { type: "date", title: "To date" });
     from.onchange = () => ((st.from = from.value), refilter());
     to.onchange = () => ((st.to = to.value), refilter());
-    bar.append(from, to);
+    dateGroup = el("div", "flex items-center gap-1.5");
+    dateGroup.append(from, el("span", "text-gray-400 text-sm", { textContent: "–" }), to);
   }
   if (numCols.length) {
     const heads = headCells(table).map((h) => h.innerText.trim());
@@ -468,11 +473,11 @@ function buildToolbar(table: HTMLTableElement) {
     bar.append(sel, del);
   }
   // Export: one icon button; clicking it opens a small PDF / Excel menu.
-  const wrap = el("div", "relative");
+  const wrap = el("div", "relative flex flex-wrap items-center gap-2");
   const exp = el("button", "inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 font-medium", { type: "button", title: "Export" });
   exp.innerHTML =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span>';
-  const menu = el("div", "absolute right-0 mt-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1");
+  const menu = el("div", "absolute right-0 top-full mt-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1");
   menu.hidden = true;
   (["pdf", "xls"] as const).forEach((kind) => {
     const item = el("button", "w-full text-left text-xs px-3 py-2 hover:bg-gray-50", {
@@ -490,6 +495,7 @@ function buildToolbar(table: HTMLTableElement) {
     menu.hidden = !menu.hidden;
   };
   document.addEventListener("click", () => (menu.hidden = true));
+  if (dateGroup) wrap.appendChild(dateGroup);
   wrap.append(exp, menu);
   bar.appendChild(wrap);
   exportWraps.set(table, wrap);
@@ -538,46 +544,9 @@ function placeExport(table: HTMLTableElement) {
     wrap.dataset.table = "1";
     return;
   }
-  // no "Add" button: pin Export to the right of the nearest heading above the table
-  const HEAD = "h1,h2,h3";
-  let node: HTMLElement | null = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement;
-  for (let depth = 0; node && depth < 4; depth++, node = node.parentElement) {
-    for (let sib = node.previousElementSibling as HTMLElement | null; sib; sib = sib.previousElementSibling as HTMLElement | null) {
-      if (sib.dataset.exportBar || sib.dataset.placed) continue;
-      const h = sib.matches(HEAD) ? sib : sib.querySelector(HEAD);
-      if (!h) continue;
-      const host = (sib.matches(HEAD) ? sib.parentElement : sib) as HTMLElement;
-      if (!host || host.querySelector(":scope > [data-placed]")) return;
-      // Join the header's existing right-hand controls (flow layout) instead of
-      // overlaying them; only pin absolutely when the header has nothing else.
-      const last = host.lastElementChild as HTMLElement | null;
-      const hostIsRow = getComputedStyle(host).display === "flex" && host.children.length > 1;
-      wrap.className = "relative shrink-0";
-      if (hostIsRow && last && !last.contains(h) && last !== h) {
-        const lastIsGroup = last.tagName !== "BUTTON" && last.tagName !== "A" && last.children.length > 0;
-        if (lastIsGroup) {
-          last.classList.add("flex", "flex-wrap", "items-center", "gap-2");
-          last.insertBefore(wrap, last.firstChild);
-        } else {
-          host.insertBefore(wrap, last);
-          wrap.style.marginLeft = "auto";
-          wrap.style.marginRight = "0.75rem";
-        }
-      } else if (hostIsRow) {
-        host.appendChild(wrap);
-        wrap.style.marginLeft = "auto";
-      } else {
-        host.classList.add("relative");
-        wrap.className = "absolute top-0 right-0";
-        const sub = host.querySelector<HTMLElement>("p");
-        if (sub) sub.style.paddingRight = "9rem"; // keep subtitle clear of the button
-        host.appendChild(wrap);
-      }
-      wrap.dataset.placed = "1";
-      wrap.dataset.table = "1";
-      return;
-    }
-  }
+  // No "Add" button on this page: leave Export where it was built — at the
+  // right end of the table's own toolbar row — instead of floating it over a
+  // heading (which overlapped other controls, e.g. on Loans and Reports).
 }
 
 // pages that should not get the filter / export toolbar

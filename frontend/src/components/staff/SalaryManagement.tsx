@@ -1266,8 +1266,23 @@ const SalaryManagement = () => {
         mine.filter((r: any) => !isPending(r)),
         (r) => r.netSalary,
       );
-      const totalPending = sum(mine.filter(isPending), (r) => r.netSalary);
-      const totalEarned = totalPaid + totalPending + sum(mine, deducted);
+      let totalPending = sum(mine.filter(isPending), (r) => r.netSalary);
+      let totalEarned = totalPaid + totalPending + sum(mine, deducted);
+
+      // Per-task staff: completed tasks not yet paid are earned and pending too
+      if (String(staff.staffType || "").toLowerCase() === "per_task") {
+        try {
+          const tRes: any = await staffAPI.getUnpaidTasks(sid);
+          const tl: any[] = Array.isArray(tRes) ? tRes : tRes?.data || [];
+          const unpaidAmt = tl
+            .filter((t: any) => !t.isPaid)
+            .reduce((a: number, t: any) => a + (Number(t.amount) || 0), 0);
+          totalPending += unpaidAmt;
+          totalEarned += unpaidAmt;
+        } catch (e) {
+          console.warn("Could not load unpaid tasks for voucher", e);
+        }
+      }
 
       const myAdv = (advances || []).filter(
         (a: any) =>
@@ -1280,6 +1295,18 @@ const SalaryManagement = () => {
         (a) => a.remaining,
       );
       const advanceRepaid = Math.max(0, advanceTaken - advanceBalance);
+
+      // Only what was typed when the salary was given — the auto-added
+      // "BOOKING-NO: service" task list must not appear on the voucher.
+      const autoNote = (s.paidTasks || [])
+        .map((t: any) => `${t.bookingNumber}: ${t.service}`)
+        .join("; ");
+      let userNote = String(s.notes || "").trim();
+      if (autoNote) {
+        if (userNote === autoNote) userNote = "";
+        else if (userNote.endsWith(` | ${autoNote}`))
+          userNote = userNote.slice(0, -` | ${autoNote}`.length).trim();
+      }
 
       const typeMap: Record<string, string> = {
         per_task: "Per Task",
@@ -1308,7 +1335,7 @@ const SalaryManagement = () => {
         advanceBalance,
         // pending salary still owed minus advance still to be recovered
         netBalance: totalPending - advanceBalance,
-        notes: s.notes,
+        notes: userNote,
       });
     } catch (e) {
       console.error("Salary voucher failed", e);
@@ -3312,42 +3339,80 @@ const SalaryManagement = () => {
                               )}
                             </tbody>
                             <tfoot className="bg-gray-50 border-t-2 border-gray-300">
-                              <tr className="font-semibold">
-                                <td colSpan={7} className="p-2 text-right">
-                                  Selected Total:
-                                </td>
-                                <td className="p-2 text-right text-green-700 text-lg">
-                                  {(() => {
-                                    const taskSource = isEditMode
-                                      ? editSalaryPaidTasks
-                                      : unpaidTasks;
-                                    const selectedTotal = Object.keys(
-                                      selectedTaskRows,
-                                    )
-                                      .filter(
-                                        (k) =>
-                                          selectedTaskRows[k] !== false &&
-                                          selectedTaskRows[k],
-                                      )
-                                      .reduce((sum, key) => {
-                                        const task = taskSource.find(
-                                          (t: any) => t.taskKey === key,
-                                        );
-                                        return sum + (task?.amount || 0);
-                                      }, 0);
-                                    const advanceApplied = Math.min(
-                                      selectedAdvanceTotal || 0,
-                                      selectedTotal,
+                              {(() => {
+                                const taskSource = isEditMode
+                                  ? editSalaryPaidTasks
+                                  : unpaidTasks;
+                                const selectedKeys = Object.keys(
+                                  selectedTaskRows,
+                                ).filter(
+                                  (k) =>
+                                    selectedTaskRows[k] !== false &&
+                                    selectedTaskRows[k],
+                                );
+                                const selectedTotal = selectedKeys.reduce(
+                                  (sum, key) => {
+                                    const task = taskSource.find(
+                                      (t: any) => t.taskKey === key,
                                     );
-                                    const payableNow = Math.max(
-                                      0,
-                                      selectedTotal - advanceApplied,
-                                    );
-                                    return `₹${payableNow.toLocaleString()}`;
-                                  })()}
-                                </td>
-                                <td></td>
-                              </tr>
+                                    return sum + (task?.amount || 0);
+                                  },
+                                  0,
+                                );
+                                const advanceApplied = Math.min(
+                                  selectedAdvanceTotal || 0,
+                                  selectedTotal,
+                                );
+                                const payableNow = Math.max(
+                                  0,
+                                  selectedTotal - advanceApplied,
+                                );
+                                const inr = (n: number) =>
+                                  `₹${n.toLocaleString("en-IN")}`;
+                                return (
+                                  <>
+                                    <tr className="font-semibold">
+                                      <td
+                                        colSpan={7}
+                                        className="p-2 text-right"
+                                      >
+                                        Selected Tasks ({selectedKeys.length})
+                                        Amount:
+                                      </td>
+                                      <td className="p-2 text-right text-gray-900">
+                                        {inr(selectedTotal)}
+                                      </td>
+                                      <td></td>
+                                    </tr>
+                                    {advanceApplied > 0 && (
+                                      <tr className="text-sm">
+                                        <td
+                                          colSpan={7}
+                                          className="p-2 text-right text-gray-600"
+                                        >
+                                          Advance deducted:
+                                        </td>
+                                        <td className="p-2 text-right text-red-600">
+                                          - {inr(advanceApplied)}
+                                        </td>
+                                        <td></td>
+                                      </tr>
+                                    )}
+                                    <tr className="font-semibold">
+                                      <td
+                                        colSpan={7}
+                                        className="p-2 text-right"
+                                      >
+                                        Payable Now:
+                                      </td>
+                                      <td className="p-2 text-right text-green-700 text-lg">
+                                        {inr(payableNow)}
+                                      </td>
+                                      <td></td>
+                                    </tr>
+                                  </>
+                                );
+                              })()}
                             </tfoot>
                           </table>
                         </div>

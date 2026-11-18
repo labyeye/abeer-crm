@@ -2331,6 +2331,16 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
             const isPaid =
               paidTaskIds.has(taskKey) || paidLooseTaskIds.has(looseTaskKey);
 
+            // Paying amount entered on the booking for this staff member
+            // (functionDetailsList[].staffPayments) overrides the default rate.
+            const bookingPay = (fd.staffPayments || []).find(
+              (sp) => sp.staff && sp.staff.toString() === staffId.toString(),
+            );
+            const rateForTask =
+              bookingPay && bookingPay.amount != null
+                ? Number(bookingPay.amount) || 0
+                : taskRate;
+
             tasks.push({
               bookingId: booking._id,
               bookingNumber: booking.bookingNumber,
@@ -2340,8 +2350,8 @@ const getUnpaidTasksForStaff = asyncHandler(async (req, res) => {
               taskDate: fd.date,
               taskId: fd._id,
               venue: fd.venue?.name || "",
-              taskRate: taskRate,
-              amount: taskRate,
+              taskRate: rateForTask,
+              amount: rateForTask,
               isPaid: isPaid,
               taskKey: taskKey,
             });

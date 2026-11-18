@@ -10,7 +10,7 @@ import {
   convertAmountToWords,
   getPaymentMethodDisplay,
   toArrayBuffer,
-} from "../finance/receivePaymentPdf";
+} from "../finance/expenseVoucherPdf";
 
 export interface SalaryVoucherData {
   name?: string;

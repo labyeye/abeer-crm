@@ -908,7 +908,7 @@ class WhatsAppService {
       WhatsAppService.buildBodyComponent([
         clientName,
         bookingNumber,
-        dueAmount,
+        String(dueAmount).replace(/^₹\s*/, ""),
         dueDate || "soon",
         `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
       ]),

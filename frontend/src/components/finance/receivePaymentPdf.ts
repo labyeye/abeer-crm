@@ -1,7 +1,7 @@
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
-import paymentVoucherTemplateUrl from "../../images/paymentVoucher.pdf?url";
+import moneyReceiptTemplateUrl from "../../images/moneyreciept.pdf?url";
 import customFont from "../../assets/fonts/ShareTechMono-Regular.ttf";
 
 type TextAlign = "left" | "center" | "right";
@@ -38,8 +38,6 @@ interface PaymentData {
       }
     | string;
   bookings?: any[];
-  purpose?: string;
-  branch?: { name?: string; code?: string } | string;
   allocations?: Array<{
     booking?: any;
     amount?: number;
@@ -68,71 +66,54 @@ const CLEAN_QR_OPTIONS = {
 };
 
 export const DEFAULT_RECEIPT_QR_POSITION_MM: QrPositionMm = {
-  x: 12,
-  y: 70,
-  size: 19,
+  x: 10,
+  y: 67,
+  size: 23,
 };
 
-// All values in mm from the TOP-LEFT of the 203.2 x 91.4mm "Payment Voucher"
-// template. x = where the value starts (just after the printed label),
-// y = text baseline (sits on the label's baseline, above the dotted line).
-export const POSITIONS = {
-  date: { x: 159.8, y: 11.6 }, // 8 boxes: DDMMYYYY, 4.24mm pitch
-  purpose: { x: 24, y: 23.9 },
-  branch: { x: 146, y: 23.9 },
-  clientName: { x: 21, y: 31.7 },
-  clientPhone: { x: 152.5, y: 31.7 },
-  amountWords: { x: 41, y: 39.5 },
-  amount: { x: 158, y: 40.4 }, // inside the orange box, right of the rupee cell
-  method: { x: 37.5, y: 47.2 },
-  reference: { x: 95.5, y: 47.2 },
-  notes: { x: 19.5, y: 55 },
+const POSITIONS = {
+  receiptNo: { x: 86, y: 88 },
+  receiptDate: { x: 160, y: 11.5 },
+  clientName: { x: 20, y: 24 },
+  clientAddress: { x: 24, y: 31.5 },
+  clientPhone: { x: 147, y: 24 },
+  amount: { x: 158, y: 40 },
+  method: { x: 36, y: 47 },
+  reference: { x: 90.5, y: 47 },
+  descriptionStart: { x: 165, y: 47 },
+  extraRow: { x: 12, y: 55 },
+  amountWords: { x: 40, y: 39.5 },
+  notes: { x: 21, y: 63 },
   qrCode: DEFAULT_RECEIPT_QR_POSITION_MM,
 };
 
-export const mmToPt = (mm: number) => mm * 2.83464567;
-export const yTopToBottom = (pageHeight: number, yMmFromTop: number) =>
+const mmToPt = (mm: number) => mm * 2.83464567;
+const yTopToBottom = (pageHeight: number, yMmFromTop: number) =>
   pageHeight - mmToPt(yMmFromTop);
 
-export const formatIndianCurrency = (num: number): string => {
+const formatIndianCurrency = (num: number): string => {
   return new Intl.NumberFormat("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num);
 };
 
-export const drawText = (
+const drawText = (
   page: PDFPage,
   font: PDFFont,
   pageHeight: number,
   text: string,
   point: Point,
-  opts?: {
-    size?: number;
-    maxWidthMm?: number;
-    maxLines?: number;
-    /** single line: shrink the font (down to 6pt) so it fits maxWidthMm */
-    shrink?: boolean;
-  },
+  opts?: { size?: number; maxWidthMm?: number },
 ) => {
   const value = String(text || "-").trim() || "-";
-  let size = opts?.size ?? 10;
+  const size = opts?.size ?? 10;
   const x = mmToPt(point.x);
   const y = yTopToBottom(pageHeight, point.y);
   const maxWidthPt = opts?.maxWidthMm ? mmToPt(opts.maxWidthMm) : undefined;
 
   let lines: string[] = [value];
-  if (maxWidthPt && opts?.shrink) {
-    while (size > 6 && font.widthOfTextAtSize(value, size) > maxWidthPt)
-      size -= 0.5;
-    let single = value;
-    while (
-      single.length > 1 &&
-      font.widthOfTextAtSize(single, size) > maxWidthPt
-    )
-      single = single.slice(0, -1);
-    lines = [single === value ? value : `${single.trimEnd()}...`];
-  } else if (maxWidthPt) {
+  if (maxWidthPt) {
     lines = [];
     const words = value.split(/\s+/);
     let current = "";
@@ -146,10 +127,6 @@ export const drawText = (
       }
     }
     if (current) lines.push(current);
-    if (opts?.maxLines && lines.length > opts.maxLines) {
-      lines = lines.slice(0, opts.maxLines);
-      lines[opts.maxLines - 1] = `${lines[opts.maxLines - 1]}...`;
-    }
   }
 
   const lineHeight = size + 1.5;
@@ -169,14 +146,23 @@ export const drawText = (
   });
 };
 
-export const formatDateChequeStyle = (dateStr?: string) => {
+const formatDateChequeStyle = (dateStr?: string) => {
   if (!dateStr) return "-";
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return "-";
   return `${String(d.getDate()).padStart(2, "0")}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getFullYear())}`;
 };
 
-export const drawSpacedText = (
+const formatClientAddress = (value?: string | Record<string, any>) => {
+  if (!value) return "-";
+  if (typeof value === "string") return value.trim() || "-";
+  const parts = Object.values(value)
+    .map((v) => String(v || "").trim())
+    .filter(Boolean);
+  return parts.length ? parts.join(", ") : "-";
+};
+
+const drawSpacedText = (
   page: PDFPage,
   font: PDFFont,
   pageHeight: number,
@@ -199,7 +185,7 @@ export const drawSpacedText = (
   });
 };
 
-export const getPaymentMethodDisplay = (method?: string) => {
+const getPaymentMethodDisplay = (method?: string) => {
   const map: Record<string, string> = {
     cash: "Cash",
     card: "Card",
@@ -217,7 +203,7 @@ const resolveAllocationBookingLabel = (allocation: any): string => {
   return String(bookingLike.bookingNumber || bookingLike.title || "").trim();
 };
 
-export const convertAmountToWords = (amount: number): string => {
+const convertAmountToWords = (amount: number): string => {
   const ones = [
     "",
     "One",
@@ -304,7 +290,7 @@ export const convertAmountToWords = (amount: number): string => {
   return result.trim() + " Rupees only";
 };
 
-export const toArrayBuffer = (bytes: Uint8Array) => {
+const toArrayBuffer = (bytes: Uint8Array) => {
   const copy = new Uint8Array(bytes.byteLength);
   copy.set(bytes);
   return copy.buffer;
@@ -316,7 +302,7 @@ const buildReceiptPdfBytes = async (
 ): Promise<Uint8Array> => {
   try {
     const [templateBytes, fontBytes] = await Promise.all([
-      fetch(paymentVoucherTemplateUrl).then((r) => r.arrayBuffer()),
+      fetch(moneyReceiptTemplateUrl).then((r) => r.arrayBuffer()),
       fetch(customFont).then((res) => res.arrayBuffer()),
     ]);
 
@@ -334,107 +320,150 @@ const buildReceiptPdfBytes = async (
       typeof client === "object"
         ? client.name || client.displayName || "-"
         : "-";
+    const clientAddress =
+      typeof client === "object" ? formatClientAddress(client.address) : "-";
     const clientPhone = typeof client === "object" ? client.phone || "-" : "-";
     const referenceValue =
       payment.transactionId || payment.reference || payment.chequeNumber || "-";
-    // Branch: the booking's branch first, then the payment's own, then the client's
-    const pickBranch = (b: any) =>
-      b && typeof b === "object" ? b.name || b.code || "" : "";
-    const bookingBranch =
-      (payment.allocations || [])
-        .map((a: any) =>
-          pickBranch(a?.booking?.bookingBranch || a?.booking?.branch),
-        )
-        .find(Boolean) ||
-      pickBranch(
-        (payment.booking as any)?.bookingBranch ||
-          (payment.booking as any)?.branch,
-      ) ||
-      (payment.bookings || [])
-        .map((b: any) => pickBranch(b?.bookingBranch || b?.branch))
-        .find(Boolean);
-    const branchName =
-      bookingBranch ||
-      pickBranch(payment.branch) ||
-      (typeof client === "object" ? pickBranch((client as any).branch) : "");
+    const receiptNo =
+      payment.receiptNumber ||
+      (payment._id ? String(payment._id).slice(-8).toUpperCase() : "-");
 
-    const bookingLabels: string[] =
-      (payment.allocations || [])
-        .map((a) => resolveAllocationBookingLabel(a))
-        .filter(Boolean) || [];
-    if (!bookingLabels.length && payment.booking) {
-      const single =
-        typeof payment.booking === "string"
-          ? payment.booking
-          : payment.booking.bookingNumber || payment.booking.title;
-      if (single) bookingLabels.push(String(single));
-    }
-    const purposeText = payment.purpose || bookingLabels.join(", ") || "-";
-
-    const amountInWords = convertAmountToWords(amount);
-    const t = (
-      text: string,
-      pos: Point,
-      opts?: Parameters<typeof drawText>[6],
-      f: PDFFont = fontRegular,
-    ) => drawText(page, f, pageHeight, text, pos, opts);
+    drawText(page, shareTechFont, pageHeight, receiptNo, POSITIONS.receiptNo, {
+      size: 10,
+    });
 
     drawSpacedText(
       page,
       fontRegular,
       pageHeight,
       formatDateChequeStyle(payment.date),
-      POSITIONS.date,
-      { size: 9, gapMm: 4.24 },
+      POSITIONS.receiptDate,
+      { size: 9, gapMm: 4.2 },
     );
-    t(purposeText, POSITIONS.purpose, {
-      size: 9,
-      maxWidthMm: 118,
-      shrink: true,
-    });
-    t(branchName || "-", POSITIONS.branch, {
-      size: 9,
-      maxWidthMm: 52,
-      shrink: true,
-    });
-    t(clientName, POSITIONS.clientName, {
-      size: 9,
-      maxWidthMm: 125,
-      shrink: true,
-    });
-    t(clientPhone, POSITIONS.clientPhone, {
-      size: 9,
-      maxWidthMm: 48,
-      shrink: true,
-    });
-    t(amountInWords, POSITIONS.amountWords, {
-      size: 8,
-      maxWidthMm: 102,
-      shrink: true,
-    });
-    t(
-      `${formatIndianCurrency(amount)}/-`,
-      POSITIONS.amount,
-      { size: 12, maxWidthMm: 29.5, shrink: true },
+
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientName}`,
+      POSITIONS.clientName,
+      { size: 9, maxWidthMm: 120 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientAddress}`,
+      POSITIONS.clientAddress,
+      { size: 8, maxWidthMm: 115 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      ` ${clientPhone}`,
+      POSITIONS.clientPhone,
+      { size: 9 },
+    );
+
+    const amountInWords = convertAmountToWords(amount);
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      amountInWords,
+      POSITIONS.amountWords,
+      { size: 8 },
+    );
+
+    const formattedAmount = `${formatIndianCurrency(amount)}/-`;
+    drawText(
+      page,
       shareTechFont,
+      pageHeight,
+      formattedAmount,
+      POSITIONS.amount,
+      { size: 12 },
     );
-    t(getPaymentMethodDisplay(payment.method), POSITIONS.method, {
-      size: 9,
-      maxWidthMm: 52,
-      shrink: true,
-    });
-    t(referenceValue, POSITIONS.reference, {
-      size: 9,
-      maxWidthMm: 105,
-      shrink: true,
-    });
-    if (payment.notes) {
-      t(payment.notes, POSITIONS.notes, {
-        size: 8,
-        maxWidthMm: 150,
-        maxLines: 3,
-      });
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      amountInWords,
+      POSITIONS.amountWords,
+      { size: 8 },
+    );
+
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      getPaymentMethodDisplay(payment.method),
+      POSITIONS.method,
+      { size: 9 },
+    );
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      referenceValue,
+      POSITIONS.reference,
+      { size: 9 },
+    );
+
+    const allocations = payment.allocations || [];
+    if (allocations.length > 0) {
+      const firstLabel = resolveAllocationBookingLabel(allocations[0]);
+      drawText(
+        page,
+        fontRegular,
+        pageHeight,
+        firstLabel,
+        POSITIONS.descriptionStart,
+        { size: 9, maxWidthMm: 40 },
+      );
+
+      if (allocations.length > 1) {
+        const others = allocations
+          .slice(1)
+          .map((a) => resolveAllocationBookingLabel(a))
+          .filter(Boolean)
+          .join(", ");
+        if (others) {
+          drawText(
+            page,
+            fontRegular,
+            pageHeight,
+            ` ${others}`,
+            POSITIONS.extraRow,
+            { size: 8, maxWidthMm: 180 },
+          );
+        }
+      }
+    } else if (payment.booking) {
+      const singleLabel =
+        typeof payment.booking === "string"
+          ? payment.booking
+          : payment.booking.bookingNumber || payment.booking.title;
+      drawText(
+        page,
+        fontRegular,
+        pageHeight,
+        String(singleLabel || "-"),
+        POSITIONS.descriptionStart,
+        { size: 9 },
+      );
     }
+
+    drawText(
+      page,
+      fontRegular,
+      pageHeight,
+      `${payment.notes || ""}`,
+      POSITIONS.notes,
+      { size: 9, maxWidthMm: 120 },
+    );
 
     if (options?.qrPublicUrl) {
       try {
