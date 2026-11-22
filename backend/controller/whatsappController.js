@@ -130,7 +130,10 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
           case "failed":
             update.status = "failed";
             update.failedAt = ts;
-            update.errorMessage = errors?.[0]?.message || "Delivery failed";
+            update.errorMessage = errors?.[0]?.code
+              ? `(#${errors[0].code}) ${errors[0].message || errors[0].title || "Delivery failed"}`
+              : errors?.[0]?.message || "Delivery failed";
+            if (errors?.[0]?.code) update.errorCode = Number(errors[0].code);
 
             // no admin notification for failed deliveries
             break;
@@ -550,6 +553,9 @@ exports.getLogs = asyncHandler(async (req, res) => {
   if (entityType && entityType !== "all") query.entityType = entityType;
   if (recipientType && recipientType !== "all")
     query.recipientType = recipientType;
+  if (req.query.category && req.query.category !== "all")
+    query.category = req.query.category;
+  if (req.query.templateName) query.templateName = req.query.templateName;
 
   if (search) {
     query.$or = [
@@ -584,9 +590,22 @@ exports.getLogs = asyncHandler(async (req, res) => {
     WhatsAppLog.countDocuments(query),
   ]);
 
+  const { getCategory, getErrorHint, parseErrorCode } = require("../services/templateCategories");
+  const data = logs.map((l) => {
+    const code = l.errorCode || parseErrorCode(l.errorMessage);
+    return {
+      ...l,
+      category: l.category || getCategory(l.templateName),
+      errorCode: code,
+      errorHint: l.status === "failed" ? getErrorHint(code, l.errorMessage) : undefined,
+      canRetry:
+        l.status === "failed" && !l.retriedAt && Array.isArray(l.requestComponents),
+    };
+  });
+
   res.status(200).json({
     success: true,
-    data: logs,
+    data,
     pagination: {
       total,
       page: pageNum,
@@ -636,4 +655,123 @@ exports.getStats = asyncHandler(async (req, res) => {
   }
 
   res.status(200).json({ success: true, data: summary });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/whatsapp/logs/retry — Re-send failed messages
+// body: { ids?: string[], category?: "utility"|"marketing", all?: boolean }
+// ─────────────────────────────────────────────────────────────────────────────
+exports.retryFailed = asyncHandler(async (req, res) => {
+  const { ids, category, all } = req.body || {};
+  const q = { status: "failed", retriedAt: { $exists: false } };
+  if (Array.isArray(ids) && ids.length) q._id = { $in: ids };
+  else if (all) {
+    // Bulk retry only covers recent failures so stale reminders never go out.
+    q.createdAt = { $gte: new Date(Date.now() - 3 * 24 * 3600 * 1000) };
+    if (category && category !== "all") q.category = category;
+  } else {
+    return res
+      .status(400)
+      .json({ success: false, message: "Provide ids or all: true" });
+  }
+
+  const logs = await WhatsAppLog.find(q).sort({ createdAt: 1 }).limit(200);
+  const results = { total: logs.length, sent: 0, failed: 0, skipped: 0, items: [] };
+
+  for (const l of logs) {
+    if (!Array.isArray(l.requestComponents)) {
+      results.skipped++;
+      results.items.push({
+        id: l._id,
+        ok: false,
+        error: "Old log without saved content — resend from the booking/page",
+      });
+      continue;
+    }
+    const r = await whatsapp.sendTemplate({
+      to: l.recipientPhone,
+      recipientName: l.recipientName,
+      recipientType: l.recipientType,
+      entityType: l.entityType,
+      entityId: l.entityId,
+      templateName: l.templateName,
+      languageCode: l.languageCode,
+      components: l.requestComponents,
+      sentBy: req.user?._id,
+      branch: l.branch,
+      metadata: { ...(l.metadata || {}), retryOf: String(l._id) },
+      automationType: l.automationType,
+    });
+    await WhatsAppLog.findByIdAndUpdate(l._id, {
+      retriedAt: new Date(),
+      retryLogId: r.logId,
+    });
+    if (r.success) results.sent++;
+    else results.failed++;
+    results.items.push({ id: l._id, ok: !!r.success, error: r.error });
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+
+  res.status(200).json({ success: true, data: results });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/whatsapp/templates — per-template category + delivery health
+// Uses live Meta data when WA_BUSINESS_ACCOUNT_ID is set, else static map.
+// ─────────────────────────────────────────────────────────────────────────────
+exports.getTemplateHealth = asyncHandler(async (req, res) => {
+  const { TEMPLATE_CATEGORY, getCategory } = require("../services/templateCategories");
+  const agg = await WhatsAppLog.aggregate([
+    {
+      $group: {
+        _id: { t: "$templateName", s: "$status" },
+        count: { $sum: 1 },
+        lastError: { $last: "$errorMessage" },
+        lastCode: { $last: "$errorCode" },
+      },
+    },
+  ]);
+  const map = {};
+  const ensure = (n) =>
+    (map[n] ||= {
+      name: n,
+      category: getCategory(n),
+      source: "local",
+      sent: 0, delivered: 0, read: 0, failed: 0, pending: 0,
+      lastError: undefined,
+    });
+  Object.keys(TEMPLATE_CATEGORY).forEach(ensure);
+  for (const a of agg) {
+    const t = ensure(a._id.t);
+    t[a._id.s] = (t[a._id.s] || 0) + a.count;
+    if (a._id.s === "failed") t.lastError = a.lastError;
+  }
+
+  let metaOk = false;
+  const wabaId = process.env.WA_BUSINESS_ACCOUNT_ID || process.env.WA_WABA_ID;
+  if (wabaId && process.env.WA_ACCESS_TOKEN) {
+    try {
+      const v = process.env.WA_API_VERSION || "v18.0";
+      const r = await fetch(
+        `https://graph.facebook.com/${v}/${wabaId}/message_templates?fields=name,category,status,quality_score&limit=200`,
+        { headers: { Authorization: `Bearer ${process.env.WA_ACCESS_TOKEN}` } },
+      );
+      const j = await r.json();
+      for (const m of j.data || []) {
+        const t = ensure(m.name);
+        t.category = String(m.category || "").toLowerCase() === "marketing" ? "marketing" : "utility";
+        t.metaCategory = m.category;
+        t.metaStatus = m.status;
+        t.quality = m.quality_score?.score;
+        t.source = "meta";
+      }
+      metaOk = !j.error;
+    } catch (e) {}
+  }
+
+  res.status(200).json({
+    success: true,
+    metaConnected: metaOk,
+    data: Object.values(map).sort((a, b) => a.category.localeCompare(b.category)),
+  });
 });

@@ -41,6 +41,35 @@ interface WaLog {
   branch?: { name: string; code: string };
   createdAt: string;
   metadata?: Record<string, string>;
+  category?: "utility" | "marketing";
+  errorCode?: number;
+  errorHint?: string;
+  canRetry?: boolean;
+  retriedAt?: string;
+}
+
+interface TemplateHealth {
+  name: string;
+  category: "utility" | "marketing";
+  source: string;
+  metaStatus?: string;
+  sent: number;
+  delivered: number;
+  read: number;
+  failed: number;
+  pending: number;
+  lastError?: string;
+}
+
+function CategoryBadge({ category }: { category?: string }) {
+  const marketing = category === "marketing";
+  return (
+    <span
+      className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${marketing ? "bg-purple-100 text-purple-700" : "bg-sky-100 text-sky-700"}`}
+    >
+      {marketing ? "Marketing" : "Utility"}
+    </span>
+  );
 }
 
 interface Pagination {
@@ -161,6 +190,12 @@ const WhatsAppLogs: React.FC = () => {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [entityFilter, setEntityFilter] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [retrying, setRetrying] = useState<string | null>(null);
+  const [retryMsg, setRetryMsg] = useState<string | null>(null);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [templates, setTemplates] = useState<TemplateHealth[]>([]);
+  const [metaConnected, setMetaConnected] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
@@ -172,6 +207,7 @@ const WhatsAppLogs: React.FC = () => {
       if (search) params.search = search;
       if (statusFilter !== "all") params.status = statusFilter;
       if (entityFilter !== "all") params.entityType = entityFilter;
+      if (categoryFilter !== "all") params.category = categoryFilter;
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
 
@@ -185,7 +221,15 @@ const WhatsAppLogs: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter, entityFilter, startDate, endDate, page]);
+  }, [
+    search,
+    statusFilter,
+    entityFilter,
+    categoryFilter,
+    startDate,
+    endDate,
+    page,
+  ]);
 
   const fetchStats = useCallback(async () => {
     try {
@@ -207,7 +251,7 @@ const WhatsAppLogs: React.FC = () => {
   // Reset to page 1 on filter change
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, entityFilter, startDate, endDate]);
+  }, [search, statusFilter, entityFilter, categoryFilter, startDate, endDate]);
 
   const [bulkMode, setBulkMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -230,6 +274,38 @@ const WhatsAppLogs: React.FC = () => {
       fetchStats();
     } catch {
       // cancelled or failed — the API layer already told the user
+    }
+  };
+
+  const fetchTemplates = async () => {
+    try {
+      const res = await whatsappAPI.getTemplates();
+      setTemplates(res.data || []);
+      setMetaConnected(!!res.metaConnected);
+    } catch {
+      // ignore
+    }
+  };
+
+  const doRetry = async (
+    body: { ids?: string[]; all?: boolean; category?: string },
+    key: string,
+  ) => {
+    setRetrying(key);
+    setRetryMsg(null);
+    try {
+      const res = await whatsappAPI.retryLogs(body);
+      const d = res.data || {};
+      setRetryMsg(
+        `Retried ${d.total ?? 0}: ${d.sent ?? 0} sent, ${d.failed ?? 0} failed again` +
+          (d.skipped ? `, ${d.skipped} could not be retried (old logs)` : ""),
+      );
+      fetchLogs();
+      fetchStats();
+    } catch (err: any) {
+      setRetryMsg(err?.response?.data?.message || "Retry failed");
+    } finally {
+      setRetrying(null);
     }
   };
 
@@ -262,6 +338,29 @@ const WhatsAppLogs: React.FC = () => {
           >
             <WhatsAppIcon className="w-4 h-4" />
             Send Notice
+          </button>
+          <button
+            disabled={retrying !== null || stats.failed === 0}
+            onClick={() =>
+              doRetry({ all: true, category: categoryFilter }, "all")
+            }
+            className="flex items-center gap-2 px-3 py-2 text-sm text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-40"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${retrying === "all" ? "animate-spin" : ""}`}
+            />
+            Retry failed
+            {categoryFilter !== "all" ? ` (${categoryFilter})` : ""}
+          </button>
+          <button
+            onClick={() => {
+              const next = !showTemplates;
+              setShowTemplates(next);
+              if (next) fetchTemplates();
+            }}
+            className="px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
+          >
+            Templates
           </button>
           <button
             onClick={toggleBulk}
@@ -465,6 +564,80 @@ const WhatsAppLogs: React.FC = () => {
         ))}
       </div>
 
+      {retryMsg && (
+        <div className="p-3 text-sm rounded-xl bg-amber-50 text-amber-800 flex justify-between">
+          <span>{retryMsg}</span>
+          <button onClick={() => setRetryMsg(null)}>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {showTemplates && (
+        <div className="bg-white rounded-xl border overflow-x-auto">
+          <p className="px-4 py-2 text-xs text-gray-500 border-b">
+            {metaConnected
+              ? "Categories are live from Meta."
+              : "Categories are CRM defaults. Set WA_BUSINESS_ACCOUNT_ID in the server env to read the real category/status from Meta."}
+          </p>
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 border-b text-xs text-gray-500 uppercase">
+              <tr>
+                <th className="px-4 py-2 text-left">Template</th>
+                <th className="px-4 py-2 text-left">Category</th>
+                <th className="px-4 py-2 text-left">Meta status</th>
+                <th className="px-4 py-2 text-right">Delivered</th>
+                <th className="px-4 py-2 text-right">Failed</th>
+                <th className="px-4 py-2 text-left">Last error</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {templates.map((t) => (
+                <tr key={t.name}>
+                  <td className="px-4 py-2">
+                    <code className="text-xs">{t.name}</code>
+                  </td>
+                  <td className="px-4 py-2">
+                    <CategoryBadge category={t.category} />
+                  </td>
+                  <td className="px-4 py-2 text-xs">{t.metaStatus || "—"}</td>
+                  <td className="px-4 py-2 text-right">
+                    {t.delivered + t.read}
+                  </td>
+                  <td
+                    className={`px-4 py-2 text-right ${t.failed ? "text-red-600 font-semibold" : ""}`}
+                  >
+                    {t.failed}
+                  </td>
+                  <td
+                    className="px-4 py-2 text-xs text-red-500 max-w-[260px] truncate"
+                    title={t.lastError}
+                  >
+                    {t.lastError || ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        {[
+          { k: "all", l: "All" },
+          { k: "utility", l: "Utility" },
+          { k: "marketing", l: "Marketing" },
+        ].map((c) => (
+          <button
+            key={c.k}
+            onClick={() => setCategoryFilter(c.k)}
+            className={`px-4 py-1.5 text-sm rounded-full border ${categoryFilter === c.k ? "bg-gray-900 text-white border-gray-900" : "text-gray-600 hover:bg-gray-50"}`}
+          >
+            {c.l}
+          </button>
+        ))}
+      </div>
+
       {/* Filters */}
       <div className="bg-white rounded-xl border p-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3">
@@ -633,9 +806,12 @@ const WhatsAppLogs: React.FC = () => {
                       <code className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
                         {log.templateName}
                       </code>
-                      {log.automationType && (
-                        <p className="text-xs text-gray-400 mt-0.5">auto</p>
-                      )}
+                      <div className="mt-0.5 flex items-center gap-1">
+                        <CategoryBadge category={log.category} />
+                        {log.automationType && (
+                          <span className="text-xs text-gray-400">auto</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-xs text-gray-600 capitalize">
@@ -647,10 +823,14 @@ const WhatsAppLogs: React.FC = () => {
                       {log.status === "failed" && log.errorMessage && (
                         <p
                           className="text-xs text-red-500 mt-0.5 max-w-[150px] truncate"
-                          title={log.errorMessage}
+                          title={log.errorHint || log.errorMessage}
                         >
-                          {log.errorMessage}
+                          {log.errorCode ? `#${log.errorCode} ` : ""}
+                          {log.errorHint || log.errorMessage}
                         </p>
+                      )}
+                      {log.retriedAt && (
+                        <p className="text-[10px] text-gray-400">retried</p>
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
@@ -663,6 +843,15 @@ const WhatsAppLogs: React.FC = () => {
                       {fmt(log.readAt)}
                     </td>
                     <td className="px-4 py-3">
+                      {log.canRetry && (
+                        <button
+                          disabled={retrying !== null}
+                          onClick={() => doRetry({ ids: [log._id] }, log._id)}
+                          className="text-xs text-amber-700 hover:bg-amber-50 px-2 py-1 rounded"
+                        >
+                          {retrying === log._id ? "…" : "Retry"}
+                        </button>
+                      )}
                       <button
                         onClick={() => setSelectedLog(log)}
                         className="text-xs text-gray-500 hover:text-gray-900 px-2 py-1 rounded hover:bg-gray-100"

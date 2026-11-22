@@ -145,7 +145,11 @@ api.interceptors.response.use(
     const text = Array.isArray(real) ? real.join("; ") : real;
     if (typeof text === "string" && text) error.message = text;
     if (error.config?.method === "delete") uiState.deleteDone++;
-    if (!uiState.bulk && !axios.isCancel(error) && error.response?.status !== 401) {
+    if (
+      !uiState.bulk &&
+      !axios.isCancel(error) &&
+      error.response?.status !== 401
+    ) {
       const info = crudInfo(error.config || {});
       if (info) {
         const m = error.message && error.response ? error.message : undefined;
@@ -1244,6 +1248,20 @@ export const whatsappAPI = {
     [key: string]: unknown;
   }) => {
     const response = await api.get("/whatsapp/logs", { params });
+    return response.data;
+  },
+
+  retryLogs: async (body: {
+    ids?: string[];
+    all?: boolean;
+    category?: string;
+  }) => {
+    const response = await api.post("/whatsapp/logs/retry", body);
+    return response.data;
+  },
+
+  getTemplates: async () => {
+    const response = await api.get("/whatsapp/templates");
     return response.data;
   },
 

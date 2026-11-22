@@ -11,6 +11,8 @@ const {
   getLogs,
   getLog,
   getStats,
+  retryFailed,
+  getTemplateHealth,
 } = require("../controller/whatsappController");
 
 const upload = multer({
@@ -45,6 +47,19 @@ router.post(
 );
 
 router.get("/logs", protect, authorize("chairman", "admin"), getLogs);
+
+router.post(
+  "/logs/retry",
+  protect,
+  authorize("chairman", "admin"),
+  retryFailed,
+);
+router.get(
+  "/templates",
+  protect,
+  authorize("chairman", "admin"),
+  getTemplateHealth,
+);
 
 router.get("/stats", protect, authorize("chairman", "admin"), getStats);
 
