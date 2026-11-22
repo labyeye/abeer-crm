@@ -46,6 +46,35 @@ async function getBrowser() {
   return browserPromise;
 }
 
+
+// Collects why a headless render never became ready (page text, console
+// errors, failed requests) so the WhatsApp log shows the real cause.
+function attachDiagnostics(page) {
+  const diag = { errors: [], failed: [], api: [] };
+  page.on("pageerror", (e) => diag.errors.push(String(e.message).slice(0, 150)));
+  page.on("requestfailed", (r) =>
+    diag.failed.push(`${r.url().slice(0, 70)} ${r.failure()?.errorText || ""}`),
+  );
+  page.on("response", (r) => {
+    if (r.status() >= 400) diag.api.push(`${r.status()} ${r.url().slice(0, 70)}`);
+  });
+  diag.describe = async () => {
+    let text = "";
+    try {
+      text = (await page.evaluate(() => document.body.innerText || "")).slice(0, 120);
+    } catch (e) {}
+    return [
+      text && `page: "${text.replace(/\s+/g, " ")}"`,
+      diag.errors.length && `js: ${diag.errors.slice(0, 2).join(" | ")}`,
+      diag.failed.length && `net: ${diag.failed.slice(0, 3).join(" | ")}`,
+      diag.api.length && `http: ${diag.api.slice(0, 3).join(" | ")}`,
+    ]
+      .filter(Boolean)
+      .join(" ; ");
+  };
+  return diag;
+}
+
 function buildBookingPdfUrl(booking) {
   const token = jwt.sign(
     { purpose: "booking_pdf", bookingId: String(booking._id) },
@@ -64,17 +93,18 @@ function buildBookingPdfUrl(booking) {
 async function generateBookingPdfBuffer(booking) {
   const browser = await getBrowser();
   const page = await browser.newPage();
+  const diag = attachDiagnostics(page);
   try {
     await page.goto(buildBookingPdfUrl(booking), {
       // The public page can keep analytics/font requests open indefinitely.
       // DOM readiness is sufficient because the explicit PDF-ready marker is
       // checked immediately after navigation.
       waitUntil: "domcontentloaded",
-      timeout: 30000,
+      timeout: 60000,
     });
     try {
       await page.waitForSelector('[data-pdf-ready="true"]', {
-        timeout: 30000,
+        timeout: 60000,
       });
     } catch (err) {
       // Frontend hasn't been redeployed with renderOnly support yet — fall
@@ -90,7 +120,7 @@ async function generateBookingPdfBuffer(booking) {
             fullPage: true,
           });
         }
-        throw err;
+        throw new Error(`${err.message} — ${await diag.describe()}`);
       }
     }
     const pdfBuffer = await page.pdf({
