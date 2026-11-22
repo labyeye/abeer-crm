@@ -11,6 +11,7 @@
 
 const https = require("https");
 const WhatsAppLog = require("../models/WhatsAppLog");
+const { getCategory, parseErrorCode } = require("./templateCategories");
 
 class WhatsAppService {
   constructor() {
@@ -160,13 +161,32 @@ class WhatsAppService {
       entityId,
       templateName,
       languageCode = "en",
-      components = [],
       messageType = "template",
       sentBy,
       branch,
       metadata = {},
       automationType,
     } = opts;
+
+    // Meta rejects empty text params and params with newlines/tabs/4+ spaces
+    // (errors 132000/132012/132018) — normalise every text param up front.
+    const cleanText = (v) => {
+      const t = String(v ?? "")
+        .replace(/[\r\n\t]+/g, " ")
+        .replace(/ {2,}/g, " ")
+        .trim();
+      return !t || t === "undefined" || t === "null" ? "-" : t;
+    };
+    const components = (opts.components || []).map((c) =>
+      Array.isArray(c?.parameters)
+        ? {
+            ...c,
+            parameters: c.parameters.map((p) =>
+              p?.type === "text" ? { ...p, text: cleanText(p.text) } : p,
+            ),
+          }
+        : c,
+    );
 
     const raw = String(to || "").replace(/[^0-9]/g, "");
     // Auto-prefix country code 91 for bare 10-digit Indian numbers
@@ -189,6 +209,8 @@ class WhatsAppService {
         branch: branch || undefined,
         metadata,
         automationType: automationType || undefined,
+        category: getCategory(templateName),
+        requestComponents: components,
         errorMessage: `Invalid phone number "${to}" — too short after normalizing (${normalized.length} digits). Must be at least 10 digits.`,
         failedAt: new Date(),
       });
@@ -217,6 +239,8 @@ class WhatsAppService {
       branch: branch || undefined,
       metadata,
       automationType: automationType || undefined,
+      category: getCategory(templateName),
+      requestComponents: components,
     });
 
     // 2. If WhatsApp API is not configured, mark failed and return
@@ -268,6 +292,7 @@ class WhatsAppService {
         status: "failed",
         failedAt: new Date(),
         errorMessage,
+        errorCode: parseErrorCode(errorMessage),
       });
 
       // Don't throw — caller decides how to handle

@@ -592,10 +592,12 @@ const Dashboard = () => {
           const salariesArr = Array.isArray(salariesData)
             ? salariesData
             : (salariesData.data ?? []);
-          const salaryTotal = salariesArr.reduce(
-            (sum: number, s: any) => sum + (Number(s.netSalary) || 0),
-            0,
-          );
+          const salaryTotal = salariesArr
+            .filter((s: any) => s.paymentStatus !== "pending")
+            .reduce(
+              (sum: number, s: any) => sum + (Number(s.netSalary) || 0),
+              0,
+            );
           setSalaryThisMonth(salaryTotal);
         } catch (e) {
           console.error("[Dashboard] salary computation failed:", e);
@@ -888,10 +890,17 @@ const Dashboard = () => {
   }, [stats, monthlyIncome, user?.role, user?.additionalRoles]);
 
   const monthlyExpenseTotal = useMemo(() => {
-    const expSum = (Array.isArray(expenses) ? expenses : []).reduce(
-      (sum: number, e: any) => sum + (Number(e.amount) || 0),
-      0,
-    );
+    // Only real, paid-out expenses. Pending/rejected ones are not spent money,
+    // reimbursement expenses are counted separately below, and salary
+    // expenses are covered by the salary records.
+    const expSum = (Array.isArray(expenses) ? expenses : [])
+      .filter(
+        (e: any) =>
+          ["approved", "paid"].includes(String(e.status)) &&
+          e.subCategory !== "Reimbursement" &&
+          e.category !== "salary",
+      )
+      .reduce((sum: number, e: any) => sum + (Number(e.amount) || 0), 0);
     const dailySum = (Array.isArray(dailyExpenses) ? dailyExpenses : []).reduce(
       (sum: number, d: any) => sum + (Number(d.amount) || 0),
       0,

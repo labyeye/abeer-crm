@@ -439,16 +439,10 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
   } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
-  // Close menu on outside click
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node))
-        setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
+  // The picker is portaled to <body> with its own backdrop (click closes it),
+  // so no document-level outside-click handler: it fired on mousedown for
+  // clicks inside the portal, unmounted the picker before the option's click
+  // registered, and the template modal never opened.
 
   const handleSend = async () => {
     if (!selected) return;
