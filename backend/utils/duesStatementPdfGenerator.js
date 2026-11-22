@@ -46,6 +46,35 @@ async function getBrowser() {
   return browserPromise;
 }
 
+
+// Collects why a headless render never became ready (page text, console
+// errors, failed requests) so the WhatsApp log shows the real cause.
+function attachDiagnostics(page) {
+  const diag = { errors: [], failed: [], api: [] };
+  page.on("pageerror", (e) => diag.errors.push(String(e.message).slice(0, 150)));
+  page.on("requestfailed", (r) =>
+    diag.failed.push(`${r.url().slice(0, 70)} ${r.failure()?.errorText || ""}`),
+  );
+  page.on("response", (r) => {
+    if (r.status() >= 400) diag.api.push(`${r.status()} ${r.url().slice(0, 70)}`);
+  });
+  diag.describe = async () => {
+    let text = "";
+    try {
+      text = (await page.evaluate(() => document.body.innerText || "")).slice(0, 120);
+    } catch (e) {}
+    return [
+      text && `page: "${text.replace(/\s+/g, " ")}"`,
+      diag.errors.length && `js: ${diag.errors.slice(0, 2).join(" | ")}`,
+      diag.failed.length && `net: ${diag.failed.slice(0, 3).join(" | ")}`,
+      diag.api.length && `http: ${diag.api.slice(0, 3).join(" | ")}`,
+    ]
+      .filter(Boolean)
+      .join(" ; ");
+  };
+  return diag;
+}
+
 function buildDuesStatementUrl(clientId) {
   const token = jwt.sign(
     { purpose: "dues_statement", clientId: String(clientId) },
@@ -64,25 +93,38 @@ function buildDuesStatementUrl(clientId) {
  * @returns {Promise<Buffer>}
  */
 async function generateDuesStatementPdfBuffer({ clientId }) {
-  const browser = await getBrowser();
-  const page = await browser.newPage();
-  try {
-    await page.goto(buildDuesStatementUrl(clientId), {
-      // networkidle0 never settled for clients with many bookings; the
-      // explicit PDF-ready marker below is the real readiness signal.
-      waitUntil: "domcontentloaded",
-      timeout: 30000,
-    });
-    await page.waitForSelector('[data-pdf-ready="true"]', { timeout: 60000 });
-    const pdfBuffer = await page.pdf({
-      format: "a4",
-      printBackground: true,
-      margin: { top: "0", bottom: "0", left: "0", right: "0" },
-    });
-    return Buffer.from(pdfBuffer);
-  } finally {
-    await page.close();
+  let lastErr;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const browser = await getBrowser();
+    const page = await browser.newPage();
+    const diag = attachDiagnostics(page);
+    try {
+      await page.goto(buildDuesStatementUrl(clientId), {
+        // networkidle0 never settled for clients with many bookings; the
+        // explicit PDF-ready marker below is the real readiness signal.
+        waitUntil: "domcontentloaded",
+        timeout: 60000,
+      });
+      try {
+        await page.waitForSelector('[data-pdf-ready="true"]', {
+          timeout: 60000,
+        });
+      } catch (err) {
+        throw new Error(`${err.message} — ${await diag.describe()}`);
+      }
+      const pdfBuffer = await page.pdf({
+        format: "a4",
+        printBackground: true,
+        margin: { top: "0", bottom: "0", left: "0", right: "0" },
+      });
+      return Buffer.from(pdfBuffer);
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      await page.close().catch(() => {});
+    }
   }
+  throw lastErr;
 }
 
 module.exports = { generateDuesStatementPdfBuffer };
