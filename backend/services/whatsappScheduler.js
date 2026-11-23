@@ -430,11 +430,17 @@ async function processPaymentFollowUps() {
           filename,
         );
 
+        const { getClientDuesBreakdown } = require("../utils/clientDues");
+        const bd = await getClientDuesBreakdown(client._id, totalOutstanding);
         await whatsapp.sendPaymentFollowUp({
+          breakdown: bd.text,
           to: client.whatsapp || client.phone,
           recipientName: client.name,
           clientName: client.name,
-          bookingNumber: firstBooking.bookingNumber,
+          bookingNumber:
+            bd.count > 1
+              ? `${firstBooking.bookingNumber} & ${bd.count - 1} other booking(s)`
+              : firstBooking.bookingNumber,
           dueAmount: `₹${totalOutstanding.toLocaleString("en-IN")}`,
           dueDate: fmt(
             (() => {

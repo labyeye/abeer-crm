@@ -54,4 +54,35 @@ async function getClientNetDues(clientId) {
   return { totalDuesAmount, totalBookingAmount, totalPaidAmount };
 }
 
-module.exports = { getClientNetDues };
+/**
+ * One-line, newline-free breakdown for the payment_followup template
+ * ({{5}}): each unpaid booking with ITS OWN remaining amount, so a client
+ * with several bookings never sees the whole account total attributed to a
+ * single invoice number.
+ */
+async function getClientDuesBreakdown(clientId, totalDues) {
+  const bookings = await Booking.find({
+    client: clientId,
+    status: { $nin: ["enquiry", "cancelled"] },
+    isDeleted: { $ne: true },
+    "pricing.remainingAmount": { $gt: 0 },
+  })
+    .select("bookingNumber pricing.remainingAmount")
+    .sort({ createdAt: 1 })
+    .lean();
+
+  const fmt = (n) => `₹${Math.round(n).toLocaleString("en-IN")}`;
+  const lines = bookings.map(
+    (b) => `${b.bookingNumber}: ${fmt(b.pricing.remainingAmount)}`,
+  );
+  const sum = bookings.reduce((a, b) => a + b.pricing.remainingAmount, 0);
+
+  let text = lines.slice(0, 5).join(" ; ");
+  if (lines.length > 5) text += ` ; +${lines.length - 5} more`;
+  if (!text) text = `Account balance: ${fmt(totalDues)}`;
+  else if (Math.abs(sum - totalDues) > 1)
+    text += ` ; Net account balance (all bookings, after payments): ${fmt(totalDues)}`;
+  return { text, count: bookings.length };
+}
+
+module.exports = { getClientNetDues, getClientDuesBreakdown };
