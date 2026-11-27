@@ -97,6 +97,14 @@ async function processEventReminders() {
       .populate("client", "name phone whatsapp")
       .populate("staffAssignment.staff", "name phone whatsapp")
       .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
+      .populate(
+        "functionDetailsList.outsourceStaff.personId",
+        "name phone whatsapp",
+      )
+      .populate(
+        "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+        "name phone whatsapp",
+      )
       .populate("quotation", "status");
 
     // Undecided quotation statuses — client hasn't accepted or rejected yet,
@@ -165,13 +173,15 @@ async function processEventReminders() {
         crewSeen.add(String(ph));
         crewList.push(st.name ? `${st.name} (${ph})` : String(ph));
       };
-      (dueFdEntries.length ? dueFdEntries : booking.functionDetailsList || [])
-        .forEach((e) => {
-          (e.assignedStaff || []).forEach(addCrew);
-          (e.outsourceStaff || []).forEach((o) =>
-            addCrew({ name: o.name, phone: o.phone || o.contact }),
-          );
-        });
+      (dueFdEntries.length
+        ? dueFdEntries
+        : booking.functionDetailsList || []
+      ).forEach((e) => {
+        (e.assignedStaff || []).forEach(addCrew);
+        (e.outsourceStaff || []).forEach((o) =>
+          addCrew({ name: o.name, phone: o.phone || o.contact }),
+        );
+      });
       (booking.staffAssignment || []).forEach((a) => addCrew(a.staff));
       const crewContacts = crewList.join(", ") || "-";
 
@@ -294,6 +304,81 @@ async function processEventReminders() {
             entryTime,
             `event_reminder_staff_${staff?._id}_event${entryIndex}`,
           );
+        }
+        // Professional clients (outsourced crew / equipment owners) on this
+        // service — one reminder per person per service.
+        // Template event_reminder_professional (8 vars): name, bookingNo,
+        // date & time, service, venue, client contact, inventory, event.
+        const pros = new Map();
+        const proOf = (ref, name, phone) => {
+          const id = String(ref?._id || ref || phone || name || "");
+          const ph = ref?.whatsapp || ref?.phone || phone;
+          if (!id || !ph) return null;
+          if (!pros.has(id))
+            pros.set(id, {
+              id,
+              name: ref?.name || name || "Sir",
+              phone: ph,
+              items: [],
+            });
+          return pros.get(id);
+        };
+        (entry.outsourceStaff || []).forEach((o) =>
+          proOf(o.personId, o.name, o.phone),
+        );
+        (entry.outsourceEquipment || []).forEach((oe) => {
+          const p = proOf(
+            oe.rentingFromPersonId,
+            oe.rentingFromPersonName,
+            oe.rentingFromPersonPhone,
+          );
+          if (p && oe.name)
+            p.items.push(`${oe.name}${oe.qty > 1 ? ` x${oe.qty}` : ""}`);
+        });
+        const entryService =
+          [
+            entry.service || "",
+            Array.isArray(entry.serviceType)
+              ? entry.serviceType.join(", ")
+              : entry.serviceType || "",
+          ]
+            .filter(Boolean)
+            .join(" - ") || service;
+        const clientContact =
+          [client?.name, client?.phone || client?.whatsapp]
+            .filter(Boolean)
+            .join(" - ") || "-";
+        for (const p of pros.values()) {
+          const automationType = `event_reminder_professional_${p.id}_event${entryIndex}`;
+          if (await wasRecentlySent(booking._id, automationType, 3)) continue;
+          await whatsapp.sendTemplate({
+            to: p.phone,
+            recipientName: p.name,
+            recipientType: "client",
+            entityType: "booking",
+            entityId: booking._id,
+            templateName: "event_reminder_professional",
+            components: [
+              buildBody([
+                p.name,
+                bookingNumber,
+                `${entryDate}, ${entryTime}`,
+                entryService,
+                entryVenueAndAddress,
+                clientContact,
+                p.items.join(", ") || "-",
+                entry.event || "Event",
+              ]),
+            ],
+            branch: booking.branch,
+            automationType,
+            metadata: {
+              professionalName: p.name,
+              bookingNumber,
+              eventDate: entryDate,
+              service: entryService,
+            },
+          });
         }
       }
     }
