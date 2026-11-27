@@ -919,6 +919,7 @@ class WhatsAppService {
     entityId,
     documentMediaId,
     documentFilename,
+    breakdown,
   }) {
     const components = [
       {
@@ -935,7 +936,7 @@ class WhatsAppService {
         bookingNumber,
         String(dueAmount).replace(/^₹\s*/, ""),
         dueDate || "soon",
-        `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
+        breakdown || `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
       ]),
     ];
     return this.sendTemplate({

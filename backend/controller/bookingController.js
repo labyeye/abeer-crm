@@ -1529,7 +1529,10 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
     });
   }
 
+  const { getClientDuesBreakdown } = require("../utils/clientDues");
+  const bd = await getClientDuesBreakdown(booking.client._id, totalDuesAmount);
   const result = await whatsappService.sendPaymentFollowUp({
+    breakdown: bd.text,
     to: phone,
     recipientName: clientName,
     clientName,

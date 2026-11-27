@@ -15,6 +15,9 @@ import {
 import {
   AreaChart,
   Area,
+  LineChart,
+  Line,
+  Legend,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -58,6 +61,241 @@ interface StaffStat {
   name: string;
   status?: string;
 }
+
+// Revenue vs Expense vs Profit — last 6 months, fetched independently so the
+// monthly buckets are complete (the dashboard cards only load the current month).
+const ProfitChart = () => {
+  const [data, setData] = useState<
+    Array<{
+      month: string;
+      revenue: number;
+      expense: number;
+      profit: number;
+      fixed: number;
+    }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const arr = (r: any) => {
+      const d = r?.data ?? r ?? [];
+      return Array.isArray(d) ? d : (d.data ?? []);
+    };
+    (async () => {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+      const end = new Date(
+        now.getFullYear(),
+        now.getMonth() + 1,
+        0,
+        23,
+        59,
+        59,
+      );
+      const keyOf = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+      const buckets = Array.from({ length: 6 }, (_, i) => {
+        const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+        return {
+          key: keyOf(d),
+          month: d.toLocaleString(undefined, { month: "short" }),
+          revenue: 0,
+          expense: 0,
+          fixed: 0,
+        };
+      });
+      const add = (
+        date: any,
+        field: "revenue" | "expense" | "fixed",
+        amount: any,
+      ) => {
+        if (!date) return;
+        const d = new Date(date);
+        if (isNaN(d.getTime())) return;
+        const b = buckets.find((x) => x.key === keyOf(d));
+        if (b) b[field] += Number(amount) || 0;
+      };
+      const safe = async (fn: () => Promise<any>) => {
+        try {
+          return arr(await fn());
+        } catch {
+          return [];
+        }
+      };
+      const range = {
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      };
+      const [payments, expenses, daily, fixed, reimbs, loans, salaries] =
+        await Promise.all([
+          safe(() => paymentAPI.getPayments({ limit: 5000 })),
+          safe(() => expenseAPI.getExpenses(range)),
+          safe(() => dailyExpensesAPI.getExpenses({ ...range, limit: 5000 })),
+          safe(() => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
+          safe(() => reimbursementAPI.getReimbursements()),
+          safe(() => loanAPI.listLoans({ limit: 200 })),
+          safe(() => staffAPI.getAllSalaries({ limit: 2000 })),
+        ]);
+
+      payments.forEach((p: any) =>
+        add(
+          p.paymentDate || p.date || p.receivedAt || p.createdAt,
+          "revenue",
+          p.amount || p.totalAmount || p.value,
+        ),
+      );
+      expenses
+        .filter(
+          (e: any) =>
+            ["approved", "paid"].includes(String(e.status)) &&
+            e.subCategory !== "Reimbursement" &&
+            e.category !== "salary",
+        )
+        .forEach((e: any) =>
+          add(e.expenseDate || e.createdAt, "expense", e.amount),
+        );
+      daily.forEach((d: any) => add(d.date, "expense", d.amount));
+      fixed.forEach((f: any) =>
+        (f.payments || [])
+          .filter((x: any) => x.paid)
+          .forEach((x: any) => {
+            add(x.paidAt || x.month, "expense", x.amount);
+            add(x.paidAt || x.month, "fixed", x.amount);
+          }),
+      );
+      reimbs.forEach((r: any) =>
+        (r.items || [])
+          .filter((i: any) => i.status === "approved")
+          .forEach((i: any) => add(i.date, "expense", i.amount)),
+      );
+      loans.forEach((l: any) =>
+        (l.repayments || []).forEach((r: any) =>
+          add(r.date, "expense", r.amount),
+        ),
+      );
+      salaries
+        .filter((s: any) => s.paymentStatus !== "pending")
+        .forEach((s: any) =>
+          add(
+            s.paymentDate || new Date(s.year, (s.month || 1) - 1, 1),
+            "expense",
+            s.netSalary,
+          ),
+        );
+
+      if (!cancelled) {
+        setData(
+          buckets.map((b) => ({
+            month: b.month,
+            revenue: Math.round(b.revenue),
+            expense: Math.round(b.expense),
+            profit: Math.round(b.revenue - b.expense),
+            fixed: Math.round(b.fixed),
+          })),
+        );
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const money = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
+
+  return (
+    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 h-[420px] flex flex-col">
+      <div className="mb-4">
+        <h3 className="text-lg font-semibold text-gray-800">
+          Revenue, Expense &amp; Profit
+        </h3>
+        <p className="text-sm text-gray-500 mt-0.5">Last 6 months</p>
+      </div>
+      <div className="flex-1 min-h-0">
+        {loading ? (
+          <div className="h-full flex items-center justify-center text-gray-400">
+            <Loader2 className="w-6 h-6 animate-spin" />
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={data}
+              margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#e5e7eb"
+                vertical={false}
+              />
+              <XAxis
+                dataKey="month"
+                tick={{ fill: "#6b7280", fontSize: 12 }}
+                tickLine={false}
+                axisLine={{ stroke: "#e5e7eb" }}
+              />
+              <YAxis
+                tick={{ fill: "#6b7280", fontSize: 12 }}
+                tickLine={false}
+                axisLine={false}
+                tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
+              />
+              <Tooltip
+                content={({ active, payload, label }: any) => {
+                  if (!active || !payload?.length) return null;
+                  const row = payload[0].payload;
+                  return (
+                    <div className="bg-white px-4 py-3 rounded-lg shadow-lg border border-gray-200 text-sm">
+                      <p className="font-semibold text-gray-800 mb-1">
+                        {label}
+                      </p>
+                      <p style={{ color: "#F98125" }}>
+                        Revenue: {money(row.revenue)}
+                      </p>
+                      <p style={{ color: "#000" }}>
+                        Expense: {money(row.expense)}
+                      </p>
+                      <p className="text-gray-500 pl-3">
+                        incl. Fixed paid: {money(row.fixed)}
+                      </p>
+                      <p style={{ color: "#2563EB" }}>
+                        Profit: {money(row.profit)}
+                      </p>
+                    </div>
+                  );
+                }}
+              />
+              <Legend />
+              <Line
+                type="monotone"
+                dataKey="revenue"
+                name="Revenue"
+                stroke="#F98125"
+                strokeWidth={3}
+                dot={{ r: 3 }}
+              />
+              <Line
+                type="monotone"
+                dataKey="expense"
+                name="Expense"
+                stroke="#000000"
+                strokeWidth={3}
+                dot={{ r: 3 }}
+              />
+              <Line
+                type="monotone"
+                dataKey="profit"
+                name="Profit"
+                stroke="#2563EB"
+                strokeWidth={3}
+                dot={{ r: 3 }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -1273,13 +1511,11 @@ const Dashboard = () => {
             icon={TrendingUp}
             color={"bg-secondary"}
             iconColor="text-white"
-            change={
+            change={`Incl. Fixed paid ₹${Number(fixedPaidTotal || 0).toLocaleString("en-IN")} of ₹${Number(fixedExpenseTotal || 0).toLocaleString("en-IN")}${
               inventoryPurchasesThisMonth > 0
-                ? `Inventory: ₹${inventoryPurchasesThisMonth.toLocaleString(
-                    "en-IN",
-                  )}`
-                : undefined
-            }
+                ? ` · Inventory ₹${inventoryPurchasesThisMonth.toLocaleString("en-IN")}`
+                : ""
+            }`}
             changeType="neutral"
           />
         )}
@@ -1299,13 +1535,18 @@ const Dashboard = () => {
 
       {}
       {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           <div>
             <RevenueChart />
           </div>
           <div>
+            <ProfitChart />
+          </div>
+          {/* Top Performers hidden for now
+          <div>
             <TopPerformersCard />
           </div>
+          */}
         </div>
       )}
 
