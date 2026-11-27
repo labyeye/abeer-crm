@@ -11,6 +11,7 @@ const TEMPLATE_CATEGORY = {
   staff_booking_cancelled: "utility",
   event_reminder_client: "utility",
   event_reminder_staff: "utility",
+  event_reminder_professional: "utility",
   payment_confirmation: "utility",
   payment_followup: "utility",
   expense_confirmation: "utility",
