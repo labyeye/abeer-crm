@@ -82,7 +82,13 @@ async function processEventReminders() {
       $or: [
         { "functionDetails.date": { $gte: targetStart, $lte: targetEnd } },
         {
-          "functionDetailsList.date": { $gte: targetStart, $lte: targetEnd },
+          // $elemMatch: BOTH bounds must hold on the SAME service entry.
+          // Without it Mongo matched any booking with one service before
+          // the window and another after it (e.g. 25 Nov + Feb 2027), so
+          // the client got a "your event is in 2 days" message every day.
+          functionDetailsList: {
+            $elemMatch: { date: { $gte: targetStart, $lte: targetEnd } },
+          },
         },
       ],
       status: { $in: ["confirmed", "in_progress"] },
@@ -120,6 +126,13 @@ async function processEventReminders() {
         (entry) =>
           entry.date && entry.date >= targetStart && entry.date <= targetEnd,
       );
+      // Safety net: nothing actually due in the window → skip, never fall
+      // back to an earlier (already finished) service.
+      const legacyDue =
+        booking.functionDetails?.date &&
+        booking.functionDetails.date >= targetStart &&
+        booking.functionDetails.date <= targetEnd;
+      if (!dueFdEntries.length && !legacyDue) continue;
       const fd =
         dueFdEntries[0] ||
         booking.functionDetailsList?.[0] ||
@@ -313,6 +326,20 @@ async function processQuotationFollowUps() {
     for (const booking of bookings) {
       const client = booking.client;
       if (!client?.whatsapp && !client?.phone) continue;
+
+      // Event already over → no point following up on the quotation.
+      const eventDates = [
+        booking.functionDetails?.date,
+        ...(booking.functionDetailsList || []).map((f) => f.date),
+      ]
+        .filter(Boolean)
+        .map((d) => new Date(d).getTime())
+        .filter((t) => !isNaN(t));
+      if (eventDates.length) {
+        const lastEventEnd = new Date(Math.max(...eventDates));
+        lastEventEnd.setHours(23, 59, 59, 999);
+        if (lastEventEnd.getTime() < Date.now()) continue;
+      }
 
       // Anchor = when the quotation was first sent for this booking
       const firstQuotation = await WhatsAppLog.findOne({
