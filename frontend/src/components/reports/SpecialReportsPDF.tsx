@@ -139,6 +139,26 @@ type DuesStatement = {
   totalPaidAmount: number;
   totalRentPaid: number;
   totalDuesAmount: number;
+  ledger?: { date?: string }[];
+  entryDates?: string[];
+};
+
+// First and last entry dates across the clients' whole history. Dues totals are
+// lifetime figures, so the statement period must not follow the report filter.
+export const getDuesPeriod = (
+  data: { ledger?: { date?: string }[]; entryDates?: string[] }[],
+) => {
+  const times = data
+    .flatMap((row) => [
+      ...(row.entryDates || []),
+      ...(row.ledger || []).map((entry) => entry.date),
+    ])
+    .map((d) => new Date(d || "").getTime())
+    .filter((t) => !Number.isNaN(t))
+    .sort((a, b) => a - b);
+  const toText = (t?: number) =>
+    formatDate(t === undefined ? undefined : new Date(t).toISOString());
+  return { from: toText(times[0]), to: toText(times[times.length - 1]) };
 };
 
 type DuesStatementPDFProps = {
@@ -3846,7 +3866,8 @@ BalanceSheetPDF.displayName = "BalanceSheetPDF";
 export const DuesStatementPDF = forwardRef<
   HTMLDivElement,
   DuesStatementPDFProps
->(({ data, branch, startDate, endDate, rowsPerPage = 8 }, ref) => {
+>(({ data, branch, rowsPerPage = 8 }, ref) => {
+  const period = getDuesPeriod(data);
   const renderAmount = (amount?: number) => {
     if (!amount) return "₹0.00";
     return `₹${amount.toLocaleString("en-IN", {
@@ -3887,8 +3908,7 @@ export const DuesStatementPDF = forwardRef<
                 Printed: {formatDate(new Date().toISOString())}
               </div>
               <div className="mt-1">
-                Statement Period: {formatDate(startDate)} to{" "}
-                {formatDate(endDate)}
+                Statement Period: {period.from} to {period.to}
               </div>
               {branch && <div className="mt-1">Branch: {branch.name}</div>}
             </div>

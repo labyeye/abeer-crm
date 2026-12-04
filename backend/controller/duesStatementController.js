@@ -2,6 +2,10 @@ const jwt = require("jsonwebtoken");
 const asyncHandler = require("../utils/asyncHandler");
 const Booking = require("../models/Booking");
 const Client = require("../models/Client");
+const Branch = require("../models/Branch");
+const {
+  generateDuesStatementPdfBuffer,
+} = require("../utils/duesStatementPdfGenerator");
 const Payment = require("../models/Payment");
 const DailyExpense = require("../models/DailyExpense");
 
@@ -32,7 +36,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   }
 
   const client = await Client.findById(decoded.clientId).select(
-    "name phone whatsapp email",
+    "-password",
   );
   if (!client) {
     return res
@@ -141,6 +145,34 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   const netRentDue = totalRentAmount - totalRentPaid;
   const totalDuesAmount = netBookingDue - netRentDue;
 
+  // Full records for the Client Report style statement.
+  const [fullBookings, rentBookings, payments, expenses] = await Promise.all([
+    Booking.find({
+      client: client._id,
+      status: { $nin: ["enquiry", "cancelled"] },
+      isDeleted: { $ne: true },
+    })
+      .select("bookingNumber createdAt branch serviceNeeded services functionDetails functionDetailsList pricing")
+      .lean(),
+    Booking.find({
+      client: { $ne: client._id },
+      status: { $nin: ["enquiry", "cancelled"] },
+      isDeleted: { $ne: true },
+      $or: [
+        { "functionDetailsList.outsourceStaff.personId": client._id },
+        { "functionDetailsList.outsourceEquipment.rentingFromPersonId": client._id },
+      ],
+    })
+      .select("bookingNumber createdAt serviceNeeded functionDetailsList")
+      .lean(),
+    Payment.find({ client: client._id }).lean(),
+    DailyExpense.find({ client: client._id }).lean(),
+  ]);
+  const branchId = fullBookings[fullBookings.length - 1]?.branch;
+  const branch = branchId
+    ? await Branch.findById(branchId).select("name").lean()
+    : null;
+
   res.status(200).json({
     success: true,
     data: [
@@ -154,9 +186,34 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
         totalRentPaid,
         totalDuesAmount,
         ledger,
+        report: {
+          client: {
+            _id: client._id,
+            name: client.name,
+            phone: client.phone,
+            whatsapp: client.whatsapp,
+            email: client.email,
+            address: client.address,
+            category: client.category,
+            gstNumber: client.gstNumber,
+          },
+          branch,
+          bookings: fullBookings,
+          rentBookings,
+          payments,
+          expenses,
+        },
       },
     ],
   });
 });
 
-module.exports = { getPublicDuesStatementData };
+// GET /api/dues-statement/pdf/:clientId — same PDF the automatic reminder sends.
+const getDuesStatementPdf = asyncHandler(async (req, res) => {
+  const pdf = await generateDuesStatementPdfBuffer({
+    clientId: req.params.clientId,
+  });
+  res.type("application/pdf").send(pdf);
+});
+
+module.exports = { getPublicDuesStatementData, getDuesStatementPdf };
