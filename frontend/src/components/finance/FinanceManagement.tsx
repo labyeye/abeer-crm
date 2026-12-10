@@ -780,11 +780,11 @@ const FinanceManagement = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="bg-gradient-to-r from-primary-dark to-primary p-6 rounded-xl shadow-sm">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center">
+      <div>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-black">Finance Dashboard</h1>
-            <p className="text-primary-lightest mt-1">
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Finance Dashboard</h1>
+            <p className="text-sm md:text-base text-gray-500 mt-1">
               Comprehensive financial overview and analytics
             </p>
           </div>
@@ -792,7 +792,7 @@ const FinanceManagement = () => {
             <div className="relative">
               <button
                 onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className="flex items-center justify-between px-4 py-2 border border-black bg-white/10 text-black rounded-lg backdrop-blur-sm focus:ring-2 focus:ring-white/50 transition-all min-w-[160px]"
+                className="flex items-center justify-between px-4 py-2 border border-gray-200 bg-white text-sm font-medium text-gray-700 rounded-xl shadow-sm hover:border-gray-300 focus:ring-2 focus:ring-primary/20 transition-all min-w-[160px]"
               >
                 <span className="truncate mr-2">
                   {selectedBranch

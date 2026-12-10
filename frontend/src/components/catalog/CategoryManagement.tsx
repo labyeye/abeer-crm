@@ -103,9 +103,9 @@ const CategoryManagement: React.FC = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-6 shadow-lg text-white">
-        <h1 className="text-2xl font-bold">Category Management</h1>
-        <p className="text-primary-900 mt-1 text-sm">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Category Management</h1>
+        <p className="text-sm md:text-base text-gray-500 mt-1">
           Manage service categories and types
         </p>
       </div>

@@ -20,6 +20,7 @@ import {
   CircleSlash,
   IndianRupee,
   ChevronDown,
+  Plus,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -528,6 +529,14 @@ const InventoryManagement = () => {
     <>
       <div className="space-y-6 page-animate w-full">
         {/* Header */}
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            Inventory Management
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
+            Manage equipment and stock across branches
+          </p>
+        </div>
 
         {/* Viewing badge: shows which branch is being viewed */}
         {(() => {
@@ -617,41 +626,9 @@ const InventoryManagement = () => {
             color="bg-primary"
           />
         </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleCreateItem}
-            className="inline-flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
-          >
-            Add Item
-          </button>
-        </div>
-
-        {/* Pagination Controls */}
-        <div className="flex items-center justify-between">
-          <div className="text-sm text-gray-600">
-            Page {page} of {totalPages}
-          </div>
-          <div className="flex space-x-2">
-            <button
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-              className="px-3 py-1 bg-gray-100 rounded disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              onClick={() => setPage((p) => Math.min(totalPages || 1, p + 1))}
-              disabled={page >= (totalPages || 1)}
-              className="px-3 py-1 bg-gray-100 rounded disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-
         {/* Search and Filters */}
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 w-full sm:w-auto sm:min-w-[200px]">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
               type="text"
@@ -666,7 +643,7 @@ const InventoryManagement = () => {
             <button
               type="button"
               onClick={() => setIsFilterCategoryOpen(!isFilterCategoryOpen)}
-              className={`w-full sm:w-[180px] flex items-center justify-between px-3 py-2 bg-white border ${
+              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
                 isFilterCategoryOpen
                   ? "border-blue-500 ring-2 ring-blue-500/20"
                   : "border-gray-300"
@@ -734,7 +711,7 @@ const InventoryManagement = () => {
             <button
               type="button"
               onClick={() => setIsFilterStatusOpen(!isFilterStatusOpen)}
-              className={`w-full sm:w-[180px] flex items-center justify-between px-3 py-2 bg-white border ${
+              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
                 isFilterStatusOpen
                   ? "border-blue-500 ring-2 ring-blue-500/20"
                   : "border-gray-300"
@@ -797,7 +774,7 @@ const InventoryManagement = () => {
             <button
               type="button"
               onClick={() => setIsFilterBranchOpen(!isFilterBranchOpen)}
-              className={`w-full sm:w-[180px] flex items-center justify-between px-3 py-2 bg-white border ${
+              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
                 isFilterBranchOpen
                   ? "border-blue-500 ring-2 ring-blue-500/20"
                   : "border-gray-300"
@@ -853,6 +830,13 @@ const InventoryManagement = () => {
               </>
             )}
           </div>
+          <button
+            onClick={handleCreateItem}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Item</span>
+          </button>
         </div>
 
         {/* Inventory Mobile Card View */}
@@ -1192,6 +1176,29 @@ const InventoryManagement = () => {
             </p>
           </div>
         )}
+
+        {/* Pagination Controls */}
+        <div className="flex items-center justify-between">
+          <div className="text-sm text-gray-600">
+            Page {page} of {totalPages}
+          </div>
+          <div className="flex space-x-2">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page <= 1}
+              className="px-3 py-1 bg-gray-100 rounded disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              onClick={() => setPage((p) => Math.min(totalPages || 1, p + 1))}
+              disabled={page >= (totalPages || 1)}
+              className="px-3 py-1 bg-gray-100 rounded disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Hidden PDF Template for Printing — render only when selectedInventoryForPDF is set, matching ReceivePayment pattern */}

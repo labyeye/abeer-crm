@@ -1765,37 +1765,15 @@ const SalaryManagement = () => {
           })()}
 
         {/* Header */}
-        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-                {user?.role === "staff" ? "My Salary" : "Salary Management"}
-              </h1>
-              <p className="text-sm text-gray-500 mt-1">
-                {user?.role === "staff"
-                  ? "Track your earnings and advances"
-                  : "Manage payroll and staff advances"}
-              </p>
-            </div>
-            {user?.role !== "staff" && (
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                <button
-                  onClick={openPaymentModal}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl shadow-md shadow-primary/20 transition-all font-semibold text-sm"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Record Salary</span>
-                </button>
-                <button
-                  onClick={() => openAdvanceModal()}
-                  className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20 transition-all font-semibold text-sm"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Advance</span>
-                </button>
-              </div>
-            )}
-          </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            {user?.role === "staff" ? "My Salary" : "Salary Management"}
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
+            {user?.role === "staff"
+              ? "Track your earnings and advances"
+              : "Manage payroll and staff advances"}
+          </p>
         </div>
 
         {/* Top stat cards */}
@@ -1847,7 +1825,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -1935,8 +1913,8 @@ const SalaryManagement = () => {
         {/* Recent Salary and Advances */}
         {(true || user?.role !== "staff") && (
           <div className="space-y-4">
-            <div className="flex flex-col lg:flex-row items-center justify-between gap-4 mt-3">
-              <div className="relative flex-1 w-full">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 w-full md:min-w-[200px]">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                 <input
                   type="text"
@@ -1947,12 +1925,8 @@ const SalaryManagement = () => {
                 />
               </div>
 
-              <div className="flex items-center gap-3 w-full lg:w-auto">
-                <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
-                  <Filter className="w-4 h-4 text-gray-500" />
-                </div>
-
-                <div className="relative flex-1 sm:min-w-[160px]">
+              <div className="flex items-center w-full md:w-auto">
+                <div className="relative flex-1 sm:min-w-[140px]">
                   <button
                     type="button"
                     onClick={() =>
@@ -1960,7 +1934,8 @@ const SalaryManagement = () => {
                     }
                     className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                   >
-                    <span className="truncate">
+                    <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
+                    <span className="flex-1 text-left truncate">
                       {salaryStatusFilter === "all"
                         ? "All Status"
                         : salaryStatusFilter.charAt(0).toUpperCase() +
@@ -1998,6 +1973,24 @@ const SalaryManagement = () => {
                   )}
                 </div>
               </div>
+              {user?.role !== "staff" && (
+                <>
+                  <button
+                    onClick={openPaymentModal}
+                    className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl shadow-md shadow-primary/20 transition-all font-medium text-sm whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Record Salary</span>
+                  </button>
+                  <button
+                    onClick={() => openAdvanceModal()}
+                    className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20 transition-all font-medium text-sm whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Advance</span>
+                  </button>
+                </>
+              )}
             </div>
             {/* Unified Salary + Advance Records Table */}
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">

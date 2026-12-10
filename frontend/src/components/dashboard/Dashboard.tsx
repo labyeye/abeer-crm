@@ -61,6 +61,13 @@ interface StaffStat {
   status?: string;
 }
 
+// Single definition of revenue, shared by the Monthly Revenue card and both
+// charts: booking value by creation date, excluding enquiries and cancellations.
+const isRevenueBooking = (b: any) => {
+  const s = String(b.status || "").toLowerCase();
+  return s !== "enquiry" && s !== "cancelled";
+};
+
 // Revenue vs Expense vs Profit — last 6 months, fetched independently so the
 // monthly buckets are complete (the dashboard cards only load the current month).
 const ProfitChart = () => {
@@ -125,9 +132,9 @@ const ProfitChart = () => {
         startDate: start.toISOString(),
         endDate: end.toISOString(),
       };
-      const [payments, expenses, daily, fixed, reimbs, loans, salaries] =
+      const [bookings, expenses, daily, fixed, reimbs, loans, salaries] =
         await Promise.all([
-          safe(() => paymentAPI.getPayments({ limit: 5000 })),
+          safe(() => bookingAPI.getBookings({ limit: 1000 })),
           safe(() => expenseAPI.getExpenses(range)),
           safe(() => dailyExpensesAPI.getExpenses({ ...range, limit: 5000 })),
           safe(() => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
@@ -136,13 +143,11 @@ const ProfitChart = () => {
           safe(() => staffAPI.getAllSalaries({ limit: 2000 })),
         ]);
 
-      payments.forEach((p: any) =>
-        add(
-          p.paymentDate || p.date || p.receivedAt || p.createdAt,
-          "revenue",
-          p.amount || p.totalAmount || p.value,
-        ),
-      );
+      bookings
+        .filter(isRevenueBooking)
+        .forEach((bk: any) =>
+          add(bk.createdAt, "revenue", bk.pricing?.totalAmount),
+        );
       expenses
         .filter(
           (e: any) =>
@@ -322,6 +327,7 @@ const Dashboard = () => {
   const [myAssignedBookings, setMyAssignedBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [topPerformers, setTopPerformers] = useState<any[]>([]);
+  const [revenueBookings, setRevenueBookings] = useState<any[]>([]);
   const [revenueTrend, setRevenueTrend] = useState<
     Array<{ month: string; value: number }>
   >([]);
@@ -503,6 +509,7 @@ const Dashboard = () => {
 
     const now = new Date();
     let dataPoints: Array<{ month: string; value: number }> = [];
+    const revenueItems = revenueBookings.filter(isRevenueBooking);
 
     if (timePeriod === "7d") {
       for (let i = 6; i >= 0; i--) {
@@ -516,19 +523,15 @@ const Dashboard = () => {
           value: 0,
         });
       }
-      payments.forEach((p: any) => {
-        const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
-        );
+      revenueItems.forEach((bk: any) => {
+        const date = new Date(bk.createdAt);
         const daysAgo = Math.floor(
           (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24),
         );
         if (daysAgo >= 0 && daysAgo < 7) {
           const idx = 6 - daysAgo;
           if (idx >= 0 && idx < dataPoints.length) {
-            dataPoints[idx].value += Number(
-              p.amount || p.totalAmount || p.value || 0,
-            );
+            dataPoints[idx].value += Number(bk.pricing?.totalAmount || 0);
           }
         }
       });
@@ -541,19 +544,15 @@ const Dashboard = () => {
           value: 0,
         });
       }
-      payments.forEach((p: any) => {
-        const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
-        );
+      revenueItems.forEach((bk: any) => {
+        const date = new Date(bk.createdAt);
         const daysAgo = Math.floor(
           (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24),
         );
         if (daysAgo >= 0 && daysAgo < 30) {
           const weekIdx = 3 - Math.floor(daysAgo / 7);
           if (weekIdx >= 0 && weekIdx < dataPoints.length) {
-            dataPoints[weekIdx].value += Number(
-              p.amount || p.totalAmount || p.value || 0,
-            );
+            dataPoints[weekIdx].value += Number(bk.pricing?.totalAmount || 0);
           }
         }
       });
@@ -563,10 +562,8 @@ const Dashboard = () => {
         const label = d.toLocaleString(undefined, { month: "short" });
         dataPoints.push({ month: label, value: 0 });
       }
-      payments.forEach((p: any) => {
-        const date = new Date(
-          p.createdAt || p.date || p.receivedAt || p.paymentDate || Date.now(),
-        );
+      revenueItems.forEach((bk: any) => {
+        const date = new Date(bk.createdAt);
         const idx = dataPoints.findIndex((m) => {
           const mDate = new Date(
             now.getFullYear(),
@@ -579,14 +576,30 @@ const Dashboard = () => {
           );
         });
         if (idx >= 0)
-          dataPoints[idx].value += Number(
-            p.amount || p.totalAmount || p.value || 0,
-          );
+          dataPoints[idx].value += Number(bk.pricing?.totalAmount || 0);
       });
     }
 
     setRevenueTrend(dataPoints);
-  }, [bookingStats, staffStats, payments, timePeriod]);
+  }, [bookingStats, staffStats, revenueBookings, timePeriod]);
+
+  // The stats fetch only loads 100 bookings; the 6M chart needs more.
+  useEffect(() => {
+    if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
+    let cancelled = false;
+    bookingAPI
+      .getBookings({ limit: 1000 })
+      .then((res: any) => {
+        const d = res?.data ?? res ?? [];
+        if (!cancelled) setRevenueBookings(Array.isArray(d) ? d : []);
+      })
+      .catch((e: unknown) =>
+        console.debug("[Dashboard] failed to fetch revenue bookings", e),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role, bookingStats]);
 
   const fmtCurrency = (v: number) => `₹${v.toLocaleString("en-IN")}`;
 
@@ -1064,8 +1077,7 @@ const Dashboard = () => {
         value: bookingStats
           ? `₹${bookingStats
               .filter((b: BookingStat) => {
-                const s = String(b.status || "").toLowerCase();
-                if (s === "enquiry" || s === "cancelled") return false;
+                if (!isRevenueBooking(b)) return false;
                 const d = new Date(b.createdAt);
                 const now = new Date();
                 return (
@@ -1496,7 +1508,7 @@ const Dashboard = () => {
   return (
     <div className="space-y-6 page-animate">
       {}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {statsWithPayments.map((stat, index) => (
           <StatCard key={index} {...stat} />
         ))}
@@ -1510,12 +1522,6 @@ const Dashboard = () => {
             icon={TrendingUp}
             color={"bg-secondary"}
             iconColor="text-white"
-            change={`Incl. Fixed paid ₹${Number(fixedPaidTotal || 0).toLocaleString("en-IN")} of ₹${Number(fixedExpenseTotal || 0).toLocaleString("en-IN")}${
-              inventoryPurchasesThisMonth > 0
-                ? ` · Inventory ₹${inventoryPurchasesThisMonth.toLocaleString("en-IN")}`
-                : ""
-            }`}
-            changeType="neutral"
           />
         )}
         {}
@@ -1534,11 +1540,11 @@ const Dashboard = () => {
 
       {}
       {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
-        <div className="grid grid-cols-1 gap-6">
-          <div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="min-w-0">
             <RevenueChart />
           </div>
-          <div>
+          <div className="min-w-0">
             <ProfitChart />
           </div>
           {/* Top Performers hidden for now

@@ -725,17 +725,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
   return (
     <>
-      <div className="page-animate w-full">
+      <div data-own-filters className="page-animate w-full">
         <div className="mx-auto space-y-6">
-          <div className="flex flex-col md:flex-row justify-between">
-            <h2 className="text-2xl font-bold text-gray-900">Payments</h2>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Payments</h2>
             {user?.role !== "client" && (
               <button
                 onClick={() => setShowModal(true)}
-                className="flex items-center gap-2 px-6 py-3 mt-4 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
               >
-                <Plus className="w-5 h-5" />
-                <span className="font-semibold">Record Payment</span>
+                <Plus className="w-4 h-4" />
+                <span>Record Payment</span>
               </button>
             )}
           </div>
@@ -771,11 +771,11 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           </div>
 
           {}
-          <div className="mx-auto mt-6 space-y-8">
+          <div className="mx-auto space-y-8">
             {}
-            <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xl font-bold text-gray-800">
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-semibold text-gray-800">
                   {user?.role === "client"
                     ? "Payments Given (Receipts)"
                     : "All Payment History & Bills"}
@@ -793,8 +793,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
               </div>
 
               {/* Filter bar */}
-              <div className="bg-gray-50 rounded-xl p-3 mb-4 border border-gray-100">
-                <div className="flex flex-col sm:flex-row gap-3">
+              <div className="mb-3">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
                     <input
@@ -806,9 +806,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     />
                   </div>
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                    <div className="hidden sm:flex items-center p-2 bg-white rounded-lg border border-gray-100">
-                      <Filter className="w-4 h-4 text-gray-500" />
-                    </div>
 
                     {/* Method filter */}
                     <div className="relative min-w-[130px]">
@@ -820,7 +817,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         }}
                         className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterMethodOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                       >
-                        <span className="truncate">
+                        <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
+                        <span className="flex-1 text-left truncate">
                           {filterMethod === "all"
                             ? "All Methods"
                             : filterMethod.replace("_", " ").toUpperCase()}

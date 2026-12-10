@@ -208,11 +208,11 @@ const AssignedBookings: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-200">
-        <h1 className="text-2xl font-bold">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
           {user?.role === "client" ? "My Bookings" : "Assigned Bookings"}
         </h1>
-        <p className="text-sm text-gray-600">
+        <p className="text-sm md:text-base text-gray-500 mt-1">
           {user?.role === "client"
             ? "Your bookings history and upcoming events."
             : "Bookings assigned to you. Update status when you reach / start / finish work."}

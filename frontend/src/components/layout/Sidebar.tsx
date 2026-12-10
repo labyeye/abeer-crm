@@ -18,6 +18,7 @@ import {
   MessageCircle,
   Activity,
 } from "lucide-react";
+import WhatsAppIcon from "../ui/WhatsAppIcon";
 import { useAuth } from "../../contexts/AuthContext";
 import logo from "../../images/abeer-mobile.png";
 interface SidebarProps {
@@ -235,7 +236,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     {
       id: "whatsapp-logs",
       name: "WhatsApp Logs",
-      icon: MessageCircle,
+      icon: WhatsAppIcon,
       permission: "whatsapp_logs",
       roles: ["chairman", "admin"],
       color: "success",

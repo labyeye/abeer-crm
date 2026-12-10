@@ -794,7 +794,7 @@ class WhatsAppService {
       recipientType: "client",
       entityType: "booking",
       entityId,
-      templateName: "event_reminder_client",
+      templateName: "event_reminder_client_v2",
       components,
       sentBy,
       branch,
@@ -844,7 +844,7 @@ class WhatsAppService {
       recipientType: "staff",
       entityType: "booking",
       entityId,
-      templateName: "event_reminder_staff",
+      templateName: "event_reminder_staff_v2",
       components,
       sentBy,
       branch,
@@ -1217,6 +1217,11 @@ class WhatsAppService {
    * Params: {{1}} eventTitle  {{2}} details
    */
   async notifyAdmin({ eventTitle, details, sentBy, branch }) {
+    // PAUSED for now — set to false to resume admin WhatsApp notifications.
+    const ADMIN_NOTIFICATIONS_PAUSED = true;
+    if (ADMIN_NOTIFICATIONS_PAUSED)
+      return { success: false, error: "Admin notifications are paused" };
+
     const adminPhone = process.env.WA_ADMIN_PHONE;
     if (!adminPhone) return { success: false, error: "WA_ADMIN_PHONE not set" };
 

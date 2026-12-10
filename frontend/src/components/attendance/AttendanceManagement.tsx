@@ -589,9 +589,9 @@ const AttendanceManagement = () => {
   if (user?.role === "staff") {
     return (
       <div className="space-y-6">
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 rounded-2xl text-white p-8">
-          <h1 className="text-3xl font-bold">My Attendance</h1>
-          <p className="text-blue-100 mt-2">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">My Attendance</h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
             Track your daily attendance and working hours
           </p>
         </div>
@@ -878,10 +878,10 @@ const AttendanceManagement = () => {
   return (
     <div className="space-y-6 page-animate w-full">
       {}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+      <div>
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
           <div>
-            <h1 className="text-2xl font-semibold text-gray-900">
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
               Attendance Management
             </h1>
             <p className="text-gray-500 mt-1 text-sm">

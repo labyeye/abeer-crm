@@ -407,7 +407,6 @@ const getBookingPdfShareLink = asyncHandler(async (req, res) => {
       bookingId: String(booking._id),
     },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.BOOKING_PDF_TOKEN_EXPIRES_IN || "30d" },
   );
 
   const frontendBase = "https://abeerobserver.in";
@@ -421,7 +420,7 @@ const getBookingPdfShareLink = asyncHandler(async (req, res) => {
       bookingNumber: booking.bookingNumber,
       publicUrl,
       token,
-      expiresIn: process.env.BOOKING_PDF_TOKEN_EXPIRES_IN || "30d",
+      expiresIn: null,
     },
   });
 });
@@ -438,7 +437,10 @@ const getPublicBookingPdfData = asyncHandler(async (req, res) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+    decoded = jwt.verify(String(token), process.env.JWT_SECRET, {
+      // Printed booking QR codes never expire
+      ignoreExpiration: true,
+    });
   } catch (error) {
     return res.status(401).json({
       success: false,
@@ -497,7 +499,10 @@ const getBookingPdfFile = asyncHandler(async (req, res) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+    decoded = jwt.verify(String(token), process.env.JWT_SECRET, {
+      // Printed booking QR codes never expire
+      ignoreExpiration: true,
+    });
   } catch {
     return res
       .status(401)

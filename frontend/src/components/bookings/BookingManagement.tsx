@@ -2351,22 +2351,19 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
         </div>
 
         {}
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-          <div className="flex flex-col sm:flex-row gap-4">
-            <div className="relative flex-1">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative flex-1 w-full sm:w-auto sm:min-w-[200px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
               <input
                 type="text"
                 placeholder="Search bookings..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
-            <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-              <div className="hidden sm:block p-2 bg-gray-50 rounded-lg border border-gray-100">
-                <Filter className="w-4 h-4 text-gray-500" />
-              </div>
+            <div className="contents sm:flex sm:flex-row sm:items-center sm:gap-3 sm:w-auto">
 
               <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
                 {}
@@ -2382,7 +2379,8 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                   >
-                    <span className="truncate">
+                    <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
+                    <span className="flex-1 text-left truncate">
                       {filterBranch === "all"
                         ? "All Branches"
                         : branches.find((b) => b._id === filterBranch)?.name ||
@@ -2485,7 +2483,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
               </div>
 
               {}
-              <div className="relative w-full sm:min-w-[160px]">
+              <div className="relative flex-1 sm:flex-none sm:w-full sm:min-w-[160px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -2541,6 +2539,25 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                 )}
               </div>
             </div>
+            {user?.role !== "staff" && (
+              <>
+                <button
+                  onClick={() => setShowGstExportModal(true)}
+                  title="Export GST Data"
+                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl shadow-sm hover:bg-gray-50 transition-all active:scale-95 text-sm font-medium whitespace-nowrap"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>GST Export</span>
+                </button>
+                <button
+                  onClick={handleAddBooking}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Booking</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -2640,24 +2657,6 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
           </div>
         )}
 
-        {user?.role !== "staff" && (
-          <div className="flex justify-end gap-3">
-            <button
-              onClick={() => setShowGstExportModal(true)}
-              className="hidden sm:inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
-            >
-              <Download className="w-5 h-5" />
-              <span>Export GST Data</span>
-            </button>
-            <button
-              onClick={handleAddBooking}
-              className="inline-flex items-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
-            >
-              <Plus className="w-5 h-5" />
-              <span>Add Booking</span>
-            </button>
-          </div>
-        )}
 
         {}
         <div className="hidden lg:block overflow-x-auto">

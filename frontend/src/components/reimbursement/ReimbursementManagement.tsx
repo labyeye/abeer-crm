@@ -653,25 +653,11 @@ const ReimbursementManagement: React.FC = () => {
         <div className="mx-auto space-y-6">
           {}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <h2 className="text-2xl font-bold text-gray-900">
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
               {user?.role === "staff"
                 ? "My Reimbursements"
                 : "Reimbursement Management"}
             </h2>
-            <button
-              onClick={() => {
-                resetForm();
-                setShowModal(true);
-              }}
-              className="flex items-center gap-2 px-6 py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition-colors duration-200 shadow-lg"
-            >
-              <Plus className="w-5 h-5" />
-              <span className="font-semibold">
-                {user?.role === "staff"
-                  ? "Request Reimbursement"
-                  : "Add Reimbursement"}
-              </span>
-            </button>
           </div>
 
           {}
@@ -707,16 +693,16 @@ const ReimbursementManagement: React.FC = () => {
           </div>
 
           {}
-          <div className="bg-white p-4 rounded-xl shadow-md border border-gray-200">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
               <input
                 type="text"
                 placeholder="Search by staff, booking, or purpose..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="flex-1 w-full md:w-auto md:min-w-[200px] px-4 py-2 text-sm border border-gray-300 rounded-xl shadow-sm outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               />
-              <div className="relative">
+              <div className="relative w-full sm:w-[140px]">
                 <button
                   type="button"
                   onClick={() => setIsFilterStatusOpen(!isFilterStatusOpen)}
@@ -769,7 +755,7 @@ const ReimbursementManagement: React.FC = () => {
                 )}
               </div>
 
-              <div className="relative">
+              <div className="relative w-full sm:w-[140px]">
                 <button
                   type="button"
                   onClick={() => setIsFilterTypeOpen(!isFilterTypeOpen)}
@@ -821,6 +807,20 @@ const ReimbursementManagement: React.FC = () => {
                   </>
                 )}
               </div>
+              <button
+                onClick={() => {
+                  resetForm();
+                  setShowModal(true);
+                }}
+                className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>
+                  {user?.role === "staff"
+                    ? "Request Reimbursement"
+                    : "Add Reimbursement"}
+                </span>
+              </button>
             </div>
           </div>
 

@@ -79,7 +79,6 @@ function buildBookingPdfUrl(booking) {
   const token = jwt.sign(
     { purpose: "booking_pdf", bookingId: String(booking._id) },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.BOOKING_PDF_TOKEN_EXPIRES_IN || "30d" },
   );
   return `${FRONTEND_BASE}/public/booking-pdf/${booking._id}?token=${token}&renderOnly=1`;
 }
