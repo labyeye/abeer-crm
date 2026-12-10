@@ -20,6 +20,7 @@ import { BranchDropdown } from "../common/BranchDropdown";
 import PasswordInput from "../ui/PasswordInput";
 import { ACTION_BTN } from "../ui/ActionButton";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface StaffMember {
   _id: string;
   employeeId: string;
@@ -1711,7 +1712,7 @@ const StaffManagement = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Status *
                     </label>
-                    <select
+                    <SearchableSelect
                       required
                       value={formData.isActive ? "active" : "inactive"}
                       onChange={(e) =>
@@ -1724,7 +1725,7 @@ const StaffManagement = () => {
                     >
                       <option value="active">Active</option>
                       <option value="inactive">Inactive</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
 
                   <div>
@@ -2041,7 +2042,7 @@ const StaffManagement = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Marital Status
                     </label>
-                    <select
+                    <SearchableSelect
                       value={formData.maritalStatus}
                       onChange={(e) =>
                         setFormData({
@@ -2053,7 +2054,7 @@ const StaffManagement = () => {
                     >
                       <option value="unmarried">Unmarried</option>
                       <option value="married">Married</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
                   <div className="md:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -2513,7 +2514,7 @@ const StaffManagement = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Staff Type *
                     </label>
-                    <select
+                    <SearchableSelect
                       required
                       value={formData.staffType}
                       onChange={(e) =>
@@ -2527,7 +2528,7 @@ const StaffManagement = () => {
                       <option value="monthly">Monthly</option>
                       <option value="per_day">Per Day</option>
                       <option value="per_task">Per Task</option>
-                    </select>
+                    </SearchableSelect>
                   </div>
 
                   <div>

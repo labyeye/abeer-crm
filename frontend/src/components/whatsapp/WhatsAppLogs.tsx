@@ -18,6 +18,7 @@ import {
 import { whatsappAPI } from "../../services/api";
 import { ACTION_BTN } from "../ui/ActionButton";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface WaLog {
@@ -656,7 +657,7 @@ const WhatsAppLogs: React.FC = () => {
           {/* Status filter */}
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-gray-400 shrink-0" />
-            <select
+            <SearchableSelect
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -667,11 +668,11 @@ const WhatsAppLogs: React.FC = () => {
               <option value="read">Read</option>
               <option value="pending">Pending</option>
               <option value="failed">Failed</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           {/* Entity type filter */}
-          <select
+          <SearchableSelect
             value={entityFilter}
             onChange={(e) => setEntityFilter(e.target.value)}
             className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -684,7 +685,7 @@ const WhatsAppLogs: React.FC = () => {
             <option value="report">Report</option>
             <option value="photo_selection">Photo Selection</option>
             <option value="general">General</option>
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Date range */}

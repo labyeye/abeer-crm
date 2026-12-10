@@ -44,7 +44,7 @@ const buildLoosePerTaskKey = ({ bookingId, service, taskDate }) => {
 const getAllStaff = asyncHandler(async (req, res) => {
   const { branch, status, department, search } = req.query;
 
-  let query = {};
+  let query = { isDeleted: { $ne: true } };
 
   const userRole = String(req.user.role || "")
     .trim()

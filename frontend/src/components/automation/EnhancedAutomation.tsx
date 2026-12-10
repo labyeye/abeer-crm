@@ -4,6 +4,7 @@ import NeomorphicButton from "../ui/NeomorphicButton";
 import NeomorphicModal from "../ui/NeomorphicModal";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface AutomationRule {
   id: string;
   name: string;
@@ -688,25 +689,25 @@ export const EnhancedAutomation: React.FC = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Trigger
               </label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <SearchableSelect className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option>Select trigger type</option>
                 <option>Booking Created</option>
                 <option>Payment Received</option>
                 <option>Staff Check-in</option>
                 <option>Inventory Low</option>
-              </select>
+              </SearchableSelect>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Action
               </label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <SearchableSelect className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
                 <option>Select action type</option>
                 <option>Send Email</option>
                 <option>Create Task</option>
                 <option>Update Record</option>
                 <option>Generate Document</option>
-              </select>
+              </SearchableSelect>
             </div>
           </div>
           <div className="flex justify-end space-x-3 pt-4">

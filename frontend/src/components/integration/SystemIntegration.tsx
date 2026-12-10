@@ -4,6 +4,7 @@ import NeomorphicButton from "../ui/NeomorphicButton";
 import NeomorphicModal from "../ui/NeomorphicModal";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface Integration {
   id: string;
   name: string;
@@ -722,7 +723,7 @@ export const SystemIntegration: React.FC = () => {
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Integration Type
             </label>
-            <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <SearchableSelect className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option>Select integration type</option>
               <option>Payment Gateway</option>
               <option>Email Service</option>
@@ -730,7 +731,7 @@ export const SystemIntegration: React.FC = () => {
               <option>Cloud Storage</option>
               <option>Analytics Service</option>
               <option>Custom API</option>
-            </select>
+            </SearchableSelect>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -756,12 +757,12 @@ export const SystemIntegration: React.FC = () => {
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Authentication
             </label>
-            <select className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <SearchableSelect className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option>API Key</option>
               <option>OAuth 2.0</option>
               <option>Basic Auth</option>
               <option>Bearer Token</option>
-            </select>
+            </SearchableSelect>
           </div>
           <div className="flex justify-end space-x-3 pt-4">
             <NeomorphicButton onClick={() => setShowIntegrationModal(false)}>

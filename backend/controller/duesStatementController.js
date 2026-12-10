@@ -52,11 +52,12 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     isDeleted: { $ne: true },
   })
     .select(
-      "bookingNumber createdAt functionDetailsList pricing.totalAmount",
+      "bookingNumber createdAt functionDetailsList pricing.totalAmount pricing.remainingAmount",
     )
     .lean();
 
   let totalBookingAmount = 0;
+  let totalBookingDue = 0;
   let totalRentAmount = 0;
   // Lifetime ledger: every booking, payment and rent entry for this client.
   // debit = client owes us more, credit = client owes us less. The running
@@ -65,6 +66,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   bookings.forEach((b) => {
     const bookingAmount = b.pricing?.totalAmount || 0;
     totalBookingAmount += bookingAmount;
+    totalBookingDue += b.pricing?.remainingAmount || 0; // same as Booking page
     let bookingRent = 0;
     const eventDates = [];
     (b.functionDetailsList || []).forEach((fd) => {
@@ -111,7 +113,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
       .lean(),
   ]);
 
-  const totalPaidAmount = paymentDocs.reduce((s, p) => s + (p.amount || 0), 0);
+  const totalPaidAmount = totalBookingAmount - totalBookingDue;
   const totalRentPaid = rentPaidDocs.reduce((s, p) => s + (p.amount || 0), 0);
 
   paymentDocs.forEach((p) => {
@@ -141,10 +143,22 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     running += row.debit - row.credit;
     row.balance = running;
   });
-  const netBookingDue = totalBookingAmount - totalPaidAmount;
+  const netBookingDue = totalBookingDue;
   const netRentDue = totalRentAmount - totalRentPaid;
   const totalDuesAmount = netBookingDue - netRentDue;
 
+  const ledgerClosing = ledger.length ? ledger[ledger.length - 1].balance : 0;
+  const gap = totalDuesAmount - ledgerClosing;
+  if (Math.abs(gap) >= 1) {
+    ledger.push({
+      date: new Date(),
+      particulars: "Adjustment (as per booking records)",
+      reference: "",
+      debit: gap > 0 ? gap : 0,
+      credit: gap < 0 ? -gap : 0,
+      balance: totalDuesAmount,
+    });
+  }
   // Full records for the Client Report style statement.
   const [fullBookings, rentBookings, payments, expenses] = await Promise.all([
     Booking.find({

@@ -32,6 +32,7 @@ import { useBranchFilter } from "../../hooks";
 import StatCard from "../ui/StatCard";
 import { ACTION_BTN } from "../ui/ActionButton";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface BankAccountDetails {
   holderName: string;
   bankName: string;
@@ -1211,7 +1212,7 @@ const ReimbursementManagement: React.FC = () => {
                               </span>
                               {user?.role === "chairman" ||
                               user?.role === "admin" ? (
-                                <select
+                                <SearchableSelect
                                   value={item.status}
                                   onChange={(e) =>
                                     handleStatusChange(
@@ -1227,7 +1228,7 @@ const ReimbursementManagement: React.FC = () => {
                                   <option value="pending">Pending</option>
                                   <option value="approved">Approved</option>
                                   <option value="rejected">Rejected</option>
-                                </select>
+                                </SearchableSelect>
                               ) : (
                                 <span
                                   className={`px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(

@@ -40,6 +40,7 @@ import {
 import StatCard from "../ui/StatCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface BookingStat {
   _id: string;
   bookingNumber?: string;
@@ -1304,10 +1305,10 @@ const Dashboard = () => {
     <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-800">Top Performers</h3>
-        <select className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-primary-400 transition-colors">
+        <SearchableSelect className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-primary-400 transition-colors">
           <option>This Month</option>
           <option>Last Month</option>
-        </select>
+        </SearchableSelect>
       </div>
 
       <div className="overflow-x-auto -mx-2">

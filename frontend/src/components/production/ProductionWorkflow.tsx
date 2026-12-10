@@ -18,6 +18,7 @@ import NeomorphicButton from "../ui/NeomorphicButton";
 import NeomorphicModal from "../ui/NeomorphicModal";
 import LoadingSpinner from "../ui/LoadingSpinner";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface ProductionProject {
   _id: string;
   projectName: string;
@@ -529,7 +530,7 @@ const ProductionWorkflow = () => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Status
             </label>
-            <select
+            <SearchableSelect
               value={filters.status}
               onChange={(e) =>
                 setFilters({ ...filters, status: e.target.value })
@@ -543,14 +544,14 @@ const ProductionWorkflow = () => {
               <option value="review">Review</option>
               <option value="delivery">Delivery</option>
               <option value="completed">Completed</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Priority
             </label>
-            <select
+            <SearchableSelect
               value={filters.priority}
               onChange={(e) =>
                 setFilters({ ...filters, priority: e.target.value })
@@ -562,14 +563,14 @@ const ProductionWorkflow = () => {
               <option value="high">High</option>
               <option value="medium">Medium</option>
               <option value="low">Low</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Current Stage
             </label>
-            <select
+            <SearchableSelect
               value={filters.stage}
               onChange={(e) =>
                 setFilters({ ...filters, stage: e.target.value })
@@ -582,14 +583,14 @@ const ProductionWorkflow = () => {
               <option value="editing">Editing</option>
               <option value="review">Review</option>
               <option value="delivery">Delivery</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Date Range
             </label>
-            <select
+            <SearchableSelect
               value={filters.dateRange}
               onChange={(e) =>
                 setFilters({ ...filters, dateRange: e.target.value })
@@ -601,7 +602,7 @@ const ProductionWorkflow = () => {
               <option value="week">This Week</option>
               <option value="month">This Month</option>
               <option value="quarter">This Quarter</option>
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="flex items-end">
@@ -986,7 +987,7 @@ const ProductionWorkflow = () => {
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Status
               </label>
-              <select
+              <SearchableSelect
                 value={selectedStage.status}
                 onChange={(e) =>
                   setSelectedStage({
@@ -1001,7 +1002,7 @@ const ProductionWorkflow = () => {
                 <option value="completed">Completed</option>
                 <option value="delayed">Delayed</option>
                 <option value="skipped">Skipped</option>
-              </select>
+              </SearchableSelect>
             </div>
 
             <div>

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { whatsappAPI } from "../../services/api";
 import { Star, RefreshCw, Phone } from "lucide-react";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 const RATING_COLOR: Record<string, string> = {
   Excellent: "bg-green-100 text-green-700",
   Good: "bg-blue-100 text-blue-700",
@@ -128,7 +129,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
           <label className="text-xs font-medium text-gray-500 uppercase">
             Rating
           </label>
-          <select
+          <SearchableSelect
             value={ratingFilter}
             onChange={(e) => setRatingFilter(e.target.value)}
             className="mt-1 block border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-400"
@@ -137,7 +138,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
             <option value="Excellent">Excellent</option>
             <option value="Good">Good</option>
             <option value="Average">Average</option>
-          </select>
+          </SearchableSelect>
         </div>
         <button
           onClick={fetchFeedback}

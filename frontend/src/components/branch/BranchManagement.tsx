@@ -19,6 +19,7 @@ import LoadingSpinner from "../ui/LoadingSpinner";
 import PasswordInput from "../ui/PasswordInput";
 import { ACTION_BTN } from "../ui/ActionButton";
 
+import { SearchableSelect } from "../common/SearchableSelect";
 interface BranchAddress {
   street?: string;
   city?: string;
@@ -809,7 +810,7 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select
+                      <SearchableSelect
                         name="industry"
                         required
                         value={formData.industry}
@@ -822,7 +823,7 @@ const BranchManagement = () => {
                         <option>Wedding Services</option>
                         <option>Corporate</option>
                         <option>Other</option>
-                      </select>
+                      </SearchableSelect>
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
@@ -1032,7 +1033,7 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Industry</label>
-                      <select
+                      <SearchableSelect
                         name="industry"
                         required
                         value={formData.industry}
@@ -1045,7 +1046,7 @@ const BranchManagement = () => {
                         <option>Wedding Services</option>
                         <option>Corporate</option>
                         <option>Other</option>
-                      </select>
+                      </SearchableSelect>
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
