@@ -21,6 +21,14 @@ import { ACTION_BTN } from "../ui/ActionButton";
 import { SearchableSelect } from "../common/SearchableSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+interface MessagePreview {
+  header: string;
+  attachment: string;
+  body: string;
+  footer: string;
+  buttons: string[];
+}
+
 interface WaLog {
   _id: string;
   entityType: string;
@@ -277,6 +285,22 @@ const WhatsAppLogs: React.FC = () => {
       // cancelled or failed — the API layer already told the user
     }
   };
+
+  // exact text of the opened message; undefined = still loading
+  const [preview, setPreview] = useState<MessagePreview | null | undefined>();
+
+  useEffect(() => {
+    setPreview(undefined);
+    if (!selectedLog) return;
+    let cancelled = false;
+    whatsappAPI
+      .getLog(selectedLog._id)
+      .then((res) => !cancelled && setPreview(res.data?.message ?? null))
+      .catch(() => !cancelled && setPreview(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLog?._id]);
 
   const fetchTemplates = async () => {
     try {
@@ -916,7 +940,7 @@ const WhatsAppLogs: React.FC = () => {
           onClick={() => setSelectedLog(null)}
         >
           <div
-            className="bg-white rounded-xl shadow-2xl w-full max-w-sm"
+            className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-4 border-b">
@@ -931,6 +955,42 @@ const WhatsAppLogs: React.FC = () => {
               </button>
             </div>
             <div className="px-5 py-4 space-y-4 text-sm">
+              <div className="bg-[#efeae2] rounded-lg p-3">
+                {preview ? (
+                  <div className="bg-white rounded-lg rounded-tl-none shadow-sm p-3 space-y-2">
+                    {preview.attachment && (
+                      <p className="bg-gray-100 rounded-md px-3 py-2 text-xs text-gray-700 break-all">
+                        📄 {preview.attachment}
+                      </p>
+                    )}
+                    {preview.header && (
+                      <p className="font-semibold text-gray-900">
+                        {preview.header}
+                      </p>
+                    )}
+                    <p className="text-gray-900 whitespace-pre-wrap break-words">
+                      {preview.body}
+                    </p>
+                    {preview.footer && (
+                      <p className="text-xs text-gray-400">{preview.footer}</p>
+                    )}
+                    {preview.buttons.map((b) => (
+                      <p
+                        key={b}
+                        className="border-t pt-2 text-center text-sm text-sky-600"
+                      >
+                        {b}
+                      </p>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-500 text-center py-2">
+                    {preview === undefined
+                      ? "Loading message..."
+                      : "Message text not available for this template."}
+                  </p>
+                )}
+              </div>
               <Row
                 label="Recipient"
                 value={`${selectedLog.recipientName} (${selectedLog.recipientPhone})`}

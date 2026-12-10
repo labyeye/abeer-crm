@@ -625,7 +625,19 @@ exports.getLog = asyncHandler(async (req, res, next) => {
 
   if (!log) return next(new ErrorResponse("Log not found", 404));
 
-  res.status(200).json({ success: true, data: log });
+  let message = null;
+  try {
+    const {
+      buildMessagePreview,
+    } = require("../services/templatePreview");
+    message = await buildMessagePreview(log);
+  } catch (err) {
+    console.warn("[WhatsApp] Message preview unavailable:", err.message);
+  }
+
+  res
+    .status(200)
+    .json({ success: true, data: { ...log.toObject(), message } });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
