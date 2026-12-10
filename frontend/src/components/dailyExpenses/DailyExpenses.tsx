@@ -1489,9 +1489,6 @@ const DailyExpenses = () => {
               />
             </div>
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <div className="hidden sm:flex items-center p-2 bg-gray-50 rounded-lg border border-gray-100">
-                <Filter className="w-4 h-4 text-gray-500" />
-              </div>
 
               {/* Purpose filter */}
               <div className="relative min-w-[140px]">
@@ -1500,7 +1497,8 @@ const DailyExpenses = () => {
                   onClick={() => setIsFilterPurposeOpen(!isFilterPurposeOpen)}
                   className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterPurposeOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                 >
-                  <span className="truncate">
+                  <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
+                  <span className="flex-1 text-left truncate">
                     {filterPurpose === "all" ? "All Purposes" : filterPurpose}
                   </span>
                   <ChevronDown

@@ -463,17 +463,14 @@ const BranchManagement = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 md:gap-3">
-            <div className="hidden sm:block p-2.5 bg-gray-50 rounded-xl border border-gray-100">
-              <Filter className="w-5 h-5 text-gray-500" />
-            </div>
-
             <div className="relative flex-1 sm:min-w-[160px]">
               <button
                 type="button"
                 onClick={() => setIsStatusDropdownOpen(!isStatusDropdownOpen)}
                 className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
               >
-                <span className="truncate">
+                <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
+                <span className="flex-1 text-left truncate">
                   {filterStatus === "all"
                     ? "All Status"
                     : filterStatus.charAt(0).toUpperCase() +

@@ -103,7 +103,7 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
         disabled={busy}
         onClick={() => input.current?.click()}
         title={busy ? "Importing..." : label}
-        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 disabled:opacity-50"
+        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 disabled:opacity-50"
       >
         <Upload className="w-4 h-4" />
       </button>
@@ -111,7 +111,7 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
         type="button"
         onClick={template}
         title="Download CSV template"
-        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95"
+        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95"
       >
         <FileDown className="w-4 h-4" />
       </button>

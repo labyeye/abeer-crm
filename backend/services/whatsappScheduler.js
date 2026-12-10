@@ -3,9 +3,10 @@
  * Uses setInterval — no external cron dependency required.
  *
  * Runs every hour and checks:
- *  1. Bookings with event in exactly 2 days → send event reminders (client + staff)
+ *  1. Bookings with event in exactly 2 days → send event reminders (client + staff),
+ *     and again on the event day (assigned staff + professionals only)
  *  2. Pending/enquiry bookings → quotation follow-up: 4 times, once a week, within 30 days of the quotation
- *  3. Clients with outstanding dues → payment follow-up once a week, on Monday
+ *  3. Clients with outstanding dues → payment follow-up once a week, on Monday from 10 AM IST
  */
 
 const WhatsAppLog = require("../models/WhatsAppLog");
@@ -62,9 +63,30 @@ async function wasRecentlySent(entityId, automationType, withinDays = 2) {
   return !!log;
 }
 
+// Current date (YYYY-MM-DD), weekday and hour in India, whatever the server TZ is.
+function istNow() {
+  const now = new Date();
+  const timeZone = "Asia/Kolkata";
+  return {
+    date: now.toLocaleDateString("en-CA", { timeZone }),
+    weekday: now.toLocaleDateString("en-US", { weekday: "long", timeZone }),
+    hour: Number(
+      now.toLocaleTimeString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).slice(0, 2),
+    ),
+  };
+}
+
+const EVENT_DAY_SEND_HOUR = 7;
+const PAYMENT_FOLLOWUP_SEND_HOUR = 10;
+
 // ─── job implementations ─────────────────────────────────────────────────────
 
-async function processEventReminders() {
+// sameDay = false → reminder 2 days ahead; sameDay = true → on the event day.
+async function processEventReminders({ sameDay = false } = {}) {
+  const today = istNow();
+  if (sameDay && today.hour < EVENT_DAY_SEND_HOUR) return;
+  // separate log key, so the 2-day reminder doesn't count as the event-day one
+  const suffix = sameDay ? "_dayof" : "";
   try {
     const Booking = require("../models/Booking");
     const Staff = require("../models/Staff");
@@ -77,6 +99,11 @@ async function processEventReminders() {
     const targetEnd = new Date();
     targetEnd.setDate(targetEnd.getDate() + 2);
     targetEnd.setHours(23, 59, 59, 999);
+
+    if (sameDay) {
+      targetStart.setTime(Date.parse(`${today.date}T00:00:00.000+05:30`));
+      targetEnd.setTime(Date.parse(`${today.date}T23:59:59.999+05:30`));
+    }
 
     const bookings = await Booking.find({
       $or: [
@@ -186,7 +213,7 @@ async function processEventReminders() {
       const crewContacts = crewList.join(", ") || "-";
 
       // Client reminder — 6 vars
-      if (client?.whatsapp || client?.phone) {
+      if (!sameDay && (client?.whatsapp || client?.phone)) {
         const alreadySent = await wasRecentlySent(
           booking._id,
           "event_reminder_client",
@@ -199,7 +226,7 @@ async function processEventReminders() {
             recipientType: "client",
             entityType: "booking",
             entityId: booking._id,
-            templateName: "event_reminder_client",
+            templateName: "event_reminder_client_v2",
             components: [
               buildBody([
                 client.name,
@@ -249,7 +276,7 @@ async function processEventReminders() {
           recipientType: "staff",
           entityType: "booking",
           entityId: booking._id,
-          templateName: "event_reminder_staff",
+          templateName: "event_reminder_staff_v2",
           components: [
             buildBody([
               staff.name,
@@ -274,13 +301,16 @@ async function processEventReminders() {
 
       // Legacy booking-level assignment — no specific service, use the
       // due (or first) event's date/venue as context.
-      for (const assignment of booking.staffAssignment || []) {
+      // On the event day, only when the booking-level date really is today.
+      for (const assignment of !sameDay || legacyDue
+        ? booking.staffAssignment || []
+        : []) {
         await sendStaffReminder(
           assignment.staff,
           date,
           venueAndAddress,
           time,
-          `event_reminder_staff_${assignment.staff?._id}`,
+          `event_reminder_staff_${assignment.staff?._id}${suffix}`,
         );
       }
 
@@ -302,7 +332,7 @@ async function processEventReminders() {
             entryDate,
             entryVenueAndAddress,
             entryTime,
-            `event_reminder_staff_${staff?._id}_event${entryIndex}`,
+            `event_reminder_staff_${staff?._id}_event${entryIndex}${suffix}`,
           );
         }
         // Professional clients (outsourced crew / equipment owners) on this
@@ -349,7 +379,7 @@ async function processEventReminders() {
             .filter(Boolean)
             .join(" - ") || "-";
         for (const p of pros.values()) {
-          const automationType = `event_reminder_professional_${p.id}_event${entryIndex}`;
+          const automationType = `event_reminder_professional_${p.id}_event${entryIndex}${suffix}`;
           if (await wasRecentlySent(booking._id, automationType, 3)) continue;
           await whatsapp.sendTemplate({
             to: p.phone,
@@ -384,7 +414,7 @@ async function processEventReminders() {
     }
 
     console.log(
-      `[WA Scheduler] Event reminders processed: ${bookings.length} bookings checked`,
+      `[WA Scheduler] ${sameDay ? "Event-day" : "Event"} reminders processed: ${bookings.length} bookings checked`,
     );
   } catch (err) {
     console.error("[WA Scheduler] Event reminder error:", err.message);
@@ -473,14 +503,11 @@ async function processQuotationFollowUps() {
   }
 }
 
-// Payment follow-ups go out once a week, on Monday (India time), for as long
-// as the client still owes money.
+// Payment follow-ups go out once a week, on Monday from 10 AM (India time), for
+// as long as the client still owes money.
 async function processPaymentFollowUps() {
-  const weekday = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    timeZone: "Asia/Kolkata",
-  });
-  if (weekday !== "Monday") return;
+  const { weekday, hour } = istNow();
+  if (weekday !== "Monday" || hour < PAYMENT_FOLLOWUP_SEND_HOUR) return;
   try {
     const Booking = require("../models/Booking");
     // Group all due bookings by client. Status filter matches the dues
@@ -592,6 +619,7 @@ let _interval = null;
 async function runAllJobs() {
   console.log("[WA Scheduler] Running scheduled jobs...");
   await processEventReminders();
+  await processEventReminders({ sameDay: true });
   await processQuotationFollowUps();
   await processPaymentFollowUps();
 }

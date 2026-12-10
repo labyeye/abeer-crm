@@ -940,7 +940,9 @@
   }
 
   /* header action group (date range + Export + Add) */
-  [data-placed] {
+  /* full width only when it holds the date inputs; a lone Export button
+     stays narrow so the Add button fits beside it */
+  [data-placed]:has(input[type="date"]) {
     flex-wrap: wrap;
     width: 100%;
   }
@@ -1095,4 +1097,22 @@ div.fixed.inset-0[class*="bg-black"]:not([class*="hidden"]) {
   align-items: center;
   justify-content: center;
   overflow-y: auto;
+}
+
+/* Phone: Export and the page's action buttons share one row. */
+@media (max-width: 767px) {
+  [data-placed] ~ button {
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: max-content;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Phone: hide the summary stat cards on every page. */
+@media (max-width: 767px) {
+  .grid:has(> .stat-card-in) {
+    display: none !important;
+  }
 }

@@ -79,7 +79,10 @@ router.get(
 
     let decoded;
     try {
-      decoded = jwt.verify(String(token), process.env.JWT_SECRET);
+      decoded = jwt.verify(String(token), process.env.JWT_SECRET, {
+      // Printed QR codes must keep working unless an expiry is configured
+      ignoreExpiration: !process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN,
+    });
     } catch (error) {
       return res.status(401).json({
         success: false,
@@ -166,7 +169,9 @@ router.get(
         paymentId: String(payment._id),
       },
       process.env.JWT_SECRET,
-      { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || "30d" },
+      process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN
+      ? { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN }
+      : {},
     );
 
     const frontendBase =
@@ -180,7 +185,7 @@ router.get(
         receiptNumber: payment.receiptNumber,
         publicUrl,
         token,
-        expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || "30d",
+        expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN || null,
       },
     });
   }),

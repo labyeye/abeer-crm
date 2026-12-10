@@ -55,22 +55,15 @@ const PublicBookingPdfPage = () => {
         console.log("Response text:", responseText.substring(0, 300));
 
         if (!res.ok) {
-          const contentType = res.headers.get("content-type");
-          if (contentType?.includes("application/json")) {
-            try {
-              const errorPayload = JSON.parse(responseText);
-              throw new Error(
-                errorPayload?.message || `Server error: ${res.status}`,
-              );
-            } catch (e) {
-              throw new Error(
-                `Server error: ${res.status} - ${res.statusText}`,
-              );
-            }
-          } else {
+          let message = "";
+          try {
+            message = JSON.parse(responseText)?.message || "";
+          } catch {
             console.error("Non-JSON error response:", responseText);
-            throw new Error(`Server error: ${res.status} - ${res.statusText}`);
           }
+          throw new Error(
+            message || `Server error: ${res.status} - ${res.statusText}`,
+          );
         }
 
         let payload;

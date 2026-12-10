@@ -2,7 +2,13 @@ import React, { useEffect, useState } from "react";
 import { loanAPI, branchAPI, clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import StatCard from "../ui/StatCard";
-import { CreditCard, Calendar, CheckCircle, ChevronDown } from "lucide-react";
+import {
+  CreditCard,
+  Calendar,
+  CheckCircle,
+  ChevronDown,
+  Plus,
+} from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 
 const LoanManagement: React.FC = () => {
@@ -80,7 +86,7 @@ const LoanManagement: React.FC = () => {
   );
   const [showSchedule, setShowSchedule] = useState(false);
   const [schedule, setSchedule] = useState<any[]>([]);
-  const [form, setForm] = useState<any>({
+  const emptyForm = {
     type: "bank",
     branch: "",
     amount: 0,
@@ -90,7 +96,9 @@ const LoanManagement: React.FC = () => {
     tenure: 0,
     tenureUnit: "months",
     purpose: "",
-  });
+  };
+  const [form, setForm] = useState<any>(emptyForm);
+  const [showAddModal, setShowAddModal] = useState(false);
 
   const [isTypeDropdownOpen, setIsTypeDropdownOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
@@ -457,6 +465,14 @@ const LoanManagement: React.FC = () => {
     };
   };
 
+  const openAddModal = () => {
+    setForm({
+      ...emptyForm,
+      branch: user?.role !== "chairman" ? user?.branchId || "" : "",
+    });
+    setShowAddModal(true);
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -466,6 +482,7 @@ const LoanManagement: React.FC = () => {
         title: "Saved",
         message: "Loan recorded",
       });
+      setShowAddModal(false);
       fetchLoans();
     } catch (e: any) {
       addNotification({
@@ -478,6 +495,24 @@ const LoanManagement: React.FC = () => {
 
   return (
     <div className="space-y-6 page-animate py-10">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            Loan Management
+          </h1>
+          <p className="text-sm md:text-base text-gray-500 mt-1">
+            Track loans, EMIs and repayments
+          </p>
+        </div>
+        <button
+          onClick={openAddModal}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Loan</span>
+        </button>
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard
           title="Loans"
@@ -514,393 +549,404 @@ const LoanManagement: React.FC = () => {
           gradient
         />
       </div>
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 card-hover card-animate">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Add New Loan
-        </h3>
-        <form
-          onSubmit={submit}
-          className="grid grid-cols-2 md:grid-cols-8 gap-4"
-        >
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Type
-            </label>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
-                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTypeDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-              >
-                <span className="truncate">
-                  {form.type === "bank" ? "Bank" : "Third Party"}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTypeDropdownOpen ? "rotate-180" : ""}`}
-                />
-              </button>
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Add New Loan
+            </h3>
+            <form
+              onSubmit={submit}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+            >
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Type
+                </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIsTypeDropdownOpen(!isTypeDropdownOpen)}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTypeDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                  >
+                    <span className="truncate">
+                      {form.type === "bank" ? "Bank" : "Third Party"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTypeDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
 
-              {isTypeDropdownOpen && (
+                  {isTypeDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setIsTypeDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "bank", label: "Bank" },
+                          { id: "third_party", label: "Third Party" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setForm({ ...form, type: opt.id });
+                              setIsTypeDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.type === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Branch
+                </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={!!user?.branchId && user?.role !== "chairman"}
+                    onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                    className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : !!user?.branchId && user?.role !== "chairman" ? "bg-gray-50 border-gray-200 cursor-not-allowed" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                  >
+                    <span className="truncate">
+                      {form.branch
+                        ? branches.find((b) => b._id === form.branch)?.name ||
+                          "Select Branch"
+                        : "Select Branch"}
+                    </span>
+                    {!(!!user?.branchId && user?.role !== "chairman") && (
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
+                      />
+                    )}
+                  </button>
+
+                  {isBranchDropdownOpen &&
+                    !(!!user?.branchId && user?.role !== "chairman") && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-10"
+                          onClick={() => setIsBranchDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForm({ ...form, branch: "" });
+                              setIsBranchDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.branch ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            -- Select --
+                          </button>
+                          {branches.map((b) => (
+                            <button
+                              key={b._id}
+                              type="button"
+                              onClick={() => {
+                                setForm({ ...form, branch: b._id });
+                                setIsBranchDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.branch === b._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                            >
+                              {b.name}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                </div>
+              </div>
+
+              {form.type === "bank" ? (
                 <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setIsTypeDropdownOpen(false)}
-                  />
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                    {[
-                      { id: "bank", label: "Bank" },
-                      { id: "third_party", label: "Third Party" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, type: opt.id });
-                          setIsTypeDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.type === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                  <div>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Bank Name
+                    </label>
+                    <input
+                      value={form.bankName || ""}
+                      onChange={(e) =>
+                        setForm({ ...form, bankName: e.target.value })
+                      }
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Account No
+                    </label>
+                    <input
+                      value={form.bankAccountNumber || ""}
+                      onChange={(e) =>
+                        setForm({ ...form, bankAccountNumber: e.target.value })
+                      }
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      Bank Branch
+                    </label>
+                    <input
+                      value={form.bankBranch || ""}
+                      onChange={(e) =>
+                        setForm({ ...form, bankBranch: e.target.value })
+                      }
+                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                    />
                   </div>
                 </>
+              ) : (
+                <div>
+                  <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                    Client
+                  </label>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsClientDropdownOpen(!isClientDropdownOpen)}
+                      className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                    >
+                      <span className="truncate">
+                        {form.client
+                          ? clients.find((c) => c._id === form.client)?.name ||
+                            "Select Client"
+                          : "Select Client"}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isClientDropdownOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+
+                    {isClientDropdownOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-10"
+                          onClick={() => setIsClientDropdownOpen(false)}
+                        />
+                        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForm({ ...form, client: "" });
+                              setIsClientDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            -- Select Client --
+                          </button>
+                          {clients.map((c) => (
+                            <button
+                              key={c._id}
+                              type="button"
+                              onClick={() => {
+                                setForm({ ...form, client: c._id });
+                                setIsClientDropdownOpen(false);
+                              }}
+                              className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                            >
+                              <div className="font-medium">{c.name}</div>
+                              <div className="text-[10px] opacity-60">
+                                {c.phone}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
               )}
-            </div>
-          </div>
 
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Branch
-            </label>
-            <div className="relative">
-              <button
-                type="button"
-                disabled={!!user?.branchId && user?.role !== "chairman"}
-                onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : !!user?.branchId && user?.role !== "chairman" ? "bg-gray-50 border-gray-200 cursor-not-allowed" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-              >
-                <span className="truncate">
-                  {form.branch
-                    ? branches.find((b) => b._id === form.branch)?.name ||
-                      "Select Branch"
-                    : "Select Branch"}
-                </span>
-                {!(!!user?.branchId && user?.role !== "chairman") && (
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
-                  />
-                )}
-              </button>
+              <div>
+                <label className="text-sm">Amount</label>
+                <input
+                  type="text"
+                  value={form.amount || 0}
+                  onChange={(e) =>
+                    setForm({ ...form, amount: Number(e.target.value) })
+                  }
+                  className="w-full border px-2 py-1 rounded-md"
+                />
+              </div>
 
-              {isBranchDropdownOpen &&
-                !(!!user?.branchId && user?.role !== "chairman") && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setIsBranchDropdownOpen(false)}
+              <div>
+                <label className="text-sm">Date Received</label>
+                <input
+                  type="date"
+                  value={form.dateReceived}
+                  onChange={(e) =>
+                    setForm({ ...form, dateReceived: e.target.value })
+                  }
+                  className="w-full border px-2 py-1 rounded-md text-base"
+                  style={{ WebkitAppearance: "none", appearance: "none" }}
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Interest Rate (%)
+                </label>
+                <input
+                  type="text"
+                  value={form.interestRate || 0}
+                  onChange={(e) =>
+                    setForm({ ...form, interestRate: Number(e.target.value) })
+                  }
+                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                  Interest Period
+                </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsInterestPeriodDropdownOpen(!isInterestPeriodDropdownOpen)
+                    }
+                    className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isInterestPeriodDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                  >
+                    <span className="truncate">
+                      {form.interestPeriodUnit === "monthly" ? "Monthly" : "Yearly"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isInterestPeriodDropdownOpen ? "rotate-180" : ""}`}
                     />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, branch: "" });
-                          setIsBranchDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.branch ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        -- Select --
-                      </button>
-                      {branches.map((b) => (
-                        <button
-                          key={b._id}
-                          type="button"
-                          onClick={() => {
-                            setForm({ ...form, branch: b._id });
-                            setIsBranchDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.branch === b._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          {b.name}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-            </div>
-          </div>
+                  </button>
 
-          {form.type === "bank" ? (
-            <>
+                  {isInterestPeriodDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setIsInterestPeriodDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "monthly", label: "Monthly" },
+                          { id: "yearly", label: "Yearly" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setForm({ ...form, interestPeriodUnit: opt.id });
+                              setIsInterestPeriodDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.interestPeriodUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                  Bank Name
+                  Tenure
                 </label>
                 <input
-                  value={form.bankName || ""}
+                  type="text"
+                  value={form.tenure || 0}
                   onChange={(e) =>
-                    setForm({ ...form, bankName: e.target.value })
+                    setForm({ ...form, tenure: Number(e.target.value) })
                   }
                   className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
                 />
               </div>
+
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                  Account No
+                  Tenure Unit
                 </label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIsTenureUnitDropdownOpen(!isTenureUnitDropdownOpen)
+                    }
+                    className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTenureUnitDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                  >
+                    <span className="truncate">
+                      {form.tenureUnit === "months" ? "Months" : "Years"}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTenureUnitDropdownOpen ? "rotate-180" : ""}`}
+                    />
+                  </button>
+
+                  {isTenureUnitDropdownOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
+                        onClick={() => setIsTenureUnitDropdownOpen(false)}
+                      />
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {[
+                          { id: "months", label: "Months" },
+                          { id: "years", label: "Years" },
+                        ].map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setForm({ ...form, tenureUnit: opt.id });
+                              setIsTenureUnitDropdownOpen(false);
+                            }}
+                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.tenureUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="text-sm">Purpose</label>
                 <input
-                  value={form.bankAccountNumber || ""}
-                  onChange={(e) =>
-                    setForm({ ...form, bankAccountNumber: e.target.value })
-                  }
-                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
+                  value={form.purpose || ""}
+                  onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+                  className="w-full border px-2 py-1 rounded-md"
                 />
               </div>
-              <div>
-                <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                  Bank Branch
-                </label>
-                <input
-                  value={form.bankBranch || ""}
-                  onChange={(e) =>
-                    setForm({ ...form, bankBranch: e.target.value })
-                  }
-                  className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                />
-              </div>
-            </>
-          ) : (
-            <div>
-              <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                Client
-              </label>
-              <div className="relative">
+
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setIsClientDropdownOpen(!isClientDropdownOpen)}
-                  className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50"
                 >
-                  <span className="truncate">
-                    {form.client
-                      ? clients.find((c) => c._id === form.client)?.name ||
-                        "Select Client"
-                      : "Select Client"}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isClientDropdownOpen ? "rotate-180" : ""}`}
-                  />
+                  Cancel
                 </button>
-
-                {isClientDropdownOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setIsClientDropdownOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-200">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, client: "" });
-                          setIsClientDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        -- Select Client --
-                      </button>
-                      {clients.map((c) => (
-                        <button
-                          key={c._id}
-                          type="button"
-                          onClick={() => {
-                            setForm({ ...form, client: c._id });
-                            setIsClientDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          <div className="font-medium">{c.name}</div>
-                          <div className="text-[10px] opacity-60">
-                            {c.phone}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90"
+                >
+                  Save Loan
+                </button>
               </div>
-            </div>
-          )}
-
-          <div>
-            <label className="text-sm">Amount</label>
-            <input
-              type="text"
-              value={form.amount || 0}
-              onChange={(e) =>
-                setForm({ ...form, amount: Number(e.target.value) })
-              }
-              className="w-full border px-2 py-1 rounded-md"
-            />
+            </form>
           </div>
-
-          <div>
-            <label className="text-sm">Date Received</label>
-            <input
-              type="date"
-              value={form.dateReceived}
-              onChange={(e) =>
-                setForm({ ...form, dateReceived: e.target.value })
-              }
-              className="w-full border px-2 py-1 rounded-md text-base"
-              style={{ WebkitAppearance: "none", appearance: "none" }}
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Interest Rate (%)
-            </label>
-            <input
-              type="text"
-              value={form.interestRate || 0}
-              onChange={(e) =>
-                setForm({ ...form, interestRate: Number(e.target.value) })
-              }
-              className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Interest Period
-            </label>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() =>
-                  setIsInterestPeriodDropdownOpen(!isInterestPeriodDropdownOpen)
-                }
-                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isInterestPeriodDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-              >
-                <span className="truncate">
-                  {form.interestPeriodUnit === "monthly" ? "Monthly" : "Yearly"}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isInterestPeriodDropdownOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-
-              {isInterestPeriodDropdownOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setIsInterestPeriodDropdownOpen(false)}
-                  />
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                    {[
-                      { id: "monthly", label: "Monthly" },
-                      { id: "yearly", label: "Yearly" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, interestPeriodUnit: opt.id });
-                          setIsInterestPeriodDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.interestPeriodUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Tenure
-            </label>
-            <input
-              type="text"
-              value={form.tenure || 0}
-              onChange={(e) =>
-                setForm({ ...form, tenure: Number(e.target.value) })
-              }
-              className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-            />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-gray-700 block mb-1.5">
-              Tenure Unit
-            </label>
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() =>
-                  setIsTenureUnitDropdownOpen(!isTenureUnitDropdownOpen)
-                }
-                className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isTenureUnitDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-              >
-                <span className="truncate">
-                  {form.tenureUnit === "months" ? "Months" : "Years"}
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isTenureUnitDropdownOpen ? "rotate-180" : ""}`}
-                />
-              </button>
-
-              {isTenureUnitDropdownOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-10"
-                    onClick={() => setIsTenureUnitDropdownOpen(false)}
-                  />
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                    {[
-                      { id: "months", label: "Months" },
-                      { id: "years", label: "Years" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => {
-                          setForm({ ...form, tenureUnit: opt.id });
-                          setIsTenureUnitDropdownOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.tenureUnit === opt.id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="text-sm">Purpose</label>
-            <input
-              value={form.purpose || ""}
-              onChange={(e) => setForm({ ...form, purpose: e.target.value })}
-              className="w-full border px-2 py-1 rounded-md"
-            />
-          </div>
-
-          <div className="md:col-span-3 text-right">
-            <button
-              type="submit"
-              className="px-4 py-2 bg-primary text-white rounded"
-            >
-              Save Loan
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
+      )}
 
       {}
       <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100 mt-3">

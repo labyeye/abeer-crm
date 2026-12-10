@@ -474,7 +474,7 @@ function buildToolbar(table: HTMLTableElement) {
   }
   // Export: one icon button; clicking it opens a small PDF / Excel menu.
   const wrap = el("div", "relative flex flex-wrap items-center gap-2");
-  const exp = el("button", "inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 font-medium", { type: "button", title: "Export" });
+  const exp = el("button", "inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 font-medium", { type: "button", title: "Export" });
   exp.innerHTML =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span>';
   const menu = el("div", "absolute right-0 top-full mt-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1");
@@ -532,7 +532,7 @@ function placeExport(table: HTMLTableElement) {
     row.style.columnGap = "0.75rem";
     row.style.rowGap = "0.75rem";
     Array.from(row.children).forEach((c) => {
-      if (c !== wrap && c !== addBtn) c.classList.add("basis-full", "md:basis-auto");
+      if (c !== wrap && c.tagName !== "BUTTON") c.classList.add("basis-full", "md:basis-auto");
     });
     wrap.classList.remove("self-start");
     wrap.classList.add("mr-0");
@@ -552,7 +552,7 @@ function placeExport(table: HTMLTableElement) {
 // pages that should not get the filter / export toolbar
 const NO_TOOLBAR_PATHS = ["/bookings"];
 // pages that keep only the Export button (moved beside the page's main button)
-const EXPORT_ONLY_PATHS = ["/receive-payments"];
+const EXPORT_ONLY_PATHS = ["/receive-payments", "/branch", "/company", "/staff", "/clients", "/loans", "/reimbursements", "/inventory", "/daily-expenses"];
 
 function addExportBars() {
   if (NO_TOOLBAR_PATHS.includes(window.location.pathname.replace(/\/+$/, ""))) {
