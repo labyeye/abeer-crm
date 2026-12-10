@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  DuesStatementPDF,
-  ClientLifetimeLedgerPDF,
-} from "../components/reports/SpecialReportsPDF";
+import { ClientReportPDF } from "../components/reports/SpecialReportsPDF";
+import { buildLifetimeClientReport } from "../utils/lifetimeClientReport";
 
 const API_BASE =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env
@@ -57,27 +55,27 @@ const PublicDuesStatementPage = () => {
     );
   }
 
+  const statement = (
+    <>
+      <style>{`.client-pdf-page { min-height: 0 !important; margin: 0 !important; }`}</style>
+      <ClientReportPDF
+        ref={pdfRef}
+        {...buildLifetimeClientReport(data[0].report, data[0])}
+      />
+    </>
+  );
+
   if (renderOnly) {
     return (
       <div data-pdf-ready="true" className="bg-white">
-        <DuesStatementPDF ref={pdfRef} data={data} />
-        <ClientLifetimeLedgerPDF
-          clientName={data[0]?.clientName || ""}
-          ledger={data[0]?.ledger || []}
-        />
+        {statement}
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4">
-      <div className="max-w-4xl mx-auto bg-white shadow">
-        <DuesStatementPDF ref={pdfRef} data={data} />
-        <ClientLifetimeLedgerPDF
-          clientName={data[0]?.clientName || ""}
-          ledger={data[0]?.ledger || []}
-        />
-      </div>
+    <div className="min-h-screen bg-gray-100 p-4 overflow-auto">
+      <div className="w-fit mx-auto bg-white shadow">{statement}</div>
     </div>
   );
 };

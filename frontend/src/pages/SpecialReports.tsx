@@ -23,6 +23,7 @@ import {
   ExpenseStatementPDF,
   BalanceSheetPDF,
   DuesStatementPDF,
+  getDuesPeriod,
 } from "../components/reports/SpecialReportsPDF";
 import {
   loanAPI,
@@ -38,6 +39,7 @@ import {
   reimbursementAPI,
   advanceAPI,
   dailyExpensesAPI,
+  duesStatementAPI,
 } from "../services/api";
 
 type ReportType =
@@ -205,7 +207,6 @@ const SpecialReports = () => {
   const expensePdfRef = useRef<HTMLDivElement>(null);
   const balanceSheetPdfRef = useRef<HTMLDivElement>(null);
   const duesPdfRef = useRef<HTMLDivElement>(null);
-  const duesManualPdfRef = useRef<HTMLDivElement>(null);
   const [manualDuesClientId, setManualDuesClientId] = useState<string>("");
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [showImagePreviewModal, setShowImagePreviewModal] =
@@ -481,34 +482,6 @@ const SpecialReports = () => {
       });
     }
     return undefined;
-  };
-
-  const buildManualDuesPdfBlob = async (): Promise<Blob | undefined> => {
-    const node = duesManualPdfRef.current;
-    const pageEl = node?.querySelector(".dues-pdf-page") as HTMLElement | null;
-    if (!pageEl) return undefined;
-
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const options: any = {
-      scale: 2,
-      useCORS: true,
-      allowTaint: false,
-      backgroundColor: "#ffffff",
-      logging: false,
-    };
-    const canvas = await html2canvas(pageEl, options);
-
-    const pdf = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-      compress: true,
-    });
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = pdf.internal.pageSize.getHeight();
-    const imgData = canvas.toDataURL("image/jpeg", 0.82);
-    pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
-    return pdf.output("blob");
   };
 
   const handlePreviewReport = async () => {
@@ -2783,6 +2756,32 @@ const SpecialReports = () => {
               client.totalPaidAmount = paymentsByClient[client.clientId] || 0;
             });
 
+            // Every entry date per client, for the statement period.
+            const addEntryDate = (ref: any, date: any) => {
+              const client = clientDuesMap[String(ref?._id || ref || "")];
+              if (client && date) (client.entryDates ||= []).push(date);
+            };
+            allBookingsForDues.forEach((b: any) => {
+              const status = String(b.status || "").toLowerCase();
+              if (status === "enquiry" || status === "cancelled") return;
+              const fds = b.functionDetailsList || [];
+              const dates = fds.map((fd: any) => fd.date).filter(Boolean);
+              (dates.length ? dates : [b.createdAt]).forEach((date: any) => {
+                addEntryDate(b.client, date);
+                fds.forEach((fd: any) => {
+                  (fd.outsourceStaff || []).forEach((os: any) =>
+                    addEntryDate(os.personId, date),
+                  );
+                  (fd.outsourceEquipment || []).forEach((oe: any) =>
+                    addEntryDate(oe.rentingFromPersonId, date),
+                  );
+                });
+              });
+            });
+            [...allPayments, ...dailyExpenses].forEach((p: any) =>
+              addEntryDate(p.client, p.date),
+            );
+
             const duesRows = Object.values(clientDuesMap)
               .map((client: any) => {
                 const netBookingDue =
@@ -3436,6 +3435,10 @@ const SpecialReports = () => {
                               },
                               { label: "Report", value: "Dues Statement" },
                               {
+                                label: "Period",
+                                value: `${getDuesPeriod([row]).from} to ${getDuesPeriod([row]).to}`,
+                              },
+                              {
                                 label: "Outstanding",
                                 value: `₹${Number(
                                   row?.totalDuesAmount || 0,
@@ -3443,7 +3446,9 @@ const SpecialReports = () => {
                               },
                             ]}
                             sendFn={async () => {
-                              const blob = await buildManualDuesPdfBlob();
+                              const blob = await duesStatementAPI.getPdf(
+                                manualDuesClientId,
+                              );
                               if (!blob)
                                 throw new Error(
                                   "Failed to generate dues statement PDF",
@@ -3459,7 +3464,7 @@ const SpecialReports = () => {
                                 bodyParams: [
                                   row?.clientName || "",
                                   "Dues Statement",
-                                  new Date().toLocaleDateString("en-IN"),
+                                  `${getDuesPeriod([row]).from} to ${getDuesPeriod([row]).to}`,
                                 ],
                               });
                             }}
@@ -3606,19 +3611,6 @@ const SpecialReports = () => {
               />
             </div>
           </div>
-        </div>
-      )}
-      {activeReport === "dues" && manualDuesClientId && (
-        <div style={{ position: "absolute", left: "-9999px", top: 0 }}>
-          <DuesStatementPDF
-            ref={duesManualPdfRef}
-            data={duesData.filter(
-              (d: any) => d.clientId === manualDuesClientId,
-            )}
-            branch={selectedBranch}
-            startDate={startDate}
-            endDate={endDate}
-          />
         </div>
       )}
     </div>

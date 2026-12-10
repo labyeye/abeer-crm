@@ -1319,4 +1319,14 @@ export const whatsappAPI = {
   },
 };
 
+export const duesStatementAPI = {
+  getPdf: async (clientId: string): Promise<Blob> =>
+    (
+      await api.get(`/dues-statement/pdf/${clientId}`, {
+        responseType: "blob",
+        timeout: 150000,
+      })
+    ).data,
+};
+
 export default api;
