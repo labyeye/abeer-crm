@@ -1923,10 +1923,20 @@ const createBooking = asyncHandler(async (req, res) => {
       })
       .catch((err) => console.error("automatedMessaging error:", err));
 
-    // Auto-send quotation WhatsApp to client
-    _autoSendQuotationWA(booking._id, req.user?._id, req.user?.branch).catch(
-      (err) => console.error("[WA Auto] Quotation send failed:", err.message),
-    );
+    // WhatsApp to client: enquiry / pending bookings get the quotation, ones
+    // created already confirmed (or further along) go straight to the invoice.
+    if (booking.status !== "cancelled") {
+      const isQuotation = ["enquiry", "pending"].includes(booking.status);
+      const sendToClient = isQuotation
+        ? _autoSendQuotationWA
+        : _autoSendConfirmationWA;
+      sendToClient(booking._id, req.user?._id, req.user?.branch).catch((err) =>
+        console.error(
+          `[WA Auto] ${isQuotation ? "Quotation" : "Invoice"} send failed:`,
+          err.message,
+        ),
+      );
+    }
 
     // Notify any staff already assigned at creation time (e.g. booking
     // created directly as "confirmed" with staff/equipment picked up front).

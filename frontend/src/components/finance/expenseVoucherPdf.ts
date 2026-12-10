@@ -15,6 +15,7 @@ interface Point {
 interface PaymentData {
   _id?: string;
   receiptNumber?: string;
+  voucherNo?: string;
   date?: string;
   amount?: number;
   method?: string;
@@ -87,6 +88,7 @@ export const POSITIONS = {
   method: { x: 37.5, y: 47.2 },
   reference: { x: 95.5, y: 47.2 },
   notes: { x: 19.5, y: 55 },
+  voucherNo: { x: 86, y: 88 }, // bottom, same spot as receiptNo on the money receipt
   qrCode: DEFAULT_RECEIPT_QR_POSITION_MM,
 };
 
@@ -331,10 +333,8 @@ const buildReceiptPdfBytes = async (
     const amount = Number(payment.amount || 0);
     const client = payment.client;
     const clientName =
-      typeof client === "object"
-        ? client.name || client.displayName || "-"
-        : "-";
-    const clientPhone = typeof client === "object" ? client.phone || "-" : "-";
+      typeof client === "object" ? client.name || client.displayName || "" : "";
+    const clientPhone = typeof client === "object" ? client.phone || "" : "";
     const referenceValue =
       payment.transactionId || payment.reference || payment.chequeNumber || "-";
     // Branch: the booking's branch first, then the payment's own, then the client's
@@ -397,16 +397,24 @@ const buildReceiptPdfBytes = async (
       maxWidthMm: 52,
       shrink: true,
     });
-    t(clientName, POSITIONS.clientName, {
-      size: 9,
-      maxWidthMm: 125,
-      shrink: true,
-    });
-    t(clientPhone, POSITIONS.clientPhone, {
-      size: 9,
-      maxWidthMm: 48,
-      shrink: true,
-    });
+    // left blank on the voucher when nobody was selected
+    if (clientName) {
+      t(clientName, POSITIONS.clientName, {
+        size: 9,
+        maxWidthMm: 125,
+        shrink: true,
+      });
+    }
+    if (clientPhone) {
+      t(clientPhone, POSITIONS.clientPhone, {
+        size: 9,
+        maxWidthMm: 48,
+        shrink: true,
+      });
+    }
+    if (payment.voucherNo) {
+      t(payment.voucherNo, POSITIONS.voucherNo, { size: 10 }, shareTechFont);
+    }
     t(amountInWords, POSITIONS.amountWords, {
       size: 8,
       maxWidthMm: 102,
@@ -504,16 +512,14 @@ export const previewReceivePaymentPdf = async (
 // ── Expense (daily expense) payment voucher ────────────────────────────────
 // Uses the same "Payment Voucher" template, filled from a DailyExpense.
 export const downloadExpenseVoucherPdf = async (expense: any) => {
-  const paidTo =
-    expense?.client?.name ||
-    expense?.client?.displayName ||
-    expense?.paidTo ||
-    expense?.paidBy?.name ||
-    "-";
-  const noteParts = [
-    expense?.voucherNumber ? `Voucher No: ${expense.voucherNumber}` : "",
-    expense?.notes || "",
-  ].filter(Boolean);
+  // only the staff / client picked on the expense, never whoever recorded it
+  const selected =
+    expense?.client && typeof expense.client === "object"
+      ? expense.client
+      : undefined;
+  const voucherNo =
+    expense?.voucherNumber ||
+    (expense?._id ? String(expense._id).slice(-8).toUpperCase() : "");
   const bytes = await buildReceiptPdfBytes({
     date: expense?.date,
     amount: Number(expense?.amount || 0),
@@ -521,14 +527,15 @@ export const downloadExpenseVoucherPdf = async (expense: any) => {
     transactionId: expense?.transactionId,
     chequeNumber: expense?.chequeNumber,
     purpose: expense?.purpose,
-    notes: noteParts.join(" | "),
+    notes: expense?.notes,
+    voucherNo,
     branch:
       expense?.branch && typeof expense.branch === "object"
         ? expense.branch
         : undefined,
     client: {
-      name: paidTo,
-      phone: expense?.client?.phone || expense?.paidBy?.phone || "-",
+      name: selected?.name || selected?.displayName,
+      phone: selected?.phone,
     },
   });
   const blob = new Blob([toArrayBuffer(bytes)], { type: "application/pdf" });
