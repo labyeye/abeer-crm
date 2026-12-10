@@ -147,7 +147,6 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   const netRentDue = totalRentAmount - totalRentPaid;
   const totalDuesAmount = netBookingDue - netRentDue;
 
-<<<<<<< HEAD
   const ledgerClosing = ledger.length ? ledger[ledger.length - 1].balance : 0;
   const gap = totalDuesAmount - ledgerClosing;
   if (Math.abs(gap) >= 1) {
@@ -160,7 +159,6 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
       balance: totalDuesAmount,
     });
   }
-=======
   // Full records for the Client Report style statement.
   const [fullBookings, rentBookings, payments, expenses] = await Promise.all([
     Booking.find({
@@ -188,7 +186,6 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   const branch = branchId
     ? await Branch.findById(branchId).select("name").lean()
     : null;
->>>>>>> abcbd39c6086427ffdc1fc3336efd5bb34b88fac
 
   res.status(200).json({
     success: true,
