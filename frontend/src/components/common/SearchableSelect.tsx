@@ -57,7 +57,9 @@ export const SearchableSelect = ({
   const selected = options.find((o) => o.value === current);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? options.filter((o) => o.label.toLowerCase().includes(s)) : options;
+    return s
+      ? options.filter((o) => o.label.toLowerCase().includes(s))
+      : options;
   }, [q, options]);
 
   const pick = (v: string) => {
@@ -89,7 +91,10 @@ export const SearchableSelect = ({
       )}
       {open && (
         <>
-          <div className="fixed inset-0 z-[60]" onClick={() => setOpen(false)} />
+          <div
+            className="fixed inset-0 z-[60]"
+            onClick={() => setOpen(false)}
+          />
           <div className="absolute left-0 right-0 top-full mt-1 z-[70] bg-white border border-gray-200 rounded-lg shadow-xl max-h-64 overflow-y-auto">
             <input
               autoFocus

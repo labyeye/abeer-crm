@@ -68,9 +68,16 @@ const ERROR_HINTS = {
 
 const getErrorHint = (code, msg) => {
   if (code && ERROR_HINTS[code]) return ERROR_HINTS[code];
-  if (/not configured/i.test(msg || "")) return "WhatsApp env vars missing on the server.";
-  if (/invalid phone/i.test(msg || "")) return "Fix the phone number on the client/staff record.";
+  if (/not configured/i.test(msg || ""))
+    return "WhatsApp env vars missing on the server.";
+  if (/invalid phone/i.test(msg || ""))
+    return "Fix the phone number on the client/staff record.";
   return undefined;
 };
 
-module.exports = { TEMPLATE_CATEGORY, getCategory, parseErrorCode, getErrorHint };
+module.exports = {
+  TEMPLATE_CATEGORY,
+  getCategory,
+  parseErrorCode,
+  getErrorHint,
+};

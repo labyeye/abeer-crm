@@ -771,7 +771,9 @@ const StaffManagement = () => {
     };
     const cap = (v: unknown) =>
       filled(v)
-        ? String(v).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
+        ? String(v)
+            .replace(/_/g, " ")
+            .replace(/^./, (c) => c.toUpperCase())
         : "";
 
     const rows = (pairs: [string, unknown][]) =>
@@ -791,10 +793,12 @@ const StaffManagement = () => {
       ? `<img src="${esc(staff.avatarUrl)}" alt="" class="avatar"/>`
       : `<div class="avatar ph">${esc((staff.name || "?").charAt(0).toUpperCase())}</div>`;
     const branchLogo = staff.branch?.logoUrl || "";
-    const brandColor = staff.branch?.brandColor || staff.branch?.color || "#1f2937";
+    const brandColor =
+      staff.branch?.brandColor || staff.branch?.color || "#1f2937";
 
     const a = staff.address || {};
-    const address = [a.street, a.city, a.state].filter(filled).join(", ") +
+    const address =
+      [a.street, a.city, a.state].filter(filled).join(", ") +
       (filled(a.pincode) ? ` - ${a.pincode}` : "");
     const salaryVal =
       typeof staff.salary === "object" ? staff.salary?.basic : staff.salary;
@@ -822,7 +826,10 @@ const StaffManagement = () => {
       ["Email", staff.user?.email],
       ["Father's Contact", contacts.father],
       ["Mother's Contact", contacts.mother],
-      ["Staff Alt. Contact", contacts.staff !== staff.phone ? contacts.staff : ""],
+      [
+        "Staff Alt. Contact",
+        contacts.staff !== staff.phone ? contacts.staff : "",
+      ],
     ]);
     const ids = rows([
       ["Staff Aadhar", aadhar.staff],
@@ -841,7 +848,12 @@ const StaffManagement = () => {
           .join(" "),
       ],
       ["Joining Date", fmtDate(staff.joiningDate)],
-      ["Salary", filled(salaryVal) ? `₹ ${Number(salaryVal).toLocaleString("en-IN")}` : ""],
+      [
+        "Salary",
+        filled(salaryVal)
+          ? `₹ ${Number(salaryVal).toLocaleString("en-IN")}`
+          : "",
+      ],
       ["Additional Roles", (staff.additionalRoles || []).map(cap).join(", ")],
     ]);
 
@@ -853,7 +865,8 @@ const StaffManagement = () => {
           .map((ed: any) => {
             const subs = (ed.subjects || []).filter((x: any) => filled(x.name));
             return `<div class="entry"><div class="et">${esc(
-              [cap(ed.type), ed.degree].filter(filled).join(" - ") || "Education",
+              [cap(ed.type), ed.degree].filter(filled).join(" - ") ||
+                "Education",
             )}</div><div class="es">${esc(
               [
                 ed.institution,
@@ -892,7 +905,9 @@ const StaffManagement = () => {
               )}</div><div class="es">${esc(
                 [
                   x.location,
-                  [fmtDate(x.startDate), fmtDate(x.endDate)].filter(filled).join(" - "),
+                  [fmtDate(x.startDate), fmtDate(x.endDate)]
+                    .filter(filled)
+                    .join(" - "),
                 ]
                   .filter(filled)
                   .join(" · "),

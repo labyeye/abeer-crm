@@ -60,7 +60,9 @@ const dayKey = (d: unknown): string => {
   const dt = new Date(d as string);
   if (isNaN(dt.getTime())) return "";
   const utcMidnight =
-    dt.getUTCHours() === 0 && dt.getUTCMinutes() === 0 && dt.getUTCSeconds() === 0;
+    dt.getUTCHours() === 0 &&
+    dt.getUTCMinutes() === 0 &&
+    dt.getUTCSeconds() === 0;
   if (utcMidnight) return dt.toISOString().slice(0, 10);
   const m = String(dt.getMonth() + 1).padStart(2, "0");
   const day = String(dt.getDate()).padStart(2, "0");
@@ -2047,7 +2049,8 @@ const SpecialReports = () => {
                 const inRange = normalized.filter((p: any) => {
                   if (!p.paid) return false;
                   if (!p.date) return false;
-                  if (sDate && eDate) return inDayRange(p.date, startDate, endDate);
+                  if (sDate && eDate)
+                    return inDayRange(p.date, startDate, endDate);
                   return true;
                 });
 
@@ -2109,7 +2112,11 @@ const SpecialReports = () => {
             }
 
             expenseCategories.outsource.push(
-              ...(await loadInHouseStaffPay(selectedBranchId, startDate, endDate)),
+              ...(await loadInHouseStaffPay(
+                selectedBranchId,
+                startDate,
+                endDate,
+              )),
             );
 
             const total =
@@ -2448,7 +2455,8 @@ const SpecialReports = () => {
                 const inRange = normalized.filter((p: any) => {
                   if (!p.paid) return false;
                   if (!p.date) return false;
-                  if (sDate && eDate) return inDayRange(p.date, startDate, endDate);
+                  if (sDate && eDate)
+                    return inDayRange(p.date, startDate, endDate);
                   return true;
                 });
 
@@ -2469,7 +2477,11 @@ const SpecialReports = () => {
             }
 
             expenseCategories.outsource.push(
-              ...(await loadInHouseStaffPay(selectedBranchId, startDate, endDate)),
+              ...(await loadInHouseStaffPay(
+                selectedBranchId,
+                startDate,
+                endDate,
+              )),
             );
 
             const totalExpense =
@@ -2601,29 +2613,6 @@ const SpecialReports = () => {
               }
             });
 
-            // Sum payments per client directly from payment records (source of truth for "Total Booking Paid")
-            // Uses appliedAmount from allocations (not raw payment.amount) so unapplied advance
-            // credit isn't counted as paid against bookings — mirrors paymentsByBooking above.
-            const paymentsByClient: Record<string, number> = {};
-            allPayments.forEach((payment: any) => {
-              if (payment.isExpense || payment.vchType === "Payment") return;
-              const cId = String(payment.client?._id || payment.client || "");
-              if (!cId) return;
-              if (
-                Array.isArray(payment.allocations) &&
-                payment.allocations.length > 0
-              ) {
-                payment.allocations.forEach((allocation: any) => {
-                  paymentsByClient[cId] =
-                    (paymentsByClient[cId] || 0) +
-                    Number(allocation.appliedAmount || allocation.amount || 0);
-                });
-              } else {
-                paymentsByClient[cId] =
-                  (paymentsByClient[cId] || 0) + Number(payment.amount || 0);
-              }
-            });
-
             let dailyExpenses: any[] = [];
             try {
               const expRes = await dailyExpensesAPI.getExpenses({
@@ -2686,6 +2675,16 @@ const SpecialReports = () => {
                 );
                 if (pClient) {
                   pClient.totalBookingAmount += totalAmount;
+                  pClient.totalBookingDue =
+                    (pClient.totalBookingDue || 0) +
+                    Number(
+                      booking.pricing?.remainingAmount ??
+                        Math.max(
+                          0,
+                          totalAmount -
+                            Number(booking.pricing?.totalReceived || 0),
+                        ),
+                    );
                   if (bookingIdsInPeriod.has(String(booking._id || ""))) {
                     pClient.bookingCount += 1;
                   }
@@ -2751,9 +2750,12 @@ const SpecialReports = () => {
               }
             });
 
-            // Assign total paid from payment records (Receive Payment) per client
+            // Paid = booking totals − booking remaining (same as Booking page and
+            // dues statement PDF); raw payment sums would count money left on
+            // deleted bookings or credited as advance.
             Object.values(clientDuesMap).forEach((client: any) => {
-              client.totalPaidAmount = paymentsByClient[client.clientId] || 0;
+              client.totalPaidAmount =
+                client.totalBookingAmount - (client.totalBookingDue || 0);
             });
 
             // Every entry date per client, for the statement period.
@@ -3446,9 +3448,10 @@ const SpecialReports = () => {
                               },
                             ]}
                             sendFn={async () => {
-                              const blob = await duesStatementAPI.getPdf(
-                                manualDuesClientId,
-                              );
+                              const blob =
+                                await duesStatementAPI.getPdf(
+                                  manualDuesClientId,
+                                );
                               if (!blob)
                                 throw new Error(
                                   "Failed to generate dues statement PDF",

@@ -1476,7 +1476,10 @@ const DailyExpenses = () => {
 
       {/* Filter bar */}
       {expenses.length > 0 && (
-        <div data-own-filters className="bg-white rounded-xl shadow-sm border border-gray-100 p-3">
+        <div
+          data-own-filters
+          className="bg-white rounded-xl shadow-sm border border-gray-100 p-3"
+        >
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
@@ -1489,7 +1492,6 @@ const DailyExpenses = () => {
               />
             </div>
             <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-
               {/* Purpose filter */}
               <div className="relative min-w-[140px]">
                 <button
@@ -1770,12 +1772,13 @@ const DailyExpenses = () => {
                           <button
                             onClick={() => {
                               downloadExpenseVoucherPdf(exp).catch((e) =>
-                          addNotification({
-                            type: "error",
-                            title: "Voucher",
-                            message: e?.message || "Failed to create voucher",
-                          }),
-                        );
+                                addNotification({
+                                  type: "error",
+                                  title: "Voucher",
+                                  message:
+                                    e?.message || "Failed to create voucher",
+                                }),
+                              );
                             }}
                             className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
                             title="Download Voucher"

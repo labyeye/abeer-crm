@@ -188,16 +188,25 @@ const BranchManagement = () => {
     else if (!/^\d{10}$/.test(f.phone.trim()))
       bad.push("Phone must be 10 digits, e.g. 9876543210");
     if (f.website.trim() && !/^https?:\/\/.+\..+/.test(f.website.trim()))
-      bad.push("Website is invalid, start with http:// or https://, e.g. https://www.example.com");
+      bad.push(
+        "Website is invalid, start with http:// or https://, e.g. https://www.example.com",
+      );
     if (!f.gstNumber.trim()) bad.push("GST number is required");
     else if (
       !/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(f.gstNumber.trim())
     )
-      bad.push("GST number is invalid, must be 15 characters like 22AAAAA0000A1Z5");
+      bad.push(
+        "GST number is invalid, must be 15 characters like 22AAAAA0000A1Z5",
+      );
     if (f.address.zipCode && !/^\d{6}$/.test(f.address.zipCode))
       bad.push("Zip code must be 6 digits, e.g. 800001");
-    if (f.foundedYear && (+f.foundedYear < 1900 || +f.foundedYear > new Date().getFullYear()))
-      bad.push(`Founded year must be between 1900 and ${new Date().getFullYear()}`);
+    if (
+      f.foundedYear &&
+      (+f.foundedYear < 1900 || +f.foundedYear > new Date().getFullYear())
+    )
+      bad.push(
+        `Founded year must be between 1900 and ${new Date().getFullYear()}`,
+      );
     if (isCreate && !f.password) bad.push("Password is required");
     else if (f.password && f.password.length < 6)
       bad.push("Password must be at least 6 characters");
@@ -208,7 +217,11 @@ const BranchManagement = () => {
     e.preventDefault();
     const problem = validateForm(true);
     if (problem) {
-      addNotification({ type: "error", title: "Please fix the form", message: problem });
+      addNotification({
+        type: "error",
+        title: "Please fix the form",
+        message: problem,
+      });
       return;
     }
     try {
@@ -248,7 +261,11 @@ const BranchManagement = () => {
     if (!selectedBranch) return;
     const problem = validateForm(false);
     if (problem) {
-      addNotification({ type: "error", title: "Please fix the form", message: problem });
+      addNotification({
+        type: "error",
+        title: "Please fix the form",
+        message: problem,
+      });
       return;
     }
 
@@ -419,7 +436,6 @@ const BranchManagement = () => {
               Manage your organization's branches and revenue
             </p>
           </div>
-          
         </div>
 
         {/* Stats Cards */}
@@ -480,7 +496,6 @@ const BranchManagement = () => {
                   className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
                 />
               </button>
-              
 
               {isStatusDropdownOpen && (
                 <>
@@ -510,12 +525,12 @@ const BranchManagement = () => {
               )}
             </div>
             <button
-            onClick={() => setShowCreateModal(true)}
-            className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            <span>Add Branch</span>
-          </button>
+              onClick={() => setShowCreateModal(true)}
+              className="w-full md:w-auto inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Add Branch</span>
+            </button>
           </div>
         </div>
 
@@ -755,7 +770,11 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form noValidate onSubmit={handleCreateBranch} className="space-y-6">
+                <form
+                  noValidate
+                  onSubmit={handleCreateBranch}
+                  className="space-y-6"
+                >
                   {/* Form fields */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     <div>
@@ -978,7 +997,11 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form noValidate onSubmit={handleUpdateBranch} className="space-y-6">
+                <form
+                  noValidate
+                  onSubmit={handleUpdateBranch}
+                  className="space-y-6"
+                >
                   {/* Form fields */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>

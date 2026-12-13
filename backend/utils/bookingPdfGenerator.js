@@ -46,22 +46,27 @@ async function getBrowser() {
   return browserPromise;
 }
 
-
 // Collects why a headless render never became ready (page text, console
 // errors, failed requests) so the WhatsApp log shows the real cause.
 function attachDiagnostics(page) {
   const diag = { errors: [], failed: [], api: [] };
-  page.on("pageerror", (e) => diag.errors.push(String(e.message).slice(0, 150)));
+  page.on("pageerror", (e) =>
+    diag.errors.push(String(e.message).slice(0, 150)),
+  );
   page.on("requestfailed", (r) =>
     diag.failed.push(`${r.url().slice(0, 70)} ${r.failure()?.errorText || ""}`),
   );
   page.on("response", (r) => {
-    if (r.status() >= 400) diag.api.push(`${r.status()} ${r.url().slice(0, 70)}`);
+    if (r.status() >= 400)
+      diag.api.push(`${r.status()} ${r.url().slice(0, 70)}`);
   });
   diag.describe = async () => {
     let text = "";
     try {
-      text = (await page.evaluate(() => document.body.innerText || "")).slice(0, 120);
+      text = (await page.evaluate(() => document.body.innerText || "")).slice(
+        0,
+        120,
+      );
     } catch (e) {}
     return [
       text && `page: "${text.replace(/\s+/g, " ")}"`,

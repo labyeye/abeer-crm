@@ -590,16 +590,23 @@ exports.getLogs = asyncHandler(async (req, res) => {
     WhatsAppLog.countDocuments(query),
   ]);
 
-  const { getCategory, getErrorHint, parseErrorCode } = require("../services/templateCategories");
+  const {
+    getCategory,
+    getErrorHint,
+    parseErrorCode,
+  } = require("../services/templateCategories");
   const data = logs.map((l) => {
     const code = l.errorCode || parseErrorCode(l.errorMessage);
     return {
       ...l,
       category: l.category || getCategory(l.templateName),
       errorCode: code,
-      errorHint: l.status === "failed" ? getErrorHint(code, l.errorMessage) : undefined,
+      errorHint:
+        l.status === "failed" ? getErrorHint(code, l.errorMessage) : undefined,
       canRetry:
-        l.status === "failed" && !l.retriedAt && Array.isArray(l.requestComponents),
+        l.status === "failed" &&
+        !l.retriedAt &&
+        Array.isArray(l.requestComponents),
     };
   });
 
@@ -627,17 +634,13 @@ exports.getLog = asyncHandler(async (req, res, next) => {
 
   let message = null;
   try {
-    const {
-      buildMessagePreview,
-    } = require("../services/templatePreview");
+    const { buildMessagePreview } = require("../services/templatePreview");
     message = await buildMessagePreview(log);
   } catch (err) {
     console.warn("[WhatsApp] Message preview unavailable:", err.message);
   }
 
-  res
-    .status(200)
-    .json({ success: true, data: { ...log.toObject(), message } });
+  res.status(200).json({ success: true, data: { ...log.toObject(), message } });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -688,7 +691,13 @@ exports.retryFailed = asyncHandler(async (req, res) => {
   }
 
   const logs = await WhatsAppLog.find(q).sort({ createdAt: 1 }).limit(200);
-  const results = { total: logs.length, sent: 0, failed: 0, skipped: 0, items: [] };
+  const results = {
+    total: logs.length,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    items: [],
+  };
 
   for (const l of logs) {
     if (!Array.isArray(l.requestComponents)) {
@@ -732,7 +741,10 @@ exports.retryFailed = asyncHandler(async (req, res) => {
 // Uses live Meta data when WA_BUSINESS_ACCOUNT_ID is set, else static map.
 // ─────────────────────────────────────────────────────────────────────────────
 exports.getTemplateHealth = asyncHandler(async (req, res) => {
-  const { TEMPLATE_CATEGORY, getCategory } = require("../services/templateCategories");
+  const {
+    TEMPLATE_CATEGORY,
+    getCategory,
+  } = require("../services/templateCategories");
   const agg = await WhatsAppLog.aggregate([
     {
       $group: {
@@ -749,7 +761,11 @@ exports.getTemplateHealth = asyncHandler(async (req, res) => {
       name: n,
       category: getCategory(n),
       source: "local",
-      sent: 0, delivered: 0, read: 0, failed: 0, pending: 0,
+      sent: 0,
+      delivered: 0,
+      read: 0,
+      failed: 0,
+      pending: 0,
       lastError: undefined,
     });
   Object.keys(TEMPLATE_CATEGORY).forEach(ensure);
@@ -771,7 +787,10 @@ exports.getTemplateHealth = asyncHandler(async (req, res) => {
       const j = await r.json();
       for (const m of j.data || []) {
         const t = ensure(m.name);
-        t.category = String(m.category || "").toLowerCase() === "marketing" ? "marketing" : "utility";
+        t.category =
+          String(m.category || "").toLowerCase() === "marketing"
+            ? "marketing"
+            : "utility";
         t.metaCategory = m.category;
         t.metaStatus = m.status;
         t.quality = m.quality_score?.score;
@@ -784,6 +803,8 @@ exports.getTemplateHealth = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     metaConnected: metaOk,
-    data: Object.values(map).sort((a, b) => a.category.localeCompare(b.category)),
+    data: Object.values(map).sort((a, b) =>
+      a.category.localeCompare(b.category),
+    ),
   });
 });

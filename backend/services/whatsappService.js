@@ -936,7 +936,8 @@ class WhatsAppService {
         bookingNumber,
         String(dueAmount).replace(/^₹\s*/, ""),
         dueDate || "soon",
-        breakdown || `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
+        breakdown ||
+          `${bookingNumber} | ${dueDate || "soon"} | ${dueAmount} due`,
       ]),
     ];
     return this.sendTemplate({

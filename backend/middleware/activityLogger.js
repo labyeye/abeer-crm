@@ -1,11 +1,22 @@
 const ActivityLog = require("../models/ActivityLog");
 
 // Webhooks and background pings aren't user activity.
-const SKIP = /\/whatsapp\/webhook|\/location|\/track|\/heartbeat|\/activity-logs|\/notifications/;
+const SKIP =
+  /\/whatsapp\/webhook|\/location|\/track|\/heartbeat|\/activity-logs|\/notifications/;
 const SENSITIVE = /pass|token|secret|otp/i;
 const ID = /^[0-9a-f]{24}$/i;
-const VERB = { POST: "create", PUT: "update", PATCH: "update", DELETE: "delete" };
-const PAST = { create: "created", update: "updated", delete: "deleted", action: "ran an action on" };
+const VERB = {
+  POST: "create",
+  PUT: "update",
+  PATCH: "update",
+  DELETE: "delete",
+};
+const PAST = {
+  create: "created",
+  update: "updated",
+  delete: "deleted",
+  action: "ran an action on",
+};
 
 /**
  * Records every write request (POST/PUT/PATCH/DELETE) plus logins/logouts:
@@ -23,21 +34,33 @@ module.exports = (req, res, next) => {
 
   res.on("finish", async () => {
     try {
-      const segs = url.replace(/^\/api\//, "").split("/").filter(Boolean);
+      const segs = url
+        .replace(/^\/api\//, "")
+        .split("/")
+        .filter(Boolean);
       const isLogin = segs[0] === "auth" && segs[1] === "login";
       const isLogout = segs[0] === "auth" && segs[1] === "logout";
       const u = req.user;
       if (!u && !isLogin) return; // unauthenticated noise
 
       const entityId = segs.find((s) => ID.test(s));
-      const entity = (segs.find((s) => !ID.test(s)) || "record").replace(/-/g, " ");
+      const entity = (segs.find((s) => !ID.test(s)) || "record").replace(
+        /-/g,
+        " ",
+      );
       let action = verb === "create" && entityId ? "action" : verb;
       if (isLogin) action = res.statusCode < 400 ? "login" : "login_failed";
       if (isLogout) action = "logout";
 
       const d = body?.data && typeof body.data === "object" ? body.data : {};
       const label =
-        d.name || d.bookingNumber || d.title || d.invoiceNumber || d.receiptNumber || d.code || undefined;
+        d.name ||
+        d.bookingNumber ||
+        d.title ||
+        d.invoiceNumber ||
+        d.receiptNumber ||
+        d.code ||
+        undefined;
       const fields = Object.keys(req.body || {})
         .filter((k) => !SENSITIVE.test(k))
         .slice(0, 25);
@@ -83,7 +106,10 @@ module.exports = (req, res, next) => {
         statusCode: res.statusCode,
         success: res.statusCode < 400,
         fields,
-        ip: (req.headers["x-forwarded-for"] || req.ip || "").toString().split(",")[0].trim(),
+        ip: (req.headers["x-forwarded-for"] || req.ip || "")
+          .toString()
+          .split(",")[0]
+          .trim(),
         userAgent: req.headers["user-agent"],
       });
     } catch (e) {

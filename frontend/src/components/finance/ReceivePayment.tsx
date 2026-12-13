@@ -728,7 +728,9 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       <div data-own-filters className="page-animate w-full">
         <div className="mx-auto space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Payments</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+              Payments
+            </h2>
             {user?.role !== "client" && (
               <button
                 onClick={() => setShowModal(true)}
@@ -806,7 +808,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     />
                   </div>
                   <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-
                     {/* Method filter */}
                     <div className="relative min-w-[130px]">
                       <button

@@ -1,29 +1,40 @@
 const Booking = require("../models/Booking");
-const Payment = require("../models/Payment");
 const DailyExpense = require("../models/DailyExpense");
 
 /**
  * Client-level net dues — SAME formula as the Dues Statement report/PDF
- * (duesStatementController.getPublicDuesStatementData), so reminders never
- * disagree with the statement attached to them.
+ * (duesStatementController.getPublicDuesStatementData) and the Booking page,
+ * so reminders never disagree with the statement attached to them.
  *
- *   totalDues = (sum of booking totals − all payments received)
+ *   totalDues = (sum of booking remainingAmount)
  *             − (rent owed to client − rent paid to client)
  *
- * Per-booking paymentStatus/remainingAmount are NOT used: they go stale when
- * payments are recorded client-wide, as advances, or across bookings.
+ * Raw payment sums are NOT used: payments left on deleted bookings or
+ * overpayments credited as advance would wrongly reduce the dues.
  */
 async function getClientNetDues(clientId) {
+  // Own bookings, plus any booking where this client is outsource staff /
+  // equipment vendor (rent owed to them comes from other clients' bookings).
   const bookings = await Booking.find({
-    client: clientId,
+    $or: [
+      { client: clientId },
+      { "functionDetailsList.outsourceStaff.personId": clientId },
+      { "functionDetailsList.outsourceEquipment.rentingFromPersonId": clientId },
+    ],
     status: { $nin: ["enquiry", "cancelled"] },
     isDeleted: { $ne: true },
-  }).select("functionDetailsList pricing.totalAmount");
+  }).select(
+    "client functionDetailsList pricing.totalAmount pricing.remainingAmount",
+  );
 
   let totalBookingAmount = 0;
+  let totalBookingDue = 0;
   let totalRentAmount = 0;
   bookings.forEach((b) => {
-    totalBookingAmount += b.pricing?.totalAmount || 0;
+    if (String(b.client) === String(clientId)) {
+      totalBookingAmount += b.pricing?.totalAmount || 0;
+      totalBookingDue += b.pricing?.remainingAmount || 0;
+    }
     (b.functionDetailsList || []).forEach((fd) => {
       (fd.outsourceStaff || []).forEach((os) => {
         if (String(os.personId) === String(clientId))
@@ -36,21 +47,14 @@ async function getClientNetDues(clientId) {
     });
   });
 
-  const [paidAgg, rentPaidAgg] = await Promise.all([
-    Payment.aggregate([
-      { $match: { client: clientId } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
-    DailyExpense.aggregate([
-      { $match: { client: clientId } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
+  const rentPaidAgg = await DailyExpense.aggregate([
+    { $match: { client: clientId } },
+    { $group: { _id: null, total: { $sum: "$amount" } } },
   ]);
 
-  const totalPaidAmount = paidAgg[0]?.total || 0;
+  const totalPaidAmount = totalBookingAmount - totalBookingDue;
   const totalRentPaid = rentPaidAgg[0]?.total || 0;
-  const totalDuesAmount =
-    totalBookingAmount - totalPaidAmount - (totalRentAmount - totalRentPaid);
+  const totalDuesAmount = totalBookingDue - (totalRentAmount - totalRentPaid);
   return { totalDuesAmount, totalBookingAmount, totalPaidAmount };
 }
 

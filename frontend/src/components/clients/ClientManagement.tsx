@@ -415,7 +415,6 @@ const ClientManagement = () => {
           </div>
 
           <div className="flex items-center gap-2 w-full md:w-auto">
-
             <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
               {}
               {isChairman && (
@@ -528,56 +527,57 @@ const ClientManagement = () => {
             </div>
           </div>
           <ImportButton
-              templateName="clients"
-              columns={[
-                "name",
-                "phone",
-                "email",
-                "whatsapp",
-                "street",
-                "city",
-                "state",
-                "pincode",
-                "category",
-                "password",
-                "branch",
-              ]}
-              onDone={fetchClients}
-              onRow={(r) => {
-                if (!r.name || !r.phone)
-                  throw new Error("name and phone are required");
-                const branch = isChairman
-                  ? branches.find(
-                      (b) => b.name.toLowerCase() === (r.branch || "").toLowerCase(),
-                    )?._id
-                  : user?.branchId;
-                if (!branch) throw new Error("branch missing or not found");
-                return clientAPI.createClient({
-                  name: r.name,
-                  phone: r.phone,
-                  email: r.email || undefined,
-                  whatsapp: r.whatsapp || r.phone,
-                  address: {
-                    street: r.street,
-                    city: r.city,
-                    state: r.state,
-                    pincode: r.pincode,
-                  },
-                  category:
-                    r.category === "professional" ? "professional" : "individual",
-                  password: r.password || r.phone,
-                  branch,
-                  status: "active",
-                });
-              }}
-            />
+            templateName="clients"
+            columns={[
+              "name",
+              "phone",
+              "email",
+              "whatsapp",
+              "street",
+              "city",
+              "state",
+              "pincode",
+              "category",
+              "password",
+              "branch",
+            ]}
+            onDone={fetchClients}
+            onRow={(r) => {
+              if (!r.name || !r.phone)
+                throw new Error("name and phone are required");
+              const branch = isChairman
+                ? branches.find(
+                    (b) =>
+                      b.name.toLowerCase() === (r.branch || "").toLowerCase(),
+                  )?._id
+                : user?.branchId;
+              if (!branch) throw new Error("branch missing or not found");
+              return clientAPI.createClient({
+                name: r.name,
+                phone: r.phone,
+                email: r.email || undefined,
+                whatsapp: r.whatsapp || r.phone,
+                address: {
+                  street: r.street,
+                  city: r.city,
+                  state: r.state,
+                  pincode: r.pincode,
+                },
+                category:
+                  r.category === "professional" ? "professional" : "individual",
+                password: r.password || r.phone,
+                branch,
+                status: "active",
+              });
+            }}
+          />
           <button
-              onClick={handleAddClient}
-              className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Add Client</span>
-            </button>
+            onClick={handleAddClient}
+            className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Client</span>
+          </button>
         </div>
 
         {}

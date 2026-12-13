@@ -147,9 +147,7 @@ const InventoryManagement = () => {
   const [isModalBuyingMethodOpen, setIsModalBuyingMethodOpen] = useState(false);
   const [isModalUnitOpen, setIsModalUnitOpen] = useState(false);
   const [isModalStatusOpen, setIsModalStatusOpen] = useState(false);
-  const [selectedInventoryForPDF] = useState<
-    InventoryItem[] | null
-  >(null);
+  const [selectedInventoryForPDF] = useState<InventoryItem[] | null>(null);
 
   const { addNotification } = useNotification();
   const { user } = useAuth();

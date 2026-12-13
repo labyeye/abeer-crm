@@ -25,7 +25,7 @@ function parseCsv(text: string): string[][] {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) {
-      if (c === '"' && text[i + 1] === '"') (cur += '"'), i++;
+      if (c === '"' && text[i + 1] === '"') ((cur += '"'), i++);
       else if (c === '"') q = false;
       else cur += c;
     } else if (c === '"') q = true;
@@ -43,13 +43,21 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
-export default function ImportButton({ columns, templateName, onRow, onDone, label = "Import" }: Props) {
+export default function ImportButton({
+  columns,
+  templateName,
+  onRow,
+  onDone,
+  label = "Import",
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
   const template = () => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([columns.join(",") + "\n"], { type: "text/csv" }));
+    a.href = URL.createObjectURL(
+      new Blob([columns.join(",") + "\n"], { type: "text/csv" }),
+    );
     a.download = `${templateName}_template.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -59,8 +67,15 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
     const [head, ...body] = parseCsv(await file.text());
     if (!head || !body.length) return notify.error("The file has no data rows");
     const keys = head.map((h) => h.trim().toLowerCase());
-    const rows = body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] || "").trim()])));
-    if (!(await confirmAction(`Import ${rows.length} record(s) from ${file.name}?`))) return;
+    const rows = body.map((r) =>
+      Object.fromEntries(keys.map((k, i) => [k, (r[i] || "").trim()])),
+    );
+    if (
+      !(await confirmAction(
+        `Import ${rows.length} record(s) from ${file.name}?`,
+      ))
+    )
+      return;
 
     setBusy(true);
     uiState.bulk = true; // one summary at the end instead of a modal per row
@@ -70,8 +85,13 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
         try {
           await onRow(rows[i]);
         } catch (e) {
-          const err = e as { response?: { data?: { message?: string } }; message?: string };
-          failed.push(`Row ${i + 2}: ${err.response?.data?.message || err.message || "failed"}`);
+          const err = e as {
+            response?: { data?: { message?: string } };
+            message?: string;
+          };
+          failed.push(
+            `Row ${i + 2}: ${err.response?.data?.message || err.message || "failed"}`,
+          );
         }
       }
     } finally {
@@ -81,7 +101,9 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
     }
     const ok = rows.length - failed.length;
     (failed.length ? notify.error : notify.success)(
-      failed.length ? `${ok} imported, ${failed.length} failed. ${failed.slice(0, 3).join("; ")}` : `${ok} record(s) imported successfully`,
+      failed.length
+        ? `${ok} imported, ${failed.length} failed. ${failed.slice(0, 3).join("; ")}`
+        : `${ok} record(s) imported successfully`,
     );
   };
 

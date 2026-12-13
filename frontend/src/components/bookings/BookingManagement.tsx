@@ -2364,7 +2364,6 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
               />
             </div>
             <div className="contents sm:flex sm:flex-row sm:items-center sm:gap-3 sm:w-auto">
-
               <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
                 {}
                 <div className="relative flex-1 sm:min-w-[160px]">
@@ -2483,7 +2482,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
               </div>
 
               {}
-              <div className="relative flex-1 sm:flex-none sm:w-full sm:min-w-[160px]">
+              <div className="relative flex-1 sm:flex-none sm:min-w-[160px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -2656,7 +2655,6 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
             </div>
           </div>
         )}
-
 
         {}
         <div className="hidden lg:block overflow-x-auto">

@@ -245,7 +245,9 @@ const paginate = <T,>(items: T[], perPage: number): T[][] => {
 };
 // index of the first row of a page (for S.No / keys)
 const pageStart = (pageIndex: number, perPage: number) =>
-  pageIndex === 0 ? 0 : Math.min(FIRST_PAGE_ROWS, perPage) + (pageIndex - 1) * perPage;
+  pageIndex === 0
+    ? 0
+    : Math.min(FIRST_PAGE_ROWS, perPage) + (pageIndex - 1) * perPage;
 
 export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
   ({ loans = [], branch, startDate, endDate, loansPerPage = 2 }, ref) => {
@@ -2831,7 +2833,9 @@ export const IncomeStatementPDF = forwardRef<
                   <div className="font-semibold mb-1 text-[10px]">
                     PAYMENT METHODS:
                   </div>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "nowrap" }}>
+                  <div
+                    style={{ display: "flex", gap: "8px", flexWrap: "nowrap" }}
+                  >
                     {methodSummary.map((item, idx) => (
                       <div
                         key={idx}
@@ -3112,7 +3116,8 @@ export const ExpenseStatementPDF = forwardRef<
         const group = acc.get(groupKey);
         group.amount += Number(item.amount) || 0;
         group.taskCount += 1;
-        if (item.transactionId) group.transactionIds.add(String(item.transactionId));
+        if (item.transactionId)
+          group.transactionIds.add(String(item.transactionId));
 
         if (item.bookingNumber && item.bookingNumber !== "-") {
           group.bookingNumbers.add(item.bookingNumber);
@@ -4171,12 +4176,24 @@ export const ClientLifetimeLedgerPDF = forwardRef<
           <table className="w-full border-2 border-gray-600 text-[10px]">
             <thead>
               <tr className="bg-gray-200 border-b-2 border-gray-600">
-                <th className="border border-gray-400 px-2 py-1 text-left">Date</th>
-                <th className="border border-gray-400 px-2 py-1 text-left">Particulars</th>
-                <th className="border border-gray-400 px-2 py-1 text-left">Ref / Txn ID</th>
-                <th className="border border-gray-400 px-2 py-1 text-right">Charges</th>
-                <th className="border border-gray-400 px-2 py-1 text-right">Received</th>
-                <th className="border border-gray-400 px-2 py-1 text-right">Balance</th>
+                <th className="border border-gray-400 px-2 py-1 text-left">
+                  Date
+                </th>
+                <th className="border border-gray-400 px-2 py-1 text-left">
+                  Particulars
+                </th>
+                <th className="border border-gray-400 px-2 py-1 text-left">
+                  Ref / Txn ID
+                </th>
+                <th className="border border-gray-400 px-2 py-1 text-right">
+                  Charges
+                </th>
+                <th className="border border-gray-400 px-2 py-1 text-right">
+                  Received
+                </th>
+                <th className="border border-gray-400 px-2 py-1 text-right">
+                  Balance
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -4185,11 +4202,17 @@ export const ClientLifetimeLedgerPDF = forwardRef<
                   <td className="border border-gray-300 px-2 py-1 whitespace-nowrap">
                     {r.date ? formatDate(r.date) : "-"}
                   </td>
-                  <td className="border border-gray-300 px-2 py-1">{r.particulars}</td>
-                  <td className="border border-gray-300 px-2 py-1 break-words">
-                    {[r.reference, r.transactionId].filter(Boolean).join(" / ") || "-"}
+                  <td className="border border-gray-300 px-2 py-1">
+                    {r.particulars}
                   </td>
-                  <td className="border border-gray-300 px-2 py-1 text-right">{money(r.debit)}</td>
+                  <td className="border border-gray-300 px-2 py-1 break-words">
+                    {[r.reference, r.transactionId]
+                      .filter(Boolean)
+                      .join(" / ") || "-"}
+                  </td>
+                  <td className="border border-gray-300 px-2 py-1 text-right">
+                    {money(r.debit)}
+                  </td>
                   <td className="border border-gray-300 px-2 py-1 text-right text-green-700">
                     {money(r.credit)}
                   </td>
@@ -4205,10 +4228,15 @@ export const ClientLifetimeLedgerPDF = forwardRef<
             {pageIndex === pages.length - 1 && (
               <tfoot>
                 <tr className="bg-red-100 border-t-2 border-gray-600 font-bold">
-                  <td colSpan={3} className="border border-gray-400 px-2 py-2 text-right">
+                  <td
+                    colSpan={3}
+                    className="border border-gray-400 px-2 py-2 text-right"
+                  >
                     TOTAL / CLOSING BALANCE
                   </td>
-                  <td className="border border-gray-400 px-2 py-2 text-right">{money(totalDebit)}</td>
+                  <td className="border border-gray-400 px-2 py-2 text-right">
+                    {money(totalDebit)}
+                  </td>
                   <td className="border border-gray-400 px-2 py-2 text-right text-green-700">
                     {money(totalCredit)}
                   </td>
