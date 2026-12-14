@@ -600,6 +600,35 @@ export const BookingWhatsAppMenu: React.FC<BookingWhatsAppMenuProps> = ({
                     onClick={() => {
                       setSelected(opt);
                       setMenuOpen(false);
+                      // Reminder sends the client's total dues, not this
+                      // booking's balance — preview the same figure.
+                      if (opt.templateName === "payment_followup" && entityId) {
+                        bookingAPI
+                          .getClientNetDues(entityId)
+                          .then((r: any) => {
+                            const amt = Math.max(
+                              0,
+                              Math.round(r?.data?.totalDuesAmount || 0),
+                            );
+                            setSelected((cur) =>
+                              cur?.templateName === "payment_followup"
+                                ? {
+                                    ...cur,
+                                    variablePreview: cur.variablePreview.map(
+                                      (v) =>
+                                        v.label === "Outstanding"
+                                          ? {
+                                              ...v,
+                                              value: `₹${amt.toLocaleString("en-IN")}`,
+                                            }
+                                          : v,
+                                    ),
+                                  }
+                                : cur,
+                            );
+                          })
+                          .catch(() => {});
+                      }
                     }}
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl border border-gray-100 text-left hover:border-[#25D366] hover:bg-[#25D366]/5 transition-colors"
                   >
@@ -694,9 +723,14 @@ export function buildBookingOptions(booking: {
   const service =
     [fd.service || fd.event || "", serviceTypes].filter(Boolean).join(" - ") ||
     "Photography";
+  // Inventory is chosen per event (functionDetailsList[].inventorySelection).
   const inventory =
-    (booking.inventorySelection || [])
-      .map((i: any) => i.name)
+    (
+      (booking.functionDetailsList?.[0] as any)?.inventorySelection ||
+      booking.inventorySelection ||
+      []
+    )
+      .map((i: any) => i?.name)
       .filter(Boolean)
       .join(", ") || "-";
   const clientPhone = booking.client?.phone || booking.client?.whatsapp || "";
@@ -787,7 +821,7 @@ export function buildBookingOptions(booking: {
       variablePreview: [
         { label: "Client", value: clientName },
         { label: "Report", value: "Dues Statement PDF" },
-        { label: "Outstanding", value: due },
+        { label: "Outstanding", value: "Calculating…" },
       ],
       components: [],
     },

@@ -563,6 +563,10 @@ export const bookingAPI = {
     );
     return response.data;
   },
+  getClientNetDues: async (id: string) => {
+    const response = await api.get(`/bookings/${id}/whatsapp-payment-reminder`);
+    return response.data;
+  },
   createBooking: async (bookingData: APIData) => {
     const response = await api.post("/bookings", bookingData);
     return response.data;
