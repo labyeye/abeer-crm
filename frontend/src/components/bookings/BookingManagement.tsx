@@ -390,35 +390,19 @@ const BookingManagement = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      let bookingsRes;
-      if (user?.role === "staff") {
-        console.log("🔍 Fetching bookings for staff user:", user);
-        console.log("📱 Staff user ID:", user.id);
-        bookingsRes = await bookingAPI.getBookingsForStaff(user.id);
-        console.log("📊 Staff bookings response:", bookingsRes);
-      } else {
-        bookingsRes = await bookingAPI.getBookings({ limit: 10000 });
-      }
-      const [clientsRes, staffRes, branchesRes] = await Promise.all([
-        clientAPI.getClients(),
-        staffAPI.getStaff(),
-        branchAPI.getBranches(),
-      ]);
-
-      console.log("📦 Staff response in BookingManagement:", staffRes);
-
-      let inventoryRes: any = { data: { data: [] } };
-      try {
-        inventoryRes = await inventoryAPI.getInventory({ limit: 10000 });
-        console.log("✅ Inventory fetched successfully");
-      } catch (error) {
-        console.log(
-          "⚠️ Could not fetch inventory (might be permission issue):",
-          error,
-        );
-
-        inventoryRes = { data: { data: [] } };
-      }
+      const [bookingsRes, clientsRes, staffRes, branchesRes, inventoryRes]: any[] =
+        await Promise.all([
+          user?.role === "staff"
+            ? bookingAPI.getBookingsForStaff(user.id)
+            : bookingAPI.getBookings({ limit: 10000 }),
+          clientAPI.getClients(),
+          staffAPI.getStaff(),
+          branchAPI.getBranches(),
+          // Inventory can be forbidden for some roles; don't fail the page.
+          inventoryAPI
+            .getInventory({ limit: 10000 })
+            .catch(() => ({ data: { data: [] } })),
+        ]);
       setBookings(
         Array.isArray(bookingsRes.data)
           ? bookingsRes.data
