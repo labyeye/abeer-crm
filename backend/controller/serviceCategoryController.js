@@ -19,7 +19,7 @@ exports.getCategories = async (req, res, next) => {
       }
     }
 
-    const categories = await ServiceCategory.find(query).sort({ name: 1 });
+    const categories = await ServiceCategory.find(query).populate("createdBy", "name").sort({ name: 1 });
     res.json(categories);
   } catch (err) {
     next(err);
@@ -75,6 +75,7 @@ exports.createCategory = async (req, res, next) => {
       types: normalizedTypes,
       type: type || normalizedTypes[0] || "",
       company: companyId,
+      createdBy: req.user._id,
     });
     res.status(201).json(cat);
   } catch (err) {

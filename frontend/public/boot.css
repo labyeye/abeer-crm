@@ -1,0 +1,67 @@
+body { margin: 0; }
+.boot-shell {
+  min-height: 100vh;
+  display: flex;
+  background: #285665;
+  box-sizing: border-box;
+}
+.boot-shell * { box-sizing: border-box; }
+.boot-sidebar {
+  width: 232px;
+  flex-shrink: 0;
+  padding: 24px 18px;
+  background: linear-gradient(175deg,#153f4d,#205562);
+}
+.boot-shell b, .boot-shell i {
+  display: block;
+  background: rgba(206,238,224,.22);
+  border-radius: 8px;
+  position: relative;
+  overflow: hidden;
+}
+.boot-shell b::after, .boot-shell i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg,transparent,rgba(255,255,255,.25),transparent);
+  animation: boot-shimmer 1.4s ease-in-out infinite;
+  transform: translateX(-100%);
+}
+.boot-sidebar b { height: 15px; margin: 18px 0; width: 78%; }
+.boot-sidebar b:first-child { height: 34px; width: 92%; margin: 0 0 35px; }
+.boot-main {
+  flex: 1;
+  min-width: 0;
+  padding: 28px clamp(16px,2.5vw,38px);
+  background: linear-gradient(180deg,#285665,#43888d 25%,#b7d8d0 58%,#eaf3ef);
+}
+.boot-title { width: 210px; height: 28px; margin-bottom: 24px; }
+.boot-cards, .boot-panels { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.boot-card {
+  min-height: 100px;
+  border: 1px solid rgba(237,255,247,.32);
+  border-radius: 18px;
+  background: rgba(228,248,240,.20);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+.boot-card i { width: 32px; height: 32px; flex-shrink: 0; }
+.boot-card div { width: 65%; }
+.boot-card b { height: 12px; width: 80%; margin: 8px 0; }
+.boot-card b + b { height: 23px; width: 55%; }
+.boot-panels { margin-top: 22px; }
+.boot-panel { background: #f2f8f4; border-radius: 18px; padding: 16px; }
+.boot-panel b { width: 60%; height: 15px; margin-bottom: 18px; }
+.boot-panel i { height: 180px; }
+.boot-guest .boot-sidebar, .boot-guest .boot-panels { display: none; }
+.boot-guest .boot-cards { max-width: 500px; margin: 15vh auto 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
+@keyframes boot-shimmer { to { transform: translateX(100%); } }
+@media (max-width: 1023px) {
+  .boot-sidebar { display: none; }
+  .boot-cards, .boot-panels { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-shell b::after, .boot-shell i::after { animation: none; }
+}

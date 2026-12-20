@@ -17,6 +17,8 @@ import {
   MapPin,
   MessageCircle,
   Activity,
+  ChevronDown,
+  Contact,
 } from "lucide-react";
 import WhatsAppIcon from "../ui/WhatsAppIcon";
 import { useAuth } from "../../contexts/AuthContext";
@@ -64,6 +66,14 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "teal",
     },
 
+    {
+      id: "id-card-designer",
+      name: "ID Card Designer",
+      icon: Contact,
+      permission: "staff_manage",
+      roles: ["chairman", "admin"],
+      color: "teal",
+    },
     {
       id: "salary",
       name: "Salary Management",
@@ -234,6 +244,13 @@ const Sidebar: React.FC<SidebarProps> = ({
       color: "primary",
     },
     {
+      id: "whatsapp-inbox",
+      name: "WhatsApp Inbox",
+      icon: WhatsAppIcon,
+      roles: ["chairman", "admin"],
+      color: "success",
+    },
+    {
       id: "whatsapp-logs",
       name: "WhatsApp Logs",
       icon: WhatsAppIcon,
@@ -255,6 +272,16 @@ const Sidebar: React.FC<SidebarProps> = ({
     return item.roles.includes(user?.role || "");
   });
 
+  const [collapsed, setCollapsed] = React.useState<string[]>([]);
+  const groups = [
+    { name: "Overview", ids: ["dashboard"] },
+    { name: "Operations", ids: ["company", "bookings", "my-bookings", "clients", "categories", "inventory"] },
+    { name: "People", ids: ["staff", "id-card-designer", "attendance", "my-attendance", "location-tracking", "salary", "my-salary"] },
+    { name: "Finance", ids: ["finance", "receive-payments", "daily-expenses", "loans", "request-loan", "reimbursements", "request-reimbursement"] },
+    { name: "Reports", ids: ["special-reports"] },
+    { name: "WhatsApp", ids: ["whatsapp-inbox", "whatsapp-logs"] },
+  ];
+
   return (
     <>
       {}
@@ -268,12 +295,12 @@ const Sidebar: React.FC<SidebarProps> = ({
       {}
       <div
         className={`
-        fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-sm transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col
+        crm-sidebar fixed inset-y-0 left-0 z-30 w-64 shrink-0 transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}
       >
         {}
-        <div className="px-6 py-5">
+        <div className="crm-sidebar-brand px-5 py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-auto h-16 rounded-xl flex items-center justify-center">
@@ -290,48 +317,50 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {}
-        <nav className="flex-1 px-3 overflow-y-auto">
-          <div className="space-y-0.5 pb-4">
-            {filteredMenuItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-
+        <nav aria-label="Main navigation" className="flex-1 px-3 overflow-y-auto">
+          <div className="crm-nav-groups">
+            {groups.map((group) => {
+              const items = filteredMenuItems.filter((item) => group.ids.includes(item.id));
+              if (!items.length) return null;
+              const isCollapsed = collapsed.includes(group.name);
               return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setIsOpen(false);
-                  }}
-                  className={`
-                    w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-150
-                    ${
-                      isActive
-                        ? "bg-[#243b81] text-white shadow-sm hover:bg-primary"
-                        : "text-gray-600"
-                    }
-                  `}
-                >
-                  <div className="bg-[#E2EDF8] rounded-md w-8 h-8 flex items-center justify-center">
-                    <Icon
-                      className={`w-[18px] h-[18px] ${
-                        isActive ? "text-primary" : "text-gray-500"
-                      }`}
-                    />
-                  </div>
-                  <span
-                    className={`text-[13px] font-medium ${
-                      isActive ? "text-white" : "text-gray-700"
-                    }`}
+                <section key={group.name} className="crm-nav-group">
+                  <button
+                    className="crm-group-toggle"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => setCollapsed((previous) =>
+                      previous.includes(group.name)
+                        ? previous.filter((name) => name !== group.name)
+                        : [...previous, group.name]
+                    )}
                   >
-                    {item.name}
-                  </span>
-                  {item.id === "notifications" && (
-                    <span className="ml-auto w-5 h-5 bg-red-500 text-white text-[10px] font-semibold rounded-full flex items-center justify-center">
-                      3
-                    </span>
-                  )}
-                </button>
+                    <span>{group.name}</span>
+                    <ChevronDown size={13} className={isCollapsed ? "-rotate-90" : ""} />
+                  </button>
+                  <div className={`crm-group-content ${isCollapsed ? "is-collapsed" : ""}`} aria-hidden={isCollapsed}>
+                    <div className="crm-group-inner">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        tabIndex={isCollapsed ? -1 : undefined}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => {
+                          setActiveTab(item.id);
+                          setIsOpen(false);
+                        }}
+                        className={`crm-nav-item ${isActive ? "is-active" : ""}`}
+                      >
+                        <span className="crm-nav-icon"><Icon size={16} /></span>
+                        <span className="text-[13px] font-medium">{item.name}</span>
+                      </button>
+                    );
+                  })}
+                    </div>
+                  </div>
+                </section>
               );
             })}
           </div>

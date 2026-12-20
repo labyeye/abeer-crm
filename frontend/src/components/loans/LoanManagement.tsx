@@ -2,14 +2,46 @@ import React, { useEffect, useState } from "react";
 import { loanAPI, branchAPI, clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import StatCard from "../ui/StatCard";
+import { SearchableSelect } from "../common/SearchableSelect";
 import {
   CreditCard,
   Calendar,
   CheckCircle,
   ChevronDown,
   Plus,
+  Search,
+  Filter,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
+
+const BANK_NAMES = [
+  "State Bank of India", "HDFC Bank", "ICICI Bank", "Axis Bank", "Kotak Mahindra Bank",
+  "Punjab National Bank", "Bank of Baroda", "Canara Bank", "Union Bank of India",
+  "Bank of India", "Indian Bank", "Central Bank of India", "UCO Bank", "IDBI Bank",
+  "IndusInd Bank", "YES Bank", "Federal Bank", "IDFC FIRST Bank", "Bandhan Bank",
+  "AU Small Finance Bank", "Bihar Gramin Bank",
+];
+
+const BankNamePicker: React.FC<{ value: string; onChange: (value: string) => void }> = ({ value, onChange }) => {
+  const [custom, setCustom] = useState(false);
+  return custom ? (
+    <div className="space-y-1">
+      <input value={value} onChange={e => onChange(e.target.value)} placeholder="Enter bank name" className="w-full border px-3 py-2 rounded-lg" />
+      <button type="button" className="text-xs text-teal-700" onClick={() => { setCustom(false); onChange(""); }}>Choose from bank list</button>
+    </div>
+  ) : (
+    <SearchableSelect value={value} className="w-full flex items-center justify-between px-3 py-2 bg-white border rounded-lg text-sm"
+      onChange={e => {
+        if (e.target.value === "__custom__") { setCustom(true); onChange(""); }
+        else onChange(e.target.value);
+      }}>
+      <option value="">Select bank</option>
+      {value && !BANK_NAMES.includes(value) && <option value={value}>{value}</option>}
+      {BANK_NAMES.map(bank => <option key={bank} value={bank}>{bank}</option>)}
+      <option value="__custom__">Other bank</option>
+    </SearchableSelect>
+  );
+};
 
 const LoanManagement: React.FC = () => {
   const { addNotification } = useNotification();
@@ -20,12 +52,12 @@ const LoanManagement: React.FC = () => {
       "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
     switch (status?.toLowerCase()) {
       case "active":
-        return `${baseClasses} bg-emerald-500 text-white`;
+        return `${baseClasses} crm-badge-active`;
       case "paid":
       case "closed":
-        return `${baseClasses} bg-red-100 text-white`;
+        return `${baseClasses} crm-badge-active`;
       case "overdue":
-        return `${baseClasses} bg-secondary text-white`;
+        return `${baseClasses} crm-pill-overdue`;
       case "pending":
         return `${baseClasses} bg-amber-100 text-amber-700`;
       default:
@@ -73,6 +105,10 @@ const LoanManagement: React.FC = () => {
   const [branches, setBranches] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [loans, setLoans] = useState<any[]>([]);
+  const [loanSearch, setLoanSearch] = useState("");
+  const [loanStatusFilter, setLoanStatusFilter] = useState("all");
+  const [loanTypeFilter, setLoanTypeFilter] = useState("all");
+  const [loanFiltersOpen, setLoanFiltersOpen] = useState(false);
   const [summary, setSummary] = useState<any>({
     count: 0,
     totalTaken: 0,
@@ -493,6 +529,15 @@ const LoanManagement: React.FC = () => {
     }
   };
 
+  const filteredLoans = loans.filter(loan => {
+    const query = loanSearch.trim().toLowerCase();
+    const searchable = [loan.bankName, loan.client?.name, loan.purpose, loan.type, getBranchName(loan)]
+      .filter(Boolean).join(" ").toLowerCase();
+    return (!query || searchable.includes(query)) &&
+      (loanStatusFilter === "all" || getLoanStatus(loan) === loanStatusFilter) &&
+      (loanTypeFilter === "all" || loan.type === loanTypeFilter);
+  });
+
   return (
     <div className="space-y-6 page-animate py-10">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -504,13 +549,7 @@ const LoanManagement: React.FC = () => {
             Track loans, EMIs and repayments
           </p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Loan</span>
-        </button>
+
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -549,15 +588,51 @@ const LoanManagement: React.FC = () => {
           gradient
         />
       </div>
+      <div className="loan-actions-row flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[180px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input type="text" placeholder="Search loans..." value={loanSearch}
+            onChange={e => setLoanSearch(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border rounded-xl text-sm" />
+        </div>
+        <div className="crm-client-filters"
+          onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setLoanFiltersOpen(false); }}
+          onKeyDown={e => { if (e.key === "Escape") setLoanFiltersOpen(false); }}>
+          <button type="button" className="crm-client-filter-trigger" aria-expanded={loanFiltersOpen}
+            onClick={() => setLoanFiltersOpen(open => !open)}>
+            <Filter size={16} /> Filters <ChevronDown size={14} />
+          </button>
+          {loanFiltersOpen && <div className="crm-client-filter-panel">
+            <label>Status
+              <select value={loanStatusFilter} onChange={e => setLoanStatusFilter(e.target.value)}>
+                {["all", "active", "paid", "overdue"].map(s => <option key={s} value={s}>{s === "all" ? "All Status" : s[0].toUpperCase() + s.slice(1)}</option>)}
+              </select>
+            </label>
+            <label>Type
+              <select value={loanTypeFilter} onChange={e => setLoanTypeFilter(e.target.value)}>
+                <option value="all">All Types</option><option value="bank">Bank</option><option value="third_party">Third Party</option>
+              </select>
+            </label>
+            <button type="button" onClick={() => { setLoanStatusFilter("all"); setLoanTypeFilter("all"); }}>Reset filters</button>
+          </div>}
+        </div>
+        <button
+          onClick={openAddModal}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Loan</span>
+        </button>
+      </div>
       {showAddModal && (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className="bg-white loan-form-dialog rounded-xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto p-6">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">
               Add New Loan
             </h3>
             <form
               onSubmit={submit}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
             >
               <div>
                 <label className="text-sm font-medium text-gray-700 block mb-1.5">
@@ -673,13 +748,7 @@ const LoanManagement: React.FC = () => {
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
                       Bank Name
                     </label>
-                    <input
-                      value={form.bankName || ""}
-                      onChange={(e) =>
-                        setForm({ ...form, bankName: e.target.value })
-                      }
-                      className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                    />
+                    <BankNamePicker value={form.bankName || ""} onChange={bankName => setForm({ ...form, bankName })} />
                   </div>
                   <div>
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
@@ -919,7 +988,7 @@ const LoanManagement: React.FC = () => {
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 lg:col-span-3">
                 <label className="text-sm">Purpose</label>
                 <input
                   value={form.purpose || ""}
@@ -928,7 +997,7 @@ const LoanManagement: React.FC = () => {
                 />
               </div>
 
-              <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+              <div className="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -950,17 +1019,17 @@ const LoanManagement: React.FC = () => {
 
       {}
       <div className="md:hidden bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden divide-y divide-gray-100 mt-3">
-        {loans.length === 0 ? (
+        {filteredLoans.length === 0 ? (
           <div className="py-8 text-center text-gray-500 text-sm">
             No loans found
           </div>
         ) : (
-          loans.map((l) => {
+          filteredLoans.map((l) => {
             const status = getLoanStatus(l);
             return (
               <div key={l._id} className="overflow-hidden">
                 {}
-                <div className="bg-primary px-4 py-3 flex items-center justify-between">
+                <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-white text-sm capitalize">
                       {l.type.replace("_", " ")} Loan
@@ -1032,7 +1101,7 @@ const LoanManagement: React.FC = () => {
           <h3 className="font-semibold text-gray-900">Loans</h3>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table data-native-filters="1" className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -1062,7 +1131,7 @@ const LoanManagement: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
-              {loans.map((l) => {
+              {filteredLoans.map((l) => {
                 const status = getLoanStatus(l);
                 return (
                   <tr key={l._id} className="hover:bg-gray-50 transition">
@@ -1112,7 +1181,7 @@ const LoanManagement: React.FC = () => {
                   </tr>
                 );
               })}
-              {loans.length === 0 && (
+              {filteredLoans.length === 0 && (
                 <tr>
                   <td
                     colSpan={8}
@@ -1129,9 +1198,9 @@ const LoanManagement: React.FC = () => {
       {}
       {modalLoan && (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+          <div className={`bg-white rounded-lg w-full ${modalLoan._editing ? "loan-form-dialog max-w-5xl" : "max-w-2xl"} max-h-[90vh] overflow-y-auto p-6`}>
             <h3 className="text-lg font-medium mb-2">
-              Repay Loan -{" "}
+              {modalLoan._editing ? "Edit Loan" : "Repay Loan"} -{" "}
               {modalLoan.type === "bank"
                 ? modalLoan.bankName
                 : modalLoan.client?.name}
@@ -1252,13 +1321,7 @@ const LoanManagement: React.FC = () => {
                       <label className="text-sm font-medium text-gray-700 block mb-1.5">
                         Bank Name
                       </label>
-                      <input
-                        value={form.bankName || ""}
-                        onChange={(e) =>
-                          setForm({ ...form, bankName: e.target.value })
-                        }
-                        className="w-full border border-gray-300 px-3 py-1.5 rounded-lg text-sm shadow-sm focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-all"
-                      />
+                      <BankNamePicker value={form.bankName || ""} onChange={bankName => setForm({ ...form, bankName })} />
                     </div>
                     <div>
                       <label className="text-sm font-medium text-gray-700 block mb-1.5">
@@ -1645,11 +1708,11 @@ const LoanManagement: React.FC = () => {
               {showSchedule && schedule.length > 0 && (
                 <div className="mt-2">
                   {}
-                  <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
+                  <div className="md:hidden crm-separated-cards">
                     {schedule.map((s) => (
                       <div
                         key={s.instalment}
-                        className="p-4 hover:bg-gray-50 transition"
+                        className="crm-separated-card p-4 hover:bg-gray-50 transition"
                       >
                         <div className="flex items-center justify-between mb-2">
                           <span className="font-semibold text-gray-900 text-sm">
@@ -1813,11 +1876,11 @@ const LoanManagement: React.FC = () => {
                   <h4 className="font-medium mb-2">Repayment History</h4>
                   <div className="mt-2">
                     {}
-                    <div className="md:hidden divide-y divide-gray-100 border border-gray-100 rounded-lg overflow-hidden">
+                    <div className="md:hidden crm-separated-cards">
                       {modalLoan.repayments.map((r: any, idx: number) => (
                         <div
                           key={idx}
-                          className="p-4 hover:bg-gray-50 transition flex items-center justify-between"
+                          className="crm-separated-card p-4 hover:bg-gray-50 transition flex items-center justify-between"
                         >
                           <div>
                             <div className="text-sm font-medium text-gray-900">

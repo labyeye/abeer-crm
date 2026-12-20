@@ -1,3 +1,5 @@
+import { distinctBranchCode } from "../../utils/branchLabel";
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Package,
@@ -20,6 +22,7 @@ import {
   CircleSlash,
   IndianRupee,
   ChevronDown,
+  Filter,
   Plus,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
@@ -139,8 +142,6 @@ const InventoryManagement = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const printRef = useRef<HTMLDivElement | null>(null);
   const [isFilterCategoryOpen, setIsFilterCategoryOpen] = useState(false);
-  const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
-  const [isFilterBranchOpen, setIsFilterBranchOpen] = useState(false);
   const [isModalCategoryOpen, setIsModalCategoryOpen] = useState(false);
   const [isModalConditionOpen, setIsModalConditionOpen] = useState(false);
   const [isModalBranchOpen, setIsModalBranchOpen] = useState(false);
@@ -517,13 +518,7 @@ const InventoryManagement = () => {
       </div>
     );
   }
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   return (
     <>
@@ -627,7 +622,7 @@ const InventoryManagement = () => {
           />
         </div>
         {/* Search and Filters */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="crm-mobile-toolbar flex flex-wrap items-center gap-2">
           <div className="relative flex-1 w-full sm:w-auto sm:min-w-[200px]">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
@@ -639,195 +634,48 @@ const InventoryManagement = () => {
             />
           </div>
 
-          <div className="relative w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setIsFilterCategoryOpen(!isFilterCategoryOpen)}
-              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
-                isFilterCategoryOpen
-                  ? "border-blue-500 ring-2 ring-blue-500/20"
-                  : "border-gray-300"
-              } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
-            >
-              <span className="truncate">
-                {filterCategory === "all" ? "All Categories" : filterCategory}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                  isFilterCategoryOpen ? "rotate-180" : ""
-                }`}
-              />
+          <div className="crm-client-filters"
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsFilterCategoryOpen(false); }}
+            onKeyDown={(e) => { if (e.key === "Escape") setIsFilterCategoryOpen(false); }}>
+            <button type="button" className="crm-client-filter-trigger" aria-expanded={isFilterCategoryOpen}
+              onClick={() => setIsFilterCategoryOpen((open) => !open)}>
+              <Filter size={16} /> Filters <ChevronDown size={14} />
             </button>
             {isFilterCategoryOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setIsFilterCategoryOpen(false)}
-                />
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-60 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterCategory("all");
-                      setIsFilterCategoryOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
-                  >
-                    All Categories
-                  </button>
-                  {[
-                    "Camera",
-                    "Lens",
-                    "Lighting",
-                    "Audio",
-                    "Tripod",
-                    "Accessories",
-                    "Props",
-                    "Software",
-                    "Other",
-                  ].map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => {
-                        setFilterCategory(cat);
-                        setIsFilterCategoryOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                        filterCategory === cat
-                          ? "bg-blue-50 text-blue-600 font-bold"
-                          : "text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="relative w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setIsFilterStatusOpen(!isFilterStatusOpen)}
-              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
-                isFilterStatusOpen
-                  ? "border-blue-500 ring-2 ring-blue-500/20"
-                  : "border-gray-300"
-              } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
-            >
-              <span className="truncate">
-                {filterStatus === "all" ? "All Status" : filterStatus}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                  isFilterStatusOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-            {isFilterStatusOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setIsFilterStatusOpen(false)}
-                />
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterStatus("all");
-                      setIsFilterStatusOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
-                  >
-                    All Status
-                  </button>
-                  {[
-                    "Active",
-                    "Inactive",
-                    "Under Maintenance",
-                    "Discontinued",
-                  ].map((stat) => (
-                    <button
-                      key={stat}
-                      type="button"
-                      onClick={() => {
-                        setFilterStatus(stat);
-                        setIsFilterStatusOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                        filterStatus === stat
-                          ? "bg-blue-50 text-blue-600 font-bold"
-                          : "text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {stat}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="relative w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setIsFilterBranchOpen(!isFilterBranchOpen)}
-              className={`w-full sm:w-[145px] flex items-center justify-between px-3 py-2 bg-white border ${
-                isFilterBranchOpen
-                  ? "border-blue-500 ring-2 ring-blue-500/20"
-                  : "border-gray-300"
-              } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-blue-400`}
-            >
-              <span className="truncate">
-                {filterBranch === "all"
-                  ? "All Branches"
-                  : branches.find((b) => b._id === filterBranch)?.name ||
-                    filterBranch}
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                  isFilterBranchOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-            {isFilterBranchOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setIsFilterBranchOpen(false)}
-                />
-                <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-60 overflow-y-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterBranch("all");
-                      setIsFilterBranchOpen(false);
-                    }}
-                    className="w-full text-left px-4 py-2 text-sm text-gray-600 hover:bg-gray-50 border-b border-gray-50"
-                  >
-                    All Branches
-                  </button>
-                  {branches.map((branch) => (
-                    <button
-                      key={branch._id}
-                      type="button"
-                      onClick={() => {
-                        setFilterBranch(branch._id);
-                        setIsFilterBranchOpen(false);
-                      }}
-                      className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                        filterBranch === branch._id
-                          ? "bg-blue-50 text-blue-600 font-bold"
-                          : "text-gray-600 hover:bg-gray-50"
-                      }`}
-                    >
-                      {branch.name} ({branch.code || ""})
-                    </button>
-                  ))}
-                </div>
-              </>
+              <div className="crm-client-filter-panel">
+                <label>
+                  Category
+                  <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
+                    <option value="all">All Categories</option>
+                    {["Camera", "Lens", "Lighting", "Audio", "Tripod", "Accessories", "Props", "Software", "Other"].map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Status
+                  <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                    <option value="all">All Status</option>
+                    {["Active", "Inactive", "Under Maintenance", "Discontinued"].map((stat) => (
+                      <option key={stat} value={stat}>{stat}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Branch
+                  <select value={filterBranch} onChange={(e) => setFilterBranch(e.target.value)}>
+                    <option value="all">All Branches</option>
+                    {branches.map((branch) => (
+                      <option key={branch._id} value={branch._id}>
+                        {branch.name}{distinctBranchCode(branch.name, branch.code) ? ` (${branch.code})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" onClick={() => { setFilterCategory("all"); setFilterStatus("all"); setFilterBranch("all"); }}>
+                  Reset filters
+                </button>
+              </div>
             )}
           </div>
           <button
@@ -855,7 +703,7 @@ const InventoryManagement = () => {
               return (
                 <div key={item._id} className="overflow-hidden">
                   {/* Header */}
-                  <div className="bg-primary px-4 py-3 flex items-center gap-3">
+                  <div className="crm-mobile-card-heading px-4 py-3 flex items-center gap-3">
                     <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center flex-shrink-0">
                       {getCategoryIcon(item.category)}
                     </div>
@@ -965,7 +813,7 @@ const InventoryManagement = () => {
         {/* Inventory Desktop Table */}
         <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-max w-full divide-y divide-gray-100">
+            <table className="crm-inventory-table min-w-max w-full divide-y divide-gray-100">
               <thead className="bg-gray-50 border-b border-gray-100">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -1000,15 +848,11 @@ const InventoryManagement = () => {
                               {getCategoryIcon(item.category)}
                             </div>
                           </div>
-                          <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">
-                              {item.name}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              {item.brand} {item.model}
-                            </div>
-                            <div className="text-xs text-gray-400">
-                              SKU: {item.sku}
+                          <div className="ml-3">
+                            <div className="text-sm font-medium text-gray-900">{item.name}</div>
+                            <div className="crm-inventory-meta">
+                              {[item.brand, item.model].filter(Boolean).join(" ")}
+                              {item.sku && <span>SKU: {item.sku}</span>}
                             </div>
                           </div>
                         </div>
@@ -1017,7 +861,7 @@ const InventoryManagement = () => {
                         <div>
                           <div className="text-sm font-medium text-gray-900">
                             {item.branch
-                              ? `${item.branch.name} (${item.branch.code || ""})`
+                              ? `${item.branch.name}${distinctBranchCode(item.branch.name, item.branch.code) ? ` (${item.branch.code})` : ""}`
                               : "No Branch"}
                           </div>
                           <div className="text-sm text-gray-500">
@@ -1032,34 +876,25 @@ const InventoryManagement = () => {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
+                        <div className="crm-inventory-stack">
                           <div className="text-sm font-medium text-gray-900">
                             {item.quantity} {item.unit}
                           </div>
-                          <span
-                            className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${stockStatus.color}`}
-                          >
-                            {stockStatus.status}
-                          </span>
-                          <div className="text-xs text-gray-400 mt-1">
-                            Min: {item.minQuantity}
+                          <div className="crm-inventory-meta">
+                            <span className={`crm-inventory-badge ${stockStatus.color}`}>{stockStatus.status}</span>
+                            <span>Min: {item.minQuantity}</span>
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">
-                            ₹
-                            {Number(item.purchasePrice).toLocaleString("en-IN")}
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            {item.supplier.name}
+                        <div className="crm-inventory-stack">
+                          <div className="crm-inventory-meta">
+                            <strong>₹{Number(item.purchasePrice).toLocaleString("en-IN")}</strong>
+                            <span>{item.supplier.name}</span>
                           </div>
                           <div className="text-xs text-gray-400">
                             <Calendar className="w-3 h-3 inline mr-1" />
-                            {new Date(item.purchaseDate).toLocaleDateString(
-                              "en-GB",
-                            )}
+                            {new Date(item.purchaseDate).toLocaleDateString("en-GB")}
                           </div>
                         </div>
                       </td>
@@ -1074,21 +909,10 @@ const InventoryManagement = () => {
                             {item.buyingMethod.toUpperCase()}
                           </div>
                           {item.buyingMethod === "emi" && item.emiDetails && (
-                            <div className="text-xs text-gray-500">
-                              <div>{item.emiDetails.months} months</div>
-                              <div>
-                                ₹
-                                {Number(
-                                  item.emiDetails.monthlyAmount,
-                                ).toLocaleString("en-IN")}
-                                /month
-                              </div>
-                              <div>
-                                Down: ₹
-                                {Number(
-                                  item.emiDetails.downPayment,
-                                ).toLocaleString("en-IN")}
-                              </div>
+                            <div className="crm-inventory-meta">
+                              <span>{item.emiDetails.months} months</span>
+                              <span>₹{Number(item.emiDetails.monthlyAmount).toLocaleString("en-IN")}/mo</span>
+                              <span>Down: ₹{Number(item.emiDetails.downPayment).toLocaleString("en-IN")}</span>
                             </div>
                           )}
                         </div>
@@ -1578,7 +1402,7 @@ const InventoryManagement = () => {
                                         : "text-gray-600 hover:bg-gray-50"
                                     }`}
                                   >
-                                    {branch.name} ({branch.code || ""})
+                                    {branch.name}{distinctBranchCode(branch.name, branch.code) && ` (${branch.code})`}
                                   </button>
                                 ))}
                               </div>

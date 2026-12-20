@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect, useCallback } from "react";
 import { WhatsAppIcon } from "./WhatsAppButton";
 import {
@@ -14,11 +15,11 @@ import {
   X,
   Trash2,
   ListChecks,
+  ChevronDown,
 } from "lucide-react";
 import { whatsappAPI } from "../../services/api";
 import { ACTION_BTN } from "../ui/ActionButton";
 
-import { SearchableSelect } from "../common/SearchableSelect";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface MessagePreview {
@@ -207,6 +208,7 @@ const WhatsAppLogs: React.FC = () => {
   const [metaConnected, setMetaConnected] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
   const fetchLogs = useCallback(async () => {
@@ -663,81 +665,63 @@ const WhatsAppLogs: React.FC = () => {
         ))}
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-xl border p-4 space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* Search */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search by name, phone, or template…"
-              value={search}
-              onChange={handleSearch}
-              className="w-full pl-9 pr-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
-            />
-          </div>
-
-          {/* Status filter */}
-          <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-gray-400 shrink-0" />
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
-            >
-              <option value="all">All Statuses</option>
-              <option value="sent">Sent</option>
-              <option value="delivered">Delivered</option>
-              <option value="read">Read</option>
-              <option value="pending">Pending</option>
-              <option value="failed">Failed</option>
-            </SearchableSelect>
-          </div>
-
-          {/* Entity type filter */}
-          <SearchableSelect
-            value={entityFilter}
-            onChange={(e) => setEntityFilter(e.target.value)}
-            className="text-sm border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
-          >
-            <option value="all">All Types</option>
-            <option value="booking">Booking</option>
-            <option value="payment">Payment</option>
-            <option value="expense">Expense</option>
-            <option value="salary">Salary</option>
-            <option value="report">Report</option>
-            <option value="photo_selection">Photo Selection</option>
-            <option value="general">General</option>
-          </SearchableSelect>
+      {/* Search + filters, laid out like Branch Management */}
+      <div className="crm-mobile-toolbar flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+          <input
+            type="text"
+            placeholder="Search by name, phone, or template…"
+            value={search}
+            onChange={handleSearch}
+            className="w-full pl-10 pr-4 py-2.5 text-sm md:text-base border border-gray-300 rounded-xl outline-none shadow-sm"
+          />
         </div>
-
-        {/* Date range */}
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-xs text-gray-500">Date range:</span>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="text-sm border rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500"
-          />
-          <span className="text-xs text-gray-400">to</span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            className="text-sm border rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500"
-          />
-          {(startDate || endDate) && (
-            <button
-              onClick={() => {
-                setStartDate("");
-                setEndDate("");
-              }}
-              className="text-xs text-gray-500 hover:text-gray-800 flex items-center gap-1"
-            >
-              <X className="w-3 h-3" /> Clear
-            </button>
+        <div className="crm-client-filters"
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFiltersOpen(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") setFiltersOpen(false); }}>
+          <button type="button" className="crm-client-filter-trigger" aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}>
+            <Filter size={16} /> Filters <ChevronDown size={14} />
+          </button>
+          {filtersOpen && (
+            <div className="crm-client-filter-panel">
+              <label>
+                Status
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  <option value="all">All Statuses</option>
+                  <option value="sent">Sent</option>
+                  <option value="delivered">Delivered</option>
+                  <option value="read">Read</option>
+                  <option value="pending">Pending</option>
+                  <option value="failed">Failed</option>
+                </select>
+              </label>
+              <label>
+                Type
+                <select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
+                  <option value="all">All Types</option>
+                  <option value="booking">Booking</option>
+                  <option value="payment">Payment</option>
+                  <option value="expense">Expense</option>
+                  <option value="salary">Salary</option>
+                  <option value="report">Report</option>
+                  <option value="photo_selection">Photo Selection</option>
+                  <option value="general">General</option>
+                </select>
+              </label>
+              <label>
+                From
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </label>
+              <label>
+                To
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </label>
+              <button type="button" onClick={() => { setStatusFilter("all"); setEntityFilter("all"); setStartDate(""); setEndDate(""); }}>
+                Reset filters
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -745,10 +729,7 @@ const WhatsAppLogs: React.FC = () => {
       {/* Table */}
       <div className="bg-white rounded-xl border overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-48 text-gray-400">
-            <RefreshCw className="w-5 h-5 animate-spin mr-2" />
-            Loading logs…
-          </div>
+          <PageSkeleton variant="table" />
         ) : logs.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-400 gap-2">
             <WhatsAppIcon className="w-8 h-8 text-gray-300" />

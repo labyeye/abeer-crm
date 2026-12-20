@@ -1,3 +1,7 @@
+import { categoryBadgeClass } from "../../utils/badgeTone";
+import { CalendarDays, CalendarClock, Calendar, Wallet, CheckCircle2, Trophy } from "lucide-react";
+import DashboardMetricCard from "../ui/DashboardMetricCard";
+import PageSkeleton from "../ui/PageSkeleton";
 import { useEffect, useState, useRef } from "react";
 import {
   Plus,
@@ -9,6 +13,7 @@ import {
   Search,
   Filter,
   X,
+  UserRound,
 } from "lucide-react";
 import { dailyExpensesAPI, branchAPI, clientAPI } from "../../services/api";
 import WhatsAppButton from "../whatsapp/WhatsAppButton";
@@ -20,10 +25,25 @@ import ExpensePDFTemplate from "../finance/ExpensePDFTemplate";
 import { downloadExpenseVoucherPdf } from "../finance/expenseVoucherPdf";
 import { ACTION_BTN } from "../ui/ActionButton";
 
+const ExpenseClientAvatar = ({ photo }: { photo?: string }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photo]);
+  return <span className="payment-client-avatar" aria-hidden="true">
+    {photo && !failed ? <img src={photo} alt="" onError={() => setFailed(true)} /> : <UserRound size={17} />}
+  </span>;
+};
+
+const ExpenseCardSkeleton = () => (
+  <div className="crm-placeholder-card expense-card-skeleton" role="status" aria-label="Loading expense summary" aria-busy="true">
+    <i className="crm-placeholder-shape" />
+    <div><b className="crm-placeholder-shape" /><b className="crm-placeholder-shape" /><b className="crm-placeholder-shape" /></div>
+  </div>
+);
+
 const DailyExpenses = () => {
   const { addNotification } = useNotification();
   const [expenses, setExpenses] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState<any>({
     date: "",
@@ -70,6 +90,34 @@ const DailyExpenses = () => {
     useState(false);
 
   const { user } = useAuth();
+  const [fixedSummary, setFixedSummary] = useState<{ total: number; paid: number } | null>(null);
+  const [fixedLoading, setFixedLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user || user.role === "client") return;
+    let active = true;
+    setFixedLoading(true);
+    dailyExpensesAPI.getFixedSummary()
+      .then(res => { if (active) setFixedSummary(res.data); })
+      .catch(() => { if (active) setFixedSummary(null); })
+      .finally(() => { if (active) setFixedLoading(false); });
+    return () => { active = false; };
+  }, [user, showFixedExpenses]);
+
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const monthKey = todayKey.slice(0, 7);
+  const monthExpenses = expenses.filter(e => String(e.date || e.createdAt || "").slice(0, 7) === monthKey);
+  const sumExpenses = (rows: any[]) => rows.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  const todayTotal = sumExpenses(monthExpenses.filter(e => String(e.date || e.createdAt || "").slice(0, 10) === todayKey));
+  const monthTotal = sumExpenses(monthExpenses);
+  const purposeTotals = new Map<string, number>();
+  monthExpenses.forEach(e => {
+    const name = String(e.purpose || "Uncategorized").trim() || "Uncategorized";
+    purposeTotals.set(name, (purposeTotals.get(name) || 0) + (Number(e.amount) || 0));
+  });
+  const topPurpose = Array.from(purposeTotals.entries()).sort((a, b) => b[1] - a[1])[0];
+  const rupees = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const pdfRef = useRef<HTMLDivElement>(null);
   const [selectedExpenseForPDF, setSelectedExpenseForPDF] = useState<any>(null);
@@ -347,32 +395,6 @@ const DailyExpenses = () => {
   return (
     <div className="space-y-6 page-animate w-full">
       {}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
-            Daily Expenses
-          </h1>
-          <p className="text-sm md:text-base text-gray-500 mt-1">
-            Track and manage your daily business expenses
-          </p>
-        </div>
-        <div className="flex items-center gap-3 w-full md:w-auto">
-          <button
-            onClick={() => setShowForm(true)}
-            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
-          >
-            <Plus className="w-5 h-5" />
-            <span>Add Expense</span>
-          </button>
-          <button
-            onClick={() => setShowFixedExpenses((s) => !s)}
-            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 gap-2 font-medium"
-            title="Fixed Expenses"
-          >
-            Fixed Expenses
-          </button>
-        </div>
-      </div>
 
       {showForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -1002,7 +1024,7 @@ const DailyExpenses = () => {
 
       {showFixedExpenses && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-6xl h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
+          <div className="fixed-expenses-dialog">
             <FixedExpenses onClose={() => setShowFixedExpenses(false)} />
           </div>
         </div>
@@ -1474,124 +1496,85 @@ const DailyExpenses = () => {
         </div>
       )}
 
-      {/* Filter bar */}
-      {expenses.length > 0 && (
-        <div data-own-filters className="bg-white rounded-xl shadow-sm border border-gray-100 p-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Search purpose, client, notes..."
-                value={filterSearch}
-                onChange={(e) => setFilterSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/30 focus:border-transparent"
-              />
-            </div>
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-
-              {/* Purpose filter */}
-              <div className="relative min-w-[140px]">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterPurposeOpen(!isFilterPurposeOpen)}
-                  className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterPurposeOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                >
-                  <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
-                  <span className="flex-1 text-left truncate">
-                    {filterPurpose === "all" ? "All Purposes" : filterPurpose}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform ${isFilterPurposeOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {isFilterPurposeOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-[60]"
-                      onClick={() => setIsFilterPurposeOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto">
-                      <button
-                        onClick={() => {
-                          setFilterPurpose("all");
-                          setIsFilterPurposeOpen(false);
-                        }}
-                        className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterPurpose === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                      >
-                        All Purposes
-                      </button>
-                      {Array.from(
-                        new Set(
-                          expenses.map((e: any) => e.purpose).filter(Boolean),
-                        ),
-                      )
-                        .sort()
-                        .map((p: any) => (
-                          <button
-                            key={p}
-                            onClick={() => {
-                              setFilterPurpose(p);
-                              setIsFilterPurposeOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterPurpose === p ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                          >
-                            {p}
-                          </button>
-                        ))}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Date range */}
-              <input
-                type="date"
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-              <span className="text-gray-400 text-sm hidden sm:inline">–</span>
-              <input
-                type="date"
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-              />
-
-              {/* Clear */}
-              {(filterSearch ||
-                filterPurpose !== "all" ||
-                filterDateFrom ||
-                filterDateTo) && (
-                <button
-                  onClick={() => {
-                    setFilterSearch("");
-                    setFilterPurpose("all");
-                    setFilterDateFrom("");
-                    setFilterDateTo("");
-                  }}
-                  className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap"
-                >
-                  <X className="w-3 h-3" /> Clear
-                </button>
-              )}
-            </div>
+      <div className="grid expense-summary-grid" aria-label="Expense summary">
+        {loading ? <ExpenseCardSkeleton /> : <DashboardMetricCard title="Today's expense" value={rupees(todayTotal)} icon={CalendarDays} detail="Today" />}
+        {loading ? <ExpenseCardSkeleton /> : <DashboardMetricCard title="Monthly expense" value={rupees(monthTotal)} icon={Calendar} detail="Daily expenses this month" />}
+        {user?.role !== "client" && <>
+          {fixedLoading ? <ExpenseCardSkeleton /> : <DashboardMetricCard title="Fixed expenses" value={fixedSummary ? rupees(fixedSummary.total) : "Unavailable"} icon={Wallet} detail="Due this month" />}
+          {fixedLoading ? <ExpenseCardSkeleton /> : <DashboardMetricCard title="Fixed paid" value={fixedSummary ? rupees(fixedSummary.paid) : "Unavailable"} icon={CheckCircle2} detail="Paid for this month" />}
+        </>}
+        {loading ? <ExpenseCardSkeleton /> : <div className="crm-activity-card expense-top-purpose">
+          <span className="crm-activity-icon"><Trophy width={19} height={19} aria-hidden="true" /></span>
+          <div className="crm-activity-main">
+            <p>Top purpose</p>
+            <strong title={topPurpose?.[0]}>{topPurpose?.[0] || "—"}</strong>
+            <small>{topPurpose ? `${rupees(topPurpose[1])} this month` : "No expenses this month"}</small>
           </div>
-          {expenses.length !== filteredExpenses.length && (
-            <p className="text-xs text-gray-400 mt-2">
-              Showing {filteredExpenses.length} of {expenses.length} expenses
-            </p>
-          )}
+        </div>}
+      </div>
+
+      {/* Expense toolbar */}
+      <div data-own-filters className="payment-filter-row expense-filter-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+          <input type="text" placeholder="Search purpose, client, notes..." value={filterSearch}
+            onChange={e => setFilterSearch(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 text-sm border rounded-lg" />
         </div>
+        <div className="crm-client-filters"
+          onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsFilterPurposeOpen(false); }}
+          onKeyDown={e => { if (e.key === "Escape") setIsFilterPurposeOpen(false); }}>
+          <button type="button" className="crm-client-filter-trigger" aria-expanded={isFilterPurposeOpen}
+            onClick={() => setIsFilterPurposeOpen(open => !open)}>
+            <Filter size={16} /> Filters <ChevronDown size={14} />
+          </button>
+          {isFilterPurposeOpen && <div className="crm-client-filter-panel payment-filter-panel">
+            <label>Purpose
+              <select value={filterPurpose} onChange={e => setFilterPurpose(e.target.value)}>
+                <option value="all">All Purposes</option>
+                {Array.from(new Set(expenses.map(e => e.purpose).filter(Boolean))).sort().map((purpose: any) =>
+                  <option key={purpose} value={purpose}>{purpose}</option>)}
+              </select>
+            </label>
+            <label>From date
+              <input type="date" value={filterDateFrom} max={filterDateTo || undefined}
+                onChange={e => setFilterDateFrom(e.target.value)} />
+            </label>
+            <label>To date
+              <input type="date" value={filterDateTo} min={filterDateFrom || undefined}
+                onChange={e => setFilterDateTo(e.target.value)} />
+            </label>
+            <button type="button" onClick={() => { setFilterPurpose("all"); setFilterDateFrom(""); setFilterDateTo(""); }}>
+              Reset filters
+            </button>
+          </div>}
+        </div>
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 gap-2 font-medium"
+          >
+            <Plus className="w-5 h-5" />
+            <span>Add Expense</span>
+          </button>
+          <button
+            onClick={() => setShowFixedExpenses((s) => !s)}
+            className="flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 gap-2 font-medium"
+            title="Fixed Expenses"
+            aria-label="Fixed Expenses"
+            data-crm-mobile-icon="1"
+          >
+            <CalendarClock className="w-5 h-5" />
+            <span>Fixed Expenses</span>
+          </button>
+      </div>
+      {expenses.length !== filteredExpenses.length && (
+        <p className="text-xs text-gray-400">Showing {filteredExpenses.length} of {expenses.length} expenses</p>
       )}
 
       {}
-      <div className="flex flex-col bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div className="expense-list-panel flex flex-col bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {loading ? (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-          </div>
+          <PageSkeleton variant="table" />
         ) : expenses.length === 0 ? (
           <div className="text-center py-12">
             <IndianRupee className="w-12 h-12 mx-auto text-gray-300 mb-3" />
@@ -1619,12 +1602,12 @@ const DailyExpenses = () => {
         ) : (
           <>
             {}
-            <div className="md:hidden divide-y divide-gray-100">
+            <div className="md:hidden crm-separated-cards">
               {filteredExpenses.map((exp) => (
-                <div key={exp._id} className="p-4 hover:bg-gray-50 transition">
+                <div key={exp._id} className="crm-separated-card p-4 hover:bg-gray-50 transition">
                   <div className="flex items-start justify-between mb-2">
                     <div>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary text-white">
+                      <span className={categoryBadgeClass(exp.purpose)}>
                         {exp.purpose}
                       </span>
                       <p className="text-xs text-gray-400 mt-1">
@@ -1642,10 +1625,10 @@ const DailyExpenses = () => {
                     </p>
                   )}
                   {exp.paidBy?.name && (
-                    <p className="text-sm text-gray-600 mb-1">
-                      <span className="font-medium">Paid by:</span>{" "}
-                      {exp.paidBy.name}
-                    </p>
+                    <div className="payment-client-person text-sm mb-1">
+                      <ExpenseClientAvatar photo={exp.paidBy.avatarUrl} />
+                      <span>{exp.paidBy.name}</span>
+                    </div>
                   )}
                   {user && user.role === "chairman" && (
                     <p className="text-sm text-gray-600 mb-1">
@@ -1669,7 +1652,7 @@ const DailyExpenses = () => {
                           }),
                         );
                       }}
-                      className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                      className={ACTION_BTN.download}
                       title="Download Voucher"
                     >
                       <Download className="w-4 h-4" />
@@ -1695,7 +1678,7 @@ const DailyExpenses = () => {
 
             {}
             <div className="hidden md:block overflow-x-auto">
-              <table className="w-full">
+              <table data-native-filters="1" className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-100">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -1733,7 +1716,7 @@ const DailyExpenses = () => {
                         {formatDateDMY(exp.date || exp.createdAt)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary text-white">
+                        <span className={categoryBadgeClass(exp.purpose)}>
                           {exp.purpose}
                         </span>
                       </td>
@@ -1742,20 +1725,19 @@ const DailyExpenses = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                         {exp.client ? (
-                          <div>
-                            <div className="font-medium">{exp.client.name}</div>
-                            {exp.client.email && (
-                              <div className="text-xs text-gray-500">
-                                {exp.client.email}
-                              </div>
-                            )}
+                          <div className="payment-client-person">
+                            <ExpenseClientAvatar photo={exp.client.avatarUrl || exp.client.profileImage} />
+                            <span>{exp.client.name}</span>
                           </div>
                         ) : (
                           <span className="text-gray-400">-</span>
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
-                        {exp.paidBy?.name || "-"}
+                        {exp.paidBy?.name ? <div className="payment-client-person">
+                          <ExpenseClientAvatar photo={exp.paidBy.avatarUrl} />
+                          <span>{exp.paidBy.name}</span>
+                        </div> : "-"}
                       </td>
                       {user && user.role === "chairman" && (
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
@@ -1777,7 +1759,7 @@ const DailyExpenses = () => {
                           }),
                         );
                             }}
-                            className="p-2 text-primary hover:bg-primary/10 rounded-lg transition"
+                            className={ACTION_BTN.download}
                             title="Download Voucher"
                           >
                             <Download className="w-4 h-4" />

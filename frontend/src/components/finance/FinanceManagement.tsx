@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import { useState, useEffect } from "react";
 import {
   branchAPI,
@@ -946,10 +947,7 @@ const FinanceManagement = () => {
       )}
 
       {loadingFinance && (
-        <div className="bg-white rounded-xl p-12 text-center shadow-sm">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading financial data...</p>
-        </div>
+        <PageSkeleton variant="charts" />
       )}
 
       {!loadingFinance && (

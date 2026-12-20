@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import { useState, useEffect } from "react";
 import {
   Camera,
@@ -413,13 +414,7 @@ const ProductionWorkflow = () => {
     return <Clock className="w-4 h-4" />;
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   return (
     <div className="space-y-6">

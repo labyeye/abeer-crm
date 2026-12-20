@@ -333,7 +333,7 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
   const skip = (parseInt(page) - 1) * parseInt(limit);
 
   const reimbursements = await Reimbursement.find(filter)
-    .populate("staff", "name employeeId designation phone email")
+    .populate("staff", "name employeeId designation phone email avatarUrl")
     .populate("client", "name phone email")
     .populate("booking", "bookingNumber functionDetails client")
     .populate("branch", "name code")
@@ -355,7 +355,7 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
 
 exports.getReimbursementById = asyncHandler(async (req, res, next) => {
   const reimbursement = await Reimbursement.findById(req.params.id)
-    .populate("staff", "name employeeId designation phone email")
+    .populate("staff", "name employeeId designation phone email avatarUrl")
     .populate("client", "name phone email")
     .populate({
       path: "booking",
@@ -453,7 +453,7 @@ exports.updateReimbursement = asyncHandler(async (req, res, next) => {
       runValidators: true,
     },
   )
-    .populate("staff", "name employeeId designation phone email")
+    .populate("staff", "name employeeId designation phone email avatarUrl")
     .populate("client", "name phone email")
     .populate("booking", "bookingNumber functionDetails client")
     .populate("branch", "name code");

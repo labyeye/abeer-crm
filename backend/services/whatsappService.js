@@ -405,6 +405,13 @@ class WhatsAppService {
   // Plain text reply (used for button-click auto-responses)
   // ─────────────────────────────────────────────────────────────────────────────
 
+  async sendInboxText(phone, text) {
+    if (!this.enabled) throw new Error("WhatsApp is not configured");
+    return this._request({
+      messaging_product: "whatsapp", to: phone, type: "text", text: { body: text },
+    });
+  }
+
   async sendTextReply(to, text) {
     if (!this.enabled) return;
     const raw = String(to).replace(/[^0-9]/g, "");
@@ -416,7 +423,18 @@ class WhatsAppService {
       text: { body: text },
     };
     try {
-      await this._request(payload);
+      const result = await this._request(payload);
+      const messageId = result?.messages?.[0]?.id;
+      if (messageId) {
+        try {
+          const InboxMessage = require("../models/WhatsAppInboxMessage");
+          await InboxMessage.updateOne({ messageId }, { $setOnInsert: {
+            phone, direction: "outgoing", type: "text", text, sentAt: new Date(),
+          } }, { upsert: true });
+        } catch (err) {
+          console.error("Failed to save WhatsApp inbox reply:", err.message);
+        }
+      }
     } catch (err) {
       console.error("[WhatsApp] Failed to send text reply:", err.message);
     }

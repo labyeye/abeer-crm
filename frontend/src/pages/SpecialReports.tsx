@@ -132,6 +132,7 @@ const SpecialReports = () => {
     (Array.isArray(user?.additionalRoles) &&
       user?.additionalRoles.includes(role));
 
+  const [wizardStep, setWizardStep] = useState(0);
   const [activeReport, setActiveReport] = useState<ReportType>("task");
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
@@ -2839,31 +2840,33 @@ const SpecialReports = () => {
     return true;
   });
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto">
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                <FileText className="h-7 w-7 text-blue-600" />
-                Special Reports
-              </h1>
-              <p className="text-gray-600 mt-1">
-                Generate detailed reports for loans, tasks, staff, and pending
-                work
-              </p>
-            </div>
-          </div>
-        </div>
+  const wizardSteps = user?.role === "chairman"
+    ? ["Branch", "Report type", "Dates & filters"]
+    : ["Report type", "Dates & filters"];
+  const currentStep = Math.min(wizardStep, wizardSteps.length - 1);
+  const branchStep = user?.role === "chairman" && currentStep === 0;
+  const typeStep = currentStep === (user?.role === "chairman" ? 1 : 0);
+  const detailsStep = currentStep === wizardSteps.length - 1;
 
-        {user?.role === "chairman" && (
-          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-            <div className="flex items-center gap-2 mb-4">
+  return (
+    <div className="special-reports">
+      <div className="special-reports-content">
+        <nav className="report-wizard-progress" aria-label="Report creation steps">
+          {wizardSteps.map((label, index) => <button type="button" key={label}
+            className={`report-wizard-step ${index === currentStep ? "is-current" : index < currentStep ? "is-complete" : ""}`}
+            aria-current={index === currentStep ? "step" : undefined} disabled={index > currentStep}
+            onClick={() => { setWizardStep(index); setShowPreview(false); }}>
+            <span>{index < currentStep ? "✓" : index + 1}</span>{label}
+          </button>)}
+        </nav>
+
+        {branchStep && (
+          <div className="report-section report-step-enter" key="branch-step">
+            <div className="report-section-heading">
               <Building2 className="h-5 w-5 text-blue-600" />
-              <h3 className="text-lg font-semibold">Step 1: Select Branch</h3>
+              <h3 className="text-lg font-semibold">Select Branch</h3>
             </div>
-            <div className="max-w-md">
+            <div className="report-branch-field">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Branch
               </label>
@@ -2871,7 +2874,7 @@ const SpecialReports = () => {
                 <button
                   type="button"
                   onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
-                  className={`w-full flex items-center justify-between px-4 py-2 border ${
+                  className={`report-branch-trigger w-full flex items-center justify-between px-4 py-2 border ${
                     isBranchDropdownOpen
                       ? "border-blue-500 ring-2 ring-blue-500/20"
                       : "border-gray-300"
@@ -2932,13 +2935,13 @@ const SpecialReports = () => {
           </div>
         )}
 
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-2 mb-4">
+        {typeStep && <div className="report-section report-step-enter" key="type-step">
+          <div className="report-section-heading">
             <FileText className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
               {user?.role === "chairman" ||
               user?.additionalRoles?.includes("chairman")
-                ? "Step 2: Select Report Type"
+                ? "Select Report Type"
                 : "Select Report Type"}
             </h3>
           </div>
@@ -2950,11 +2953,7 @@ const SpecialReports = () => {
             </div>
           )}
           <div
-            className={`grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 ${
-              user?.role === "chairman" && !selectedBranchId
-                ? "opacity-50 pointer-events-none"
-                : ""
-            }`}
+            className="report-type-grid"
           >
             {reportTypes.map((type) => (
               <button
@@ -2968,33 +2967,29 @@ const SpecialReports = () => {
                     user?.additionalRoles?.includes("chairman")) &&
                   !selectedBranchId
                 }
-                className={`p-4 rounded-lg border-2 transition-all ${
-                  activeReport === type.id
-                    ? "border-blue-600 bg-blue-50 text-blue-700"
-                    : "border-gray-200 hover:border-blue-300"
-                }`}
+                aria-pressed={activeReport === type.id}
+                className={`report-type-tile ${activeReport === type.id ? "is-selected" : ""}`}
               >
-                <type.icon className="h-8 w-8 mx-auto mb-2" />
-                <p className="text-sm font-medium text-center">{type.label}</p>
+                <span className="report-type-icon"><type.icon size={19} /></span>
+                <span>{type.label}</span>
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
-        <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-2 mb-4">
+        {detailsStep && <div className="report-section report-step-enter" key="details-step">
+          <div className="report-section-heading">
             <Calendar className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
               {user?.role === "chairman" ||
               user?.additionalRoles?.includes("chairman")
-                ? "Step 3: Set Date Range & Filters"
+                ? "Set Date Range & Filters"
                 : "Set Date Range & Filters"}
             </h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="report-date-grid">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                <Calendar className="inline h-4 w-4 mr-1" />
                 Start Date
               </label>
               <input
@@ -3008,7 +3003,6 @@ const SpecialReports = () => {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                <Calendar className="inline h-4 w-4 mr-1" />
                 End Date
               </label>
               <input
@@ -3268,7 +3262,7 @@ const SpecialReports = () => {
             <h4 className="text-sm font-medium text-gray-700 mb-3">
               {user?.role === "chairman" ||
               user?.additionalRoles?.includes("chairman")
-                ? "Step 4: Generate Report"
+                ? "Generate Report"
                 : "Generate Report"}
             </h4>
             <div className="flex gap-4">
@@ -3282,6 +3276,14 @@ const SpecialReports = () => {
               </button>
             </div>
           </div>
+        </div>}
+
+        <div className="report-wizard-actions">
+          {currentStep > 0 && <button type="button" className="report-wizard-back"
+            onClick={() => { setWizardStep(currentStep - 1); setShowPreview(false); }}>Back</button>}
+          {!detailsStep && <button type="button" className="report-wizard-next"
+            disabled={branchStep && !selectedBranchId}
+            onClick={() => setWizardStep(currentStep + 1)}>Next <ChevronDown size={16} /></button>}
         </div>
 
         {showPreview && (

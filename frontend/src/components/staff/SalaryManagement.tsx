@@ -18,15 +18,35 @@ import {
   Plus,
   ChevronDown,
   Printer,
+  Download,
+  UserRound,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
+import PageSkeleton from "../ui/PageSkeleton";
+import CrewOptionDetails from "./CrewOptionDetails";
+import { exportTabularData } from "../../utils/uiEnhancer";
 import { previewSalaryVoucherPdf } from "./salaryVoucherPdf";
 import { ACTION_BTN } from "../ui/ActionButton";
+
+const SalaryStaffPerson = ({ name, photo }: { name: string; photo?: string }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photo]);
+  return <span className="salary-staff-person">
+    <span className="salary-staff-avatar" aria-hidden="true">
+      {photo && !failed ? <img src={photo} alt="" onError={() => setFailed(true)} /> : <UserRound size={17} />}
+    </span>
+    <span>{name}</span>
+  </span>;
+};
 
 const SalaryManagement = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
   const [staffList, setStaffList] = useState<any[]>([]);
+  const staffPhoto = (person: any) => {
+    const id = typeof person === "string" ? person : person?._id;
+    return person?.avatarUrl || (id ? staffList.find(s => s._id === id)?.avatarUrl : "") || "";
+  };
 
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [editAdvanceId, setEditAdvanceId] = useState<string | null>(null);
@@ -45,19 +65,15 @@ const SalaryManagement = () => {
   >({});
 
   const getStatusBadgeClasses = (status: string) => {
-    const baseClasses =
-      "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium";
-    switch (status?.toLowerCase()) {
-      case "paid":
-        return `${baseClasses} bg-primary text-white`;
-      case "partial":
-        return `${baseClasses} bg-amber-100 text-amber-700`;
-      case "pending":
-        return `${baseClasses} bg-secondary text-white`;
-      default:
-        return `${baseClasses} bg-gray-100 text-gray-700`;
-    }
+    const normalized = (status || "").toLowerCase();
+    const tone = ["paid", "returned", "applied", "deducted"].includes(normalized)
+      ? "positive" : ["partial", "pending"].includes(normalized) ? "waiting" : "neutral";
+    return `salary-badge salary-badge-${tone}`;
   };
+
+  const getAdvanceStatus = (a: any) =>
+    a.status === "returned" ? "returned" : a.status === "deducted" ? "deducted" :
+      a.repaymentStatus === "paid" ? "applied" : a.repaymentStatus === "partial" ? "partial" : "pending";
 
   const openAdvanceModal = (prefillStaffId?: string) => {
     setAdvanceForm((f) => ({
@@ -158,6 +174,9 @@ const SalaryManagement = () => {
   }, [selectedAdvanceFlags, selectedAdvanceDeductions]);
   const [selectedStaffId, _setSelectedStaffId] = useState<string>("");
   const [, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadVersion, setLoadVersion] = useState(0);
   const [loadingAssigned, setLoadingAssigned] = useState(false);
   const [salaryRecords, setSalaryRecords] = useState<any[]>([]);
   const [advances, setAdvances] = useState<any[]>([]);
@@ -247,8 +266,7 @@ const SalaryManagement = () => {
   });
 
   const filteredSalaryRecords = useMemo(() => {
-    if (!salarySearchTerm.trim()) return salaryRecords;
-    const term = salarySearchTerm.toLowerCase();
+    const term = salarySearchTerm.trim().toLowerCase();
     return salaryRecords.filter((s: any) => {
       const staffName = (
         s.staff?.name ||
@@ -273,8 +291,7 @@ const SalaryManagement = () => {
   }, [salaryRecords, salarySearchTerm, salaryStatusFilter, staffList]);
 
   const filteredAdvances = useMemo(() => {
-    if (!salarySearchTerm.trim()) return advances;
-    const term = salarySearchTerm.toLowerCase();
+    const term = salarySearchTerm.trim().toLowerCase();
     return advances.filter((a: any) => {
       const staffName = (
         a.staff?.name ||
@@ -282,11 +299,10 @@ const SalaryManagement = () => {
         staffList.find((st) => st._id === (a.staffId || a.staff))?.name ||
         ""
       ).toLowerCase();
-      return (
-        staffName.includes(term) || (a.notes || "").toLowerCase().includes(term)
-      );
+      return (salaryStatusFilter === "all" || getAdvanceStatus(a) === salaryStatusFilter) &&
+        (staffName.includes(term) || (a.notes || "").toLowerCase().includes(term));
     });
-  }, [advances, salarySearchTerm, staffList]);
+  }, [advances, salarySearchTerm, salaryStatusFilter, staffList]);
 
   const combinedRecords = useMemo(() => {
     const salaryItems = filteredSalaryRecords.map((s: any) => ({
@@ -316,6 +332,28 @@ const SalaryManagement = () => {
     );
   }, [filteredSalaryRecords, filteredAdvances]);
 
+  const exportRecords = () => {
+    const rows = combinedRecords.map((r: any) => {
+      const staff = typeof r.staff === "object" ? r.staff :
+        staffList.find(s => s._id === (r.staff || r.staffId));
+      const date = r.paymentDate || r.date || r.createdAt;
+      return [
+        staff?.name || r.staffName || "—",
+        date ? new Date(date).toLocaleDateString("en-GB") : r.month && r.year ? `${r.month}/${r.year}` : "—",
+        r.recordType === "advance" ? "Advance" : "Salary",
+        r.notes || (r.recordType === "salary" && r.month && r.year ? `${r.month}/${r.year}` : "—"),
+        String(r.recordType === "advance" ? (r.amount ?? 0) : (r.netSalary ?? r.basicSalary ?? 0)),
+        r.recordType === "advance" ? getAdvanceStatus(r) : (r.paymentStatus || "paid"),
+      ];
+    });
+    if (!rows.length) {
+      addNotification({ type: "info", title: "Export", message: "No records to export." });
+      return;
+    }
+    exportTabularData("Salary and advances", ["Staff", "Date", "Type", "Details", "Amount", "Status"], rows, "xls")
+      .catch((err: any) => addNotification({ type: "error", title: "Export failed", message: err?.message || "Could not export records" }));
+  };
+
   const [paymentForm, setPaymentForm] = useState({
     month: new Date().getMonth() + 1,
     year: new Date().getFullYear(),
@@ -341,55 +379,51 @@ const SalaryManagement = () => {
   const [editSalaryPaidTasks, setEditSalaryPaidTasks] = useState<any[]>([]);
 
   useEffect(() => {
+    let mounted = true;
     const load = async () => {
+      setInitialLoading(true);
+      setLoadError(null);
       try {
-        if (user?.role === "staff") {
-          const res = await staffAPI.getStaff();
-          const list = Array.isArray(res.data) ? res.data : res.data || [];
-
-          setStaffList(list);
-
-          if (list.length > 0) {
-            const myStaffId = list[0]._id;
-            _setSelectedStaffId(myStaffId);
-          }
-        } else {
-          const res = await staffAPI.getStaff();
-          const list = Array.isArray(res.data) ? res.data : res.data || [];
-          setStaffList(list);
-        }
+        const res: any = await staffAPI.getStaff();
+        if (!mounted) return;
+        if (res?.success === false) throw new Error(res.message || "Failed to load staff");
+        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data :
+          Array.isArray(res?.data?.data) ? res.data.data : [];
+        setStaffList(list);
+        if (user?.role === "staff" && list.length) _setSelectedStaffId(list[0]._id);
+        if (!list.length) setInitialLoading(false);
       } catch (err: any) {
-        addNotification({
-          type: "error",
-          title: "Error",
-          message: err?.message || "Failed to load staff",
-        });
-      } finally {
-        setLoading(false);
+        if (!mounted) return;
+        setStaffList([]);
+        setLoadError(err?.message || "Failed to load staff");
+        setInitialLoading(false);
       }
     };
-
     load();
-  }, [user?.role]);
+    return () => { mounted = false; };
+  }, [user?.role, loadVersion]);
 
   useEffect(() => {
     if (!staffList || staffList.length === 0) return;
     let mounted = true;
     (async () => {
       try {
+        let fetchFailed = false;
         setLoading(true);
 
         const salaryPromises = staffList.map(async (s: any) => {
           try {
             const res: any = await staffAPI.getStaffSalary(s._id);
+            if (res?.success === false) throw new Error("Salary request failed");
             let recs: any[] = [];
             if (Array.isArray(res)) recs = res;
             else if (Array.isArray(res.data)) recs = res.data;
             else if (Array.isArray(res.data?.data)) recs = res.data.data;
             else recs = res.data || res.data?.data || [];
 
-            return recs.map((r: any) => ({ ...r, staff: r.staff || s }));
+            return recs.map((r: any) => ({ ...r, staff: r.staff && typeof r.staff === "object" ? r.staff : s }));
           } catch (e) {
+            fetchFailed = true;
             return [];
           }
         });
@@ -400,16 +434,20 @@ const SalaryManagement = () => {
         const advancePromises = staffList.map(async (s: any) => {
           try {
             const ar: any = await advanceAPI.listAdvancesForStaff(s._id);
+            if (ar?.success === false) throw new Error("Advance request failed");
             const advs = Array.isArray(ar)
               ? ar
               : ar.data || ar.data?.data || [];
 
-            return advs.map((a: any) => ({ ...a, staff: a.staff || s }));
+            return advs.map((a: any) => ({ ...a, staff: a.staff && typeof a.staff === "object" ? a.staff : s }));
           } catch (e) {
+            fetchFailed = true;
             return [];
           }
         });
         const advanceResults = await Promise.all(advancePromises);
+        if (!mounted) return;
+        if (fetchFailed) setLoadError("Some salary or advance records could not be loaded. Please retry.");
         const allAdvances = sortAdvances(advanceResults.flat().filter(Boolean));
 
         setSalaryRecords(allSalaryRecords);
@@ -613,13 +651,9 @@ const SalaryManagement = () => {
           setSalaryRecords(sortSalaries(allSalaryRecords));
         }
       } catch (err: any) {
-        addNotification({
-          type: "error",
-          title: "Error",
-          message: err?.message || "Failed to load salary records",
-        });
+        if (mounted) setLoadError(err?.message || "Failed to load salary records");
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) { setLoading(false); setInitialLoading(false); }
       }
     })();
     return () => {
@@ -1699,6 +1733,8 @@ const SalaryManagement = () => {
     (paymentForm.basicSalary || 0) - modalExpectedBasic,
   );
 
+  if (initialLoading) return <PageSkeleton />;
+
   return (
     <>
       <div className="space-y-6 page-animate w-full py-10">
@@ -1776,11 +1812,17 @@ const SalaryManagement = () => {
           </p>
         </div>
 
+        {loadError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            <span>{loadError}</span>
+            <button type="button" onClick={() => { setStaffList([]); setLoadVersion(v => v + 1); setInitialLoading(true); }} className="px-3 py-1 font-semibold">Retry</button>
+          </div>
+        )}
         {/* Top stat cards */}
         {user?.role === "staff" ? (
           /* Staff View - Show personal salary stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="salary-metrics grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <StatCard
                 title="Total Salary Received"
                 value={`₹${(
@@ -1825,7 +1867,7 @@ const SalaryManagement = () => {
         ) : (
           /* Admin View - Show company-level stats */
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div className="salary-metrics grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
               <StatCard
                 title="This Month Total"
                 value={`₹${(
@@ -1973,10 +2015,18 @@ const SalaryManagement = () => {
                   )}
                 </div>
               </div>
+              <div data-crm-export-menu className="salary-export-control">
+                <button type="button" onClick={exportRecords} className="salary-export-button" title="Export" aria-label="Export">
+                  <Download size={16} /> <span>Export</span>
+                </button>
+              </div>
               {user?.role !== "staff" && (
                 <>
                   <button
                     onClick={openPaymentModal}
+                    data-crm-mobile-icon="1"
+                    title="Record Salary"
+                    aria-label="Record Salary"
                     className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary hover:bg-primary/90 text-white rounded-xl shadow-md shadow-primary/20 transition-all font-medium text-sm whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4" />
@@ -1984,6 +2034,9 @@ const SalaryManagement = () => {
                   </button>
                   <button
                     onClick={() => openAdvanceModal()}
+                    data-crm-mobile-icon="1"
+                    title="Advance"
+                    aria-label="Advance"
                     className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl shadow-md shadow-amber-500/20 transition-all font-medium text-sm whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4" />
@@ -1993,7 +2046,7 @@ const SalaryManagement = () => {
               )}
             </div>
             {/* Unified Salary + Advance Records Table */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="salary-records bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               <div className="px-4 py-3 border-b border-gray-100">
                 <h4 className="font-semibold text-gray-800">
                   All Records (Salary & Advances)
@@ -2001,7 +2054,7 @@ const SalaryManagement = () => {
               </div>
 
               {/* Mobile card view */}
-              <div className="md:hidden divide-y divide-gray-100">
+              <div className="md:hidden crm-separated-cards salary-mobile-cards">
                 {combinedRecords.length === 0 ? (
                   <div className="py-6 text-center text-sm text-gray-500">
                     No records found
@@ -2033,13 +2086,11 @@ const SalaryManagement = () => {
                       return (
                         <div
                           key={`adv-${a._id || idx}`}
-                          className="p-4 hover:bg-gray-50 transition"
+                          className="crm-separated-card p-4 hover:bg-gray-50 transition"
                         >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <p className="text-sm font-semibold text-gray-900">
-                                {staffName}
-                              </p>
+                              <SalaryStaffPerson name={staffName} photo={staffPhoto(staffObj)} />
                               <p className="text-xs text-gray-500">
                                 {new Date(
                                   a.date || a.createdAt,
@@ -2047,7 +2098,7 @@ const SalaryManagement = () => {
                               </p>
                             </div>
                             <div className="flex flex-col items-end gap-1">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
+                              <span className="salary-badge salary-badge-advance">
                                 Advance
                               </span>
                               <span
@@ -2110,19 +2161,17 @@ const SalaryManagement = () => {
                       return (
                         <div
                           key={`sal-${s._id || idx}`}
-                          className="p-4 hover:bg-gray-50 transition"
+                          className="crm-separated-card p-4 hover:bg-gray-50 transition"
                         >
                           <div className="flex items-start justify-between mb-1">
                             <div>
-                              <p className="text-sm font-semibold text-gray-900">
-                                {staffName}
-                              </p>
+                              <SalaryStaffPerson name={staffName} photo={staffPhoto(st)} />
                               <p className="text-xs text-gray-500">
                                 {dateDisplay}
                               </p>
                             </div>
                             <div className="flex flex-col items-end gap-1">
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                              <span className="salary-badge salary-badge-salary">
                                 Salary
                               </span>
                               <span
@@ -2152,7 +2201,7 @@ const SalaryManagement = () => {
 
               {/* Desktop table */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-100 text-sm">
+                <table data-no-toolbar className="min-w-full divide-y divide-gray-100 text-sm">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -2223,13 +2272,13 @@ const SalaryManagement = () => {
                               className="hover:bg-amber-50/30 transition"
                             >
                               <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
-                                {staffName}
+                                <SalaryStaffPerson name={staffName} photo={staffPhoto(staffObj)} />
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap text-gray-500">
                                 {dateDisplay}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+                                <span className="salary-badge salary-badge-advance">
                                   Advance
                                 </span>
                               </td>
@@ -2627,13 +2676,13 @@ const SalaryManagement = () => {
                               className="hover:bg-primary/5 transition"
                             >
                               <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
-                                {staffName}
+                                <SalaryStaffPerson name={staffName} photo={staffPhoto(st)} />
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap text-gray-500">
                                 {dateDisplay}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary">
+                                <span className="salary-badge salary-badge-salary">
                                   Salary
                                 </span>
                               </td>
@@ -2733,8 +2782,8 @@ const SalaryManagement = () => {
       {/* Payment Modal */}
       {showPaymentModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-white shadow-2xl rounded-2xl w-full max-w-4xl my-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-green-600 to-emerald-600 px-6 py-4 border-b-2 border-green-700">
+          <div className="crm-form-dialog bg-white shadow-2xl rounded-2xl w-full max-w-4xl my-auto">
+            <div className="crm-form-heading sticky top-0 px-6 py-4">
               <h3 className="text-xl font-bold text-white">
                 {editSalaryId ? "Edit Salary" : "Record Salary Payment"}
               </h3>
@@ -2745,6 +2794,7 @@ const SalaryManagement = () => {
             <div className="p-6">
               <form onSubmit={submitPayment} className="space-y-5">
                 <div>
+                  <label className="block mb-1.5 text-sm font-medium text-gray-700">Crew member</label>
                   <div className="relative">
                     <button
                       type="button"
@@ -2755,13 +2805,9 @@ const SalaryManagement = () => {
                       }
                       className={`w-full flex items-center justify-between px-4 py-2.5 bg-white border-2 ${isStaffPaymentDropdownOpen ? "border-green-500 ring-2 ring-green-500/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
                     >
-                      <span className="truncate">
-                        {modalPaymentStaffId
-                          ? staffList.find((s) => s._id === modalPaymentStaffId)
-                              ?.name +
-                            ` (${staffList.find((s) => s._id === modalPaymentStaffId)?.designation})`
-                          : "-- Select crew --"}
-                      </span>
+                      {modalPaymentStaffId && staffList.find(s => s._id === modalPaymentStaffId)
+                        ? <CrewOptionDetails key={modalPaymentStaffId} staff={staffList.find(s => s._id === modalPaymentStaffId)} />
+                        : <span>-- Select crew --</span>}
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffPaymentDropdownOpen ? "rotate-180" : ""}`}
                       />
@@ -2785,17 +2831,7 @@ const SalaryManagement = () => {
                               disabled={s.isActive === false}
                               className={`w-full text-left px-4 py-2 text-sm transition-colors ${modalPaymentStaffId === s._id ? "bg-green-100 text-green-700 font-bold" : "text-gray-600 hover:bg-gray-50"} ${s.isActive === false ? "opacity-50 cursor-not-allowed" : ""}`}
                             >
-                              <div className="font-medium">
-                                {s.name}{" "}
-                                {s.isActive === false && (
-                                  <span className="text-red-500 text-[10px] ml-1">
-                                    (Inactive)
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] opacity-70 font-normal">
-                                {s.designation}
-                              </div>
+                              <CrewOptionDetails staff={s} />
                             </button>
                           ))}
                         </div>
@@ -2887,18 +2923,23 @@ const SalaryManagement = () => {
                         </div>
                       </div>
                       <div>
-                        <label className="text-sm text-gray-600">Year</label>
-                        <input
-                          type="text"
-                          value={paymentForm.year}
-                          onChange={(e) =>
-                            setPaymentForm({
-                              ...paymentForm,
-                              year: Number(e.target.value),
-                            })
-                          }
-                          className="w-full px-2 py-1 border rounded"
-                        />
+                        <label htmlFor="salary-payment-year" className="text-sm text-gray-600">Year</label>
+                        <div className="relative">
+                          <select
+                            id="salary-payment-year"
+                            value={paymentForm.year}
+                            onChange={(e) => setPaymentForm(prev => ({ ...prev, year: Number(e.target.value) }))}
+                            className="w-full px-2 py-1 pr-8 border rounded appearance-none bg-white text-sm"
+                          >
+                            {Array.from(new Set([
+                              paymentForm.year,
+                              ...Array.from({ length: 21 }, (_, i) => new Date().getFullYear() + 5 - i),
+                            ])).filter(Boolean).sort((a, b) => b - a).map(year => (
+                              <option key={year} value={year}>{year}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        </div>
                       </div>
                     </div>
                   );
@@ -3684,9 +3725,12 @@ const SalaryManagement = () => {
       {/* Advance Modal */}
       {showAdvanceModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto scrollbar-hide">
+          <div className="crm-form-dialog bg-white shadow-2xl rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="crm-form-heading px-6 py-4">
+              <h3 className="text-lg font-medium">Record Advance</h3>
+              <p className="text-sm mt-1">Record an advance for a crew member</p>
+            </div>
             <div className="p-6">
-              <h3 className="text-lg font-medium mb-4">Record Advance</h3>
               <div className="space-y-3">
                 <div>
                   <label className="text-sm text-gray-600">Select crew</label>
@@ -3700,13 +3744,9 @@ const SalaryManagement = () => {
                       }
                       className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isStaffAdvanceDropdownOpen ? "border-amber-500 ring-2 ring-amber-500/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-400`}
                     >
-                      <span className="truncate">
-                        {advanceForm.staffId
-                          ? staffList.find((s) => s._id === advanceForm.staffId)
-                              ?.name +
-                            ` (${staffList.find((s) => s._id === advanceForm.staffId)?.designation})`
-                          : "-- Select crew --"}
-                      </span>
+                      {advanceForm.staffId && staffList.find(s => s._id === advanceForm.staffId)
+                        ? <CrewOptionDetails key={advanceForm.staffId} staff={staffList.find(s => s._id === advanceForm.staffId)} />
+                        : <span>-- Select crew --</span>}
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStaffAdvanceDropdownOpen ? "rotate-180" : ""}`}
                       />
@@ -3733,17 +3773,7 @@ const SalaryManagement = () => {
                               disabled={s.isActive === false}
                               className={`w-full text-left px-4 py-2 text-sm transition-colors ${advanceForm.staffId === s._id ? "bg-amber-100 text-amber-700 font-bold" : "text-gray-600 hover:bg-gray-50"} ${s.isActive === false ? "opacity-50 cursor-not-allowed" : ""}`}
                             >
-                              <div className="font-medium">
-                                {s.name}{" "}
-                                {s.isActive === false && (
-                                  <span className="text-red-500 text-[10px] ml-1">
-                                    (Inactive)
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] opacity-70 font-normal">
-                                {s.designation}
-                              </div>
+                              <CrewOptionDetails staff={s} />
                             </button>
                           ))}
                         </div>

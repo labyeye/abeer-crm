@@ -5,11 +5,13 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { staffAPI, clientAPI } from "../../services/api";
 import logo from "../../images/abeer-mobile.png";
 interface HeaderProps {
+  dashboard?: boolean;
+  title?: string;
   setSidebarOpen: (open: boolean) => void;
   setActiveTab: (tab: string) => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
+const Header: React.FC<HeaderProps> = ({ dashboard = false, title = "Dashboard Overview", setSidebarOpen, setActiveTab }) => {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const { user, logout } = useAuth();
   const { addNotification } = useNotification();
@@ -74,7 +76,7 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
     });
   };
   return (
-    <header className="header">
+    <header className={`header crm-header ${dashboard ? "crm-page-header" : ""}`}>
       <div className="flex items-center justify-between px-6 py-4">
         {}
         <div className="flex items-center">
@@ -84,13 +86,18 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
           >
             <Menu className="w-5 h-5 text-neutral-600" />
           </button>
+          {dashboard && (
+            <div className="crm-dashboard-heading">
+              <h1>{title}</h1>
+            </div>
+          )}
         </div>
 
         {}
         <div className="flex items-center space-x-4">
-          <div className="flex items-center space-x-2 lg:hidden">
+          {!dashboard && <div className="flex items-center space-x-2 lg:hidden">
             <img src={logo} alt="Logo" className="w-auto h-10" />
-          </div>
+          </div>}
 
           {}
           <div className="relative">
@@ -114,13 +121,13 @@ const Header: React.FC<HeaderProps> = ({ setSidebarOpen, setActiveTab }) => {
                   </span>
                 </div>
               )}
-              <span className="text-neutral-700 font-medium hidden sm:block">
+              <span className="crm-user-name text-neutral-700 font-medium hidden sm:block">
                 {user?.name}
               </span>
               <ChevronDown className="w-4 h-4 text-neutral-500" />
             </button>
             {showUserMenu && (
-              <div className="absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-neutral-200 z-50">
+              <div className="crm-dropdown-panel absolute right-0 mt-2 w-44 bg-white rounded-xl shadow-xl border border-neutral-200 z-50">
                 <div className="p-2">
                   <button
                     onClick={() => {

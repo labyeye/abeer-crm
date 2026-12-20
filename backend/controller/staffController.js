@@ -108,6 +108,7 @@ const getAllStaff = asyncHandler(async (req, res) => {
     ];
   }
   const staff = await Staff.find(query)
+    .populate("createdBy", "name")
     .populate("user", "name email phone")
     .populate("branch", "name code companyName")
     .sort({ createdAt: -1 });
@@ -358,6 +359,7 @@ const createStaff = asyncHandler(async (req, res, next) => {
   await newUser.save();
 
   const staffData = {
+    createdBy: req.user._id,
     user: newUser._id,
     branch: branchId,
     employeeId,

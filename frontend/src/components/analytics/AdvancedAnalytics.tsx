@@ -1,3 +1,6 @@
+import { exportTabularData } from "../../utils/uiEnhancer";
+import { notify } from "../ui/Feedback";
+import PageSkeleton from "../ui/PageSkeleton";
 import { useState, useEffect, useCallback } from "react";
 import {
   BarChart3,
@@ -362,13 +365,7 @@ const AdvancedAnalytics = () => {
     );
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="charts" />;
 
   if (!analyticsData) {
     return (
@@ -432,7 +429,14 @@ const AdvancedAnalytics = () => {
             />
             Refresh
           </NeomorphicButton>
-          <NeomorphicButton className="border border-gray-300">
+          <NeomorphicButton className="border border-gray-300" onClick={e => {
+            void e;
+            if (!analyticsData) return;
+            const rows = analyticsData.revenueAnalysis.monthlyRevenue;
+            exportTabularData("Revenue analytics", ["Month", "Revenue", "Bookings"],
+              rows.map(r => [r.month, String(r.revenue), String(r.bookings)]), "xls")
+              .catch(error => notify.error(error.message || "Export failed"));
+          }}>
             <Download className="w-4 h-4 mr-2" />
             Export
           </NeomorphicButton>

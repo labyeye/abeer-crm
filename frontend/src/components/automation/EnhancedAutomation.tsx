@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect } from "react";
 import NeomorphicCard from "../ui/NeomorphicCard";
 import NeomorphicButton from "../ui/NeomorphicButton";
@@ -223,13 +224,7 @@ export const EnhancedAutomation: React.FC = () => {
     );
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="charts" />;
 
   return (
     <div className="space-y-6">

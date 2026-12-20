@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Plus,
@@ -15,6 +16,8 @@ import {
   CreditCard,
   Printer,
   ChevronDown,
+  Search,
+  Filter,
 } from "lucide-react";
 import {
   reimbursementAPI,
@@ -52,12 +55,26 @@ interface ReimbursementItem {
   date: string;
 }
 
+const ReimbursementPerson: React.FC<{ name?: string; avatarUrl?: string; isClient?: boolean }> = ({ name, avatarUrl, isClient }) => {
+  const [failed, setFailed] = React.useState(false);
+  const initials = (name || "?").trim().split(/\s+/).slice(0, 2).map(p => p[0]?.toUpperCase()).join("");
+  return <div className="reimbursement-person">
+    <span className="reimbursement-avatar" aria-hidden="true">
+      {avatarUrl && !failed ? <img src={avatarUrl} alt="" onError={() => setFailed(true)} /> : initials}
+    </span>
+    <span><span className="reimbursement-person-name">{name || "Unknown"}</span>
+      {isClient && <small>Client</small>}
+    </span>
+  </div>;
+};
+
 interface Reimbursement {
   _id: string;
   staff?: {
     _id: string;
     name: string;
     employeeId?: string;
+    avatarUrl?: string;
     designation?: string;
     phone?: string;
     email?: string;
@@ -109,7 +126,6 @@ const ReimbursementManagement: React.FC = () => {
     useState<Reimbursement | null>(null);
 
   const [isFilterStatusOpen, setIsFilterStatusOpen] = useState(false);
-  const [isFilterTypeOpen, setIsFilterTypeOpen] = useState(false);
   const [isStaffDropdownOpen, setIsStaffDropdownOpen] = useState(false);
   const [isClientDropdownOpen, setIsClientDropdownOpen] = useState(false);
   const [isBookingDropdownOpen, setIsBookingDropdownOpen] = useState(false);
@@ -640,26 +656,13 @@ const ReimbursementManagement: React.FC = () => {
     ),
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-primary-500" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   return (
     <>
       <div className="p-4 page-animate py-10">
         <div className="mx-auto space-y-6">
           {}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
-              {user?.role === "staff"
-                ? "My Reimbursements"
-                : "Reimbursement Management"}
-            </h2>
-          </div>
 
           {}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -695,117 +698,48 @@ const ReimbursementManagement: React.FC = () => {
 
           {}
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                placeholder="Search by staff, booking, or purpose..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="flex-1 w-full md:w-auto md:min-w-[200px] px-4 py-2 text-sm border border-gray-300 rounded-xl shadow-sm outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-              />
-              <div className="relative w-full sm:w-[140px]">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterStatusOpen(!isFilterStatusOpen)}
-                  className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
-                    isFilterStatusOpen
-                      ? "border-primary-500 ring-2 ring-primary-500/20"
-                      : "border-gray-300"
-                  } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-                >
-                  <span className="truncate capitalize">
-                    {filterStatus === "all" ? "All Status" : filterStatus}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                      isFilterStatusOpen ? "rotate-180" : ""
-                    }`}
-                  />
+            <div className="crm-mobile-toolbar flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 w-full md:min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <input
+                  type="text"
+                  placeholder="Search by staff, booking, or purpose..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all outline-none text-sm md:text-base shadow-sm"
+                />
+              </div>
+              <div className="crm-client-filters"
+                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsFilterStatusOpen(false); }}
+                onKeyDown={(e) => { if (e.key === "Escape") setIsFilterStatusOpen(false); }}>
+                <button type="button" className="crm-client-filter-trigger" aria-expanded={isFilterStatusOpen}
+                  onClick={() => setIsFilterStatusOpen((open) => !open)}>
+                  <Filter size={16} /> Filters <ChevronDown size={14} />
                 </button>
                 {isFilterStatusOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setIsFilterStatusOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                      {[
-                        { id: "all", label: "All Status" },
-                        { id: "pending", label: "Pending" },
-                        { id: "approved", label: "Approved" },
-                        { id: "rejected", label: "Rejected" },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setFilterStatus(opt.id);
-                            setIsFilterStatusOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                            filterStatus === opt.id
-                              ? "bg-primary-50 text-primary-600 font-bold"
-                              : "text-gray-600 hover:bg-gray-50"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              <div className="relative w-full sm:w-[140px]">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterTypeOpen(!isFilterTypeOpen)}
-                  className={`w-full flex items-center justify-between px-4 py-2 bg-white border ${
-                    isFilterTypeOpen
-                      ? "border-primary-500 ring-2 ring-primary-500/20"
-                      : "border-gray-300"
-                  } rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
-                >
-                  <span className="truncate capitalize">
-                    {filterType === "all" ? "All Types" : filterType}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${
-                      isFilterTypeOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {isFilterTypeOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setIsFilterTypeOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-20 py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                      {[
-                        { id: "all", label: "All Types" },
-                        { id: "cash", label: "Cash" },
-                        { id: "upi", label: "UPI" },
-                        { id: "bank transfer", label: "Bank Transfer" },
-                      ].map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setFilterType(opt.id);
-                            setIsFilterTypeOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${
-                            filterType === opt.id
-                              ? "bg-primary-50 text-primary-600 font-bold"
-                              : "text-gray-600 hover:bg-gray-50"
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
+                  <div className="crm-client-filter-panel">
+                    <label>
+                      Status
+                      <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                        <option value="all">All Status</option>
+                        <option value="pending">Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="rejected">Rejected</option>
+                      </select>
+                    </label>
+                    <label>
+                      Type
+                      <select value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+                        <option value="all">All Types</option>
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI</option>
+                        <option value="bank transfer">Bank Transfer</option>
+                      </select>
+                    </label>
+                    <button type="button" onClick={() => { setFilterStatus("all"); setFilterType("all"); }}>
+                      Reset filters
+                    </button>
+                  </div>
                 )}
               </div>
               <button
@@ -839,17 +773,11 @@ const ReimbursementManagement: React.FC = () => {
               filteredReimbursements.map((reimbursement) => (
                 <div key={reimbursement._id} className="overflow-hidden">
                   {}
-                  <div className="bg-primary px-4 py-3 flex items-center justify-between">
+                  <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
                     <div>
-                      <p className="font-bold text-white text-sm">
-                        {reimbursement.staff?.name ||
-                          reimbursement.client?.name}
-                      </p>
-                      <p className="text-xs text-white/70">
-                        {reimbursement.staff?.employeeId ||
-                          (reimbursement.client ? "(Client)" : "")}{" "}
-                        · ₹{reimbursement.totalAmount.toLocaleString("en-IN")}
-                      </p>
+                      <ReimbursementPerson name={reimbursement.staff?.name || reimbursement.client?.name}
+                        avatarUrl={reimbursement.staff?.avatarUrl} isClient={!reimbursement.staff && !!reimbursement.client} />
+                      <p className="text-xs text-white/70 mt-1">₹{reimbursement.totalAmount.toLocaleString("en-IN")}</p>
                     </div>
                     <div className="flex flex-wrap gap-1 justify-end">
                       {Array.from(
@@ -992,22 +920,8 @@ const ReimbursementManagement: React.FC = () => {
                         className="hover:bg-gray-50 transition-colors"
                       >
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex flex-col">
-                            <div className="text-sm font-medium text-gray-900">
-                              {reimbursement.staff?.name ||
-                                reimbursement.client?.name}
-                            </div>
-                            {reimbursement.staff?.employeeId && (
-                              <div className="text-xs text-gray-500">
-                                {reimbursement.staff.employeeId}
-                              </div>
-                            )}
-                            {!reimbursement.staff && reimbursement.client && (
-                              <div className="text-xs text-blue-500">
-                                (Client)
-                              </div>
-                            )}
-                          </div>
+                          <ReimbursementPerson name={reimbursement.staff?.name || reimbursement.client?.name}
+                            avatarUrl={reimbursement.staff?.avatarUrl} isClient={!reimbursement.staff && !!reimbursement.client} />
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
@@ -1139,11 +1053,6 @@ const ReimbursementManagement: React.FC = () => {
                         {selectedReimbursement.staff?.name ||
                           selectedReimbursement.client?.name}
                       </p>
-                      {selectedReimbursement.staff?.employeeId && (
-                        <p className="text-sm text-gray-600">
-                          {selectedReimbursement.staff.employeeId}
-                        </p>
-                      )}
                       {!selectedReimbursement.staff &&
                         selectedReimbursement.client && (
                           <p className="text-xs text-blue-500 font-medium">

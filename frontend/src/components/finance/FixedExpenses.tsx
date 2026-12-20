@@ -1,6 +1,7 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import { useEffect, useState, useMemo } from "react";
 import { fixedExpenseAPI, inventoryAPI, staffAPI } from "../../services/api";
-import { Plus, Trash, X } from "lucide-react";
+import { Plus, Trash, X, Wallet } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { ACTION_BTN } from "../ui/ActionButton";
 
@@ -199,40 +200,39 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
     }
   };
 
+  const availableEmiItems = inventoryList.filter(item =>
+    !list.some(plan => String(plan.inventory?._id || plan.inventory || "") === String(item._id))
+  );
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="fixed-expenses-panel">
       {}
-      <div className="bg-primary text-white p-4 shrink-0 flex justify-between items-center">
-        <h3 className="text-xl font-bold text-white">Fixed Expenses</h3>
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => setShowForm(true)}
-            className="bg-white text-blue-600 px-3 py-1.5 rounded text-sm font-semibold flex items-center shadow-sm hover:bg-blue-50 transition"
-          >
-            <Plus className="w-4 h-4 mr-1" /> Add New
+      <header className="fixed-expenses-header">
+        <div className="fixed-expenses-heading">
+          <span className="fixed-expenses-icon"><Wallet size={21} /></span>
+          <div><h3>Fixed Expenses</h3><p>Manage recurring costs and monthly payments</p></div>
+        </div>
+        <div className="fixed-expenses-actions">
+          <button type="button" onClick={() => setShowForm(true)} className="fixed-expenses-add">
+            <Plus size={16} /> Add New
           </button>
-          <button
-            onClick={() => onClose && onClose()}
-            className="text-white hover:bg-white/10 p-1 rounded-full transition"
-          >
-            <X className="w-6 h-6" />
+          <button type="button" onClick={onClose} className="fixed-expenses-close" aria-label="Close fixed expenses">
+            <X size={20} />
           </button>
         </div>
-      </div>
-
-      {}
-      <div className="flex-1 overflow-y-auto p-6 bg-gray-50">
+      </header>
+      <div className="fixed-expenses-body">
         {}
-        {inventoryList.length > 0 && (
+        {availableEmiItems.length > 0 && (
           <div className="mb-6">
             <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
               Inventory EMI Items
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {inventoryList.map((i) => (
+              {availableEmiItems.map((i) => (
                 <div
                   key={i._id}
-                  className="bg-white p-4 border border-gray-200 rounded-lg shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  className="fixed-emi-card"
                 >
                   <div className="mb-3">
                     <div className="font-semibold text-gray-800 text-lg">
@@ -264,7 +264,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                         });
                       }
                     }}
-                    className="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition"
+                    className="fixed-emi-add"
                   >
                     Add EMI Plan
                   </button>
@@ -280,9 +280,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
             Active Fixed Expenses
           </h4>
           {loading ? (
-            <div className="text-center py-8 text-gray-500">
-              Loading expenses...
-            </div>
+            <PageSkeleton variant="table" />
           ) : (
             <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
               {list.length === 0 ? (
@@ -294,7 +292,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                   {list.map((f) => (
                     <div
                       key={f._id}
-                      className="p-4 hover:bg-gray-50 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      className="fixed-expense-row"
                     >
                       <div className="flex-1">
                         <div className="font-semibold text-gray-800 text-lg">
@@ -318,10 +316,10 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                         </div>
                       </div>
 
-                      <div className="flex items-center space-x-4">
+                      <div className="fixed-expense-controls">
                         {}
-                        <div className="flex flex-col items-end">
-                          <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
+                        <div className="fixed-expense-field">
+                          <label className="fixed-expense-label">
                             Payment Date
                           </label>
                           <input
@@ -336,38 +334,25 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                                 [f._id]: e.target.value,
                               }))
                             }
-                            className="p-1.5 border border-gray-300 rounded text-sm w-36 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                            style={{
-                              WebkitAppearance: "none",
-                              appearance: "none",
-                            }}
+                            className="fixed-expense-control"
                           />
                         </div>
 
                         {}
-                        <div className="flex flex-col items-end">
-                          <label className="text-[10px] text-gray-400 uppercase font-bold mb-1">
+                        <div className="fixed-expense-field">
+                          <label className="fixed-expense-label">
                             Status
                           </label>
-                          <SearchableSelect
+                          <select
+                            aria-label={`Payment status for ${f.title}`}
                             value={isPaidThisMonth(f) ? "paid" : "unpaid"}
-                            onChange={(e) => {
-                              const paid = e.target.value === "paid";
-                              const selectedDate =
-                                paymentDates[f._id] ||
-                                new Date().toISOString().slice(0, 10);
-
-                              handleTogglePayment(f._id, paid, selectedDate);
-                            }}
-                            className={`p-1.5 border rounded text-sm w-28 font-medium ${
-                              isPaidThisMonth(f)
-                                ? "bg-green-50 text-green-700 border-green-200 focus:ring-green-500"
-                                : "bg-red-50 text-red-700 border-red-200 focus:ring-red-500"
-                            }`}
+                            onChange={(e) => handleTogglePayment(f._id, e.target.value === "paid",
+                              paymentDates[f._id] || new Date().toISOString().slice(0, 10))}
+                            className={`fixed-expense-control fixed-expense-status ${isPaidThisMonth(f) ? "is-paid" : "is-unpaid"}`}
                           >
                             <option value="unpaid">Unpaid</option>
                             <option value="paid">Paid</option>
-                          </SearchableSelect>
+                          </select>
                         </div>
 
                         <button
@@ -435,7 +420,11 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                     setForm({ ...form, recurrence: e.target.value })
                   }
                   className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                />
+                >
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                  <option value="one-time">One-time</option>
+                </SearchableSelect>
               </div>
 
               <div>

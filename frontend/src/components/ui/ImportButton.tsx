@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
-import { FileDown, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Download, FileDown, FileSpreadsheet, FileText, Upload } from "lucide-react";
 import { confirmAction, notify } from "./Feedback";
-import { uiState } from "../../utils/uiEnhancer";
+import { exportPageTable, uiState } from "../../utils/uiEnhancer";
 
 type Row = Record<string, string>;
 
@@ -46,6 +46,21 @@ function parseCsv(text: string): string[][] {
 export default function ImportButton({ columns, templateName, onRow, onDone, label = "Import" }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!menu.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
 
   const template = () => {
     const a = document.createElement("a");
@@ -85,8 +100,13 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
     );
   };
 
+  const exportFormat = (kind: "pdf" | "xls") => {
+    setOpen(false);
+    if (menu.current) exportPageTable(kind, menu.current).catch((error) => notify.error(error.message || "Export failed"));
+  };
+
   return (
-    <div className="flex items-center gap-2">
+    <div ref={menu} className="crm-export-menu" data-crm-export-menu>
       <input
         ref={input}
         type="file"
@@ -98,23 +118,19 @@ export default function ImportButton({ columns, templateName, onRow, onDone, lab
           if (f) run(f);
         }}
       />
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => input.current?.click()}
-        title={busy ? "Importing..." : label}
-        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 disabled:opacity-50"
-      >
-        <Upload className="w-4 h-4" />
+      <button type="button" className="crm-export-trigger" disabled={busy}
+        aria-expanded={open} aria-label={busy ? "Importing" : "Export and import"} title="Export and import" onClick={() => setOpen(!open)}>
+        <Download size={16} /> {busy ? "Importing" : "Export"} <ChevronDown size={14} />
       </button>
-      <button
-        type="button"
-        onClick={template}
-        title="Download CSV template"
-        className="inline-flex items-center justify-center px-3.5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95"
-      >
-        <FileDown className="w-4 h-4" />
-      </button>
+      {open && (
+        <div className="crm-export-options">
+          <button type="button" onClick={() => exportFormat("pdf")}><FileText size={15} /> Export PDF</button>
+          <button type="button" onClick={() => exportFormat("xls")}><FileSpreadsheet size={15} /> Export Excel</button>
+          <div className="crm-export-divider" />
+          <button type="button" onClick={() => { setOpen(false); input.current?.click(); }}><Upload size={15} /> {label} CSV</button>
+          <button type="button" onClick={() => { setOpen(false); template(); }}><FileDown size={15} /> Download template</button>
+        </div>
+      )}
     </div>
   );
 }

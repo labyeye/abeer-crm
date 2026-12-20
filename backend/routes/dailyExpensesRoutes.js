@@ -4,6 +4,21 @@ const { protect, authorize } = require("../middleware/auth");
 const Counter = require("../models/Counter");
 const DailyExpense = require("../models/DailyExpense");
 const DailyExpensePurpose = require("../models/DailyExpensePurpose");
+const Staff = require("../models/Staff");
+const FixedExpense = require("../models/FixedExpense");
+
+// Attach staff photos to the user who paid, when a staff profile exists.
+async function addPayerPhotos(expenses) {
+  const rows = expenses.map(expense => expense.toObject());
+  const ids = rows.map(row => row.paidBy?._id).filter(Boolean);
+  if (!ids.length) return rows;
+  const staff = await Staff.find({ user: { $in: ids } }).select("user avatarUrl").lean();
+  const photos = new Map(staff.map(person => [String(person.user), person.avatarUrl]));
+  return rows.map(row => row.paidBy
+    ? { ...row, paidBy: { ...row.paidBy, avatarUrl: photos.get(String(row.paidBy._id)) || "" } }
+    : row);
+}
+
 const { updateBranchStats } = require("../utils/branchUtils");
 
 function computeFinancialYear(date) {
@@ -57,12 +72,53 @@ router.get(
         .populate("branch", "name code")
         .sort({ date: -1 });
 
-      res.status(200).json({ success: true, data: expenses });
+      res.status(200).json({ success: true, data: await addPayerPhotos(expenses) });
     } catch (error) {
       console.error("Daily expenses fetch error:", error);
       res.status(500).json({ success: false, message: "Server Error" });
     }
   },
+);
+
+router.get(
+  "/summary/fixed",
+  protect,
+  authorize(["chairman", "company_admin", "branch_head", "branch_staff"]),
+  async (req, res) => {
+    try {
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      const query = { isActive: true, startDate: { $lt: next },
+        $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: start } }] };
+      if (String(req.user.role).toLowerCase() !== "chairman") {
+        const branch = req.user.branchId || req.user.branch;
+        if (!branch) return res.status(400).json({ success: false, message: "Branch unavailable" });
+        query.branch = branch;
+      }
+      const items = await FixedExpense.find(query).lean();
+      let total = 0;
+      let paid = 0;
+      for (const item of items) {
+        const first = new Date(item.startDate);
+        const months = (now.getFullYear() - first.getFullYear()) * 12 + now.getMonth() - first.getMonth();
+        const due = item.recurrence === "one-time" ? months === 0
+          : item.recurrence === "yearly" ? months >= 0 && months % 12 === 0 : months >= 0;
+        if (!due) continue;
+        const amount = Number(item.amount) || 0;
+        total += amount;
+        const payment = (item.payments || []).find(p => {
+          if (!p.month || !p.paid) return false;
+          const month = new Date(p.month);
+          return month.getUTCFullYear() === now.getUTCFullYear() && month.getUTCMonth() === now.getUTCMonth();
+        });
+        if (payment) paid += Number(payment.amount) || amount;
+      }
+      res.json({ success: true, data: { total, paid } });
+    } catch (error) {
+      res.status(500).json({ success: false, message: "Failed to load fixed expense summary" });
+    }
+  }
 );
 
 router.get(

@@ -1,3 +1,6 @@
+import IndiaAddressFields from "../common/IndiaAddressFields";
+import { distinctBranchCode } from "../../utils/branchLabel";
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Search,
@@ -10,6 +13,7 @@ import {
   Plus,
   Filter,
   ChevronDown,
+  MapPin,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -34,6 +38,8 @@ interface Branch {
   code: string;
   email: string;
   phone: string;
+  alternateEmail?: string;
+  alternatePhone?: string;
   address: BranchAddress;
   website?: string;
   industry: string;
@@ -86,6 +92,8 @@ const BranchManagement = () => {
     code: "",
     email: "",
     phone: "",
+    alternateEmail: "",
+    alternatePhone: "",
     address: {
       street: "",
       city: "",
@@ -187,6 +195,10 @@ const BranchManagement = () => {
     if (!f.phone.trim()) bad.push("Phone is required");
     else if (!/^\d{10}$/.test(f.phone.trim()))
       bad.push("Phone must be 10 digits, e.g. 9876543210");
+    if (f.alternateEmail.trim() && !/^\S+@\S+\.\S+$/.test(f.alternateEmail.trim()))
+      bad.push("Alternate email is invalid");
+    if (f.alternatePhone.trim() && !/^\d{10}$/.test(f.alternatePhone.trim()))
+      bad.push("Alternate phone must be 10 digits");
     if (f.website.trim() && !/^https?:\/\/.+\..+/.test(f.website.trim()))
       bad.push("Website is invalid, start with http:// or https://, e.g. https://www.example.com");
     if (!f.gstNumber.trim()) bad.push("GST number is required");
@@ -310,6 +322,8 @@ const BranchManagement = () => {
       code: "",
       email: "",
       phone: "",
+    alternateEmail: "",
+    alternatePhone: "",
       address: {
         street: "",
         city: "",
@@ -366,6 +380,8 @@ const BranchManagement = () => {
       code: branch.code,
       email: branch.email,
       phone: branch.phone,
+      alternateEmail: branch.alternateEmail || "",
+      alternatePhone: branch.alternatePhone || "",
       address: branch.address,
       website: branch.website || "",
       industry: branch.industry,
@@ -394,7 +410,7 @@ const BranchManagement = () => {
     return matchesSearch && branch.status === filterStatus;
   });
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton />;
 
   if (!hasAccess) {
     return (
@@ -408,7 +424,7 @@ const BranchManagement = () => {
   }
 
   return (
-    <div className="w-full mx-auto px-1 py-10">
+    <div className="crm-branch-page w-full mx-auto px-1 py-10">
       <div className="flex flex-col gap-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div>
@@ -450,7 +466,7 @@ const BranchManagement = () => {
         )}
 
         {/* Search and Filter */}
-        <div className="flex flex-row md:grid grid-cols-2 md:flex-col lg:flex-row gap-4">
+        <div className="crm-mobile-toolbar flex flex-row md:grid grid-cols-2 md:flex-col lg:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5 focus-within:text-primary transition-colors" />
             <input
@@ -472,7 +488,7 @@ const BranchManagement = () => {
                 <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
                 <span className="flex-1 text-left truncate">
                   {filterStatus === "all"
-                    ? "All Status"
+                    ? "Filters"
                     : filterStatus.charAt(0).toUpperCase() +
                       filterStatus.slice(1)}
                 </span>
@@ -529,12 +545,13 @@ const BranchManagement = () => {
             filteredBranches.map((branch) => (
               <div key={branch._id} className="overflow-hidden">
                 {/* Header */}
-                <div className="bg-primary px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-white text-sm">
-                      {branch.name}
-                    </p>
-                    <p className="text-xs text-white/70">{branch.code}</p>
+                <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
+                  <div className="crm-branch-name">
+                    <span className="crm-branch-pin"><MapPin size={16} aria-hidden="true" /></span>
+                    <div>
+                      <p className="font-bold text-white text-sm">{branch.name}</p>
+                      {distinctBranchCode(branch.name, branch.code) && <p className="text-xs text-white/70">{branch.code}</p>}
+                    </div>
                   </div>
                   <span
                     className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusBadgeClasses(branch.status)}`}
@@ -545,31 +562,19 @@ const BranchManagement = () => {
                 </div>
                 {/* Body */}
                 <div className="p-4 hover:bg-gray-50 transition">
-                  <div className="space-y-1 mb-3">
-                    <p className="text-xs text-gray-600">
-                      {branch.phone} · {branch.email}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {typeof branch.address === "string"
-                        ? branch.address
-                        : `${branch.address.city || "-"}, ${branch.address.state || "-"}`}
-                    </p>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                        {branch.industry}
-                      </span>
-                      {branch.revenue !== undefined && (
-                        <span className="text-xs font-medium text-gray-700">
-                          {typeof branch.revenue === "number"
-                            ? `₹${branch.revenue.toLocaleString()}`
-                            : branch.revenue &&
-                                typeof branch.revenue === "object"
-                              ? `₹${branch.revenue.total?.toLocaleString() || 0}`
-                              : ""}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  <dl className="branch-mobile-details">
+                    {[
+                      ["Phone", branch.phone], ["Email", branch.email],
+                      ["Alternate phone", branch.alternatePhone], ["Alternate email", branch.alternateEmail],
+                      ["Address", typeof branch.address === "string" ? branch.address :
+                        [branch.address?.street, branch.address?.city, branch.address?.state, branch.address?.pincode, branch.address?.country].filter(Boolean).join(", ")],
+                      ["Industry", branch.industry], ["GST", branch.gstNumber],
+                      ["Founded", branch.foundedYear], ["Website", branch.website],
+                      ["Revenue", branch.revenue !== undefined ? `₹${Number(typeof branch.revenue === "object" ? branch.revenue?.total || 0 : branch.revenue).toLocaleString("en-IN")}` : ""],
+                    ].filter(([, value]) => value !== undefined && value !== null && value !== "").map(([label, value]) =>
+                      <div key={String(label)}><dt>{label}</dt><dd>{String(value)}</dd></div>
+                    )}
+                  </dl>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => openEditModal(branch)}
@@ -595,7 +600,7 @@ const BranchManagement = () => {
         {/* Branch Desktop Table */}
         <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm divide-y divide-gray-100">
+            <table data-native-filters className="w-full text-sm divide-y divide-gray-100">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -617,16 +622,10 @@ const BranchManagement = () => {
                     GST
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Employees
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Revenue
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Created By
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Created At
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                     Status
@@ -640,10 +639,13 @@ const BranchManagement = () => {
                 {filteredBranches.map((branch) => (
                   <tr key={branch._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-semibold text-gray-900">
-                        {branch.name}
+                      <div className="crm-branch-name">
+                        <span className="crm-branch-pin"><MapPin size={16} aria-hidden="true" /></span>
+                        <div>
+                          <div className="font-semibold text-gray-900">{branch.name}</div>
+                          {distinctBranchCode(branch.name, branch.code) && <div className="text-xs text-gray-500">{branch.code}</div>}
+                        </div>
                       </div>
-                      <div className="text-xs text-gray-500">{branch.code}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">{branch.phone}</div>
@@ -678,11 +680,6 @@ const BranchManagement = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">
-                        {branch.employeeCount ?? "-"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">
                         {typeof branch.revenue === "number"
                           ? `₹${branch.revenue.toLocaleString()}`
                           : branch.revenue && typeof branch.revenue === "object"
@@ -693,15 +690,6 @@ const BranchManagement = () => {
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-gray-700">
                         {branch.createdBy?.name || "-"}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-gray-700">
-                        {branch.createdAt
-                          ? new Date(branch.createdAt).toLocaleDateString(
-                              "en-GB",
-                            )
-                          : "-"}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
@@ -740,7 +728,7 @@ const BranchManagement = () => {
         {/* Create Modal */}
         {showCreateModal && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[80vh] overflow-y-auto">
+            <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
               <div className="p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-xl font-semibold">Add New Branch</h2>
@@ -755,9 +743,11 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form noValidate onSubmit={handleCreateBranch} className="space-y-6">
+                <form noValidate onSubmit={handleCreateBranch} className="space-y-3">
                   {/* Form fields */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <fieldset className="branch-form-section branch-details-section">
+                    <legend>Branch details</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">Name</label>
                       <input
@@ -774,36 +764,6 @@ const BranchManagement = () => {
                         name="code"
                         required
                         value={formData.code}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Email</label>
-                      <input
-                        name="email"
-                        required
-                        type="email"
-                        value={formData.email}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Phone</label>
-                      <input
-                        name="phone"
-                        required
-                        value={formData.phone}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Website</label>
-                      <input
-                        name="website"
-                        value={formData.website}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
@@ -827,25 +787,89 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
-                      <input
+                      <SearchableSelect
                         name="foundedYear"
                         value={formData.foundedYear}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded-full"
+                      >
+                        <option value="">Select year</option>
+                        {Array.from({ length: new Date().getFullYear() - 1899 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                          <option key={year} value={String(year)}>{year}</option>
+                        ))}
+                      </SearchableSelect>
+                    </div>
+                    <div>
+                    <label className="text-sm">Description</label>
+                    <textarea
+                      rows={1}
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      className="w-full mt-1 p-2 border rounded"
+                    />
+                    </div>
+                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Contact details</legend>
+                    <div className="branch-form-fields branch-contact-fields">
+                    <div>
+                      <label className="text-sm">Email</label>
+                      <input
+                        name="email"
+                        required
+                        type="email"
+                        value={formData.email}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
                     <div>
-                      <label className="text-sm">Employee Count</label>
+                      <label className="text-sm">Phone</label>
                       <input
-                        name="employeeCount"
-                        value={formData.employeeCount}
+                        name="phone"
+                        required
+                        value={formData.phone}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-sm">Alternate Email</label>
+                      <input
+                        name="alternateEmail"
+                        type="email"
+                        value={formData.alternateEmail}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm">Alternate Phone</label>
+                      <input
+                        name="alternatePhone"
+                        type="tel"
+                        maxLength={10}
+                        value={formData.alternatePhone}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm">Website</label>
+                      <input
+                        name="website"
+                        value={formData.website}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Address</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">Street</label>
                       <input
@@ -855,42 +879,25 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                    <div>
-                      <label className="text-sm">City</label>
-                      <input
-                        name="address.city"
-                        value={formData.address?.city || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
+                    <IndiaAddressFields
+                      country={formData.address.country || ""}
+                      onCountryChange={country => setFormData(prev => ({ ...prev, address: { ...prev.address, country } }))}
+                      value={{ city: formData.address.city || "", state: formData.address.state || "", pincode: formData.address.zipCode || "" }}
+                      onChange={patch => setFormData(prev => ({ ...prev, address: {
+                        ...prev.address,
+                        ...(patch.city !== undefined ? { city: patch.city } : {}),
+                        ...(patch.state !== undefined ? { state: patch.state } : {}),
+                        ...(patch.pincode !== undefined ? { zipCode: patch.pincode } : {}),
+                      } }))}
+                    />
+
+
+
                     </div>
-                    <div>
-                      <label className="text-sm">State</label>
-                      <input
-                        name="address.state"
-                        value={formData.address?.state || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Zip Code</label>
-                      <input
-                        name="address.zipCode"
-                        value={formData.address?.zipCode || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Country</label>
-                      <input
-                        name="address.country"
-                        value={formData.address?.country || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Tax and administration</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">GST Number</label>
                       <input
@@ -901,19 +908,6 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="text-sm">Description</label>
-                    <textarea
-                      name="description"
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      className="w-full mt-1 p-2 border rounded"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm">
                         Password (for branch admin)
@@ -935,7 +929,8 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
+                    </div>
+                  </fieldset>
                   <div className="flex gap-3">
                     <button
                       type="button"
@@ -978,9 +973,11 @@ const BranchManagement = () => {
                   </button>
                 </div>
 
-                <form noValidate onSubmit={handleUpdateBranch} className="space-y-6">
+                <form noValidate onSubmit={handleUpdateBranch} className="space-y-3">
                   {/* Form fields */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <fieldset className="branch-form-section branch-details-section">
+                    <legend>Branch details</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">Name</label>
                       <input
@@ -997,36 +994,6 @@ const BranchManagement = () => {
                         name="code"
                         required
                         value={formData.code}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Email</label>
-                      <input
-                        name="email"
-                        required
-                        type="email"
-                        value={formData.email}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Phone</label>
-                      <input
-                        name="phone"
-                        required
-                        value={formData.phone}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Website</label>
-                      <input
-                        name="website"
-                        value={formData.website}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
@@ -1050,25 +1017,89 @@ const BranchManagement = () => {
                     </div>
                     <div>
                       <label className="text-sm">Founded Year</label>
-                      <input
+                      <SearchableSelect
                         name="foundedYear"
                         value={formData.foundedYear}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded-full"
+                      >
+                        <option value="">Select year</option>
+                        {Array.from({ length: new Date().getFullYear() - 1899 }, (_, i) => new Date().getFullYear() - i).map(year => (
+                          <option key={year} value={String(year)}>{year}</option>
+                        ))}
+                      </SearchableSelect>
+                    </div>
+                    <div>
+                    <label className="text-sm">Description</label>
+                    <textarea
+                      rows={1}
+                      name="description"
+                      value={formData.description}
+                      onChange={handleInputChange}
+                      className="w-full mt-1 p-2 border rounded"
+                    />
+                    </div>
+                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Contact details</legend>
+                    <div className="branch-form-fields branch-contact-fields">
+                    <div>
+                      <label className="text-sm">Email</label>
+                      <input
+                        name="email"
+                        required
+                        type="email"
+                        value={formData.email}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
                     <div>
-                      <label className="text-sm">Employee Count</label>
+                      <label className="text-sm">Phone</label>
                       <input
-                        name="employeeCount"
-                        value={formData.employeeCount}
+                        name="phone"
+                        required
+                        value={formData.phone}
                         onChange={handleInputChange}
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="text-sm">Alternate Email</label>
+                      <input
+                        name="alternateEmail"
+                        type="email"
+                        value={formData.alternateEmail}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm">Alternate Phone</label>
+                      <input
+                        name="alternatePhone"
+                        type="tel"
+                        maxLength={10}
+                        value={formData.alternatePhone}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm">Website</label>
+                      <input
+                        name="website"
+                        value={formData.website}
+                        onChange={handleInputChange}
+                        className="w-full mt-1 p-2 border rounded"
+                      />
+                    </div>
+                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Address</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">Street</label>
                       <input
@@ -1078,42 +1109,25 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                    <div>
-                      <label className="text-sm">City</label>
-                      <input
-                        name="address.city"
-                        value={formData.address?.city || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
+                    <IndiaAddressFields
+                      country={formData.address.country || ""}
+                      onCountryChange={country => setFormData(prev => ({ ...prev, address: { ...prev.address, country } }))}
+                      value={{ city: formData.address.city || "", state: formData.address.state || "", pincode: formData.address.zipCode || "" }}
+                      onChange={patch => setFormData(prev => ({ ...prev, address: {
+                        ...prev.address,
+                        ...(patch.city !== undefined ? { city: patch.city } : {}),
+                        ...(patch.state !== undefined ? { state: patch.state } : {}),
+                        ...(patch.pincode !== undefined ? { zipCode: patch.pincode } : {}),
+                      } }))}
+                    />
+
+
+
                     </div>
-                    <div>
-                      <label className="text-sm">State</label>
-                      <input
-                        name="address.state"
-                        value={formData.address?.state || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Zip Code</label>
-                      <input
-                        name="address.zipCode"
-                        value={formData.address?.zipCode || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm">Country</label>
-                      <input
-                        name="address.country"
-                        value={formData.address?.country || ""}
-                        onChange={handleInputChange}
-                        className="w-full mt-1 p-2 border rounded"
-                      />
-                    </div>
+                  </fieldset>
+                  <fieldset className="branch-form-section">
+                    <legend>Tax and administration</legend>
+                    <div className="branch-form-fields">
                     <div>
                       <label className="text-sm">GST Number</label>
                       <input
@@ -1124,19 +1138,6 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="text-sm">Description</label>
-                    <textarea
-                      name="description"
-                      value={formData.description}
-                      onChange={handleInputChange}
-                      className="w-full mt-1 p-2 border rounded"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm">
                         Password (only change to reset)
@@ -1157,7 +1158,8 @@ const BranchManagement = () => {
                         className="w-full mt-1 p-2 border rounded"
                       />
                     </div>
-                  </div>
+                    </div>
+                  </fieldset>
                   <div className="flex gap-3">
                     <button
                       type="button"

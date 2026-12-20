@@ -4,6 +4,7 @@ import Sidebar from "./Sidebar";
 import Header from "./Header";
 import Dashboard from "../dashboard/Dashboard";
 import StaffManagement from "../staff/StaffManagement";
+import IdCardDesigner from "../idCards/IdCardDesigner";
 import BookingManagement from "../bookings/BookingManagement";
 import AssignedBookings from "../bookings/AssignedBookings";
 import ClientManagement from "../clients/ClientManagement";
@@ -24,6 +25,7 @@ import LoanManagement from "../loans/LoanManagement";
 import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
 import StaffLocationTracking from "../../pages/StaffLocationTracking";
 import ProfilePage from "../profile/ProfilePage";
+import WhatsAppInbox from "../whatsapp/WhatsAppInbox";
 import WhatsAppLogs from "../whatsapp/WhatsAppLogs";
 import ActivityLogs from "../activity/ActivityLogs";
 import WhatsAppFeedbackPage from "../whatsapp/WhatsAppFeedbackPage";
@@ -39,6 +41,7 @@ const DashboardLayout = () => {
       "/company": "company",
       "/branch": "company",
       "/staff": "staff",
+      "/id-card-designer": "id-card-designer",
       "/salary-management": "salary",
       "/my-salary": "my-salary",
       "/bookings": "bookings",
@@ -59,6 +62,7 @@ const DashboardLayout = () => {
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
       "/profile": "profile",
+      "/whatsapp-inbox": "whatsapp-inbox",
       "/whatsapp-logs": "whatsapp-logs",
       "/activity-logs": "activity-logs",
     };
@@ -91,6 +95,12 @@ const DashboardLayout = () => {
       case "staff":
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <StaffManagement />;
+
+      case "id-card-designer":
+        if (!hasAccess(["chairman", "admin"])) {
+          return <p className="p-4">You do not have access to ID Card Designer.</p>;
+        }
+        return <IdCardDesigner />;
 
       case "salary":
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
@@ -185,6 +195,10 @@ const DashboardLayout = () => {
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <ActivityLogs />;
 
+      case "whatsapp-inbox":
+        if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
+        return <WhatsAppInbox />;
+
       case "whatsapp-logs":
         if (!hasAccess(["chairman", "admin"])) return <Dashboard />;
         return <WhatsAppLogs />;
@@ -206,6 +220,7 @@ const DashboardLayout = () => {
       "/company": "company",
       "/branch": "company",
       "/staff": "staff",
+      "/id-card-designer": "id-card-designer",
       "/salary-management": "salary",
       "/my-salary": "my-salary",
       "/bookings": "bookings",
@@ -226,6 +241,7 @@ const DashboardLayout = () => {
       "/special-reports": "special-reports",
       "/location-tracking": "location-tracking",
       "/profile": "profile",
+      "/whatsapp-inbox": "whatsapp-inbox",
       "/whatsapp-logs": "whatsapp-logs",
       "/activity-logs": "activity-logs",
     };
@@ -237,6 +253,7 @@ const DashboardLayout = () => {
       dashboard: "/",
       company: "/company",
       staff: "/staff",
+      "id-card-designer": "/id-card-designer",
       salary: "/salary-management",
       "my-salary": "/my-salary",
       bookings: "/bookings",
@@ -257,6 +274,7 @@ const DashboardLayout = () => {
       "special-reports": "/special-reports",
       "location-tracking": "/location-tracking",
       profile: "/profile",
+      "whatsapp-inbox": "/whatsapp-inbox",
       "whatsapp-logs": "/whatsapp-logs",
       "activity-logs": "/activity-logs",
     };
@@ -266,20 +284,64 @@ const DashboardLayout = () => {
     } catch (e) {}
   }, [activeTab]);
 
+  const pageTitles: Record<string, string> = {
+    dashboard: "Dashboard Overview",
+    company: "Branches",
+    staff: "Crew Management",
+    "id-card-designer": "ID Card Designer",
+    salary: "Salary Management",
+    "my-salary": "My Salary",
+    clients: "Clients",
+    bookings: "All Bookings",
+    "my-bookings": "My Bookings",
+    finance: "Finances",
+    loans: "Loans",
+    "request-loan": "Request Loan",
+    reimbursements: "Reimbursements",
+    "request-reimbursement": "Request Reimbursement",
+    "receive-payments": "Payments",
+    inventory: "Inventory",
+    attendance: "Attendance",
+    "my-attendance": "My Attendance",
+    "daily-expenses": "Expenses",
+    categories: "Service Categories",
+    "special-reports": "Reports",
+    "location-tracking": "Observer",
+    profile: "Profile",
+    "activity-logs": "Activity Logs",
+    "whatsapp-inbox": "WhatsApp Inbox",
+    "whatsapp-logs": "WhatsApp Logs",
+    "whatsapp-feedback": "Feedback",
+    analytics: "Analytics",
+    "ai-insights": "AI Insights",
+    automation: "Automation",
+    integrations: "Integrations",
+  };
+
+  const navigateToTab = (tab: string) => {
+    if (tab === "id-card-designer") {
+      window.history.replaceState({}, "", "/id-card-designer");
+    }
+    setActiveTab(tab);
+  };
+
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className={`crm-layout flex h-screen ${activeTab === "dashboard" ? "crm-dashboard-view" : "crm-workspace-view"}`}>
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateToTab}
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}
       />
 
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header setSidebarOpen={setSidebarOpen} setActiveTab={setActiveTab} />
-
-        <main className="flex-1 overflow-auto bg-gray-50 p-4">
-          <div className="w-full max-w-full mx-auto px-0 sm:px-6 lg:px-8">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+        <main className="crm-main flex-1 overflow-auto">
+          <Header dashboard title={pageTitles[activeTab] || activeTab}
+            setSidebarOpen={setSidebarOpen} setActiveTab={navigateToTab} />
+          <div
+            key={activeTab}
+            className={`w-full max-w-full mx-auto ${activeTab === "dashboard" ? "" : "crm-workspace-content"}`}
+          >
             {renderContent()}
           </div>
         </main>

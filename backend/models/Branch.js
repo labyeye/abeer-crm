@@ -20,6 +20,17 @@ const branchSchema = new mongoose.Schema(
       required: [true, "Company phone is required"],
       trim: true,
     },
+    alternateEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      match: [/^\S+@\S+\.\S+$/, "Please enter a valid alternate email"],
+    },
+    alternatePhone: {
+      type: String,
+      trim: true,
+      match: [/^\d{10}$/, "Alternate phone must be 10 digits"],
+    },
     companyWebsite: {
       type: String,
       trim: true,

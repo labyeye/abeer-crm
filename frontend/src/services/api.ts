@@ -769,6 +769,10 @@ export const taskAPI = {
 };
 
 export const dailyExpensesAPI = {
+  getFixedSummary: async () => {
+    const response = await api.get("/daily-expenses/summary/fixed");
+    return response.data;
+  },
   getExpenses: async (params?: QueryParams) => {
     const response = await api.get("/daily-expenses", { params });
     return response.data;
@@ -1215,6 +1219,10 @@ export const activityAPI = {
 };
 
 export const whatsappAPI = {
+  getInbox: async () => (await api.get("/whatsapp/inbox")).data,
+  getInboxMessages: async (phone: string) => (await api.get(`/whatsapp/inbox/${phone}`)).data,
+  sendInboxReply: async (phone: string, text: string) =>
+    (await api.post(`/whatsapp/inbox/${phone}`, { text })).data,
   send: async (data: {
     to: string;
     recipientName?: string;

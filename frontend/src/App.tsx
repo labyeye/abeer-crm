@@ -7,14 +7,15 @@ import PublicBookingPdfPage from "./pages/PublicBookingPdfPage";
 import PublicReceivePaymentPdfPage from "./pages/PublicReceivePaymentPdfPage";
 import PublicDuesStatementPage from "./pages/PublicDuesStatementPage";
 import DashboardLayout from "./components/layout/DashboardLayout";
-import LoadingSpinner from "./components/ui/LoadingSpinner";
+import AppLoading from "./components/ui/AppLoading";
 import LocationGuard from "./components/location/LocationGuard";
 import FeedbackHost from "./components/ui/Feedback";
+import ExportPreviewHost from "./components/ui/ExportPreviewHost";
 
 function AppContent() {
   const { user, loading } = useAuth();
   if (loading) {
-    return <LoadingSpinner />;
+    return <AppLoading />;
   }
   if (!user) {
     return <LoginPage />;
@@ -55,6 +56,7 @@ function App() {
           <LocationProvider>
             <AppContent />
             <FeedbackHost />
+          <ExportPreviewHost />
           </LocationProvider>
         </NotificationProvider>
       </ThemeProvider>

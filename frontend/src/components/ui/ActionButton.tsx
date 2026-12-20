@@ -11,7 +11,7 @@ import React from "react";
  * or the <ActionButton> component below.
  */
 const BASE =
-  "inline-flex items-center justify-center p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 disabled:opacity-50 disabled:hover:scale-100";
+  "crm-action-button inline-flex items-center justify-center p-2 rounded-xl text-white shadow-sm hover:scale-110 transition-transform duration-200 disabled:opacity-50 disabled:hover:scale-100";
 
 export const ACTION_BTN = {
   view: `${BASE} bg-primary`,

@@ -1,7 +1,10 @@
-import { Edit, Trash2 } from "lucide-react";
+import { categoryBadgeClass } from "../../utils/badgeTone";
+import PageSkeleton from "../ui/PageSkeleton";
+import { Edit, Trash2, Plus, X, Info } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { serviceCategoryAPI } from "../../services/api";
+import RecordDetailsModal from "../ui/RecordDetailsModal";
 import { ACTION_BTN } from "../ui/ActionButton";
 
 const CategoryManagement: React.FC = () => {
@@ -14,6 +17,12 @@ const CategoryManagement: React.FC = () => {
   const [bulkInput, setBulkInput] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [details, setDetails] = useState<any>(null);
+  const closeForm = () => {
+    setFormOpen(false); setEditingId(null); setName(""); setTypes([]);
+    setTypeInput(""); setBulkInput(""); setShowBulk(false);
+  };
 
   const fetchCategories = async () => {
     try {
@@ -65,6 +74,7 @@ const CategoryManagement: React.FC = () => {
       setTypeInput("");
       setTypes([]);
       setEditingId(null);
+      closeForm();
       fetchCategories();
       try {
         window.dispatchEvent(new CustomEvent("serviceCategoriesUpdated"));
@@ -110,10 +120,18 @@ const CategoryManagement: React.FC = () => {
         </p>
       </div>
 
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 card-hover card-animate">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">
-          Add/Edit Category
-        </h3>
+      <div className="flex justify-end">
+        <button type="button" className="crm-service-add" onClick={() => setFormOpen(true)}>
+          <Plus size={16}/> Add Service
+        </button>
+      </div>
+      {formOpen && <div className="crm-record-overlay" onMouseDown={closeForm}>
+      <section role="dialog" aria-modal="true" aria-label="Service category" className="crm-record-modal crm-service-form" onMouseDown={e => e.stopPropagation()}>
+        <header>
+          <div><small>Service categories</small><h2>{editingId ? "Edit Service" : "Add Service"}</h2></div>
+          <button type="button" onClick={closeForm} aria-label="Close"><X size={18}/></button>
+        </header>
+        <div className="crm-record-content">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -259,9 +277,11 @@ const CategoryManagement: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </section>
+      </div>}
 
-      {}
+      {details && <RecordDetailsModal title="Service details" name={details.name} createdBy={details.createdBy} createdAt={details.createdAt} onClose={() => setDetails(null)}/>}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="p-4 bg-gray-50 border-b border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900">
@@ -269,9 +289,7 @@ const CategoryManagement: React.FC = () => {
           </h3>
         </div>
         {loading ? (
-          <div className="flex justify-center items-center py-12">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-600"></div>
-          </div>
+          <PageSkeleton variant="table" />
         ) : categories.length === 0 ? (
           <div className="text-center py-12 text-gray-500">
             <p>No categories found. Add your first category above.</p>
@@ -310,7 +328,7 @@ const CategoryManagement: React.FC = () => {
                         ).map((type, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary-100 text-primary-700"
+                            className={categoryBadgeClass(type)}
                           >
                             {type}
                           </span>
@@ -319,8 +337,11 @@ const CategoryManagement: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-3">
+                        <button type="button" className={ACTION_BTN.view} title="Service details" onClick={() => setDetails(c)}><Info size={16}/></button>
                         <button
                           onClick={() => {
+                            setFormOpen(true);
+                            setShowBulk(false);
                             setEditingId(c._id);
                             setName(c.name || "");
                             setTypes(
@@ -331,7 +352,6 @@ const CategoryManagement: React.FC = () => {
                                   : [],
                             );
                             setTypeInput("");
-                            window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
                           className={ACTION_BTN.edit}
                           title="Edit Category"

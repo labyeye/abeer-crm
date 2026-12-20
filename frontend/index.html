@@ -4,10 +4,16 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/boot.css" />
     <title>Abeer Motion Picture Pvt Ltd</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot-placeholder"><div class="boot-shell" role="status" aria-label="Loading"><aside class="boot-sidebar"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></aside><main class="boot-main"><b class="boot-title"></b><div class="boot-cards"><div class="boot-card"><i></i><div><b></b><b></b></div></div><div class="boot-card"><i></i><div><b></b><b></b></div></div><div class="boot-card"><i></i><div><b></b><b></b></div></div><div class="boot-card"><i></i><div><b></b><b></b></div></div></div><div class="boot-panels"><div class="boot-panel"><b></b><i></i></div><div class="boot-panel"><b></b><i></i></div><div class="boot-panel"><b></b><i></i></div><div class="boot-panel"><b></b><i></i></div></div></main></div></div></div>
+    <script>
+      try {
+        if (!localStorage.getItem("token")) document.getElementById("boot-placeholder").classList.add("boot-guest");
+      } catch (_) {}
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

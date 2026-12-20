@@ -1,3 +1,6 @@
+import IndiaAddressFields from "../common/IndiaAddressFields";
+import PageSkeleton from "../ui/PageSkeleton";
+import ClientName from "../dashboard/ClientName";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Users,
@@ -77,6 +80,7 @@ const ClientManagement = () => {
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isFormCategoryDropdownOpen, setIsFormCategoryDropdownOpen] =
     useState(false);
@@ -323,28 +327,22 @@ const ClientManagement = () => {
       case "lead":
         return "bg-amber-100 text-amber-700";
       default:
-        return "bg-gray-50 text-gray-700";
+        return "crm-category-badge crm-category-default";
     }
   };
 
   const getCategoryBadgeClasses = (category: string) => {
     switch (category) {
       case "individual":
-        return "bg-primary text-white";
+        return "crm-category-badge crm-category-individual";
       case "professional":
-        return "bg-secondary text-white";
+        return "crm-category-badge crm-category-professional";
       default:
         return "bg-gray-50 text-gray-700";
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   return (
     <>
@@ -416,115 +414,41 @@ const ClientManagement = () => {
 
           <div className="flex items-center gap-2 w-full md:w-auto">
 
-            <div className="grid grid-cols-2 sm:flex gap-2 flex-grow">
-              {}
-              {isChairman && (
-                <div className="relative flex-1 sm:min-w-[160px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsBranchDropdownOpen(!isBranchDropdownOpen);
-                      setIsStatusDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                  >
-                    <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
-                    <span className="flex-1 text-left truncate">
-                      {selectedBranchFilter === ""
-                        ? "All Branches"
-                        : branches.find((b) => b._id === selectedBranchFilter)
-                            ?.companyName || "All Branches"}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isBranchDropdownOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-
-                  {isBranchDropdownOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-[60]"
-                        onClick={() => setIsBranchDropdownOpen(false)}
-                      />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto">
-                        <button
-                          onClick={() => {
-                            setSelectedBranchFilter("");
-                            setIsBranchDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${selectedBranchFilter === "" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          All Branches
-                        </button>
-                        {branches.map((branch) => (
-                          <button
-                            key={branch._id}
-                            onClick={() => {
-                              setSelectedBranchFilter(branch._id);
-                              setIsBranchDropdownOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${selectedBranchFilter === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                          >
-                            <div className="font-medium">
-                              {branch.companyName}
-                            </div>
-                            <div className="text-[10px] opacity-70 font-normal">
-                              {branch.name}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </>
+            <div className="crm-client-filters"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node)) setFiltersOpen(false);
+              }}
+              onKeyDown={(event) => { if (event.key === "Escape") setFiltersOpen(false); }}>
+              <button type="button" className="crm-client-filter-trigger" aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen(!filtersOpen)}>
+                <Filter size={16} /> Filters <ChevronDown size={14} />
+              </button>
+              {filtersOpen && (
+                <div className="crm-client-filter-panel">
+                  {isChairman && (
+                    <label>
+                      Branch
+                      <select value={selectedBranchFilter} onChange={(e) => setSelectedBranchFilter(e.target.value)}>
+                        <option value="">All Branches</option>
+                        {branches.map((branch) => <option key={branch._id} value={branch._id}>
+                          {branch.companyName || branch.name}
+                        </option>)}
+                      </select>
+                    </label>
                   )}
+                  <label>
+                    Status
+                    <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                      {["all", "active", "inactive", "lead"].map((status) => (
+                        <option key={status} value={status}>{status === "all" ? "All Status" : status[0].toUpperCase() + status.slice(1)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => { setSelectedBranchFilter(""); setFilterStatus("all"); }}>
+                    Reset filters
+                  </button>
                 </div>
               )}
-
-              {}
-              <div className="relative flex-1 sm:min-w-[130px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsStatusDropdownOpen(!isStatusDropdownOpen);
-                    setIsBranchDropdownOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between pl-4 pr-3 py-2.5 bg-white border ${isStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                >
-                  <span className="truncate">
-                    {filterStatus === "all"
-                      ? "All Status"
-                      : filterStatus.charAt(0).toUpperCase() +
-                        filterStatus.slice(1)}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isStatusDropdownOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-
-                {isStatusDropdownOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-[60]"
-                      onClick={() => setIsStatusDropdownOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 overflow-hidden">
-                      {["all", "active", "inactive", "lead"].map((status) => (
-                        <button
-                          key={status}
-                          onClick={() => {
-                            setFilterStatus(status);
-                            setIsStatusDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          {status === "all"
-                            ? "All Status"
-                            : status.charAt(0).toUpperCase() + status.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
             </div>
           </div>
           <ImportButton
@@ -591,10 +515,10 @@ const ClientManagement = () => {
             filteredClients.map((client) => (
               <div key={client._id} className="overflow-hidden">
                 {}
-                <div className="bg-primary px-4 py-3 flex items-center justify-between">
+                <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-white text-sm">
-                      {client.name}
+                      <ClientName name={client.name} />
                     </p>
                     <p className="text-xs text-white/70">{client.phone}</p>
                   </div>
@@ -650,7 +574,7 @@ const ClientManagement = () => {
 
         {}
         <div className="hidden md:block overflow-x-auto bg-white rounded-xl shadow-sm border border-gray-100">
-          <table className="min-w-full">
+          <table data-native-filters="1" className="min-w-full">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -690,7 +614,7 @@ const ClientManagement = () => {
                 filteredClients.map((client) => (
                   <tr key={client._id} className="hover:bg-gray-50 transition">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      {client.name}
+                      <ClientName name={client.name} />
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {client.phone}
@@ -768,7 +692,7 @@ const ClientManagement = () => {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="p-6 space-y-6">
+              <form onSubmit={handleSubmit} className="p-4 md:p-6 space-y-3 client-management-form">
                 {}
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
@@ -1088,112 +1012,6 @@ const ClientManagement = () => {
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       />
                     </div>
-                  </div>
-                </div>
-
-                {}
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Address
-                  </h3>
-                  <div className="gap-6">
-                    <div className="md:col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Street Address
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.address.street}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              street: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-                    <div className="grid grid-cols-3 gap-6 mt-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          City
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.address.city}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              address: {
-                                ...formData.address,
-                                city: e.target.value,
-                              },
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          State
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.address.state}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              address: {
-                                ...formData.address,
-                                state: e.target.value,
-                              },
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          PIN Code
-                        </label>
-                        <input
-                          type="text"
-                          value={formData.address.pincode}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              address: {
-                                ...formData.address,
-                                pincode: e.target.value,
-                              },
-                            })
-                          }
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {}
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Login Credentials
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
-                </div>
-
-                {}
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
-                    Additional Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Status *
@@ -1253,7 +1071,50 @@ const ClientManagement = () => {
                       </div>
                     </div>
 
-                    <div className="md:col-span-2">
+                  </div>
+                </div>
+
+                {}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Address
+                  </h3>
+                  <div className="client-address-layout">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Street Address
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.address.street}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            address: {
+                              ...formData.address,
+                              street: e.target.value,
+                            },
+                          })
+                        }
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      />
+                    </div>
+                    <IndiaAddressFields
+                      value={{ city: formData.address.city || "", state: formData.address.state || "", pincode: formData.address.pincode || "" }}
+                      onChange={patch => setFormData(prev => ({ ...prev, address: { ...prev.address, ...patch } }))}
+                    />
+                  </div>
+                </div>
+
+
+                {}
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Additional Information
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                    <div className="client-notes-row">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Notes
                       </label>

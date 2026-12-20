@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useState } from "react";
 import { whatsappAPI } from "../../services/api";
@@ -151,7 +152,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
       {/* Table */}
       <div className="bg-white rounded-xl border overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Loading…</div>
+          <PageSkeleton variant="table" />
         ) : feedbacks.length === 0 ? (
           <div className="p-8 text-center text-gray-400">
             <Star className="w-10 h-10 mx-auto mb-2 opacity-30" />

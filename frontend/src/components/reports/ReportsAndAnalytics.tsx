@@ -1,3 +1,5 @@
+import { exportTabularData } from "../../utils/uiEnhancer";
+import { notify } from "../ui/Feedback";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
@@ -474,12 +476,11 @@ const ReportsAndAnalytics = () => {
     });
   };
 
-  const handleExportData = (type: string) => {
-    addNotification({
-      type: "info",
-      title: "Export Started",
-      message: `${type} data export has been initiated`,
-    });
+  const handleExportData = (origin: HTMLElement) => {
+    void origin;
+    exportTabularData("Monthly performance", ["Month", "Revenue", "Bookings", "Clients", "Satisfaction"],
+      monthlyPerformance.map(r => [r.month, String(r.revenue), String(r.bookings), String(r.clients), String(r.satisfaction)]), "xls")
+      .catch(error => notify.error(error.message || "Export failed"));
   };
 
   const maxRevenue = Math.max(...monthlyPerformance.map((m) => m.revenue));
@@ -499,7 +500,7 @@ const ReportsAndAnalytics = () => {
         </div>
         <div className="flex space-x-3">
           <button
-            onClick={() => handleExportData("Analytics")}
+            onClick={e => handleExportData(e.currentTarget)}
             className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-all duration-200 flex items-center"
           >
             <Download className="w-4 h-4 mr-2" />

@@ -1,5 +1,6 @@
 import React, { ComponentType, SVGProps } from "react";
 import AnimatedNumber from "./AnimatedNumber";
+import DashboardMetricCard from "./DashboardMetricCard";
 
 interface StatCardProps {
   title: string;
@@ -11,6 +12,10 @@ interface StatCardProps {
   iconColor?: string;
   iconBg?: string;
   gradient?: boolean;
+  dashboard?: boolean;
+  detail?: string;
+  percent?: number | null;
+  bars?: number[];
 }
 
 const StatCard: React.FC<StatCardProps> = ({
@@ -22,6 +27,10 @@ const StatCard: React.FC<StatCardProps> = ({
   color,
   iconColor = "text-white",
   iconBg,
+  dashboard = true,
+  detail: metricDetail,
+  percent,
+  bars,
 }) => {
   const numericValue =
     typeof value === "number"
@@ -41,6 +50,11 @@ const StatCard: React.FC<StatCardProps> = ({
     }
     return <>{value}</>;
   };
+
+  if (dashboard) {
+    const detail = metricDetail || change || (/month/i.test(title) ? "This month" : undefined);
+    return <DashboardMetricCard title={title} value={renderValue()} icon={Icon} detail={detail} percent={percent} bars={bars} />;
+  }
 
   const iconBgClass = iconBg || color || "bg-primary";
   const iconColorClass = iconColor;

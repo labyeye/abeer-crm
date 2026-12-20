@@ -1,3 +1,5 @@
+import { chooseExport } from "../../utils/exportPreview";
+import PageSkeleton from "../ui/PageSkeleton";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -226,12 +228,7 @@ const BookingManagement = () => {
   const [gstExportYear, setGstExportYear] = useState(new Date().getFullYear());
   const [gstExportLoading, setGstExportLoading] = useState(false);
 
-  const [isFilterBranchDropdownOpen, setIsFilterBranchDropdownOpen] =
-    useState(false);
-  const [isFilterClientDropdownOpen, setIsFilterClientDropdownOpen] =
-    useState(false);
-  const [isFilterStatusDropdownOpen, setIsFilterStatusDropdownOpen] =
-    useState(false);
+  const [bookingFiltersOpen, setBookingFiltersOpen] = useState(false);
   const [isFormClientDropdownOpen, setIsFormClientDropdownOpen] =
     useState(false);
   const [isFormBranchDropdownOpen, setIsFormBranchDropdownOpen] =
@@ -2096,13 +2093,28 @@ const BookingManagement = () => {
         b2cs: Array.from(b2csMap.values()),
       };
 
+      const allHeads = registerRows.length ? Object.keys(registerRows[0]) : [];
+      if (!allHeads.length) {
+        addNotification({ type: "info", title: "GST export", message: "No invoices found for this period." });
+        return;
+      }
+      const selection = await chooseExport({
+        title: "GST sales register",
+        heads: allHeads,
+        rows: registerRows.map(row => allHeads.map(h => String(row[h] ?? ""))),
+        format,
+        locked: format === "json",
+        note: format === "json" ? "Preview shows the sales register. GSTR-1 JSON keeps its required filing structure and fields." : undefined,
+      });
+      if (!selection) return;
+
       if (format === "xls") {
         const esc = (v: unknown) =>
           String(v ?? "")
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;");
-        const heads = registerRows.length ? Object.keys(registerRows[0]) : [];
+        const heads = selection.indices.map(i => allHeads[i]);
         const numCols = new Set([
           "Taxable Value",
           "GST Rate %",
@@ -2275,17 +2287,11 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
     }, 0),
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   return (
     <>
-      <div className="space-y-6 page-animate w-full">
+      <div className="space-y-6 page-animate w-full booking-page-layout">
         {}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-4">
           <StatCard
@@ -2351,8 +2357,8 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
         </div>
 
         {}
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="booking-toolbar-section">
+          <div className="crm-bookings-toolbar flex flex-wrap items-center gap-2">
             <div className="relative flex-1 w-full sm:w-auto sm:min-w-[200px]">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
               <input
@@ -2363,191 +2369,44 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-xl text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
-            <div className="contents sm:flex sm:flex-row sm:items-center sm:gap-3 sm:w-auto">
-
-              <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
-                {}
-                <div className="relative flex-1 sm:min-w-[160px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFilterBranchDropdownOpen(
-                        !isFilterBranchDropdownOpen,
-                      );
-                      setIsFilterClientDropdownOpen(false);
-                      setIsFilterStatusDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                  >
-                    <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
-                    <span className="flex-1 text-left truncate">
-                      {filterBranch === "all"
-                        ? "All Branches"
-                        : branches.find((b) => b._id === filterBranch)?.name ||
-                          "All Branches"}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterBranchDropdownOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-
-                  {isFilterBranchDropdownOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-[60]"
-                        onClick={() => setIsFilterBranchDropdownOpen(false)}
-                      />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto scrollbar-hide">
-                        <button
-                          onClick={() => {
-                            setFilterBranch("all");
-                            setIsFilterBranchDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          All Branches
-                        </button>
-                        {branches.map((br) => (
-                          <button
-                            key={br._id}
-                            onClick={() => {
-                              setFilterBranch(br._id);
-                              setIsFilterBranchDropdownOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === br._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                          >
-                            {br.name}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {}
-                <div className="relative flex-1 sm:min-w-[160px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFilterClientDropdownOpen(
-                        !isFilterClientDropdownOpen,
-                      );
-                      setIsFilterBranchDropdownOpen(false);
-                      setIsFilterStatusDropdownOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                  >
-                    <span className="truncate">
-                      {filterClient === "all"
-                        ? "All Clients"
-                        : clients.find((c) => c._id === filterClient)?.name ||
-                          "All Clients"}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterClientDropdownOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-
-                  {isFilterClientDropdownOpen && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-[60]"
-                        onClick={() => setIsFilterClientDropdownOpen(false)}
-                      />
-                      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[280px] overflow-y-auto scrollbar-hide">
-                        <button
-                          onClick={() => {
-                            setFilterClient("all");
-                            setIsFilterClientDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          All Clients
-                        </button>
-                        {clients.map((cl) => (
-                          <button
-                            key={cl._id}
-                            onClick={() => {
-                              setFilterClient(cl._id);
-                              setIsFilterClientDropdownOpen(false);
-                            }}
-                            className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === cl._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                          >
-                            {cl.name}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {}
-              <div className="relative flex-1 sm:flex-none sm:w-full sm:min-w-[160px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFilterStatusDropdownOpen(!isFilterStatusDropdownOpen);
-                    setIsFilterBranchDropdownOpen(false);
-                    setIsFilterClientDropdownOpen(false);
-                  }}
-                  className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterStatusDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl transition-all outline-none text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                >
-                  <span className="truncate">
-                    {filterStatus === "all"
-                      ? "All Status"
-                      : filterStatus.charAt(0).toUpperCase() +
-                        filterStatus.slice(1).replace("_", " ")}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isFilterStatusDropdownOpen ? "rotate-180" : ""}`}
-                  />
+            <div className="crm-client-filters booking-filter-menu"
+              onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setBookingFiltersOpen(false); }}
+              onKeyDown={(e) => { if (e.key === "Escape") setBookingFiltersOpen(false); }}>
+                <button type="button" className="crm-client-filter-trigger"
+                  aria-expanded={bookingFiltersOpen} onClick={() => setBookingFiltersOpen(open => !open)}>
+                  <Filter size={16} /> Filters <ChevronDown size={14} />
                 </button>
-
-                {isFilterStatusDropdownOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-[60]"
-                      onClick={() => setIsFilterStatusDropdownOpen(false)}
-                    />
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 animate-in fade-in slide-in-from-top-2 duration-200">
-                      {[
-                        "all",
-                        "enquiry",
-                        "pending",
-                        "confirmed",
-                        "in_progress",
-                        "completed",
-                        "cancelled",
-                      ].map((status) => (
-                        <button
-                          key={status}
-                          onClick={() => {
-                            setFilterStatus(status);
-                            setIsFilterStatusDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterStatus === status ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                        >
-                          {status === "all"
-                            ? "All Status"
-                            : status.charAt(0).toUpperCase() +
-                              status.slice(1).replace("_", " ")}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
+                {bookingFiltersOpen && <div className="crm-client-filter-panel">
+                  <label>Branch
+                    <select value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
+                      <option value="all">All Branches</option>
+                      {branches.map(b => <option key={b._id} value={b._id}>{b.name}</option>)}
+                    </select>
+                  </label>
+                  <label>Client
+                    <select value={filterClient} onChange={e => setFilterClient(e.target.value)}>
+                      <option value="all">All Clients</option>
+                      {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                  <label>Status
+                    <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+                      {["all", "enquiry", "pending", "confirmed", "in_progress", "completed", "cancelled"].map(status =>
+                        <option key={status} value={status}>{status === "all" ? "All Status" : status[0].toUpperCase() + status.slice(1).replace("_", " ")}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => { setFilterBranch("all"); setFilterClient("all"); setFilterStatus("all"); }}>Reset filters</button>
+                </div>}
             </div>
             {user?.role !== "staff" && (
               <>
                 <button
                   onClick={() => setShowGstExportModal(true)}
-                  title="Export GST Data"
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl shadow-sm hover:bg-gray-50 transition-all active:scale-95 text-sm font-medium whitespace-nowrap"
+                  type="button"
+                  hidden
+                  data-crm-export-extra="GST Export"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>GST Export</span>
+                  GST Export
                 </button>
                 <button
                   onClick={handleAddBooking}
@@ -2659,8 +2518,8 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
 
 
         {}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
+        <div className="booking-table-section hidden lg:block overflow-x-auto">
+          <table data-native-filters="1" className="min-w-full bg-white rounded-xl shadow-sm border border-gray-200">
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-4 py-2 text-left text-sm font-semibold text-gray-700">
@@ -2951,7 +2810,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                 className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
               >
                 {}
-                <div className="bg-primary px-4 py-3 flex justify-between items-center">
+                <div className="crm-mobile-card-heading px-4 py-3 flex justify-between items-center">
                   <span className="text-white font-bold text-sm tracking-wide">
                     {booking.bookingNumber}
                   </span>
@@ -3174,7 +3033,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
       {}
       {(showAddModal || showEditModal) && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white shadow-2xl shadow-black/50 booking-form-scroll rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
             <div className="p-6">
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-semibold">

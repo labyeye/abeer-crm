@@ -68,7 +68,7 @@ export const SearchableSelect = ({
   };
 
   return (
-    <div className="relative">
+    <div className="relative crm-searchable-picker">
       <button
         type="button"
         id={id}
@@ -90,7 +90,7 @@ export const SearchableSelect = ({
       {open && (
         <>
           <div className="fixed inset-0 z-[60]" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 right-0 top-full mt-1 z-[70] bg-white border border-gray-200 rounded-lg shadow-xl max-h-64 overflow-y-auto">
+          <div className="crm-dropdown-panel absolute left-0 right-0 top-full mt-1 z-[70] bg-white border border-gray-200 rounded-lg shadow-xl max-h-64 overflow-y-auto">
             <input
               autoFocus
               value={q}

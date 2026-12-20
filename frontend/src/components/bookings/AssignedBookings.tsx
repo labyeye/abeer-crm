@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useEffect, useState, useRef } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { bookingAPI } from "../../services/api";
@@ -221,10 +222,7 @@ const AssignedBookings: React.FC = () => {
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         {loading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-gray-500">Loading bookings...</p>
-          </div>
+          <PageSkeleton variant="table" />
         ) : filteredBookings.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500">No bookings found.</p>
@@ -376,10 +374,7 @@ const AssignedBookings: React.FC = () => {
       </div>
       <div className="block sm:hidden">
         {loading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-gray-500">Loading bookings...</p>
-          </div>
+          <PageSkeleton variant="table" />
         ) : filteredBookings.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-gray-500">No bookings found.</p>

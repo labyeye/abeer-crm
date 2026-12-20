@@ -91,6 +91,61 @@ router.delete(
   }),
 );
 
+// CRM inbox conversations and replies.
+const InboxMessage = require("../models/WhatsAppInboxMessage");
+const whatsappService = require("../services/whatsappService");
+const inboxHandler = require("../utils/asyncHandler");
+
+router.get("/inbox", protect, authorize("chairman", "admin"), inboxHandler(async (req, res) => {
+  const conversations = await InboxMessage.aggregate([
+    { $sort: { sentAt: -1 } },
+    { $group: { _id: "$phone", latest: { $first: "$$ROOT" },
+      unread: { $sum: { $cond: [{ $and: [
+        { $eq: ["$direction", "incoming"] }, { $eq: [{ $ifNull: ["$readAt", null] }, null] }
+      ] }, 1, 0] } } } },
+    { $sort: { "latest.sentAt": -1 } },
+  ]);
+  // WhatsApp does not provide profile photos in incoming webhooks. Use a
+  // matching CRM staff photo when one is available.
+  const Staff = require("../models/Staff");
+  const normalizePhone = value => {
+    const digits = String(value || "").replace(/\D/g, "");
+    return digits.length === 10 ? `91${digits}` : digits;
+  };
+  const staff = await Staff.find({ avatarUrl: { $exists: true, $ne: "" } })
+    .select("phone avatarUrl").lean();
+  const photos = new Map(staff.map(person => [normalizePhone(person.phone), person.avatarUrl]));
+  res.json({ success: true, data: conversations.map(conversation => ({
+    ...conversation, avatarUrl: photos.get(normalizePhone(conversation._id)) || "",
+  })) });
+}));
+
+router.get("/inbox/:phone", protect, authorize("chairman", "admin"), inboxHandler(async (req, res) => {
+  const phone = req.params.phone;
+  if (!/^\d{7,15}$/.test(phone)) return res.status(400).json({ success: false, message: "Invalid phone" });
+  const messages = await InboxMessage.find({ phone }).sort({ sentAt: -1 }).limit(200).lean();
+  await InboxMessage.updateMany({ phone, direction: "incoming", readAt: null }, { $set: { readAt: new Date() } });
+  res.json({ success: true, data: messages.reverse() });
+}));
+
+router.post("/inbox/:phone", protect, authorize("chairman", "admin"), inboxHandler(async (req, res) => {
+  const phone = req.params.phone;
+  const text = typeof req.body.text === "string" ? req.body.text.trim() : "";
+  if (!/^\d{7,15}$/.test(phone) || !text || text.length > 4096)
+    return res.status(400).json({ success: false, message: "Enter a valid message" });
+  try {
+    const result = await whatsappService.sendInboxText(phone, text);
+    const messageId = result?.messages?.[0]?.id;
+    if (!messageId) return res.status(502).json({ success: false, message: "WhatsApp did not confirm the send" });
+    const previous = await InboxMessage.findOne({ phone, contactName: { $nin: [null, ""] } }).sort({ sentAt: -1 });
+    const message = await InboxMessage.create({ phone, text, messageId, direction: "outgoing",
+      type: "text", contactName: previous?.contactName || "", sentAt: new Date() });
+    res.json({ success: true, data: message });
+  } catch (error) {
+    res.status(502).json({ success: false, message: "Could not send WhatsApp reply. Check the conversation window and WhatsApp configuration." });
+  }
+}));
+
 // ── WhatsApp Feedback ──────────────────────────────────────────────────────
 const WhatsAppFeedback = require("../models/WhatsAppFeedback");
 const asyncHandler = require("../utils/asyncHandler");

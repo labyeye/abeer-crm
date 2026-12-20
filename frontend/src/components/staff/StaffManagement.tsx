@@ -1,3 +1,6 @@
+import IndiaAddressFields from "../common/IndiaAddressFields";
+import { distinctBranchCode } from "../../utils/branchLabel";
+import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect } from "react";
 import {
   Users,
@@ -11,6 +14,8 @@ import {
   Loader2,
   Plus,
   ChevronDown,
+  Info,
+  Contact,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -18,11 +23,14 @@ import { staffAPI, branchAPI } from "../../services/api";
 import { useBranchFilter } from "../../hooks";
 import { BranchDropdown } from "../common/BranchDropdown";
 import PasswordInput from "../ui/PasswordInput";
+import RecordDetailsModal from "../ui/RecordDetailsModal";
 import { ACTION_BTN } from "../ui/ActionButton";
 
 import { SearchableSelect } from "../common/SearchableSelect";
 interface StaffMember {
   _id: string;
+  createdBy?: { name?: string } | string | null;
+  createdAt?: string;
   employeeId: string;
   name: string;
   phone: string;
@@ -180,8 +188,10 @@ const StaffManagement = () => {
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterBranch, setFilterBranch] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [recordDetails, setRecordDetails] = useState<StaffMember | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [formData, setFormData] = useState<StaffFormData>({
@@ -830,13 +840,13 @@ const StaffManagement = () => {
       ["Mother's Aadhar", aadhar.mother],
     ]);
     const job = rows([
-      ["Employee ID", staff.employeeId],
+      ["ID", staff.employeeId],
       ["Designation", staff.designation],
       ["Department", staff.department],
       ["Staff Type", cap(staff.staffType)],
       [
         "Branch",
-        [staff.branch?.name, staff.branch?.code ? `(${staff.branch.code})` : ""]
+        [staff.branch?.name, distinctBranchCode(staff.branch?.name, staff.branch?.code) ? `(${staff.branch.code})` : ""]
           .filter(filled)
           .join(" "),
       ],
@@ -1019,13 +1029,7 @@ const StaffManagement = () => {
     return matchesSearch && matchesStatus && matchesBranch;
   });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  if (loading) return <PageSkeleton variant="page" />;
 
   const getSalaryTypebadgeClasses = (salariesType?: string) => {
     const raw = (salariesType || "").toString().trim().toLowerCase();
@@ -1033,11 +1037,11 @@ const StaffManagement = () => {
     const t = raw.replace(/\s+/g, "_").replace(/-/g, "_");
     switch (t) {
       case "per_day":
-        return "bg-primary text-white";
+        return "crm-badge-day";
       case "per_task":
-        return "bg-secondary text-white";
+        return "crm-badge-task";
       case "monthly":
-        return "bg-primary text-white";
+        return "crm-badge-month";
       default:
         return "bg-gray-50 text-gray-700";
     }
@@ -1070,7 +1074,29 @@ const StaffManagement = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+          <div className="crm-staff-mobile-filters">
+            <button type="button" className="crm-client-filter-trigger" aria-expanded={mobileFiltersOpen}
+              onClick={() => setMobileFiltersOpen(open => !open)}>
+              <Filter size={16} /> Filters <ChevronDown size={14} />
+            </button>
+            {mobileFiltersOpen && <div className="crm-client-filter-panel">
+              <label>Status
+                <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+                  {["all", "active", "inactive", "terminated"].map(status =>
+                    <option key={status} value={status}>{status === "all" ? "All Status" : status[0].toUpperCase() + status.slice(1)}</option>)}
+                </select>
+              </label>
+              {user?.role === "chairman" && <label>Branch
+                <select value={filterBranch} onChange={e => setFilterBranch(e.target.value)}>
+                  <option value="all">All Branches</option>
+                  {branches.map(branch => <option key={branch._id} value={branch._id}>{branch.name}</option>)}
+                </select>
+              </label>}
+              <button type="button" onClick={() => { setFilterStatus("all"); setFilterBranch("all"); }}>Reset filters</button>
+              <button type="button" onClick={() => setMobileFiltersOpen(false)}>Done</button>
+            </div>}
+          </div>
+          <div className="crm-staff-desktop-filters grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
             {}
             <div className="relative flex-1 sm:min-w-[140px]">
               <button
@@ -1169,9 +1195,9 @@ const StaffManagement = () => {
                           className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterBranch === branch._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                         >
                           <div className="font-medium">{branch.name}</div>
-                          <div className="text-[10px] opacity-70 font-normal">
-                            {branch.code}
-                          </div>
+                          {distinctBranchCode(branch.name, branch.code) && <div className="text-[10px] opacity-70 font-normal">
+                            {distinctBranchCode(branch.name, branch.code)}
+                          </div>}
                         </button>
                       ))}
                     </div>
@@ -1204,7 +1230,7 @@ const StaffManagement = () => {
           filteredStaff.map((staff) => (
             <div key={staff._id} className="overflow-hidden">
               {}
-              <div className="bg-primary px-4 py-3 flex items-center gap-3">
+              <div className="crm-mobile-card-heading px-4 py-3 flex items-center gap-3">
                 <div className="flex-shrink-0">
                   {staff.avatarUrl ? (
                     <img
@@ -1271,6 +1297,12 @@ const StaffManagement = () => {
                     {String(staff.staffType).replace(/_/g, " ")}
                   </span>
                   <div className="flex items-center gap-1">
+                    <a href={"/id-card-designer?staff=" + encodeURIComponent(staff._id)} className={ACTION_BTN.view} title="Design or print ID card" aria-label="Design or print ID card"><Contact className="w-4 h-4"/></a>
+                    <button
+                      onClick={() => setRecordDetails(staff)}
+                      className={ACTION_BTN.view}
+                      title="Crew details"
+                    ><Info className="w-4 h-4"/></button>
                     <button
                       onClick={() => handleEditStaff(staff)}
                       className={ACTION_BTN.edit}
@@ -1288,7 +1320,7 @@ const StaffManagement = () => {
                     {staff.staffType === "per_day" && (
                       <button
                         onClick={() => setAttendanceModalStaff(staff)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        className={ACTION_BTN.view}
                         title="Attendance"
                       >
                         <Calendar className="w-4 h-4" />
@@ -1312,17 +1344,20 @@ const StaffManagement = () => {
       {}
       <div className="hidden md:block bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm divide-y divide-gray-100">
+          <table className="crm-crew-table w-full text-sm divide-y divide-gray-100">
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Staff
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                  Employee ID
+                  ID
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Designation
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Roles
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Department
@@ -1350,7 +1385,7 @@ const StaffManagement = () => {
             <tbody className="bg-white divide-y divide-gray-100">
               {filteredStaff.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-gray-500">
+                  <td colSpan={11} className="py-12 text-center text-gray-500">
                     <Users className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                     <p className="font-medium">No staff members found</p>
                     <p className="text-sm">
@@ -1394,24 +1429,18 @@ const StaffManagement = () => {
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-gray-700">
-                          {staff.designation}
-                        </span>
-                        {staff.additionalRoles &&
-                          staff.additionalRoles.length > 0 && (
-                            <div className="flex flex-wrap gap-1">
-                              {staff.additionalRoles.map((role) => (
-                                <span
-                                  key={role}
-                                  className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-purple-100 text-purple-700"
-                                >
-                                  {role.replace(/_/g, " ")}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                      </div>
+                      <span className="text-gray-700">{staff.designation}</span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {staff.additionalRoles?.length ? (
+                        <div className="flex items-center gap-1">
+                          {staff.additionalRoles.map(role => (
+                            <span key={role} className="crm-service-badge inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">
+                              {role.replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase())}
+                            </span>
+                          ))}
+                        </div>
+                      ) : <span className="crm-service-badge inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium">Staff</span>}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="text-gray-700">{staff.department}</span>
@@ -1421,7 +1450,7 @@ const StaffManagement = () => {
                         <div className="font-medium">
                           {staff.branch?.name || "-"}
                         </div>
-                        {staff.branch?.code && (
+                        {distinctBranchCode(staff.branch?.name, staff.branch?.code) && (
                           <div className="text-xs text-gray-500">
                             {staff.branch.code}
                           </div>
@@ -1447,13 +1476,19 @@ const StaffManagement = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${staff.isActive ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}
+                        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${staff.isActive ? "crm-badge-active" : "crm-badge-inactive"}`}
                       >
                         {staff.isActive ? "Active" : "Inactive"}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
+                        <a href={"/id-card-designer?staff=" + encodeURIComponent(staff._id)} className={ACTION_BTN.view} title="Design or print ID card" aria-label="Design or print ID card"><Contact className="w-4 h-4"/></a>
+                        <button
+                          onClick={() => setRecordDetails(staff)}
+                          className={ACTION_BTN.view}
+                          title="Crew details"
+                        ><Info className="w-4 h-4"/></button>
                         <button
                           onClick={() => handleEditStaff(staff)}
                           className={ACTION_BTN.edit}
@@ -1471,7 +1506,7 @@ const StaffManagement = () => {
                         {staff.staffType === "per_day" && (
                           <button
                             onClick={() => setAttendanceModalStaff(staff)}
-                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            className={ACTION_BTN.view}
                             title="Attendance"
                           >
                             <Calendar className="w-4 h-4" />
@@ -1497,6 +1532,7 @@ const StaffManagement = () => {
       </div>
 
       {}
+      {recordDetails && <RecordDetailsModal title="Crew details" name={recordDetails.name} createdBy={recordDetails.createdBy} createdAt={recordDetails.createdAt} onClose={() => setRecordDetails(null)}/>}
       {(showAddModal || showEditModal) && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl w-full max-w-7xl max-h-[90vh] overflow-y-auto">
@@ -1766,7 +1802,7 @@ const StaffManagement = () => {
                             className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                           />
                           <span className="text-sm text-gray-700 capitalize">
-                            {role.replace(/_/g, " ")}
+                            {role.replace(/_/g, " ").replace(/\b\w/g, char => char.toUpperCase())}
                           </span>
                         </label>
                       ))}
@@ -1844,70 +1880,10 @@ const StaffManagement = () => {
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        City *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.address.city}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              city: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        State *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.address.state}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              state: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        PIN Code *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={formData.address.pincode}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            address: {
-                              ...formData.address,
-                              pincode: e.target.value,
-                            },
-                          })
-                        }
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
-                    </div>
-                  </div>
+                  <IndiaAddressFields
+                      value={{ city: formData.address.city || "", state: formData.address.state || "", pincode: formData.address.pincode || "" }}
+                      onChange={patch => setFormData(prev => ({ ...prev, address: { ...prev.address, ...patch } }))} required
+                    />
                 </div>
               </div>
 

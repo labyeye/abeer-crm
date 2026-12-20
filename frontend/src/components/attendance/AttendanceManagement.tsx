@@ -1,3 +1,4 @@
+import PageSkeleton from "../ui/PageSkeleton";
 import { useState, useEffect } from "react";
 import {
   X,
@@ -7,6 +8,7 @@ import {
   XCircle,
   AlertTriangle,
   ChevronDown,
+  Search,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -648,10 +650,7 @@ const AttendanceManagement = () => {
           </div>
           <div className="p-6">
             {myAttendanceLoading ? (
-              <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                <p className="text-gray-600 mt-2">Loading your attendance...</p>
-              </div>
+              <PageSkeleton variant="table" />
             ) : myAttendanceHistory.length === 0 ? (
               <div className="text-center py-8">
                 <Calendar className="w-12 h-12 text-gray-400 mx-auto mb-4" />
@@ -934,14 +933,17 @@ const AttendanceManagement = () => {
       </div>
 
       {}
-      <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
-        <input
-          type="text"
-          placeholder="Search staff by name, ID, or designation..."
-          value={staffSearchTerm}
-          onChange={(e) => setStaffSearchTerm(e.target.value)}
-          className="border border-gray-200 p-3 rounded-lg w-full focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        />
+      <div className="crm-mobile-toolbar flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search staff by name, ID, or designation..."
+            value={staffSearchTerm}
+            onChange={(e) => setStaffSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl outline-none text-sm md:text-base shadow-sm"
+          />
+        </div>
       </div>
 
       {}

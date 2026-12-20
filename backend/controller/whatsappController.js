@@ -1,6 +1,7 @@
 const asyncHandler = require("../utils/asyncHandler");
 const ErrorResponse = require("../utils/ErrorResponse");
 const WhatsAppLog = require("../models/WhatsAppLog");
+const WhatsAppInboxMessage = require("../models/WhatsAppInboxMessage");
 const whatsapp = require("../services/whatsappService");
 
 // Meta's WhatsApp Manager "Custom" quick-reply buttons don't expose a
@@ -150,6 +151,26 @@ exports.handleWebhook = asyncHandler(async (req, res) => {
       for (const message of value.messages || []) {
         const from = message.from;
         if (!from) continue;
+
+        // Keep incoming messages for the CRM inbox while preserving automated replies.
+        if (message.id) {
+          const contact = (value.contacts || []).find(c => String(c.wa_id) === String(from));
+          const text = message.text?.body || message.button?.text ||
+            message.interactive?.button_reply?.title || message.interactive?.list_reply?.title ||
+            message[message.type]?.caption || `[${message.type || "message"}]`;
+          const timestamp = Number(message.timestamp) * 1000;
+          try {
+            await WhatsAppInboxMessage.updateOne({ messageId: message.id }, {
+              $setOnInsert: {
+                phone: String(from).replace(/\D/g, ""), contactName: contact?.profile?.name || "",
+                direction: "incoming", type: message.type || "text", text,
+                sentAt: Number.isFinite(timestamp) && timestamp > 0 ? new Date(timestamp) : new Date(),
+              }
+            }, { upsert: true });
+          } catch (err) {
+            console.error("Failed to save WhatsApp inbox message:", err.message);
+          }
+        }
 
         // Resolve button ID from either interactive messages or template quick-reply buttons
         let buttonId = null;

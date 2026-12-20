@@ -7,6 +7,7 @@ const ServiceCategorySchema = new mongoose.Schema(
     types: { type: [String], default: [] },
 
     type: { type: String },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     company: { type: mongoose.Schema.Types.ObjectId, ref: "Branch" },
   },
   { timestamps: true },

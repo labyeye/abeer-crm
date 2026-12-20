@@ -1,4 +1,7 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import ClientName from "./ClientName";
+import CrewNames from "./CrewNames";
+import { useEmptyTableColumns } from "./useEmptyTableColumns";
 import {
   Users,
   Calendar,
@@ -10,9 +13,19 @@ import {
   XCircle,
   AlertTriangle,
   Package,
-  Loader2,
+  Ticket,
+  User,
+  Camera as CameraIcon,
+  Phone,
+  CalendarDays,
+  MapPin,
+  Map as MapIcon,
+  Timer,
+  Zap,
 } from "lucide-react";
 import {
+  BarChart,
+  Bar,
   AreaChart,
   Area,
   LineChart,
@@ -38,6 +51,7 @@ import {
   loanAPI,
 } from "../../services/api";
 import StatCard from "../ui/StatCard";
+import DashboardMetricCard from "../ui/DashboardMetricCard";
 import AnimatedNumber from "../ui/AnimatedNumber";
 
 import { SearchableSelect } from "../common/SearchableSelect";
@@ -60,6 +74,7 @@ interface StaffStat {
   _id: string;
   name: string;
   status?: string;
+  avatarUrl?: string;
 }
 
 // Single definition of revenue, shared by the Monthly Revenue card and both
@@ -71,7 +86,7 @@ const isRevenueBooking = (b: any) => {
 
 // Revenue vs Expense vs Profit — last 6 months, fetched independently so the
 // monthly buckets are complete (the dashboard cards only load the current month).
-const ProfitChart = () => {
+const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
   const [data, setData] = useState<
     Array<{
       month: string;
@@ -82,6 +97,8 @@ const ProfitChart = () => {
     }>
   >([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -122,26 +139,35 @@ const ProfitChart = () => {
         const b = buckets.find((x) => x.key === keyOf(d));
         if (b) b[field] += Number(amount) || 0;
       };
-      const safe = async (fn: () => Promise<any>) => {
+      const load = async (fn: () => Promise<any>) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
         try {
-          return arr(await fn());
-        } catch {
-          return [];
+          const result = await Promise.race([
+            fn(),
+            new Promise((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error("Chart loading timed out")),
+                20000,
+              );
+            }),
+          ]);
+          return arr(result);
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       };
       const range = {
         startDate: start.toISOString(),
         endDate: end.toISOString(),
       };
-      const [bookings, expenses, daily, fixed, reimbs, loans, salaries] =
+      const [expenses, daily, fixed, reimbs, loans, salaries] =
         await Promise.all([
-          safe(() => bookingAPI.getBookings({ limit: 1000 })),
-          safe(() => expenseAPI.getExpenses(range)),
-          safe(() => dailyExpensesAPI.getExpenses({ ...range, limit: 5000 })),
-          safe(() => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
-          safe(() => reimbursementAPI.getReimbursements()),
-          safe(() => loanAPI.listLoans({ limit: 200 })),
-          safe(() => staffAPI.getAllSalaries({ limit: 2000 })),
+          load(() => expenseAPI.getExpenses(range)),
+          load(() => dailyExpensesAPI.getExpenses({ ...range, limit: 5000 })),
+          load(() => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
+          load(() => reimbursementAPI.getReimbursements()),
+          load(() => loanAPI.listLoans({ limit: 200 })),
+          load(() => staffAPI.getAllSalaries({ limit: 2000 })),
         ]);
 
       bookings
@@ -200,16 +226,21 @@ const ProfitChart = () => {
         );
         setLoading(false);
       }
-    })();
+    })().catch(() => {
+      if (!cancelled) {
+        setFailed(true);
+        setLoading(false);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt, bookings]);
 
   const money = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
 
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 h-[420px] flex flex-col">
+    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 h-[290px] flex flex-col mt-5">
       <div className="mb-4">
         <h3 className="text-lg font-semibold text-gray-800">
           Revenue, Expense &amp; Profit
@@ -218,8 +249,25 @@ const ProfitChart = () => {
       </div>
       <div className="flex-1 min-h-0">
         {loading ? (
-          <div className="h-full flex items-center justify-center text-gray-400">
-            <Loader2 className="w-6 h-6 animate-spin" />
+          <div
+            className="crm-loading h-full"
+            role="status"
+            aria-label="Loading chart"
+          >
+            <div className="crm-skeleton-chart" />
+          </div>
+        ) : failed ? (
+          <div className="crm-chart-error" role="status">
+            <span>Unable to load chart data.</span>
+            <button
+              onClick={() => {
+                setFailed(false);
+                setLoading(true);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Retry
+            </button>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -302,8 +350,226 @@ const ProfitChart = () => {
   );
 };
 
+const MonthlyBookingChart = ({
+  bookings,
+  distribution,
+}: {
+  bookings: BookingStat[];
+  distribution?: boolean;
+}) => {
+  const data = useMemo(() => {
+    const now = new Date();
+    const months = Array.from({ length: 6 }, (_, i) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+      return {
+        key: date.getFullYear() * 12 + date.getMonth(),
+        month: date.toLocaleDateString(undefined, {
+          month: "short",
+          year: "2-digit",
+        }),
+        total: 0,
+        confirmed: 0,
+        completed: 0,
+        cancelled: 0,
+        other: 0,
+      };
+    });
+    bookings.forEach((booking) => {
+      if (!booking.createdAt) return;
+      const date = new Date(booking.createdAt);
+      if (Number.isNaN(date.getTime())) return;
+      const month = months.find(
+        (m) => m.key === date.getFullYear() * 12 + date.getMonth(),
+      );
+      if (!month) return;
+      month.total++;
+      const status = String(booking.status || "").toLowerCase();
+      if (
+        status === "confirmed" ||
+        status === "completed" ||
+        status === "cancelled"
+      )
+        month[status]++;
+      else month.other++;
+    });
+    return months;
+  }, [bookings]);
+
+  return (
+    <div className="crm-booking-chart bg-white rounded-2xl p-6 shadow-md border border-gray-100 flex flex-col mt-5">
+      <h3 className="text-lg font-semibold text-gray-800">
+        {distribution ? "Booking Status" : "Monthly Bookings"}
+      </h3>
+      <p className="text-sm text-gray-500 mt-0.5 mb-4">
+        {distribution
+          ? "Status of bookings created each month"
+          : "Bookings created · Last 6 months"}
+      </p>
+      <div className="flex-1 min-h-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={data}
+            margin={{ top: 12, right: 4, left: -22, bottom: 0 }}
+          >
+            <CartesianGrid
+              strokeDasharray="3 3"
+              stroke="#d4e5df"
+              vertical={false}
+            />
+            <XAxis
+              dataKey="month"
+              tick={{ fontSize: 11, fill: "#52716f" }}
+              tickLine={false}
+            />
+            <YAxis
+              allowDecimals={false}
+              tick={{ fontSize: 11, fill: "#52716f" }}
+              tickLine={false}
+            />
+            <Tooltip />
+            {distribution ? (
+              <>
+                <Bar
+                  dataKey="confirmed"
+                  name="Confirmed"
+                  stackId="status"
+                  fill="#168b87"
+                />
+                <Bar
+                  dataKey="completed"
+                  name="Completed"
+                  stackId="status"
+                  fill="#80b9a7"
+                />
+                <Bar
+                  dataKey="cancelled"
+                  name="Cancelled"
+                  stackId="status"
+                  fill="#d78978"
+                />
+                <Bar
+                  dataKey="other"
+                  name="Other"
+                  stackId="status"
+                  fill="#668e83"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+              </>
+            ) : (
+              <Bar
+                dataKey="total"
+                name="Bookings"
+                fill="#168b87"
+                radius={[6, 6, 0, 0]}
+              />
+            )}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+};
+
+// Compare two consecutive 30-day windows using the same dated records.
+const rollingMetric = <T,>(
+  rows: T[],
+  dateOf: (row: T) => unknown,
+  amountOf: (row: T) => number,
+) => {
+  const end = Date.now();
+  const day = 86400000;
+  const start = end - 30 * day;
+  let current = 0;
+  let previous = 0;
+  const bars = Array<number>(10).fill(0);
+  rows.forEach((row) => {
+    const raw = dateOf(row);
+    if (!raw) return;
+    const time = new Date(String(raw)).getTime();
+    const amount = amountOf(row);
+    if (!Number.isFinite(time) || !Number.isFinite(amount)) return;
+    if (time >= start && time <= end) {
+      current += amount;
+      bars[Math.min(9, Math.floor((time - start) / (3 * day)))] += amount;
+    } else if (time >= start - 30 * day && time < start) previous += amount;
+  });
+  return {
+    current,
+    percent: previous ? ((current - previous) / previous) * 100 : null,
+    bars,
+  };
+};
+
+const BookingActivityCards = ({ bookings }: { bookings: BookingStat[] }) => {
+  const cards = useMemo(() => {
+    const end = Date.now();
+    const day = 86400000;
+    const start = end - 30 * day;
+    const previousStart = start - 30 * day;
+    const metrics = [
+      { title: "Bookings", icon: Calendar, amount: (b: BookingStat) => 1 },
+      {
+        title: "Confirmed",
+        icon: CheckCircle,
+        amount: (b: BookingStat) =>
+          Number(String(b.status).toLowerCase() === "confirmed"),
+      },
+      {
+        title: "Completed",
+        icon: CheckCircle,
+        amount: (b: BookingStat) =>
+          Number(String(b.status).toLowerCase() === "completed"),
+      },
+      {
+        title: "Booking value",
+        icon: IndianRupee,
+        amount: (b: BookingStat) =>
+          isRevenueBooking(b) ? Number(b.pricing?.totalAmount) || 0 : 0,
+      },
+    ];
+    return metrics.map((metric) => {
+      let current = 0;
+      let previous = 0;
+      const bars = Array<number>(10).fill(0);
+      bookings.forEach((booking) => {
+        const time = new Date(booking.createdAt).getTime();
+        const amount = metric.amount(booking);
+        if (time >= start && time <= end) {
+          current += amount;
+          const index = Math.min(9, Math.floor((time - start) / (3 * day)));
+          bars[index] += amount;
+        } else if (time >= previousStart && time < start) previous += amount;
+      });
+      return { ...metric, current, previous, bars };
+    });
+  }, [bookings]);
+
+  return (
+    <div className="crm-activity-cards grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {cards.map(({ title, icon: Icon, current, previous, bars }) => {
+        const percent = previous
+          ? ((current - previous) / previous) * 100
+          : null;
+        return (
+          <DashboardMetricCard
+            key={title}
+            title={title}
+            icon={Icon}
+            value={`${title === "Booking value" ? "₹" : ""}${Math.round(current).toLocaleString("en-IN")}`}
+            detail="Last 30 days"
+            percent={percent}
+            bars={bars}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
 const Dashboard = () => {
   const { user } = useAuth();
+  const dashboardRef = useRef<HTMLDivElement>(null);
   const [inventoryStats, setInventoryStats] = useState<any>(null);
   const [bookingStats, setBookingStats] = useState<BookingStat[]>([]);
   const [staffStats, setStaffStats] = useState<StaffStat[]>([]);
@@ -329,6 +595,15 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [topPerformers, setTopPerformers] = useState<any[]>([]);
   const [revenueBookings, setRevenueBookings] = useState<any[]>([]);
+  const [bookingActivityReady, setBookingActivityReady] = useState(false);
+  const [bookingActivityFailed, setBookingActivityFailed] = useState(false);
+  const [comparisonPayments, setComparisonPayments] = useState<any[] | null>(
+    null,
+  );
+  const [comparisonCosts, setComparisonCosts] = useState<{
+    expenses: any[];
+    fixed: any[];
+  } | null>(null);
   const [revenueTrend, setRevenueTrend] = useState<
     Array<{ month: string; value: number }>
   >([]);
@@ -584,23 +859,144 @@ const Dashboard = () => {
     setRevenueTrend(dataPoints);
   }, [bookingStats, staffStats, revenueBookings, timePeriod]);
 
-  // The stats fetch only loads 100 bookings; the 6M chart needs more.
+  // Load every page before calculating comparisons so both periods use the
+  // same complete dataset. The booking endpoint sorts by event date.
   useEffect(() => {
     if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
     let cancelled = false;
-    bookingAPI
-      .getBookings({ limit: 1000 })
-      .then((res: any) => {
-        const d = res?.data ?? res ?? [];
-        if (!cancelled) setRevenueBookings(Array.isArray(d) ? d : []);
-      })
-      .catch((e: unknown) =>
-        console.debug("[Dashboard] failed to fetch revenue bookings", e),
-      );
+    setBookingActivityReady(false);
+    setBookingActivityFailed(false);
+    const loadBookings = async () => {
+      const all: BookingStat[] = [];
+      const limit = 100;
+      for (let page = 1; !cancelled; page++) {
+        const response: any = await bookingAPI.getBookings({ limit, page });
+        const rows = Array.isArray(response?.data) ? response.data : [];
+        all.push(...rows);
+        const total =
+          typeof response?.total === "number" ? response.total : undefined;
+        if (rows.length < limit || (total !== undefined && all.length >= total))
+          break;
+      }
+      if (!cancelled) {
+        setRevenueBookings(all);
+        setBookingActivityReady(true);
+      }
+    };
+    loadBookings().catch((error: unknown) => {
+      if (!cancelled) {
+        setBookingActivityReady(false);
+        setBookingActivityFailed(true);
+        console.debug("[Dashboard] Booking comparison unavailable", error);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [user?.role, bookingStats]);
+  }, [user?.id, user?.role, user?.additionalRoles]);
+
+  useEffect(() => {
+    if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
+    let cancelled = false;
+    setComparisonPayments(null);
+    const end = new Date();
+    const start = new Date(end.getTime() - 60 * 86400000);
+    paymentAPI
+      .getPayments({
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+        limit: 100000,
+      })
+      .then((response: any) => {
+        const rows = response?.data ?? response;
+        if (!cancelled && Array.isArray(rows) && rows.length < 100000)
+          setComparisonPayments(rows);
+      })
+      .catch(() => {
+        /* Comparison remains unavailable. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role, user?.additionalRoles]);
+
+  useEffect(() => {
+    if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
+    let cancelled = false;
+    setComparisonCosts(null);
+    const end = new Date();
+    const start = new Date(end.getTime() - 60 * 86400000);
+    const range = {
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+    };
+    const rows = (response: any) => {
+      const data = response?.data ?? response;
+      if (!Array.isArray(data)) throw new Error("Incomplete comparison data");
+      return data;
+    };
+    Promise.all([
+      expenseAPI.getExpenses(range),
+      dailyExpensesAPI.getExpenses({ ...range, limit: 5000 }),
+      fixedExpenseAPI.getFixedExpenses({ limit: 1000 }),
+      reimbursementAPI.getReimbursements(),
+      loanAPI.listLoans({ limit: 200 }),
+      staffAPI.getAllSalaries({ limit: 2000 }),
+    ])
+      .then((responses) => {
+        const [expenses, daily, fixed, reimbursements, loans, salaries] =
+          responses.map(rows);
+        if (
+          daily.length >= 5000 ||
+          fixed.length >= 1000 ||
+          loans.length >= 200 ||
+          salaries.length >= 2000
+        )
+          return;
+        const fixedPayments = fixed.flatMap((f) =>
+          (f.payments || [])
+            .filter((p: any) => p.paid)
+            .map((p: any) => ({ date: p.paidAt || p.month, amount: p.amount })),
+        );
+        const loanPayments = loans.flatMap((l) => l.repayments || []);
+        const costs = [
+          ...expenses
+            .filter(
+              (e) =>
+                ["approved", "paid"].includes(String(e.status)) &&
+                e.subCategory !== "Reimbursement" &&
+                e.category !== "salary",
+            )
+            .map((e) => ({
+              date: e.expenseDate || e.createdAt,
+              amount: e.amount,
+            })),
+          ...daily,
+          ...fixedPayments,
+          ...reimbursements.flatMap((r) =>
+            (r.items || []).filter((i: any) => i.status === "approved"),
+          ),
+          ...loanPayments,
+          ...salaries
+            .filter((s) => s.paymentStatus !== "pending")
+            .map((s) => ({
+              date: s.paymentDate || new Date(s.year, (s.month || 1) - 1, 1),
+              amount: s.netSalary,
+            })),
+        ];
+        if (!cancelled)
+          setComparisonCosts({
+            expenses: costs,
+            fixed: [...fixedPayments, ...loanPayments],
+          });
+      })
+      .catch(() => {
+        /* Keep existing monthly totals if history is unavailable. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.role, user?.additionalRoles]);
 
   const fmtCurrency = (v: number) => `₹${v.toLocaleString("en-IN")}`;
 
@@ -1139,6 +1535,63 @@ const Dashboard = () => {
     return base;
   }, [stats, monthlyIncome, user?.role, user?.additionalRoles]);
 
+  const dashboardStats = useMemo(() => {
+    if (
+      !hasAnyRole(["chairman", "company_admin", "branch_head"]) ||
+      !bookingActivityReady
+    )
+      return null;
+    const bookingDate = (b: BookingStat) => b.createdAt;
+    const metrics = {
+      bookings: rollingMetric(revenueBookings, bookingDate, () => 1),
+      active: rollingMetric(revenueBookings, bookingDate, (b) =>
+        Number(
+          ["in_progress", "confirmed"].includes(String(b.status).toLowerCase()),
+        ),
+      ),
+      revenue: rollingMetric(revenueBookings, bookingDate, (b) =>
+        isRevenueBooking(b) ? Number(b.pricing?.totalAmount) || 0 : 0,
+      ),
+      income:
+        comparisonPayments &&
+        rollingMetric(
+          comparisonPayments,
+          (p) => p.date,
+          (p) => Number(p.amount) || 0,
+        ),
+      expenses:
+        comparisonCosts &&
+        rollingMetric(
+          comparisonCosts.expenses,
+          (r) => r.date,
+          (r) => Number(r.amount) || 0,
+        ),
+      fixed:
+        comparisonCosts &&
+        rollingMetric(
+          comparisonCosts.fixed,
+          (r) => r.date,
+          (r) => Number(r.amount) || 0,
+        ),
+      team: staffStats.every((s: any) => s.createdAt)
+        ? rollingMetric(
+            staffStats,
+            (s: any) => s.createdAt,
+            () => 1,
+          )
+        : null,
+    };
+    return metrics;
+  }, [
+    bookingActivityReady,
+    revenueBookings,
+    comparisonPayments,
+    comparisonCosts,
+    staffStats,
+    user?.role,
+    user?.additionalRoles,
+  ]);
+
   const monthlyExpenseTotal = useMemo(() => {
     // Only real, paid-out expenses. Pending/rejected ones are not spent money,
     // reimbursement expenses are counted separately below, and salary
@@ -1293,7 +1746,7 @@ const Dashboard = () => {
       case "in_progress":
         return "px-2 py-1 text-xs font-medium rounded-md bg-blue-50 text-blue-700";
       case "confirmed":
-        return "px-2 py-1 text-xs font-medium rounded-md bg-purple-50 text-purple-700";
+        return "px-2 py-1 text-xs font-medium rounded-md bg-teal-50 text-teal-700";
       case "scheduled":
         return "px-2 py-1 text-xs font-medium rounded-md bg-amber-50 text-amber-700";
       default:
@@ -1302,7 +1755,7 @@ const Dashboard = () => {
   };
 
   const TopPerformersCard = () => (
-    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
+    <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[290px] flex flex-col">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-lg font-semibold text-gray-800">Top Performers</h3>
         <SearchableSelect className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 outline-none focus:border-primary-400 transition-colors">
@@ -1405,7 +1858,7 @@ const Dashboard = () => {
     };
 
     return (
-      <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[420px] flex flex-col">
+      <div className="bg-white rounded-2xl p-6 shadow-md border border-gray-100 transform transition-all duration-200 hover:shadow-xl h-[290px] flex flex-col mt-5">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h3 className="text-lg font-semibold text-gray-800">
@@ -1498,55 +1951,165 @@ const Dashboard = () => {
     );
   };
 
-  if (loading) {
+  const dashboardReady =
+    !loading &&
+    (!hasAnyRole(["chairman", "company_admin", "branch_head"]) ||
+      bookingActivityReady ||
+      bookingActivityFailed);
+  const hiddenColumnRules = useEmptyTableColumns(dashboardRef, dashboardReady);
+
+  if (
+    loading ||
+    (hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
+      !bookingActivityReady &&
+      !bookingActivityFailed)
+  ) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-white" />
+      <div
+        className="crm-dashboard crm-loading space-y-6"
+        role="status"
+        aria-label="Loading dashboard"
+        aria-busy="true"
+      >
+        <span className="sr-only">Loading dashboard</span>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="crm-skeleton-stat">
+              <div className="crm-skeleton-line short" />
+              <div className="crm-skeleton-line value" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {Array.from({ length: 2 }, (_, index) => (
+            <div key={index} className="crm-skeleton-panel">
+              <div className="crm-skeleton-line short" />
+              <div className="crm-skeleton-chart" />
+            </div>
+          ))}
+        </div>
+        <div className="crm-skeleton-panel">
+          <div className="crm-skeleton-line short" />
+          {Array.from({ length: 3 }, (_, index) => (
+            <div key={index} className="crm-skeleton-row" />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 page-animate">
+    <div ref={dashboardRef} className="crm-dashboard space-y-6 page-animate">
+      {hiddenColumnRules && <style>{hiddenColumnRules}</style>}
+      {hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
+        bookingActivityReady && (
+          <BookingActivityCards bookings={revenueBookings} />
+        )}
       {}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-        {statsWithPayments.map((stat, index) => (
-          <StatCard key={index} {...stat} />
-        ))}
+        {statsWithPayments.map((stat, index) => {
+          const metric =
+            dashboardStats &&
+            (stat.title === "Total Bookings"
+              ? dashboardStats.bookings
+              : stat.title === "Active Projects"
+                ? dashboardStats.active
+                : stat.title === "Monthly Revenue"
+                  ? dashboardStats.revenue
+                  : stat.title === "Monthly Income"
+                    ? dashboardStats.income
+                    : stat.title === "Team Members"
+                      ? dashboardStats.team
+                      : null);
+          if (!metric) return <StatCard key={index} {...stat} dashboard />;
+          const title =
+            stat.title === "Monthly Revenue"
+              ? "Booking revenue"
+              : stat.title === "Monthly Income"
+                ? "Income"
+                : stat.title === "Team Members"
+                  ? "New team members"
+                  : stat.title;
+          const currency =
+            stat.title === "Monthly Revenue" || stat.title === "Monthly Income";
+          return (
+            <StatCard
+              key={index}
+              dashboard
+              title={title}
+              value={`${currency ? "₹" : ""}${Math.round(metric.current).toLocaleString("en-IN")}`}
+              icon={stat.icon}
+              detail="Last 30 days"
+              percent={metric.percent}
+              bars={metric.bars}
+            />
+          );
+        })}
         {}
-        {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
+        {hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
+        dashboardStats?.expenses ? (
           <StatCard
-            title={
-              hasRole("chairman") ? "Monthly Expenses" : "Monthly Expenses"
-            }
-            value={`₹${monthlyExpenseTotal.toLocaleString("en-IN")}`}
+            dashboard
+            title="Expenses"
+            detail="Last 30 days"
+            value={`₹${Math.round(dashboardStats.expenses.current).toLocaleString("en-IN")}`}
             icon={TrendingUp}
-            color={"bg-secondary"}
-            iconColor="text-white"
+            percent={dashboardStats.expenses.percent}
+            bars={dashboardStats.expenses.bars}
           />
+        ) : (
+          hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
+            <StatCard
+              dashboard
+              title="Monthly Expenses"
+              value={`₹${monthlyExpenseTotal.toLocaleString("en-IN")}`}
+              icon={TrendingUp}
+              color={"bg-secondary"}
+              iconColor="text-white"
+            />
+          )
         )}
         {}
-        {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
+        {hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
+        dashboardStats?.fixed ? (
           <StatCard
-            title={"This Month Fixed"}
-            value={`₹${(
-              fixedExpenseTotal + Number(loanMonthlyDueTotal || 0)
-            ).toLocaleString("en-IN")}`}
+            dashboard
+            title="Fixed & loan payments"
+            detail="Last 30 days"
+            value={`₹${Math.round(dashboardStats.fixed.current).toLocaleString("en-IN")}`}
             icon={IndianRupee}
-            color={"bg-primary"}
-            iconColor="text-white"
+            percent={dashboardStats.fixed.percent}
+            bars={dashboardStats.fixed.bars}
           />
+        ) : (
+          hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
+            <StatCard
+              dashboard
+              title={"This Month Fixed"}
+              value={`₹${(
+                fixedExpenseTotal + Number(loanMonthlyDueTotal || 0)
+              ).toLocaleString("en-IN")}`}
+              icon={IndianRupee}
+              color={"bg-primary"}
+              iconColor="text-white"
+            />
+          )
         )}
       </div>
 
       {}
       {hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="crm-chart-grid grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="min-w-0">
             <RevenueChart />
           </div>
           <div className="min-w-0">
-            <ProfitChart />
+            <MonthlyBookingChart
+              bookings={revenueBookings.length ? revenueBookings : bookingStats}
+            />
+          </div>
+          <div className="min-w-0">
+            <ProfitChart bookings={revenueBookings} />
           </div>
           {/* Top Performers hidden for now
           <div>
@@ -1559,18 +2122,18 @@ const Dashboard = () => {
       {}
       {inventoryStats &&
         hasAnyRole(["chairman", "company_admin", "branch_head"]) && (
-          <>
+          <div className="mt-5">
             <div className="mt-8">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">
                 Inventory Overview
               </h2>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
               {inventoryStatsCards.map((stat, index) => (
-                <StatCard key={index} {...stat} />
+                <StatCard key={index} {...stat} dashboard />
               ))}
             </div>
-          </>
+          </div>
         )}
 
       {(hasAnyRole([
@@ -1584,8 +2147,8 @@ const Dashboard = () => {
         (user?.role === "staff" &&
           user?.additionalRoles &&
           user.additionalRoles.length > 0)) && (
-        <div className="bg-gray-50 rounded-xl p-1">
-          <div className="mb-6">
+        <section className="crm-table-section" data-no-toolbar>
+          <div className="crm-table-heading mt-10">
             <h2 className="text-lg font-semibold text-gray-900">
               Incomplete Assignments
             </h2>
@@ -1596,20 +2159,35 @@ const Dashboard = () => {
 
           {}
           <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm hidden sm:block">
-            <table className="min-w-[1000px] w-full">
+            <table
+              data-crm-table="assignments"
+              className="min-w-[1000px] w-full"
+            >
               <thead>
                 <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                    📅 Date
+                    <span className="crm-th-label">
+                      <CalendarDays size={14} aria-hidden="true" />
+                      Date
+                    </span>
                   </th>
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                    🎫 Booking
+                    <span className="crm-th-label">
+                      <Ticket size={14} aria-hidden="true" />
+                      Booking
+                    </span>
                   </th>
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                    👤 Client
+                    <span className="crm-th-label">
+                      <User size={14} aria-hidden="true" />
+                      Client
+                    </span>
                   </th>
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                    📸 Services
+                    <span className="crm-th-label">
+                      <CameraIcon size={14} aria-hidden="true" />
+                      Services
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -1779,7 +2357,7 @@ const Dashboard = () => {
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
-                            {row.booking.client?.name || "Unknown"}
+                            <ClientName name={row.booking.client?.name} />
                           </td>
                           <td className="px-5 py-4 border-r border-gray-200">
                             <div
@@ -1908,10 +2486,10 @@ const Dashboard = () => {
               return incompleteRows.map((row: any, idx: number) => (
                 <div
                   key={`inc-mob-${row.booking._id}-${idx}`}
-                  className="rounded-xl border border-gray-200 overflow-hidden shadow-sm"
+                  className="crm-mobile-booking-card rounded-xl border border-gray-200 overflow-hidden shadow-sm"
                 >
                   {}
-                  <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
+                  <div className="crm-mobile-booking-header flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
                       {row.dateObj.toLocaleDateString("en-IN", {
                         day: "numeric",
@@ -1925,7 +2503,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   {}
-                  <div className="bg-white px-4 py-3 space-y-2">
+                  <div className="crm-mobile-booking-body bg-white px-4 py-3 space-y-2">
                     {row.dateObj && (
                       <p className="text-xs text-gray-400">
                         {row.booking.bookingNumber || row.booking._id}
@@ -1934,7 +2512,7 @@ const Dashboard = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Client</span>
                       <span className="font-semibold text-gray-900 text-right">
-                        {row.booking.client?.name || "Unknown"}
+                        <ClientName name={row.booking.client?.name} />
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
@@ -1978,15 +2556,14 @@ const Dashboard = () => {
               ));
             })()}
           </div>
-        </div>
+        </section>
       )}
       {}
-      <div className="bg-gray-50 rounded-2xl  p-1 transform transition-all duration-300">
+      <section className="crm-table-section" data-no-toolbar>
         <div>
-          <div className="flex items-center justify-between">
+          <div className="crm-table-heading">
             <div>
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                <Calendar className="w-7 h-7 text-primary" />
                 Schedule
               </h2>
               <p className="text-sm text-gray-600 mt-2 mb-4">
@@ -2001,49 +2578,88 @@ const Dashboard = () => {
         </div>
 
         <div className="overflow-x-auto rounded-xl border border-gray-200 shadow-sm hidden sm:block">
-          <table className="min-w-[1800px] w-full">
+          <table data-crm-table="schedule" className="min-w-[1800px] w-full">
             <thead>
               <tr className="bg-gradient-to-r from-gray-100 to-gray-50 border-b-2 border-gray-300">
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  📅 Date
+                  <span className="crm-th-label">
+                    <CalendarDays size={14} aria-hidden="true" />
+                    Date
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  🎫 Booking
+                  <span className="crm-th-label">
+                    <Ticket size={14} aria-hidden="true" />
+                    Booking
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  👤 Client
+                  <span className="crm-th-label">
+                    <User size={14} aria-hidden="true" />
+                    Client
+                  </span>
                 </th>
                 {(user?.role === "staff" || hasRole("chairman")) && (
                   <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                    📞 Phone
+                    <span className="crm-th-label">
+                      <Phone size={14} aria-hidden="true" />
+                      Phone
+                    </span>
                   </th>
                 )}
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[360px] border-r border-gray-200">
-                  📸 Services
+                  <span className="crm-th-label">
+                    <CameraIcon size={14} aria-hidden="true" />
+                    Services
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  🎉 Event
+                  <span className="crm-th-label">
+                    <Calendar size={14} aria-hidden="true" />
+                    Event
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200 min-w-[150px]">
-                  📍 Venue
+                  <span className="crm-th-label">
+                    <MapPin size={14} aria-hidden="true" />
+                    Venue
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200 min-w-[180px]">
-                  🗺️ Address
+                  <span className="crm-th-label">
+                    <MapIcon size={14} aria-hidden="true" />
+                    Address
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  ⏰ Start Time
+                  <span className="crm-th-label">
+                    <Clock size={14} aria-hidden="true" />
+                    Start Time
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  ⏱️ End Time
+                  <span className="crm-th-label">
+                    <Timer size={14} aria-hidden="true" />
+                    End Time
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider border-r border-gray-200">
-                  👥 Crew
+                  <span className="crm-th-label">
+                    <Users size={14} aria-hidden="true" />
+                    Crew
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-left text-xs font-bold text-gray-700 uppercase tracking-wider min-w-[220px] border-r border-gray-200">
-                  📦 Inventory
+                  <span className="crm-th-label">
+                    <Package size={14} aria-hidden="true" />
+                    Inventory
+                  </span>
                 </th>
                 <th className="px-5 py-4 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  ⚡ Status
+                  <span className="crm-th-label">
+                    <Zap size={14} aria-hidden="true" />
+                    Status
+                  </span>
                 </th>
               </tr>
             </thead>
@@ -2318,6 +2934,20 @@ const Dashboard = () => {
                           time:
                             serviceEntry.time || b.functionDetails?.time || {},
                           serviceStaffNames,
+                          crewPhotos: Object.fromEntries(
+                            (serviceEntry.assignedStaff || [])
+                              .filter(
+                                (person: any) =>
+                                  person &&
+                                  typeof person === "object" &&
+                                  person.name &&
+                                  person.avatarUrl,
+                              )
+                              .map((person: any) => [
+                                person.name,
+                                person.avatarUrl,
+                              ]),
+                          ),
                           equipmentNames,
                         };
                       });
@@ -2415,7 +3045,7 @@ const Dashboard = () => {
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium max-w-[220px] break-words border-r border-gray-200">
-                            {row.booking.client?.name || "Unknown"}
+                            <ClientName name={row.booking.client?.name} />
                           </td>
                           {(user?.role === "staff" || hasRole("chairman")) && (
                             <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
@@ -2486,21 +3116,11 @@ const Dashboard = () => {
                           <td className="px-5 py-4 text-sm text-gray-700 max-w-[200px] border-r border-gray-200 bg-green-50/30">
                             {row.serviceStaffNames &&
                             row.serviceStaffNames.length > 0 ? (
-                              <div className="space-y-1.5">
-                                {row.serviceStaffNames.map(
-                                  (name: string, i: number) => (
-                                    <div
-                                      key={i}
-                                      className="flex items-center gap-1.5"
-                                    >
-                                      <div className="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                                      <span className="leading-snug font-medium">
-                                        {name}
-                                      </span>
-                                    </div>
-                                  ),
-                                )}
-                              </div>
+                              <CrewNames
+                                names={row.serviceStaffNames}
+                                staff={staffStats}
+                                photos={row.crewPhotos}
+                              />
                             ) : (
                               <div className="text-gray-400 italic flex items-center gap-1">
                                 <XCircle className="w-3 h-3" />
@@ -2508,7 +3128,7 @@ const Dashboard = () => {
                               </div>
                             )}
                           </td>
-                          <td className="px-5 py-4 text-sm text-gray-700 max-w-[220px] border-r border-gray-200 bg-purple-50/30">
+                          <td className="px-5 py-4 text-sm text-gray-700 max-w-[220px] border-r border-gray-200 bg-teal-50/30">
                             {row.equipmentNames &&
                             row.equipmentNames.length > 0 ? (
                               <div className="space-y-1.5">
@@ -2518,7 +3138,7 @@ const Dashboard = () => {
                                       key={i}
                                       className="flex items-center gap-1.5"
                                     >
-                                      <Package className="w-3 h-3 text-purple-600" />
+                                      <Package className="w-3 h-3 text-teal-600" />
                                       <span className="leading-snug font-medium">
                                         {e}
                                       </span>
@@ -2795,6 +3415,17 @@ const Dashboard = () => {
                     venue: serviceEntry.venue || b.functionDetails?.venue || {},
                     time: serviceEntry.time || b.functionDetails?.time || {},
                     serviceStaffNames,
+                    crewPhotos: Object.fromEntries(
+                      (serviceEntry.assignedStaff || [])
+                        .filter(
+                          (person: any) =>
+                            person &&
+                            typeof person === "object" &&
+                            person.name &&
+                            person.avatarUrl,
+                        )
+                        .map((person: any) => [person.name, person.avatarUrl]),
+                    ),
                     equipmentNames,
                   };
                 });
@@ -2834,10 +3465,10 @@ const Dashboard = () => {
               return (
                 <div
                   key={`${row.booking._id}-${idx}`}
-                  className="rounded-xl border border-gray-200 overflow-hidden shadow-sm mb-3"
+                  className="crm-mobile-booking-card rounded-xl border border-gray-200 overflow-hidden shadow-sm mb-3"
                 >
                   {}
-                  <div className="flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
+                  <div className="crm-mobile-booking-header flex items-center justify-between px-4 py-3 bg-[#0f1f3d]">
                     <span className="text-white font-bold text-sm tracking-wide">
                       {row.dateObj
                         ? formatMobileScheduleDate(row.dateObj)
@@ -2861,7 +3492,7 @@ const Dashboard = () => {
                   </div>
 
                   {}
-                  <div className="bg-white px-4 py-3 space-y-2">
+                  <div className="crm-mobile-booking-body bg-white px-4 py-3 space-y-2">
                     <p className="text-xs text-gray-400 uppercase tracking-wide font-medium">
                       {row.booking.bookingNumber || row.booking._id}
                     </p>
@@ -2869,7 +3500,7 @@ const Dashboard = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Customer</span>
                       <span className="font-semibold text-gray-900 text-right">
-                        {row.booking.client?.name || "Unknown"}
+                        <ClientName name={row.booking.client?.name} />
                       </span>
                     </div>
                     {(user?.role === "staff" || hasRole("chairman")) &&
@@ -2921,7 +3552,11 @@ const Dashboard = () => {
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-500">Crew</span>
                         <span className="font-medium text-gray-800 text-right max-w-[60%]">
-                          {row.serviceStaffNames.join(", ")}
+                          <CrewNames
+                            names={row.serviceStaffNames}
+                            staff={staffStats}
+                            photos={row.crewPhotos}
+                          />
                         </span>
                       </div>
                     )}
@@ -2939,7 +3574,7 @@ const Dashboard = () => {
             });
           })()}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

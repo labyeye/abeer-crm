@@ -5,6 +5,7 @@
  * Installed once from main.tsx. Everything here only sets attributes or adds
  * sibling nodes, so it never fights React's own rendering.
  */
+import { chooseExport } from "./exportPreview";
 import { confirmAction, notify } from "../components/ui/Feedback";
 
 export const uiState = {
@@ -221,9 +222,14 @@ interface TState {
   min: string;
   max: string;
   bulk: boolean;
+  column: number;
+  match: string;
+  operator: string;
+  dateColumn: number;
 }
 const states = new WeakMap<HTMLTableElement, TState>();
 const exportWraps = new WeakMap<HTMLTableElement, HTMLElement>();
+const filterMenus = new WeakMap<HTMLTableElement, HTMLDetailsElement>();
 const TRASH = 'button svg[class*="lucide-trash"]';
 
 // Data cells only — ignores the checkbox column we inject for bulk select.
@@ -279,8 +285,15 @@ function applyFilters(t: HTMLTableElement) {
   bodyRows(t).forEach((r) => {
     const cells = cellsOf(r);
     let ok = !q || cells.map((c) => c.innerText).join(" ").toLowerCase().includes(q);
+    if (ok && st.column >= 0 && st.match.trim()) {
+      const value = (cells[st.column]?.innerText || "").trim().toLowerCase();
+      const match = st.match.trim().toLowerCase();
+      ok = st.operator === "equals" ? value === match
+        : st.operator === "excludes" ? !value.includes(match) : value.includes(match);
+    }
     if (ok && (st.from || st.to)) {
-      const d = dateCol >= 0 ? parseDate(cells[dateCol]?.innerText || "") : NaN;
+      const selectedDate = st.dateColumn >= 0 ? st.dateColumn : dateCol;
+      const d = selectedDate >= 0 ? parseDate(cells[selectedDate]?.innerText || "") : NaN;
       ok = !isNaN(d) && d >= from && d <= to;
     }
     if (ok && st.col >= 0 && (st.min !== "" || st.max !== "")) {
@@ -391,8 +404,22 @@ const download = (blob: Blob, name: string) => {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 async function exportTable(table: HTMLTableElement, kind: "pdf" | "xls") {
-  const { heads, rows } = tableData(table);
-  const title = document.querySelector("h1,h2")?.textContent?.trim() || "Export";
+  const data = tableData(table);
+  const title = document.querySelector(".crm-page-header h1, h1, h2")?.textContent?.trim() || "Export";
+  await exportTabularData(title, data.heads, data.rows, kind);
+}
+
+export async function exportTabularData(title: string, headsIn: string[], rowsIn: string[][], kind: "pdf" | "xls") {
+  const data = { heads: headsIn, rows: rowsIn };
+  const usable = data.heads.map((h, i) => ({ h, i })).filter(({ h }) => h && !/^(actions?|select)$/i.test(h));
+  const selection = await chooseExport({
+    title, heads: usable.map(c => c.h), rows: data.rows.map(row => usable.map(c => row[c.i] || "")),
+    format: kind, formats: ["pdf", "xls"],
+  });
+  if (!selection) return;
+  const heads = selection.indices.map(i => usable[i].h);
+  const rows = data.rows.map(row => selection.indices.map(i => row[usable[i].i] || ""));
+  kind = selection.format === "pdf" ? "pdf" : "xls";
   const base = `${title.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}`;
   if (kind === "xls") {
     const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
@@ -420,64 +447,154 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, props: P
   return Object.assign(document.createElement(tag), { className: cls }, props) as HTMLElementTagNameMap[K];
 }
 
+export async function exportPageTable(kind: "pdf" | "xls", origin: HTMLElement) {
+  const page = origin.closest(".crm-workspace-content") || document;
+  const tables = Array.from(page.querySelectorAll<HTMLTableElement>("table"))
+    .filter((table) => !table.closest(OVERLAY) && table.querySelector("thead th"));
+  const table = tables.find((item) => item.getClientRects().length > 0) || tables[0];
+  if (!table) throw new Error("No table data available to export");
+  await exportTable(table, kind);
+}
+
+// The page's own search box for a table (one rendered above it by the page itself).
+const PAGE_SEARCH = "input[placeholder*='search' i]:not([data-crm-bar-search]), input[type='search']:not([data-crm-bar-search])";
+const SEARCH_SKIP = ".fixed, table, details, [role='dialog'], [data-export-bar], .crm-client-filter-panel, .crm-filter-panel, .crm-dropdown-panel, .absolute";
+function pageSearchInput(table: HTMLTableElement) {
+  const page = table.closest(".crm-workspace-content") || document;
+  return Array.from(page.querySelectorAll<HTMLInputElement>(PAGE_SEARCH)).find(
+    (input) => !input.closest(SEARCH_SKIP) &&
+      Boolean(input.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING),
+  ) || null;
+}
+// The flex row that holds that search box (search + filters + actions).
+function searchRowOf(input: HTMLInputElement) {
+  let row = input.parentElement;
+  for (let depth = 0; row && depth < 5; depth++, row = row.parentElement) {
+    if (row.classList.contains("crm-workspace-content") || row.querySelector("table, h1, h2")) return null;
+    const group = Array.from(row.children).find((child) => child.contains(input));
+    if (group && group !== input && /flex|grid|toolbar|filter-row/.test(row.className)) return row;
+  }
+  return null;
+}
+const isAddButton = (b: HTMLButtonElement) =>
+  Boolean(b.querySelector('svg[class*="lucide-plus"]')) && /add|new|create|record/i.test(b.textContent || "");
+
 function buildToolbar(table: HTMLTableElement) {
-  const st: TState = { q: "", from: "", to: "", col: -1, min: "", max: "", bulk: false };
+  const st: TState = { q: "", from: "", to: "", col: -1, min: "", max: "", bulk: false,
+    column: -1, match: "", operator: "contains", dateColumn: -1 };
   states.set(table, st);
   const { dateCol, numCols } = detectCols(table);
   const bar = el("div", "flex flex-wrap items-center gap-2 px-3 py-2");
   bar.dataset.exportBar = "1";
   const refilter = () => applyFilters(table);
 
-  // Date range lives with the Export button (header actions), not as a loose
-  // row above the table. Pages that already have their own date filter opt out.
-  let dateGroup: HTMLElement | null = null;
-  if (dateCol >= 0 && !document.querySelector("[data-own-filters]")) {
-    const DATE_INP = "text-sm px-2 py-2 rounded-lg border border-gray-300 bg-white w-[8.5rem]";
-    const from = el("input", DATE_INP, { type: "date", title: "From date" });
-    const to = el("input", DATE_INP, { type: "date", title: "To date" });
-    from.onchange = () => ((st.from = from.value), refilter());
-    to.onchange = () => ((st.to = to.value), refilter());
-    dateGroup = el("div", "flex items-center gap-1.5");
-    dateGroup.append(from, el("span", "text-gray-400 text-sm", { textContent: "–" }), to);
-  }
-  if (numCols.length) {
-    const heads = headCells(table).map((h) => h.innerText.trim());
-    const sel = el("select", INP);
-    numCols.forEach(({ i }) => sel.appendChild(el("option", "", { value: String(i), textContent: heads[i] })));
-    st.col = numCols[0].i;
-    const min = el("input", `${INP} w-20`, { type: "number", placeholder: "Min" });
-    const max = el("input", `${INP} w-20`, { type: "number", placeholder: "Max" });
-    sel.onchange = () => ((st.col = Number(sel.value)), refilter());
-    min.oninput = () => ((st.min = min.value), refilter());
-    max.oninput = () => ((st.max = max.value), refilter());
-    bar.append(sel, min, max);
-  }
-
-  const spacer = el("div", "flex-1");
-  bar.appendChild(spacer);
-
-  if (table.querySelector(TRASH) && !table.dataset.nativeBulk) {
-    const sel = el("button", BTN, { type: "button", textContent: "Select" });
-    const del = el("button", "text-xs font-medium px-3 py-1.5 rounded-md bg-red-600 text-white disabled:opacity-40", {
-      type: "button",
-      textContent: "Delete selected (0)",
+  const heads = headCells(table).map((h) => h.innerText.trim());
+  const filters = el("details", "crm-table-filters");
+  const summary = el("summary", "crm-filter-trigger", { textContent: "Filters" });
+  const panel = el("div", "crm-filter-panel");
+  const field = (label: string, control: HTMLElement) => {
+    const wrapper = el("label", "crm-filter-field");
+    wrapper.append(el("span", "", { textContent: label }), control);
+    panel.appendChild(wrapper);
+  };
+  const selectColumn = (all: boolean, indices: number[]) => {
+    const select = el("select", "");
+    if (all) select.appendChild(el("option", "", { value: "-1", textContent: "Choose column" }));
+    indices.forEach((i) => select.appendChild(el("option", "", {
+      value: String(i), textContent: heads[i] || `Column ${i + 1}`,
+    })));
+    return select;
+  };
+  // Pages without their own search box get a visible one in the toolbar,
+  // laid out like Branch Management: search, Filters, Export on one row.
+  const ownSearch = pageSearchInput(table);
+  const search = el("input", "", { type: "search", placeholder: "Search this table" });
+  let barSearch: HTMLInputElement | null = null;
+  let barSearchWrap: HTMLElement | null = null;
+  if (!ownSearch) {
+    barSearchWrap = el("div", "relative crm-bar-search");
+    barSearchWrap.style.flex = "1 1 220px";
+    barSearchWrap.style.minWidth = "0";
+    barSearchWrap.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+    barSearch = el("input", "w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl outline-none text-sm shadow-sm", {
+      type: "text", placeholder: "Search...",
     });
-    del.dataset.del = "1";
-    del.hidden = true;
-    sel.onclick = () => {
-      st.bulk = !st.bulk;
-      sel.textContent = st.bulk ? "Done" : "Select";
-      syncBulk(table, bar);
-    };
-    del.onclick = () => bulkDelete(table, bar);
-    bar.append(sel, del);
+    barSearch.dataset.crmBarSearch = "1";
+    barSearch.oninput = () => { st.q = barSearch!.value; search.value = barSearch!.value; refilter(); };
+    barSearchWrap.appendChild(barSearch);
+    bar.appendChild(barSearchWrap);
   }
+  search.oninput = () => { st.q = search.value; if (barSearch) barSearch.value = search.value; refilter(); };
+  if (!barSearch) field("Search", search);
+  const column = selectColumn(true, heads.map((_, i) => i));
+  column.onchange = () => { st.column = Number(column.value); refilter(); };
+  field("Column", column);
+  const operator = el("select", "");
+  [["contains", "Contains"], ["equals", "Equals"], ["excludes", "Excludes"]].forEach(([value, textContent]) =>
+    operator.appendChild(el("option", "", { value, textContent })));
+  operator.onchange = () => { st.operator = operator.value; refilter(); };
+  field("Match", operator);
+  const value = el("input", "", { placeholder: "Value" });
+  value.oninput = () => { st.match = value.value; refilter(); };
+  field("Value", value);
+  const dateColumn = selectColumn(true, heads.map((_, i) => i));
+  dateColumn.value = String(dateCol);
+  st.dateColumn = dateCol;
+  dateColumn.onchange = () => { st.dateColumn = Number(dateColumn.value); refilter(); };
+  field("Date column", dateColumn);
+  const from = el("input", "", { type: "date" });
+  const to = el("input", "", { type: "date" });
+  from.onchange = () => { st.from = from.value; refilter(); };
+  to.onchange = () => { st.to = to.value; refilter(); };
+  field("From", from);
+  field("To", to);
+  const numeric = selectColumn(true, numCols.map(({ i }) => i));
+  field("Number column", numeric);
+  numeric.onchange = () => { st.col = Number(numeric.value); refilter(); };
+  const min = el("input", "", { type: "number", placeholder: "Minimum" });
+  const max = el("input", "", { type: "number", placeholder: "Maximum" });
+  min.oninput = () => { st.min = min.value; refilter(); };
+  max.oninput = () => { st.max = max.value; refilter(); };
+  field("Minimum", min);
+  field("Maximum", max);
+  const reset = el("button", "crm-filter-reset", { type: "button", textContent: "Reset filters" });
+  reset.onclick = () => {
+    search.value = value.value = from.value = to.value = min.value = max.value = "";
+    if (barSearch) barSearch.value = "";
+    column.value = numeric.value = "-1";
+    dateColumn.value = String(dateCol);
+    operator.value = "contains";
+    Object.assign(st, { q: "", column: -1, match: "", operator: "contains",
+      from: "", to: "", col: -1, min: "", max: "", dateColumn: dateCol });
+    refilter();
+  };
+  panel.appendChild(reset);
+  filters.append(summary, panel);
+  bar.classList.add("crm-table-toolbar");
+  // Only register menus that are actually used. Otherwise the compact layout
+  // can reinsert the unused menu beside a page's own Filters control.
+  const page = table.closest(".crm-workspace-content");
+  const hasNativeFilters = table.hasAttribute("data-native-filters") ||
+    Array.from(page?.querySelectorAll<HTMLElement>("button, summary") || []).some(
+      (control) => !control.closest("[data-export-bar], table, .fixed") &&
+        Boolean(control.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        /^filters\s*[⌄▾]?$/i.test(control.textContent?.trim() || "")
+    );
+  if (!hasNativeFilters) {
+    filterMenus.set(table, filters);
+    bar.appendChild(filters);
+  }
+
+  if (!barSearchWrap) bar.appendChild(el("div", "flex-1"));
+
+  if (table.closest("[data-no-toolbar]") || table.closest(".crm-workspace-content")?.querySelector("[data-crm-export-menu]")) return bar;
   // Export: one icon button; clicking it opens a small PDF / Excel menu.
   const wrap = el("div", "relative flex flex-wrap items-center gap-2");
   const exp = el("button", "inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 font-medium", { type: "button", title: "Export" });
   exp.innerHTML =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span>';
-  const menu = el("div", "absolute right-0 top-full mt-1 w-32 bg-white border border-gray-200 rounded-lg shadow-lg z-30 py-1");
+  const menu = el("div", "crm-export-options");
   menu.hidden = true;
   (["pdf", "xls"] as const).forEach((kind) => {
     const item = el("button", "w-full text-left text-xs px-3 py-2 hover:bg-gray-50", {
@@ -495,18 +612,56 @@ function buildToolbar(table: HTMLTableElement) {
     menu.hidden = !menu.hidden;
   };
   document.addEventListener("click", () => (menu.hidden = true));
-  if (dateGroup) wrap.appendChild(dateGroup);
+
   wrap.append(exp, menu);
   bar.appendChild(wrap);
   exportWraps.set(table, wrap);
   return bar;
 }
 
+// A page can add its own entries to the Export menu by rendering a hidden
+// <button data-crm-export-extra="Label">; the menu item clicks it.
+function syncExtraExportItems(table: HTMLTableElement) {
+  const menu = exportWraps.get(table)?.querySelector<HTMLElement>(".crm-export-options");
+  if (!menu) return;
+  const page = table.closest(".crm-workspace-content") || document;
+  const extras = Array.from(page.querySelectorAll<HTMLButtonElement>("button[data-crm-export-extra]"));
+  const labels = new Set(extras.map((b) => b.dataset.crmExportExtra || ""));
+  menu.querySelectorAll<HTMLElement>("[data-extra-item]").forEach((item) => {
+    if (!labels.has(item.dataset.extraItem || "")) item.remove();
+  });
+  extras.forEach((source) => {
+    const label = source.dataset.crmExportExtra || "";
+    if (!label || menu.querySelector(`[data-extra-item="${CSS.escape(label)}"]`)) return;
+    const item = el("button", "w-full text-left text-xs px-3 py-2 hover:bg-gray-50", { type: "button", textContent: label });
+    item.dataset.extraItem = label;
+    item.onclick = () => {
+      menu.hidden = true;
+      const live = Array.from(page.querySelectorAll<HTMLButtonElement>("button[data-crm-export-extra]"))
+        .find((b) => b.dataset.crmExportExtra === label);
+      live?.click();
+    };
+    menu.appendChild(item);
+  });
+}
+
 // Put Export in the same row as the page's "Add ..." button (when there is one).
 function placeExport(table: HTMLTableElement) {
   const wrap = exportWraps.get(table);
   if (!wrap || wrap.dataset.placed) return;
-  const addBtn = Array.from(document.querySelectorAll<HTMLButtonElement>("button")).find(
+  // Like Branch Management: Export sits in the search row, just before the
+  // row's "Add ..." button (or at its end when the row has none).
+  const ownSearch = pageSearchInput(table);
+  const searchRow = ownSearch && searchRowOf(ownSearch);
+  if (!ownSearch) return; // the table's own toolbar already has search + Export
+  if (searchRow && !Array.from(searchRow.querySelectorAll<HTMLButtonElement>("button")).some(isAddButton)) {
+    if (searchRow.querySelector(":scope > [data-placed]")) return;
+    searchRow.appendChild(wrap);
+    wrap.dataset.placed = "1";
+    wrap.dataset.table = "1";
+    return;
+  }
+  const addBtn = Array.from((searchRow || document).querySelectorAll<HTMLButtonElement>("button")).find(
     (b) =>
       !b.closest(OVERLAY) &&
       !b.closest("[data-export-bar]") &&
@@ -517,6 +672,11 @@ function placeExport(table: HTMLTableElement) {
   if (addBtn?.parentElement) {
     if (addBtn.parentElement.querySelector(":scope > [data-placed]")) return;
     addBtn.parentElement.insertBefore(wrap, addBtn);
+    if (addBtn.closest(".crm-bookings-toolbar, .payment-filter-row")) {
+      wrap.dataset.placed = "1";
+      wrap.dataset.table = "1";
+      return;
+    }
     // title on the left; Export + Add pushed together to the right on desktop,
     // stacked left-aligned (full row start) on mobile. Mirror the Add button's
     // vertical offset so the two stay on one line.
@@ -550,7 +710,7 @@ function placeExport(table: HTMLTableElement) {
 }
 
 // pages that should not get the filter / export toolbar
-const NO_TOOLBAR_PATHS = ["/bookings"];
+const NO_TOOLBAR_PATHS: string[] = [];
 // pages that keep only the Export button (moved beside the page's main button)
 const EXPORT_ONLY_PATHS = ["/receive-payments", "/branch", "/company", "/staff", "/clients", "/loans", "/reimbursements", "/inventory", "/daily-expenses"];
 
@@ -572,7 +732,7 @@ function addExportBars() {
   document.querySelectorAll<HTMLTableElement>("table").forEach((table) => {
     if (table.closest(OVERLAY) || table.closest("[data-no-toolbar]")) return;
     if (!table.dataset.exp) {
-      if (bodyRows(table).length < 2 || table.querySelectorAll("thead th").length < 2) return;
+      if (bodyRows(table).length < 1 || table.querySelectorAll("thead th").length < 2) return;
       table.dataset.exp = "1";
       const wrap = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement!;
       const bar = buildToolbar(table);
@@ -584,10 +744,10 @@ function addExportBars() {
       applyFilters(table);
       syncBulk(table, bar);
       placeExport(table);
+      syncExtraExportItems(table);
       // nothing left in the toolbar once Export moved to the header: drop the empty row
       const exportOnly = EXPORT_ONLY_PATHS.includes(window.location.pathname.replace(/\/+$/, ""));
-      if (exportOnly && exportWraps.get(table)?.dataset.placed) bar.style.display = "none";
-      else bar.style.display = Array.from(bar.children).some((c) => !(c as HTMLElement).classList.contains("flex-1")) ? "" : "none";
+      bar.style.display = Array.from(bar.children).some((c) => !(c as HTMLElement).classList.contains("flex-1")) ? "" : "none";
     }
   });
 }
@@ -636,10 +796,153 @@ function markRequired() {
   });
 }
 
+function markPrimaryActions() {
+  document.querySelectorAll<HTMLButtonElement>(".crm-layout button").forEach((button) => {
+    if (button.closest("table, nav, .crm-sidebar, .crm-export-options, .crm-client-filter-panel, .crm-filter-panel")) return;
+    const label = (button.textContent || "").trim();
+    if (/^(add|create|new|save|update|submit)\b/i.test(label) &&
+        !/delete|remove/i.test(label)) {
+      button.dataset.crmPrimary = "1";
+      if (!button.getAttribute("aria-label")) button.setAttribute("aria-label", label);
+      if (!button.title) button.title = label;
+    }
+  });
+}
+
+// Compact existing search/action groups without moving React-owned controls.
+function compactControlRows() {
+  document.querySelectorAll<HTMLElement>(".crm-bookings-toolbar [data-crm-control-row], .crm-bookings-toolbar[data-crm-control-row]").forEach((row) => delete row.dataset.crmControlRow);
+  const liveMenus = new Set(Array.from(document.querySelectorAll<HTMLTableElement>("table[data-exp]"))
+    .map((table) => filterMenus.get(table)).filter(Boolean));
+  document.querySelectorAll<HTMLElement>("[data-crm-floating-filter]").forEach((menu) => {
+    if (!liveMenus.has(menu as HTMLDetailsElement)) menu.remove();
+  });
+  document.querySelectorAll<HTMLInputElement>(
+    ".crm-workspace-content input[placeholder*='Search'], .crm-workspace-content input[placeholder*='search']"
+  ).forEach((input) => {
+    if (input.closest("details, table, .fixed, .crm-bookings-toolbar")) return;
+    let parent = input.parentElement;
+    for (let depth = 0; parent && depth < 5; depth++, parent = parent.parentElement) {
+      if (parent.classList.contains("crm-workspace-content")) break;
+      if (parent.querySelector("table")) break;
+      if (parent.querySelector("button") && /flex|grid/.test(parent.className)) {
+        parent.dataset.crmControlRow = "1";
+        const page = parent.closest(".crm-workspace-content");
+        const table = Array.from(page?.querySelectorAll<HTMLTableElement>("table[data-exp]") || [])
+          .find((t) => Boolean(parent!.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const menu = table && filterMenus.get(table);
+        const searchGroup = Array.from(parent.children).find((child) => child.contains(input));
+        if (menu && searchGroup && menu.parentElement !== parent) {
+          menu.dataset.crmFloatingFilter = "1";
+          searchGroup.after(menu);
+        }
+        break;
+      }
+    }
+  });
+}
+
+// Keep the original search input as the source of truth for each page.
+// Identify each page's search and action groups without moving React elements.
+function markPageToolbars() {
+  document.querySelectorAll<HTMLInputElement>(
+    ".crm-workspace-content input[placeholder*='search' i], .crm-workspace-content input[type='search']"
+  ).forEach(input => {
+    if (input.closest(".fixed, table, details, [role='dialog'], .crm-client-filter-panel, .crm-filter-panel, .crm-dropdown-panel")) return;
+    const page = input.closest(".crm-workspace-content");
+    let row = input.parentElement;
+    for (let depth = 0; row && row !== page && depth < 6; depth++, row = row.parentElement) {
+      if (row.querySelector("table, h1, h2")) break;
+      const group = Array.from(row.children).find(child => child.contains(input));
+      if (!group || group === input) continue;
+      const siblings = Array.from(row.children).filter(child => child !== group);
+      if (!siblings.some(child => child.matches("button, details") || child.querySelector("button, summary"))) continue;
+      if (!/flex|grid|toolbar|filter-row|actions-row/.test(row.className)) continue;
+      row.classList.add("crm-page-toolbar");
+      group.classList.add("crm-toolbar-search");
+      siblings.forEach(child => child.classList.add("crm-toolbar-actions"));
+      break;
+    }
+  });
+}
+
+function markMobileControls() {
+  document.querySelectorAll<HTMLElement>(".crm-workspace-content .crm-mobile-card-heading").forEach(heading => {
+    heading.parentElement?.classList.add("crm-separated-card");
+    heading.parentElement?.parentElement?.classList.add("crm-separated-cards");
+  });
+  document.querySelectorAll<HTMLElement>(".crm-workspace-content button, .crm-workspace-content summary").forEach(control => {
+    if (control.closest(".fixed, table, .crm-client-filter-panel, .crm-filter-panel")) return;
+    const label = (control.textContent || "").trim();
+    if (!/^filters\s*[⌄▾]?$/i.test(label) && !control.querySelector("svg.lucide-filter")) return;
+    control.classList.add("crm-icon-filter");
+    if (!control.hasAttribute("aria-label")) control.setAttribute("aria-label", "Filters");
+    if (!control.title) control.title = "Filters";
+  });
+}
+
+// Phones: tables become Branch-style cards (heading strip, label/value grid,
+// actions at the bottom). Tables that already have their own mobile card view
+// (they sit in a "hidden md:block" wrapper) and editable grids are left alone.
+const TITLE_COLS = [/name/i, /client/i, /staff|crew|employee/i, /user/i, /item|title|service|category/i, /booking|invoice/i];
+function hiddenOnPhone(el: Element) {
+  for (let node: Element | null = el; node && !node.classList.contains("crm-workspace-content"); node = node.parentElement) {
+    if (node.classList.contains("hidden") && /(^|\s)(sm|md|lg|xl):(block|table|flex|grid|inline-block)/.test(node.className)) return true;
+  }
+  return false;
+}
+function markCardTables() {
+  document.querySelectorAll<HTMLTableElement>(".crm-workspace-content table").forEach((table) => {
+    if (table.closest(`${OVERLAY}, .fixed, [role='dialog'], [data-no-cards]`) || hiddenOnPhone(table) ||
+        table.querySelector("tbody :is(input:not([type='checkbox']), select, textarea)")) {
+      table.classList.remove("crm-card-table");
+      return;
+    }
+    const heads = headCells(table).map((h) => (h.innerText || h.textContent || "").trim());
+    if (heads.length < 2) return;
+    table.classList.add("crm-card-table");
+    const wrap = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement;
+    wrap?.classList.add("crm-card-table-wrap");
+    const actionCol = heads.findIndex((h) => /^actions?$/i.test(h));
+    const flagged = Array.from(table.querySelectorAll<HTMLElement>("thead th")).findIndex((h) => h.hasAttribute("data-card-title"));
+    let titleCol = flagged;
+    for (const re of TITLE_COLS) {
+      if (titleCol >= 0) break;
+      titleCol = heads.findIndex((h, i) => i !== actionCol && re.test(h));
+    }
+    if (titleCol < 0) titleCol = heads.findIndex((h, i) => h && i !== actionCol);
+    bodyRows(table).forEach((row) => {
+      const cells = cellsOf(row);
+      const single = cells.length === 1 || cells.some((c) => c.colSpan >= heads.length);
+      row.toggleAttribute("data-card-message", single);
+      cells.forEach((cell, i) => {
+        const label = heads[i] || "";
+        if (cell.dataset.label !== label) cell.dataset.label = label;
+        const onlyControls = cell.querySelector("button, a") &&
+          !(cell.innerText || "").replace(/\s+/g, "").replace(/(edit|delete|view|print|download|share|pdf)/gi, "").length;
+        cell.toggleAttribute("data-card-title", i === titleCol && !single);
+        cell.toggleAttribute("data-card-actions", !single && (i === actionCol || (i !== titleCol && Boolean(onlyControls))));
+        cell.toggleAttribute("data-card-empty", !(cell.innerText || "").trim() &&
+          !cell.querySelector("img, svg, button, input, a, select"));
+      });
+    });
+  });
+}
+
 export function installUiEnhancer() {
   if (window.location.pathname.startsWith("/public/")) return; // headless PDF pages
   patchNative();
   document.addEventListener("input", limitDigits, true);
+  document.addEventListener("click", (event) => {
+    document.querySelectorAll<HTMLDetailsElement>(".crm-table-filters[open]").forEach((filter) => {
+      if (!filter.contains(event.target as Node)) filter.open = false;
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      document.querySelectorAll<HTMLDetailsElement>(".crm-table-filters[open]").forEach((filter) => { filter.open = false; });
+    }
+  });
   let t: number | undefined;
   const run = () => {
     clearTimeout(t);
@@ -648,6 +951,11 @@ export function installUiEnhancer() {
       markRequired();
       tagStatCards();
       addExportBars();
+      compactControlRows();
+      markMobileControls();
+      markPageToolbars();
+      markPrimaryActions();
+      markCardTables();
     }, 120);
   };
   new MutationObserver(run).observe(document.body, {

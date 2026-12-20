@@ -76,7 +76,7 @@ export default function SearchableSelect({
         />
       )}
       {open && (
-        <div className="absolute z-[70] mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg">
+        <div className="crm-dropdown-panel absolute z-[70] mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg">
           <div className="flex items-center gap-2 px-3 py-2 border-b">
             <Search className="w-4 h-4 text-gray-400" />
             <input

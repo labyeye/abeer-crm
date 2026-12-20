@@ -184,17 +184,9 @@ const listLoans = asyncHandler(async (req, res) => {
       { "repayments.date": { $lte: endDate } },
     ];
   }
-
-  console.log("Loan query:", JSON.stringify(query, null, 2));
-
   const loans = await Loan.find(query)
     .populate("client", "name phone email")
     .sort({ createdAt: -1 });
-
-  console.log(`Found ${loans.length} loans`);
-  if (loans.length > 0) {
-    console.log("First loan dateReceived:", loans[0].dateReceived);
-  }
 
   res.status(200).json({ success: true, count: loans.length, data: loans });
 });

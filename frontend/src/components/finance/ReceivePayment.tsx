@@ -20,6 +20,7 @@ import {
   ChevronDown,
   Search,
   Filter,
+  UserRound,
 } from "lucide-react";
 import {
   DEFAULT_RECEIPT_QR_POSITION_MM,
@@ -30,6 +31,14 @@ import {
 import { whatsappAPI } from "../../services/api";
 import { withResolvedBranch } from "./paymentBranch";
 import { ACTION_BTN } from "../ui/ActionButton";
+
+const PaymentClientAvatar: React.FC<{ photo?: string }> = ({ photo }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photo]);
+  return <span className="payment-client-avatar" aria-hidden="true">
+    {photo && !failed ? <img src={photo} alt="" onError={() => setFailed(true)} /> : <UserRound size={17} />}
+  </span>;
+};
 
 const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
@@ -85,8 +94,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [filterClient, setFilterClient] = useState("all");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
-  const [isFilterMethodOpen, setIsFilterMethodOpen] = useState(false);
-  const [isFilterClientOpen, setIsFilterClientOpen] = useState(false);
+  const [paymentFiltersOpen, setPaymentFiltersOpen] = useState(false);
 
   const getReceiptPublicUrl = async (payment: any) => {
     const shareRes = await paymentAPI.getPaymentPdfShareLink(payment._id);
@@ -727,18 +735,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     <>
       <div data-own-filters className="page-animate w-full">
         <div className="mx-auto space-y-6">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">Payments</h2>
-            {user?.role !== "client" && (
-              <button
-                onClick={() => setShowModal(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Record Payment</span>
-              </button>
-            )}
-          </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <StatCard
@@ -773,8 +769,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           {}
           <div className="mx-auto space-y-8">
             {}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-              <div className="flex items-center justify-between mb-3">
+            <div className="payment-history-controls">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <h3 className="text-base font-semibold text-gray-800">
                   {user?.role === "client"
                     ? "Payments Given (Receipts)"
@@ -792,169 +788,59 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 </div>
               </div>
 
-              {/* Filter bar */}
-              <div className="mb-3">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="Search client, booking, ref..."
-                      value={filterSearch}
-                      onChange={(e) => setFilterSearch(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-
-                    {/* Method filter */}
-                    <div className="relative min-w-[130px]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsFilterMethodOpen(!isFilterMethodOpen);
-                          setIsFilterClientOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterMethodOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                      >
-                        <Filter className="w-4 h-4 mr-2 shrink-0 text-gray-500" />
-                        <span className="flex-1 text-left truncate">
-                          {filterMethod === "all"
-                            ? "All Methods"
-                            : filterMethod.replace("_", " ").toUpperCase()}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 text-gray-400 transition-transform ${isFilterMethodOpen ? "rotate-180" : ""}`}
-                        />
-                      </button>
-                      {isFilterMethodOpen && (
-                        <>
-                          <div
-                            className="fixed inset-0 z-[60]"
-                            onClick={() => setIsFilterMethodOpen(false)}
-                          />
-                          <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1">
-                            {[
-                              "all",
-                              "cash",
-                              "upi",
-                              "bank_transfer",
-                              "cheque",
-                              "advance",
-                            ].map((m) => (
-                              <button
-                                key={m}
-                                onClick={() => {
-                                  setFilterMethod(m);
-                                  setIsFilterMethodOpen(false);
-                                }}
-                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterMethod === m ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                              >
-                                {m === "all"
-                                  ? "All Methods"
-                                  : m.replace("_", " ").toUpperCase()}
-                              </button>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Client filter */}
-                    {user?.role !== "client" && (
-                      <div className="relative min-w-[140px]">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsFilterClientOpen(!isFilterClientOpen);
-                            setIsFilterMethodOpen(false);
-                          }}
-                          className={`w-full flex items-center justify-between px-3 py-2 bg-white border ${isFilterClientOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-200"} rounded-xl text-sm font-medium text-gray-700 shadow-sm hover:border-gray-300`}
-                        >
-                          <span className="truncate">
-                            {filterClient === "all"
-                              ? "All Clients"
-                              : clients.find((c) => c._id === filterClient)
-                                  ?.name || "All Clients"}
-                          </span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-gray-400 transition-transform ${isFilterClientOpen ? "rotate-180" : ""}`}
-                          />
-                        </button>
-                        {isFilterClientOpen && (
-                          <>
-                            <div
-                              className="fixed inset-0 z-[60]"
-                              onClick={() => setIsFilterClientOpen(false)}
-                            />
-                            <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-100 rounded-xl shadow-xl z-[70] py-1 max-h-60 overflow-y-auto">
-                              <button
-                                onClick={() => {
-                                  setFilterClient("all");
-                                  setIsFilterClientOpen(false);
-                                }}
-                                className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === "all" ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                              >
-                                All Clients
-                              </button>
-                              {clients.map((c) => (
-                                <button
-                                  key={c._id}
-                                  onClick={() => {
-                                    setFilterClient(c._id);
-                                    setIsFilterClientOpen(false);
-                                  }}
-                                  className={`w-full text-left px-4 py-2 text-sm transition-colors ${filterClient === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
-                                >
-                                  {c.name}
-                                </button>
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Date range */}
-                    <input
-                      type="date"
-                      value={filterDateFrom}
-                      onChange={(e) => setFilterDateFrom(e.target.value)}
-                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                    />
-                    <span className="text-gray-400 text-sm hidden sm:inline">
-                      –
-                    </span>
-                    <input
-                      type="date"
-                      value={filterDateTo}
-                      onChange={(e) => setFilterDateTo(e.target.value)}
-                      className="px-3 py-2 text-sm border border-gray-200 rounded-xl bg-white shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary"
-                    />
-
-                    {/* Clear */}
-                    {(filterSearch ||
-                      filterMethod !== "all" ||
-                      filterClient !== "all" ||
-                      filterDateFrom ||
-                      filterDateTo) && (
-                      <button
-                        onClick={() => {
-                          setFilterSearch("");
-                          setFilterMethod("all");
-                          setFilterClient("all");
-                          setFilterDateFrom("");
-                          setFilterDateTo("");
-                        }}
-                        className="flex items-center gap-1 px-3 py-2 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition whitespace-nowrap"
-                      >
-                        <X className="w-3 h-3" /> Clear
-                      </button>
-                    )}
-                  </div>
+              {/* Payment filters */}
+              <div className="payment-filter-row">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <input type="text" placeholder="Search client, booking, ref..." value={filterSearch}
+                    onChange={e => setFilterSearch(e.target.value)}
+                    className="w-full pl-9 pr-4 py-2 text-sm border rounded-lg" />
                 </div>
+                <div className="crm-client-filters"
+                  onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setPaymentFiltersOpen(false); }}
+                  onKeyDown={e => { if (e.key === "Escape") setPaymentFiltersOpen(false); }}>
+                  <button type="button" className="crm-client-filter-trigger" aria-expanded={paymentFiltersOpen}
+                    onClick={() => setPaymentFiltersOpen(open => !open)}>
+                    <Filter size={16} /> Filters <ChevronDown size={14} />
+                  </button>
+                  {paymentFiltersOpen && <div className="crm-client-filter-panel payment-filter-panel">
+                    <label>Method
+                      <select value={filterMethod} onChange={e => setFilterMethod(e.target.value)}>
+                        {["all", "cash", "upi", "bank_transfer", "cheque", "advance"].map(method =>
+                          <option key={method} value={method}>{method === "all" ? "All Methods" : method.replace("_", " ").toUpperCase()}</option>)}
+                      </select>
+                    </label>
+                    {user?.role !== "client" && <label>Client
+                      <select value={filterClient} onChange={e => setFilterClient(e.target.value)}>
+                        <option value="all">All Clients</option>
+                        {clients.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
+                      </select>
+                    </label>}
+                    <label>From date
+                      <input type="date" value={filterDateFrom} max={filterDateTo || undefined}
+                        onChange={e => setFilterDateFrom(e.target.value)} />
+                    </label>
+                    <label>To date
+                      <input type="date" value={filterDateTo} min={filterDateFrom || undefined}
+                        onChange={e => setFilterDateTo(e.target.value)} />
+                    </label>
+                    <button type="button" onClick={() => {
+                      setFilterMethod("all"); setFilterClient("all"); setFilterDateFrom(""); setFilterDateTo("");
+                    }}>Reset filters</button>
+                  </div>}
+                </div>
+                {user?.role !== "client" && (
+              <button
+                onClick={() => setShowModal(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Record Payment</span>
+              </button>
+            )}
               </div>
 
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               {allPaymentsLoading ? (
                 <div className="text-sm text-gray-500 py-12 text-center">
                   <div className="animate-spin rounded-full h-10 w-10 border-3 border-emerald-500 border-t-transparent mx-auto mb-3" />
@@ -980,7 +866,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-lg border border-gray-100">
-                    <table className="w-full text-sm table-auto border-collapse">
+                    <table data-native-filters="1" className="w-full text-sm table-auto border-collapse">
                       <thead>
                         <tr className="text-left text-gray-700 bg-gray-50/80 backdrop-blur-sm sticky top-0">
                           <th className="px-4 py-4 font-bold border-b border-gray-200">
@@ -1047,11 +933,16 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               </td>
                               {user?.role !== "client" && (
                                 <td className="px-4 py-4 text-gray-600 font-medium">
-                                  {(p.client &&
-                                    (p.client.name || p.client.displayName)) ||
-                                    clients.find((c) => c._id === p.client)
-                                      ?.name ||
-                                    "—"}
+                                  {(() => {
+                                    const client = (typeof p.client === "object" && p.client) ||
+                                      clients.find(c => c._id === p.client);
+                                    const name = client?.name || client?.displayName || "—";
+                                    const photo = client?.avatarUrl || client?.profileImage;
+                                    return <div className="payment-client-person">
+                                      <PaymentClientAvatar photo={photo} />
+                                      <span>{name}</span>
+                                    </div>;
+                                  })()}
                                 </td>
                               )}
                               <td className="px-4 py-4">
@@ -1261,6 +1152,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </div>
                 </div>
               )}
+              </div>
             </div>
 
             {}

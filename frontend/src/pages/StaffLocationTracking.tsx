@@ -22,6 +22,7 @@ interface Staff {
   email: string;
   designation?: string;
   phone?: string;
+  avatarUrl?: string;
 }
 
 interface ProfessionalClient {
@@ -29,7 +30,18 @@ interface ProfessionalClient {
   name: string;
   email: string;
   category: string;
+  avatarUrl?: string;
 }
+
+const MemberAvatar: React.FC<{ name: string; url?: string }> = ({ name, url }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase()).join("") || "?";
+  return <span className="observer-avatar" aria-hidden="true">
+    {url && !failed ? <img src={url} alt="" onError={() => setFailed(true)} /> : initials}
+  </span>;
+};
 
 type ViewMode = "live" | "timeline";
 
@@ -147,17 +159,17 @@ const StaffLocationTracking: React.FC = () => {
   const isFutureDate = selectedDate > new Date();
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="observer-workspace">
       {}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
+      <div className="observer-heading">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center">
+            <div className="observer-heading-icon">
               <MapPin className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-800">
-                Location Tracking
+              <h1 className="observer-heading-title">
+                Location overview
               </h1>
               <p className="text-sm text-gray-500">
                 Monitor staff & professional clients in real-time
@@ -189,12 +201,12 @@ const StaffLocationTracking: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="observer-body">
         {}
-        <div className="w-80 bg-white border-r border-gray-200 flex flex-col">
+        <div className="observer-sidebar">
           {}
           <div className="p-4 border-b border-gray-200">
-            <div className="bg-gray-100 rounded-lg p-1 flex">
+            <div className="observer-tabs">
               <button
                 onClick={() => handleViewModeChange("live")}
                 className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
@@ -260,7 +272,7 @@ const StaffLocationTracking: React.FC = () => {
           )}
 
           {}
-          <div className="flex-1 overflow-y-auto">
+          <div className="observer-members">
             {loadingStaff ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
@@ -296,9 +308,10 @@ const StaffLocationTracking: React.FC = () => {
                                 : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                             }`}
                           >
-                            <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                              <MemberAvatar name={staff.name} url={staff.avatarUrl} />
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-800 truncate">
+                                <div className="observer-member-name">
                                   {staff.name}
                                 </div>
                                 {staff.designation && (
@@ -351,9 +364,10 @@ const StaffLocationTracking: React.FC = () => {
                                 : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
                             }`}
                           >
-                            <div className="flex items-start justify-between">
+                            <div className="flex items-center gap-3">
+                              <MemberAvatar name={client.name} url={client.avatarUrl} />
                               <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-gray-800 truncate">
+                                <div className="observer-member-name">
                                   {client.name}
                                 </div>
                                 <div className="text-xs text-gray-400 truncate mt-0.5">
@@ -378,7 +392,7 @@ const StaffLocationTracking: React.FC = () => {
 
           {}
           {viewMode === "live" && (
-            <div className="p-4 border-t border-gray-200 bg-gray-50">
+            <div className="observer-summary">
               <div className="text-xs text-gray-600">
                 <div className="flex items-center justify-between mb-1">
                   <span>Active Locations:</span>
@@ -402,10 +416,10 @@ const StaffLocationTracking: React.FC = () => {
         </div>
 
         {}
-        <div className="flex-1 p-6">
+        <div className="observer-stage">
           {!connected ? (
-            <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
-              <div className="text-center">
+            <div className="observer-empty">
+              <div className="observer-empty-content">
                 <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
                 <h3 className="text-xl font-semibold text-gray-800 mb-2">
                   Connection Lost
@@ -417,8 +431,8 @@ const StaffLocationTracking: React.FC = () => {
               </div>
             </div>
           ) : !selectedId ? (
-            <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
-              <div className="text-center">
+            <div className="observer-empty">
+              <div className="observer-empty-content">
                 <Users className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-xl font-semibold text-gray-800 mb-2">
                   Select a Member
@@ -432,8 +446,8 @@ const StaffLocationTracking: React.FC = () => {
             currentLocation ? (
               <LiveLocationMap location={currentLocation} autoCenter={true} />
             ) : (
-              <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
-                <div className="text-center">
+              <div className="observer-empty">
+                <div className="observer-empty-content">
                   <MapPin className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                   <h3 className="text-xl font-semibold text-gray-800 mb-2">
                     No Location Data
@@ -449,8 +463,8 @@ const StaffLocationTracking: React.FC = () => {
               </div>
             )
           ) : loadingTimeline ? (
-            <div className="h-full flex items-center justify-center bg-white rounded-lg shadow-lg">
-              <div className="text-center">
+            <div className="observer-empty">
+              <div className="observer-empty-content">
                 <Loader2 className="w-12 h-12 text-blue-600 animate-spin mx-auto mb-4" />
                 <p className="text-gray-600">Loading timeline...</p>
               </div>

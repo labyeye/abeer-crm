@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Activity, ChevronLeft, ChevronRight, RefreshCw, Search } from "lucide-react";
+import { Activity, ChevronDown, ChevronLeft, ChevronRight, Filter, RefreshCw, Search } from "lucide-react";
 import { activityAPI } from "../../services/api";
 
 interface Log {
@@ -52,6 +52,7 @@ const ActivityLogs: React.FC = () => {
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<Log | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,7 +82,6 @@ const ActivityLogs: React.FC = () => {
     setPage(1);
   }, [search, action, entity, success, startDate, endDate]);
 
-  const field = "px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white";
 
   return (
     <div className="space-y-5">
@@ -103,39 +103,65 @@ const ActivityLogs: React.FC = () => {
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border p-4 flex flex-wrap gap-3 items-center">
+      <div className="crm-mobile-toolbar flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search user, record or summary..."
-            className={`${field} w-full pl-9`}
+            className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-xl outline-none text-sm md:text-base shadow-sm"
           />
         </div>
-        <select value={action} onChange={(e) => setAction(e.target.value)} className={field}>
-          <option value="all">All actions</option>
-          {Object.keys(ACTION_STYLE).map((a) => (
-            <option key={a} value={a}>
-              {a.replace("_", " ")}
-            </option>
-          ))}
-        </select>
-        <select value={entity} onChange={(e) => setEntity(e.target.value)} className={field}>
-          <option value="all">All modules</option>
-          {entities.map((e) => (
-            <option key={e} value={e}>
-              {e}
-            </option>
-          ))}
-        </select>
-        <select value={success} onChange={(e) => setSuccess(e.target.value)} className={field}>
-          <option value="all">Any result</option>
-          <option value="true">Succeeded</option>
-          <option value="false">Failed</option>
-        </select>
-        <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={field} title="From" />
-        <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={field} title="To" />
+        <div className="crm-client-filters"
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setFiltersOpen(false); }}
+          onKeyDown={(e) => { if (e.key === "Escape") setFiltersOpen(false); }}>
+          <button type="button" className="crm-client-filter-trigger" aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((o) => !o)}>
+            <Filter size={16} /> Filters <ChevronDown size={14} />
+          </button>
+          {filtersOpen && (
+            <div className="crm-client-filter-panel">
+              <label>
+                Action
+                <select value={action} onChange={(e) => setAction(e.target.value)}>
+                  <option value="all">All actions</option>
+                  {Object.keys(ACTION_STYLE).map((a) => (
+                    <option key={a} value={a}>{a.replace("_", " ")}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Module
+                <select value={entity} onChange={(e) => setEntity(e.target.value)}>
+                  <option value="all">All modules</option>
+                  {entities.map((e) => (
+                    <option key={e} value={e}>{e}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Result
+                <select value={success} onChange={(e) => setSuccess(e.target.value)}>
+                  <option value="all">Any result</option>
+                  <option value="true">Succeeded</option>
+                  <option value="false">Failed</option>
+                </select>
+              </label>
+              <label>
+                From
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+              </label>
+              <label>
+                To
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </label>
+              <button type="button" onClick={() => { setAction("all"); setEntity("all"); setSuccess("all"); setStartDate(""); setEndDate(""); }}>
+                Reset filters
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border overflow-hidden">
