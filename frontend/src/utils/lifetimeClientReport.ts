@@ -29,7 +29,8 @@ export const buildLifetimeClientReport = (report: any, totals: any) => {
         booking,
         bookingNumber: booking.bookingNumber,
         bookingDate: day(fd.date || booking.createdAt),
-        eventName: fd.event || fd.eventName || booking.functionDetails?.event || "",
+        eventName:
+          fd.event || fd.eventName || booking.functionDetails?.event || "",
         serviceName: fd.service || booking.serviceNeeded || "",
         serviceNeeded: fd.service || booking.serviceNeeded || "",
         serviceType: fd.serviceType || [],
@@ -38,7 +39,11 @@ export const buildLifetimeClientReport = (report: any, totals: any) => {
       };
       // Shares always add up to the booking total.
       const share = weightSum > 0 ? weights[i] / weightSum : 1 / fdl.length;
-      bookingRows.push({ ...base, type: "own", amountForService: total * share });
+      bookingRows.push({
+        ...base,
+        type: "own",
+        amountForService: total * share,
+      });
 
       const mine = (list: any[], key: string) =>
         (list || []).filter((x: any) => String(x[key] || "") === clientId);
@@ -79,7 +84,10 @@ export const buildLifetimeClientReport = (report: any, totals: any) => {
         serviceType: fd.serviceType || [],
         professionalPaidAmount: rent(staff),
         inventoryRentAmount: rent(equipment),
-        inventoryName: equipment.map((x: any) => x.name).filter(Boolean).join(", "),
+        inventoryName: equipment
+          .map((x: any) => x.name)
+          .filter(Boolean)
+          .join(", "),
       });
     });
   });

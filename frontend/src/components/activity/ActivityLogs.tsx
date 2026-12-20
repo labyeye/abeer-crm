@@ -42,7 +42,12 @@ const fmt = (d: string) =>
 const ActivityLogs: React.FC = () => {
   const [logs, setLogs] = useState<Log[]>([]);
   const [entities, setEntities] = useState<string[]>([]);
-  const [pagination, setPagination] = useState({ total: 0, page: 1, pages: 1, limit: 50 });
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    pages: 1,
+    limit: 50,
+  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [action, setAction] = useState("all");
@@ -92,7 +97,9 @@ const ActivityLogs: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold text-gray-900">Activity Logs</h1>
-            <p className="text-sm text-gray-500">Who logged in, created, edited or deleted what, and when</p>
+            <p className="text-sm text-gray-500">
+              Who logged in, created, edited or deleted what, and when
+            </p>
           </div>
         </div>
         <button
@@ -180,23 +187,41 @@ const ActivityLogs: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {logs.map((l) => (
-                <tr key={l._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setOpen(l)}>
-                  <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600">{fmt(l.createdAt)}</td>
+                <tr
+                  key={l._id}
+                  className="hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setOpen(l)}
+                >
+                  <td className="px-4 py-3 whitespace-nowrap text-xs text-gray-600">
+                    {fmt(l.createdAt)}
+                  </td>
                   <td className="px-4 py-3">
-                    <p className="font-medium text-gray-900">{l.userName || l.userEmail || "—"}</p>
+                    <p className="font-medium text-gray-900">
+                      {l.userName || l.userEmail || "—"}
+                    </p>
                     <p className="text-xs text-gray-400">{l.role}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${ACTION_STYLE[l.action] || "bg-gray-100"}`}>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-xs font-medium ${ACTION_STYLE[l.action] || "bg-gray-100"}`}
+                    >
                       {l.action.replace("_", " ")}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-gray-700">{l.summary}</td>
-                  <td className="px-4 py-3 text-gray-500 capitalize">{l.entity}</td>
-                  <td className="px-4 py-3 text-xs font-mono text-gray-400">{l.ip}</td>
+                  <td className="px-4 py-3 text-gray-500 capitalize">
+                    {l.entity}
+                  </td>
+                  <td className="px-4 py-3 text-xs font-mono text-gray-400">
+                    {l.ip}
+                  </td>
                   <td className="px-4 py-3">
-                    <span className={l.success ? "text-green-600" : "text-red-600"}>
-                      {l.success ? "OK" : `Failed${l.statusCode ? ` (${l.statusCode})` : ""}`}
+                    <span
+                      className={l.success ? "text-green-600" : "text-red-600"}
+                    >
+                      {l.success
+                        ? "OK"
+                        : `Failed${l.statusCode ? ` (${l.statusCode})` : ""}`}
                     </span>
                   </td>
                 </tr>
@@ -204,18 +229,32 @@ const ActivityLogs: React.FC = () => {
             </tbody>
           </table>
         </div>
-        {!loading && logs.length === 0 && <p className="text-center text-gray-400 py-12 text-sm">No activity found</p>}
-        {loading && <p className="text-center text-gray-400 py-12 text-sm">Loading...</p>}
+        {!loading && logs.length === 0 && (
+          <p className="text-center text-gray-400 py-12 text-sm">
+            No activity found
+          </p>
+        )}
+        {loading && (
+          <p className="text-center text-gray-400 py-12 text-sm">Loading...</p>
+        )}
         <div className="flex items-center justify-between px-4 py-3 border-t bg-gray-50 text-xs text-gray-500">
           <span>{pagination.total} entries</span>
           <div className="flex items-center gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="p-1 disabled:opacity-30">
+            <button
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
+              className="p-1 disabled:opacity-30"
+            >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <span>
               Page {pagination.page} of {pagination.pages}
             </span>
-            <button disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="p-1 disabled:opacity-30">
+            <button
+              disabled={page >= pagination.pages}
+              onClick={() => setPage((p) => p + 1)}
+              className="p-1 disabled:opacity-30"
+            >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -223,8 +262,14 @@ const ActivityLogs: React.FC = () => {
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setOpen(null)}>
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5 space-y-2 text-sm" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => setOpen(null)}
+        >
+          <div
+            className="bg-white rounded-xl shadow-2xl w-full max-w-md p-5 space-y-2 text-sm"
+            onClick={(e) => e.stopPropagation()}
+          >
             <p className="font-semibold text-gray-900">{open.summary}</p>
             {[
               ["When", fmt(open.createdAt)],
@@ -237,7 +282,9 @@ const ActivityLogs: React.FC = () => {
             ].map(([k, v]) => (
               <p key={k} className="flex justify-between gap-4">
                 <span className="text-gray-500">{k}</span>
-                <span className="text-gray-800 text-right break-all">{v || "—"}</span>
+                <span className="text-gray-800 text-right break-all">
+                  {v || "—"}
+                </span>
               </p>
             ))}
           </div>

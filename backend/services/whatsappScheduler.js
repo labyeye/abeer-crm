@@ -71,7 +71,13 @@ function istNow() {
     date: now.toLocaleDateString("en-CA", { timeZone }),
     weekday: now.toLocaleDateString("en-US", { weekday: "long", timeZone }),
     hour: Number(
-      now.toLocaleTimeString("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).slice(0, 2),
+      now
+        .toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          hourCycle: "h23",
+          timeZone,
+        })
+        .slice(0, 2),
     ),
   };
 }

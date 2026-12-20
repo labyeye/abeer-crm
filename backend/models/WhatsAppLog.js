@@ -58,7 +58,11 @@ const whatsAppLogSchema = new mongoose.Schema(
     metadata: { type: mongoose.Schema.Types.Mixed },
 
     // Meta template category + failure details (for filtering / retry)
-    category: { type: String, enum: ["utility", "marketing"], default: "utility" },
+    category: {
+      type: String,
+      enum: ["utility", "marketing"],
+      default: "utility",
+    },
     errorCode: { type: Number },
     requestComponents: { type: mongoose.Schema.Types.Mixed },
     retriedAt: { type: Date },

@@ -689,7 +689,9 @@ const LoanManagement: React.FC = () => {
                   <button
                     type="button"
                     disabled={!!user?.branchId && user?.role !== "chairman"}
-                    onClick={() => setIsBranchDropdownOpen(!isBranchDropdownOpen)}
+                    onClick={() =>
+                      setIsBranchDropdownOpen(!isBranchDropdownOpen)
+                    }
                     className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isBranchDropdownOpen ? "border-primary ring-2 ring-primary/20" : !!user?.branchId && user?.role !== "chairman" ? "bg-gray-50 border-gray-200 cursor-not-allowed" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
                   >
                     <span className="truncate">
@@ -783,7 +785,9 @@ const LoanManagement: React.FC = () => {
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setIsClientDropdownOpen(!isClientDropdownOpen)}
+                      onClick={() =>
+                        setIsClientDropdownOpen(!isClientDropdownOpen)
+                      }
                       className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isClientDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
                     >
                       <span className="truncate">
@@ -884,12 +888,16 @@ const LoanManagement: React.FC = () => {
                   <button
                     type="button"
                     onClick={() =>
-                      setIsInterestPeriodDropdownOpen(!isInterestPeriodDropdownOpen)
+                      setIsInterestPeriodDropdownOpen(
+                        !isInterestPeriodDropdownOpen,
+                      )
                     }
                     className={`w-full flex items-center justify-between px-3 py-1.5 bg-white border ${isInterestPeriodDropdownOpen ? "border-primary ring-2 ring-primary/20" : "border-gray-300"} rounded-lg transition-all outline-none text-sm text-gray-700 shadow-sm hover:border-gray-400`}
                   >
                     <span className="truncate">
-                      {form.interestPeriodUnit === "monthly" ? "Monthly" : "Yearly"}
+                      {form.interestPeriodUnit === "monthly"
+                        ? "Monthly"
+                        : "Yearly"}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isInterestPeriodDropdownOpen ? "rotate-180" : ""}`}
@@ -992,7 +1000,9 @@ const LoanManagement: React.FC = () => {
                 <label className="text-sm">Purpose</label>
                 <input
                   value={form.purpose || ""}
-                  onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, purpose: e.target.value })
+                  }
                   className="w-full border px-2 py-1 rounded-md"
                 />
               </div>

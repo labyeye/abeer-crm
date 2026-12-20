@@ -592,7 +592,9 @@ const AttendanceManagement = () => {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">My Attendance</h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">
+            My Attendance
+          </h1>
           <p className="text-sm md:text-base text-gray-500 mt-1">
             Track your daily attendance and working hours
           </p>

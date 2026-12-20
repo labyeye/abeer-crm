@@ -1752,12 +1752,13 @@ const DailyExpenses = () => {
                           <button
                             onClick={() => {
                               downloadExpenseVoucherPdf(exp).catch((e) =>
-                          addNotification({
-                            type: "error",
-                            title: "Voucher",
-                            message: e?.message || "Failed to create voucher",
-                          }),
-                        );
+                                addNotification({
+                                  type: "error",
+                                  title: "Voucher",
+                                  message:
+                                    e?.message || "Failed to create voucher",
+                                }),
+                              );
                             }}
                             className={ACTION_BTN.download}
                             title="Download Voucher"

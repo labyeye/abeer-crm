@@ -1,34 +1,41 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
-import Dashboard from "../dashboard/Dashboard";
-import StaffManagement from "../staff/StaffManagement";
-import IdCardDesigner from "../idCards/IdCardDesigner";
-import BookingManagement from "../bookings/BookingManagement";
-import AssignedBookings from "../bookings/AssignedBookings";
-import ClientManagement from "../clients/ClientManagement";
-import FinanceManagement from "../finance/FinanceManagement";
-import ReceivePayment from "../finance/ReceivePayment";
-import InventoryManagement from "../inventory/InventoryManagement";
-import AttendanceManagement from "../attendance/AttendanceManagement";
-import BranchManagement from "../branch/BranchManagement";
-import SpecialReports from "../../pages/SpecialReports";
-import SalaryManagement from "../staff/SalaryManagement";
-import AdvancedAnalytics from "../analytics/AdvancedAnalytics";
-import CategoryManagement from "../catalog/CategoryManagement";
-import { AIInsights } from "../ai/AIInsights";
-import { EnhancedAutomation } from "../automation/EnhancedAutomation";
-import { SystemIntegration } from "../integration/SystemIntegration";
-import DailyExpenses from "../dailyExpenses/DailyExpenses";
-import LoanManagement from "../loans/LoanManagement";
-import ReimbursementManagement from "../reimbursement/ReimbursementManagement";
-import StaffLocationTracking from "../../pages/StaffLocationTracking";
-import ProfilePage from "../profile/ProfilePage";
-import WhatsAppInbox from "../whatsapp/WhatsAppInbox";
-import WhatsAppLogs from "../whatsapp/WhatsAppLogs";
-import ActivityLogs from "../activity/ActivityLogs";
-import WhatsAppFeedbackPage from "../whatsapp/WhatsAppFeedbackPage";
+
+const Dashboard = lazy(() => import("../dashboard/Dashboard"));
+const StaffManagement = lazy(() => import("../staff/StaffManagement"));
+const IdCardDesigner = lazy(() => import("../idCards/IdCardDesigner"));
+const BookingManagement = lazy(() => import("../bookings/BookingManagement"));
+const AssignedBookings = lazy(() => import("../bookings/AssignedBookings"));
+const ClientManagement = lazy(() => import("../clients/ClientManagement"));
+const FinanceManagement = lazy(() => import("../finance/FinanceManagement"));
+const ReceivePayment = lazy(() => import("../finance/ReceivePayment"));
+const InventoryManagement = lazy(() => import("../inventory/InventoryManagement"));
+const AttendanceManagement = lazy(() => import("../attendance/AttendanceManagement"));
+const BranchManagement = lazy(() => import("../branch/BranchManagement"));
+const SpecialReports = lazy(() => import("../../pages/SpecialReports"));
+const SalaryManagement = lazy(() => import("../staff/SalaryManagement"));
+const AdvancedAnalytics = lazy(() => import("../analytics/AdvancedAnalytics"));
+const CategoryManagement = lazy(() => import("../catalog/CategoryManagement"));
+const AIInsights = lazy(() =>
+  import("../ai/AIInsights").then((m) => ({ default: m.AIInsights })),
+);
+const EnhancedAutomation = lazy(() =>
+  import("../automation/EnhancedAutomation").then((m) => ({ default: m.EnhancedAutomation })),
+);
+const SystemIntegration = lazy(() =>
+  import("../integration/SystemIntegration").then((m) => ({ default: m.SystemIntegration })),
+);
+const DailyExpenses = lazy(() => import("../dailyExpenses/DailyExpenses"));
+const LoanManagement = lazy(() => import("../loans/LoanManagement"));
+const ReimbursementManagement = lazy(() => import("../reimbursement/ReimbursementManagement"));
+const StaffLocationTracking = lazy(() => import("../../pages/StaffLocationTracking"));
+const ProfilePage = lazy(() => import("../profile/ProfilePage"));
+const WhatsAppInbox = lazy(() => import("../whatsapp/WhatsAppInbox"));
+const WhatsAppLogs = lazy(() => import("../whatsapp/WhatsAppLogs"));
+const ActivityLogs = lazy(() => import("../activity/ActivityLogs"));
+const WhatsAppFeedbackPage = lazy(() => import("../whatsapp/WhatsAppFeedbackPage"));
 
 const DashboardLayout = () => {
   const { user } = useAuth();
@@ -342,7 +349,11 @@ const DashboardLayout = () => {
             key={activeTab}
             className={`w-full max-w-full mx-auto ${activeTab === "dashboard" ? "" : "crm-workspace-content"}`}
           >
-            {renderContent()}
+            <Suspense
+              fallback={<div className="p-8 text-center text-gray-500">Loading…</div>}
+            >
+              {renderContent()}
+            </Suspense>
           </div>
         </main>
       </div>

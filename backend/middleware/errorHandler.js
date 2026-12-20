@@ -3,7 +3,10 @@ const ErrorResponse = require("../utils/ErrorResponse");
 // Example formats shown next to a validation error, keyed by field name.
 const FORMAT_HINTS = [
   [/email/i, "Use a format like name@example.com"],
-  [/website|url|link/i, "Start with http:// or https://, e.g. https://www.example.com"],
+  [
+    /website|url|link/i,
+    "Start with http:// or https://, e.g. https://www.example.com",
+  ],
   [/gst/i, "GST number must be 15 characters, e.g. 22AAAAA0000A1Z5"],
   [/pan/i, "PAN must be 10 characters, e.g. ABCDE1234F"],
   [/aadhaar|aadhar/i, "Aadhaar must be 12 digits, e.g. 123456789012"],

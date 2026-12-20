@@ -739,15 +739,17 @@ async function notifyAssignedStaffForBooking(bookingId) {
     .populate("client", "name phone whatsapp")
     .populate("staffAssignment.staff", "name phone whatsapp")
     .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
+    .populate("functionDetailsList.inventorySelection", "name")
     .populate("branch", "name code gstNumber");
   if (!booking || booking.isDeleted) return;
   if (booking.status === "enquiry") return;
 
   const clientName = booking.client?.name || "Client";
   const clientPhone = booking.client?.phone || booking.client?.whatsapp || "-";
-  const inventoryList =
-    (booking.inventorySelection || [])
-      .map((i) => i.name)
+  // Inventory is chosen per event (functionDetailsList[].inventorySelection).
+  const inventoryFor = (fd) =>
+    (fd?.inventorySelection || [])
+      .map((i) => i?.name)
       .filter(Boolean)
       .map((name, idx) => `${idx + 1}. ${name}`)
       .join(", ") || "-";
@@ -781,7 +783,7 @@ async function notifyAssignedStaffForBooking(bookingId) {
       venueAndAddress,
       clientName,
       clientPhone,
-      inventory: inventoryList,
+      inventory: inventoryFor(fd),
       entityId: booking._id,
       branch: booking.branch,
       automationType,

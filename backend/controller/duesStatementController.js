@@ -35,9 +35,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
       .json({ success: false, message: "Invalid token payload" });
   }
 
-  const client = await Client.findById(decoded.clientId).select(
-    "-password",
-  );
+  const client = await Client.findById(decoded.clientId).select("-password");
   if (!client) {
     return res
       .status(404)
@@ -63,10 +61,27 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
   // debit = client owes us more, credit = client owes us less. The running
   // balance ends at exactly totalDuesAmount (same formula as getClientNetDues).
   const ledger = [];
-  bookings.forEach((b) => {
-    const bookingAmount = b.pricing?.totalAmount || 0;
+  // Other clients' bookings where this client was hired (staff/equipment):
+  // the rent owed to them lives there.
+  const rentBookings = await Booking.find({
+      client: { $ne: client._id },
+      status: { $nin: ["enquiry", "cancelled"] },
+      isDeleted: { $ne: true },
+      $or: [
+        { "functionDetailsList.outsourceStaff.personId": client._id },
+        {
+          "functionDetailsList.outsourceEquipment.rentingFromPersonId":
+            client._id,
+        },
+      ],
+    })
+      .select("bookingNumber createdAt serviceNeeded functionDetailsList")
+      .lean();
+  [...bookings, ...rentBookings].forEach((b, i) => {
+    const own = i < bookings.length;
+    const bookingAmount = own ? b.pricing?.totalAmount || 0 : 0;
     totalBookingAmount += bookingAmount;
-    totalBookingDue += b.pricing?.remainingAmount || 0; // same as Booking page
+    if (own) totalBookingDue += b.pricing?.remainingAmount || 0; // same as Booking page
     let bookingRent = 0;
     const eventDates = [];
     (b.functionDetailsList || []).forEach((fd) => {
@@ -86,13 +101,14 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     const date = eventDates.length
       ? new Date(Math.min(...eventDates))
       : b.createdAt;
-    ledger.push({
-      date,
-      particulars: `Booking ${b.bookingNumber || ""}`.trim(),
-      reference: b.bookingNumber || "",
-      debit: bookingAmount,
-      credit: 0,
-    });
+    if (own)
+      ledger.push({
+        date,
+        particulars: `Booking ${b.bookingNumber || ""}`.trim(),
+        reference: b.bookingNumber || "",
+        debit: bookingAmount,
+        credit: 0,
+      });
     if (bookingRent > 0) {
       ledger.push({
         date,
@@ -160,24 +176,15 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     });
   }
   // Full records for the Client Report style statement.
-  const [fullBookings, rentBookings, payments, expenses] = await Promise.all([
+  const [fullBookings, payments, expenses] = await Promise.all([
     Booking.find({
       client: client._id,
       status: { $nin: ["enquiry", "cancelled"] },
       isDeleted: { $ne: true },
     })
-      .select("bookingNumber createdAt branch serviceNeeded services functionDetails functionDetailsList pricing")
-      .lean(),
-    Booking.find({
-      client: { $ne: client._id },
-      status: { $nin: ["enquiry", "cancelled"] },
-      isDeleted: { $ne: true },
-      $or: [
-        { "functionDetailsList.outsourceStaff.personId": client._id },
-        { "functionDetailsList.outsourceEquipment.rentingFromPersonId": client._id },
-      ],
-    })
-      .select("bookingNumber createdAt serviceNeeded functionDetailsList")
+      .select(
+        "bookingNumber createdAt branch serviceNeeded services functionDetails functionDetailsList pricing",
+      )
       .lean(),
     Payment.find({ client: client._id }).lean(),
     DailyExpense.find({ client: client._id }).lean(),

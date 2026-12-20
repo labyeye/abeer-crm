@@ -65,6 +65,24 @@ router.post(
   authorize("chairman", "admin", "staff"),
   sendPaymentReminder,
 );
+// Preview figure for the reminder dialog: same client net dues the send uses.
+router.get(
+  "/:id/whatsapp-payment-reminder",
+  protect,
+  authorize("chairman", "admin", "staff"),
+  async (req, res, next) => {
+    try {
+      const Booking = require("../models/Booking");
+      const { getClientNetDues } = require("../utils/clientDues");
+      const b = await Booking.findById(req.params.id).select("client").lean();
+      if (!b) return res.status(404).json({ success: false });
+      const { totalDuesAmount } = await getClientNetDues(b.client);
+      res.json({ success: true, data: { totalDuesAmount } });
+    } catch (e) {
+      next(e);
+    }
+  },
+);
 
 router
   .route("/")

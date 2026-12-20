@@ -8,6 +8,16 @@ const Booking = require("../models/Booking");
 const Counter = require("../models/Counter");
 const asyncHandler = require("../utils/asyncHandler");
 
+// Move a client's advance balance by delta (never below 0).
+async function adjustClientAdvance(clientId, delta) {
+  if (!clientId || !delta) return;
+  const Client = require("../models/Client");
+  const c = await Client.findById(clientId);
+  if (!c) return;
+  c.advanceBalance = Math.max(0, (c.advanceBalance || 0) + delta);
+  await c.save();
+}
+
 function computeFinancialYear(date) {
   const value = date ? new Date(date) : new Date();
   const year = value.getFullYear();
@@ -80,9 +90,9 @@ router.get(
     let decoded;
     try {
       decoded = jwt.verify(String(token), process.env.JWT_SECRET, {
-      // Printed QR codes must keep working unless an expiry is configured
-      ignoreExpiration: !process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN,
-    });
+        // Printed QR codes must keep working unless an expiry is configured
+        ignoreExpiration: !process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN,
+      });
     } catch (error) {
       return res.status(401).json({
         success: false,
@@ -109,7 +119,8 @@ router.get(
       })
       .populate({
         path: "booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -118,7 +129,8 @@ router.get(
       .populate("bookings", "bookingNumber title functionDetails pricing")
       .populate({
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -170,8 +182,8 @@ router.get(
       },
       process.env.JWT_SECRET,
       process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN
-      ? { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN }
-      : {},
+        ? { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN }
+        : {},
     );
 
     const frontendBase =
@@ -197,6 +209,23 @@ const {
   generateMoneyReceiptPdfBuffer,
 } = require("../utils/moneyReceiptPdfGenerator");
 const whatsappService = require("../services/whatsappService");
+const { getClientNetDues } = require("../utils/clientDues");
+
+// payment_confirmation {{3}}/{{5}}: every invoice on the receipt, and the
+// client's total outstanding (same figure as dues statement / reminders).
+async function receiptInvoiceAndDues(payment) {
+  const nums = (payment.allocations || [])
+    .map((a) => a.booking?.bookingNumber)
+    .filter(Boolean);
+  const primary = payment.booking || payment.bookings?.[0];
+  const invoiceNo =
+    [...new Set(nums)].join(", ") || primary?.bookingNumber || "-";
+  const { totalDuesAmount } = await getClientNetDues(
+    payment.client?._id || payment.client,
+  );
+  const remaining = `₹${Math.max(0, Math.round(totalDuesAmount)).toLocaleString("en-IN")}`;
+  return { invoiceNo, remaining };
+}
 
 router.post(
   "/:id/whatsapp-confirmation",
@@ -242,15 +271,8 @@ router.post(
         })
       : new Date().toLocaleDateString("en-IN");
 
-    const primaryBooking = payment.booking || payment.bookings?.[0];
-    const invoiceNo =
-      primaryBooking?.bookingNumber ||
-      payment.allocations
-        ?.map((a) => a.booking?.bookingNumber)
-        .filter(Boolean)
-        .join(", ") ||
-      "-";
-    const remainingAmount = `₹${(primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+    const { invoiceNo, remaining: remainingAmount } =
+      await receiptInvoiceAndDues(payment);
     const paymentMethod = (payment.method || "cash")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -603,7 +625,8 @@ router.post(
       },
       {
         path: "booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -615,7 +638,8 @@ router.post(
       },
       {
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -649,15 +673,8 @@ router.post(
                 year: "numeric",
               })
             : new Date().toLocaleDateString("en-IN");
-          const _primaryBooking = payment.booking || payment.bookings?.[0];
-          const _invoiceNo =
-            _primaryBooking?.bookingNumber ||
-            payment.allocations
-              ?.map((a) => a.booking?.bookingNumber)
-              .filter(Boolean)
-              .join(", ") ||
-            "-";
-          const _remaining = `₹${(_primaryBooking?.pricing?.remainingAmount || 0).toLocaleString("en-IN")}`;
+          const { invoiceNo: _invoiceNo, remaining: _remaining } =
+            await receiptInvoiceAndDues(payment);
           const _method = (payment.method || "cash")
             .replace(/_/g, " ")
             .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -793,7 +810,8 @@ router.get(
       })
       .populate({
         path: "booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -802,7 +820,8 @@ router.get(
       .populate("bookings", "bookingNumber title functionDetails pricing")
       .populate({
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -866,8 +885,25 @@ router.put(
         }))
       : [];
     const prevInvoice = payment.invoice ? String(payment.invoice) : null;
+    const prevClient = payment.client;
+    const prevAdvanceCredit = Number(payment.advanceCredit || 0);
 
     Object.assign(payment, updates);
+    // Every edit becomes explicit allocations, so the applied/advanced split
+    // is always stored and delete/next edit can reverse it exactly.
+    if (!updates.allocations || !updates.allocations.length) {
+      const ids = updates.booking
+        ? [updates.booking]
+        : payment.bookings && payment.bookings.length
+          ? payment.bookings
+          : payment.booking
+            ? [payment.booking]
+            : [];
+      payment.allocations = ids.map((b) => ({
+        booking: b,
+        amount: Number(payment.amount || 0) / ids.length,
+      }));
+    }
     await payment.save();
 
     try {
@@ -876,7 +912,9 @@ router.put(
           try {
             const bPrev = await Booking.findById(a.booking);
             if (bPrev && bPrev.pricing) {
-              const appliedAmount = Number(a.applied || a.appliedAmount || 0);
+              // Older edits never stored applied/advanced: the amount was applied.
+              const appliedAmount =
+                a.applied || a.advanced ? a.applied : a.amount;
               bPrev.pricing.totalReceived = Math.max(
                 0,
                 (bPrev.pricing.totalReceived || 0) - appliedAmount,
@@ -891,6 +929,11 @@ router.put(
                 (bPrev.pricing.advanceAmount || 0) -
                   Number(a.advanced || a.advancedAmount || 0),
               );
+              if (bPrev.pricing.remainingAmount === 0)
+                bPrev.paymentStatus = "completed";
+              else if (bPrev.pricing.totalReceived > 0)
+                bPrev.paymentStatus = "partial";
+              else bPrev.paymentStatus = "pending";
               await bPrev.save();
             }
           } catch (e) {
@@ -921,110 +964,51 @@ router.put(
         }
       }
 
-      if (payment.allocations && payment.allocations.length > 0) {
-        for (const a of payment.allocations) {
-          try {
-            const bId = a.booking || a;
-            const b = await Booking.findById(bId);
-
-            const requested = Number(a.amount || 0);
-            let applied = Number(a.appliedAmount || a.applied || 0);
-            let advanced = Number(a.advancedAmount || a.advanced || 0);
-
-            if (!applied && !advanced && b && b.pricing) {
-              const bookingTotal = b.pricing.totalAmount || 0;
-              const currentTotalReceived = b.pricing.totalReceived || 0;
-              const currentRemaining = Math.max(
-                0,
-                bookingTotal - currentTotalReceived,
-              );
-              applied = Math.min(requested, currentRemaining);
-              advanced = Math.max(0, requested - applied);
-            }
-
-            if (b && b.pricing) {
-              b.pricing.totalReceived = Math.max(
-                0,
-                (b.pricing.totalReceived || 0) + applied,
-              );
-              b.pricing.remainingAmount = Math.max(
-                0,
-                (b.pricing.totalAmount || 0) - (b.pricing.totalReceived || 0),
-              );
-              b.pricing.advanceAmount =
-                (b.pricing.advanceAmount || 0) + advanced;
-              if (b.pricing.remainingAmount === 0)
-                b.paymentStatus = "completed";
-              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
-              else b.paymentStatus = "pending";
-              await b.save();
-            }
-          } catch (e) {
-            console.error(
-              "Failed to apply allocation to booking after payment update",
-              e,
+      // Re-apply against current balances; store the split on the payment.
+      let totalAdvanced = 0;
+      let totalAllocated = 0;
+      for (const a of payment.allocations) {
+        const requested = Number(a.amount || 0);
+        totalAllocated += requested;
+        let applied = 0;
+        try {
+          const b = await Booking.findById(a.booking);
+          if (b && b.pricing) {
+            const bookingTotal = b.pricing.totalAmount || 0;
+            const currentTotalReceived = b.pricing.totalReceived || 0;
+            applied = Math.min(
+              requested,
+              Math.max(0, bookingTotal - currentTotalReceived),
             );
-          }
-        }
-      } else if (payment.bookings && payment.bookings.length > 0) {
-        const share = Number(payment.amount || 0) / payment.bookings.length;
-        for (const bId of payment.bookings) {
-          try {
-            const b = await Booking.findById(bId);
-            if (b && b.pricing) {
-              const bookingTotal = b.pricing.totalAmount || 0;
-              const currentTotalReceived = b.pricing.totalReceived || 0;
-              const currentRemaining = Math.max(
-                0,
-                bookingTotal - currentTotalReceived,
-              );
-              const applied = Math.min(share, currentRemaining);
-              const advanced = Math.max(0, share - applied);
-              b.pricing.totalReceived = currentTotalReceived + applied;
-              b.pricing.remainingAmount = Math.max(
-                0,
-                bookingTotal - b.pricing.totalReceived,
-              );
-              b.pricing.advanceAmount =
-                (b.pricing.advanceAmount || 0) + advanced;
-              if (b.pricing.remainingAmount === 0)
-                b.paymentStatus = "completed";
-              else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
-              else b.paymentStatus = "pending";
-              await b.save();
-            }
-          } catch (e) {
-            console.error(
-              "Failed to apply equal-split allocation to booking",
-              bId,
-              e,
+            b.pricing.totalReceived = currentTotalReceived + applied;
+            b.pricing.remainingAmount = Math.max(
+              0,
+              bookingTotal - b.pricing.totalReceived,
             );
+            b.pricing.advanceAmount =
+              (b.pricing.advanceAmount || 0) + (requested - applied);
+            if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
+            else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
+            else b.paymentStatus = "pending";
+            await b.save();
           }
-        }
-      } else if (payment.booking) {
-        const b = await Booking.findById(payment.booking);
-        if (b && b.pricing) {
-          const bookingTotal = b.pricing.totalAmount || 0;
-          const currentTotalReceived = b.pricing.totalReceived || 0;
-          const currentRemaining = Math.max(
-            0,
-            bookingTotal - currentTotalReceived,
+        } catch (e) {
+          console.error(
+            "Failed to apply allocation to booking after payment update",
+            e,
           );
-          const requested = Number(payment.amount || 0);
-          const applied = Math.min(requested, currentRemaining);
-          const advanced = Math.max(0, requested - applied);
-          b.pricing.totalReceived = currentTotalReceived + applied;
-          b.pricing.remainingAmount = Math.max(
-            0,
-            bookingTotal - b.pricing.totalReceived,
-          );
-          b.pricing.advanceAmount = (b.pricing.advanceAmount || 0) + advanced;
-          if (b.pricing.remainingAmount === 0) b.paymentStatus = "completed";
-          else if (b.pricing.totalReceived > 0) b.paymentStatus = "partial";
-          else b.paymentStatus = "pending";
-          await b.save();
         }
+        a.appliedAmount = applied;
+        a.advancedAmount = requested - applied;
+        totalAdvanced += requested - applied;
       }
+      // Unallocated remainder (e.g. no booking selected) is client advance.
+      payment.advanceCredit =
+        totalAdvanced +
+        Math.max(0, Number(payment.amount || 0) - totalAllocated);
+      await payment.save();
+      await adjustClientAdvance(prevClient, -prevAdvanceCredit);
+      await adjustClientAdvance(payment.client, payment.advanceCredit);
     } catch (e) {
       console.error("Failed to reconcile booking after payment update", e);
     }
@@ -1077,7 +1061,8 @@ router.put(
       },
       {
         path: "booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -1089,7 +1074,8 @@ router.put(
       },
       {
         path: "allocations.booking",
-        select: "bookingNumber title functionDetails pricing branch bookingBranch",
+        select:
+          "bookingNumber title functionDetails pricing branch bookingBranch",
         populate: [
           { path: "bookingBranch", select: "name code" },
           { path: "branch", select: "name code" },
@@ -1116,8 +1102,11 @@ router.delete(
           try {
             const b = await Booking.findById(a.booking || a);
             if (b && b.pricing) {
-              const applied = Number(a.appliedAmount || a.applied || 0);
               const advanced = Number(a.advancedAmount || a.advanced || 0);
+              // Older edits never stored applied/advanced: the amount was applied.
+              const applied =
+                Number(a.appliedAmount || a.applied || 0) ||
+                (advanced ? 0 : Number(a.amount || 0));
               b.pricing.totalReceived = Math.max(
                 0,
                 (b.pricing.totalReceived || 0) - applied,
@@ -1222,6 +1211,9 @@ router.delete(
         e,
       );
     }
+
+    // Take back whatever this payment credited to the client's advance.
+    await adjustClientAdvance(payment.client, -(payment.advanceCredit || 0));
 
     // Release the receipt number back so the next create reuses it
     try {

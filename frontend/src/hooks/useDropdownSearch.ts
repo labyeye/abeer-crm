@@ -29,7 +29,8 @@ const enhance = (panel: HTMLElement) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const first = [...panel.children].find(
-      (el) => el.tagName === "BUTTON" && (el as HTMLElement).style.display !== "none",
+      (el) =>
+        el.tagName === "BUTTON" && (el as HTMLElement).style.display !== "none",
     ) as HTMLElement | undefined;
     first?.click();
   });
@@ -42,7 +43,9 @@ export const useDropdownSearch = () => {
     const scan = (n: Node) => {
       if (!(n instanceof HTMLElement)) return;
       enhance(n);
-      n.querySelectorAll<HTMLElement>("div.absolute.overflow-y-auto").forEach(enhance);
+      n.querySelectorAll<HTMLElement>("div.absolute.overflow-y-auto").forEach(
+        enhance,
+      );
     };
     const obs = new MutationObserver((ms) =>
       ms.forEach((m) => m.addedNodes.forEach(scan)),

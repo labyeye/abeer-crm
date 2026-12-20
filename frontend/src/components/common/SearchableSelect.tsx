@@ -57,7 +57,9 @@ export const SearchableSelect = ({
   const selected = options.find((o) => o.value === current);
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? options.filter((o) => o.label.toLowerCase().includes(s)) : options;
+    return s
+      ? options.filter((o) => o.label.toLowerCase().includes(s))
+      : options;
   }, [q, options]);
 
   const pick = (v: string) => {

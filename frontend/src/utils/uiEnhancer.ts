@@ -234,11 +234,17 @@ const TRASH = 'button svg[class*="lucide-trash"]';
 
 // Data cells only — ignores the checkbox column we inject for bulk select.
 const cellsOf = (tr: Element) =>
-  Array.from(tr.children).filter((c) => !c.classList.contains("bulk-cell")) as HTMLElement[];
+  Array.from(tr.children).filter(
+    (c) => !c.classList.contains("bulk-cell"),
+  ) as HTMLElement[];
 const bodyRows = (t: HTMLTableElement) =>
-  Array.from(t.querySelectorAll<HTMLTableRowElement>("tbody tr")).filter((r) => cellsOf(r).some((c) => c.tagName === "TD") && cellsOf(r).length > 1);
+  Array.from(t.querySelectorAll<HTMLTableRowElement>("tbody tr")).filter(
+    (r) => cellsOf(r).some((c) => c.tagName === "TD") && cellsOf(r).length > 1,
+  );
 const headCells = (t: HTMLTableElement) =>
-  Array.from(t.querySelectorAll("thead tr:last-child th")).filter((c) => !c.classList.contains("bulk-cell")) as HTMLElement[];
+  Array.from(t.querySelectorAll("thead tr:last-child th")).filter(
+    (c) => !c.classList.contains("bulk-cell"),
+  ) as HTMLElement[];
 const visible = (r: HTMLElement) => r.style.display !== "none";
 
 function parseDate(s: string): number {
@@ -256,9 +262,13 @@ const parseNum = (s: string) => {
 };
 
 function detectCols(t: HTMLTableElement) {
-  const sample = bodyRows(t).slice(0, 5).map((r) => cellsOf(r).map((c) => c.innerText));
+  const sample = bodyRows(t)
+    .slice(0, 5)
+    .map((r) => cellsOf(r).map((c) => c.innerText));
   const heads = headCells(t).map((h) => h.innerText.trim());
-  const dateCol = heads.findIndex((_, i) => sample.some((r) => r[i] && r[i].length < 40 && !isNaN(parseDate(r[i]))));
+  const dateCol = heads.findIndex((_, i) =>
+    sample.some((r) => r[i] && r[i].length < 40 && !isNaN(parseDate(r[i]))),
+  );
   const numCols = heads
     .map((h, i) => ({ h, i }))
     .filter(({ h, i }) => {
@@ -267,7 +277,10 @@ function detectCols(t: HTMLTableElement) {
         h &&
         vals.length &&
         vals.every((v) => !isNaN(parseNum(v))) &&
-        (vals.some((v) => v.includes("₹")) || /amount|price|total|paid|due|balance|salary|fee|cost|rate|qty|quantity|stock|days|tasks/i.test(h))
+        (vals.some((v) => v.includes("₹")) ||
+          /amount|price|total|paid|due|balance|salary|fee|cost|rate|qty|quantity|stock|days|tasks/i.test(
+            h,
+          ))
       );
     });
   return { dateCol, numCols };
@@ -320,7 +333,9 @@ function syncBulk(t: HTMLTableElement, bar: HTMLElement) {
     all.type = "checkbox";
     all.onchange = () =>
       bodyRows(t).forEach((r) => {
-        const cb = r.querySelector<HTMLInputElement>(".bulk-cell input:not(:disabled)");
+        const cb = r.querySelector<HTMLInputElement>(
+          ".bulk-cell input:not(:disabled)",
+        );
         if (cb && visible(r)) cb.checked = all.checked;
         syncBulk(t, bar);
       });
@@ -352,8 +367,16 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // page's normal delete handler (and its API call) is reused. The per-request
 // confirm/success modals are suppressed (uiState.bulk) in favour of one summary.
 async function bulkDelete(t: HTMLTableElement, bar: HTMLElement) {
-  const rows = bodyRows(t).filter((r) => r.querySelector<HTMLInputElement>(".bulk-cell input:checked"));
-  if (!rows.length || !(await confirmAction(`Delete ${rows.length} selected record(s)? This cannot be undone.`))) return;
+  const rows = bodyRows(t).filter((r) =>
+    r.querySelector<HTMLInputElement>(".bulk-cell input:checked"),
+  );
+  if (
+    !rows.length ||
+    !(await confirmAction(
+      `Delete ${rows.length} selected record(s)? This cannot be undone.`,
+    ))
+  )
+    return;
   uiState.bulk = true;
   let done = 0;
   try {
@@ -369,17 +392,24 @@ async function bulkDelete(t: HTMLTableElement, bar: HTMLElement) {
       if (ov.length > overlays) {
         Array.from(ov[ov.length - 1].querySelectorAll("button"))
           .reverse()
-          .find((b) => /^(yes|confirm|delete|ok|remove)/i.test(b.textContent?.trim() || ""))
+          .find((b) =>
+            /^(yes|confirm|delete|ok|remove)/i.test(
+              b.textContent?.trim() || "",
+            ),
+          )
           ?.click();
       }
-      for (let i = 0; i < 40 && uiState.deleteDone === before; i++) await sleep(250);
+      for (let i = 0; i < 40 && uiState.deleteDone === before; i++)
+        await sleep(250);
       if (uiState.deleteDone > before) done++;
     }
   } finally {
     uiState.bulk = false;
     syncBulk(t, bar);
   }
-  (done === rows.length ? notify.success : notify.error)(`${done} of ${rows.length} record(s) deleted`);
+  (done === rows.length ? notify.success : notify.error)(
+    `${done} of ${rows.length} record(s) deleted`,
+  );
 }
 
 function tableData(table: HTMLTableElement) {
@@ -423,12 +453,22 @@ export async function exportTabularData(title: string, headsIn: string[], rowsIn
   const base = `${title.replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}`;
   if (kind === "xls") {
     const html = `<html><head><meta charset="utf-8"></head><body><table border="1"><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
-    return download(new Blob([html], { type: "application/vnd.ms-excel" }), `${base}.xls`);
+    return download(
+      new Blob([html], { type: "application/vnd.ms-excel" }),
+      `${base}.xls`,
+    );
   }
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   // jsPDF's built-in font has no ₹ or other non-Latin glyphs (they render as garbage)
   const clean = (v: string) =>
-    v.replace(/₹/g, "Rs. ").replace(/[^\x20-\x7E\xA0-\xFF]/g, "").replace(/\s+/g, " ").trim();
+    v
+      .replace(/₹/g, "Rs. ")
+      .replace(/[^\x20-\x7E\xA0-\xFF]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
   const doc = new jsPDF({ orientation: "landscape" });
   doc.text(clean(title), 14, 12);
   autoTable(doc, {
@@ -440,11 +480,20 @@ export async function exportTabularData(title: string, headsIn: string[], rowsIn
   doc.save(`${base}.pdf`);
 }
 
-const BTN = "text-xs font-medium px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50";
+const BTN =
+  "text-xs font-medium px-3 py-1.5 rounded-md border border-gray-300 text-gray-700 bg-white hover:bg-gray-50";
 const INP = "text-xs px-2 py-1.5 rounded-md border border-gray-300 bg-white";
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, props: Partial<HTMLElementTagNameMap[K]> = {}) {
-  return Object.assign(document.createElement(tag), { className: cls }, props) as HTMLElementTagNameMap[K];
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  cls: string,
+  props: Partial<HTMLElementTagNameMap[K]> = {},
+) {
+  return Object.assign(
+    document.createElement(tag),
+    { className: cls },
+    props,
+  ) as HTMLElementTagNameMap[K];
 }
 
 export async function exportPageTable(kind: "pdf" | "xls", origin: HTMLElement) {
@@ -591,19 +640,29 @@ function buildToolbar(table: HTMLTableElement) {
   if (table.closest("[data-no-toolbar]") || table.closest(".crm-workspace-content")?.querySelector("[data-crm-export-menu]")) return bar;
   // Export: one icon button; clicking it opens a small PDF / Excel menu.
   const wrap = el("div", "relative flex flex-wrap items-center gap-2");
-  const exp = el("button", "inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 font-medium", { type: "button", title: "Export" });
+  const exp = el(
+    "button",
+    "inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-sm bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 font-medium",
+    { type: "button", title: "Export" },
+  );
   exp.innerHTML =
     '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span>';
   const menu = el("div", "crm-export-options");
   menu.hidden = true;
   (["pdf", "xls"] as const).forEach((kind) => {
-    const item = el("button", "w-full text-left text-xs px-3 py-2 hover:bg-gray-50", {
-      type: "button",
-      textContent: kind === "pdf" ? "PDF" : "Excel",
-    });
+    const item = el(
+      "button",
+      "w-full text-left text-xs px-3 py-2 hover:bg-gray-50",
+      {
+        type: "button",
+        textContent: kind === "pdf" ? "PDF" : "Excel",
+      },
+    );
     item.onclick = () => {
       menu.hidden = true;
-      exportTable(table, kind).catch((e) => notify.error(String(e?.message || e)));
+      exportTable(table, kind).catch((e) =>
+        notify.error(String(e?.message || e)),
+      );
     };
     menu.appendChild(item);
   });
@@ -680,7 +739,13 @@ function placeExport(table: HTMLTableElement) {
     // title on the left; Export + Add pushed together to the right on desktop,
     // stacked left-aligned (full row start) on mobile. Mirror the Add button's
     // vertical offset so the two stay on one line.
-    wrap.classList.add("self-start", "md:self-auto", "md:ml-auto", "md:mr-3", "shrink-0");
+    wrap.classList.add(
+      "self-start",
+      "md:self-auto",
+      "md:ml-auto",
+      "md:mr-3",
+      "shrink-0",
+    );
     wrap.style.marginTop = getComputedStyle(addBtn).marginTop;
     wrap.style.marginBottom = getComputedStyle(addBtn).marginBottom;
     // Mobile: keep Export + Add on ONE row. Row-wrap the header, give the other
@@ -692,7 +757,8 @@ function placeExport(table: HTMLTableElement) {
     row.style.columnGap = "0.75rem";
     row.style.rowGap = "0.75rem";
     Array.from(row.children).forEach((c) => {
-      if (c !== wrap && c.tagName !== "BUTTON") c.classList.add("basis-full", "md:basis-auto");
+      if (c !== wrap && c.tagName !== "BUTTON")
+        c.classList.add("basis-full", "md:basis-auto");
     });
     wrap.classList.remove("self-start");
     wrap.classList.add("mr-0");
@@ -712,18 +778,30 @@ function placeExport(table: HTMLTableElement) {
 // pages that should not get the filter / export toolbar
 const NO_TOOLBAR_PATHS: string[] = [];
 // pages that keep only the Export button (moved beside the page's main button)
-const EXPORT_ONLY_PATHS = ["/receive-payments", "/branch", "/company", "/staff", "/clients", "/loans", "/reimbursements", "/inventory", "/daily-expenses"];
+const EXPORT_ONLY_PATHS = [
+  "/receive-payments",
+  "/branch",
+  "/company",
+  "/staff",
+  "/clients",
+  "/loans",
+  "/reimbursements",
+  "/inventory",
+  "/daily-expenses",
+];
 
 function addExportBars() {
   if (NO_TOOLBAR_PATHS.includes(window.location.pathname.replace(/\/+$/, ""))) {
-    document.querySelectorAll<HTMLElement>("[data-export-bar], [data-placed]").forEach((n) => n.remove());
+    document
+      .querySelectorAll<HTMLElement>("[data-export-bar], [data-placed]")
+      .forEach((n) => n.remove());
     return;
   }
   // an export control that was moved to a header goes away with its table
   document.querySelectorAll<HTMLElement>("[data-placed]").forEach((w) => {
-    const alive = Array.from(document.querySelectorAll<HTMLTableElement>("table[data-exp]")).some(
-      (t) => exportWraps.get(t) === w,
-    );
+    const alive = Array.from(
+      document.querySelectorAll<HTMLTableElement>("table[data-exp]"),
+    ).some((t) => exportWraps.get(t) === w);
     if (!alive) w.remove();
   });
   document.querySelectorAll<HTMLElement>("[data-export-bar]").forEach((bar) => {
@@ -734,12 +812,15 @@ function addExportBars() {
     if (!table.dataset.exp) {
       if (bodyRows(table).length < 1 || table.querySelectorAll("thead th").length < 2) return;
       table.dataset.exp = "1";
-      const wrap = (table.closest(".overflow-x-auto") as HTMLElement) || table.parentElement!;
+      const wrap =
+        (table.closest(".overflow-x-auto") as HTMLElement) ||
+        table.parentElement!;
       const bar = buildToolbar(table);
       wrap.parentElement?.insertBefore(bar, wrap);
     }
     // rows re-render when data changes: keep filters and bulk cells in step
-    const bar = (table.closest(".overflow-x-auto") || table.parentElement)?.previousElementSibling as HTMLElement | null;
+    const bar = (table.closest(".overflow-x-auto") || table.parentElement)
+      ?.previousElementSibling as HTMLElement | null;
     if (bar?.dataset.exportBar && states.has(table)) {
       applyFilters(table);
       syncBulk(table, bar);
@@ -754,7 +835,8 @@ function addExportBars() {
 
 // Red "*" on every required field: labels that already end in "*" and labels
 // whose input / select / textarea has the `required` attribute.
-const REQ_FIELD = 'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea';
+const REQ_FIELD =
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select,textarea';
 function markRequired() {
   document.querySelectorAll<HTMLLabelElement>("label").forEach((label) => {
     if (label.closest("[data-no-req]")) return;
@@ -768,7 +850,11 @@ function markRequired() {
     if (!control) {
       const parent = label.parentElement;
       const cand = parent ? Array.from(parent.querySelectorAll(REQ_FIELD)) : [];
-      control = cand.find((c) => label.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) || null;
+      control =
+        cand.find(
+          (c) =>
+            label.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ) || null;
     }
     const isRequired = !!control && (control as HTMLInputElement).required;
     // plain-text "*" at the end of the label text
@@ -776,7 +862,10 @@ function markRequired() {
     const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
     let n: Node | null;
     while ((n = walker.nextNode())) {
-      if (/\*\s*$/.test(n.nodeValue || "") && !(n.parentElement && n.parentElement.hasAttribute("data-req"))) {
+      if (
+        /\*\s*$/.test(n.nodeValue || "") &&
+        !(n.parentElement && n.parentElement.hasAttribute("data-req"))
+      ) {
         textStar = true;
         n.nodeValue = (n.nodeValue || "").replace(/\s*\*\s*$/, " ");
       }
