@@ -62,7 +62,7 @@ const VITE_API_URL = (
 type APIData = Record<string, unknown>;
 
 const api = axios.create({
-  baseURL: VITE_API_URL || "http://localhost:3500/api",
+  baseURL: VITE_API_URL || "https://backend.abeerobserver.in/api",
   headers: {
     "Content-Type": "application/json",
   },

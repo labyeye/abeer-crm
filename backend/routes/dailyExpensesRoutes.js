@@ -33,6 +33,20 @@ function computeFinancialYear(date) {
   return `${year - 1}-${year}`;
 }
 
+
+// Validation problems (missing UPI/bank reference, bad amount...) are the
+// user's to fix: answer 400 with the reason instead of a bare "Server Error".
+const sendError = (res, error) => {
+  if (error && error.name === "ValidationError") {
+    const message = Object.values(error.errors || {}).map((e) => e.message).join("; ");
+    return res.status(400).json({ success: false, message: message || "Invalid expense details" });
+  }
+  if (error && error.name === "CastError") {
+    return res.status(400).json({ success: false, message: `Invalid value for ${error.path}` });
+  }
+  return res.status(500).json({ success: false, message: "Server Error" });
+};
+
 router.get(
   "/",
   protect,
@@ -394,7 +408,7 @@ router.post(
       res.status(201).json({ success: true, data: populated });
     } catch (error) {
       console.error("Daily expenses create error:", error);
-      res.status(500).json({ success: false, message: "Server Error" });
+      sendError(res, error);
     }
   },
 );
@@ -428,7 +442,7 @@ router.put(
       res.status(200).json({ success: true, data: updated });
     } catch (error) {
       console.error("Daily expenses update error:", error);
-      res.status(500).json({ success: false, message: "Server Error" });
+      sendError(res, error);
     }
   },
 );

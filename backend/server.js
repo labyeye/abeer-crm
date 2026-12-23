@@ -73,7 +73,7 @@ const corsOptions = {
     "http://abeerobserver.in",
     "https://abeerobserver.in",
     "https://www.abeerobserver.in",
-    "http://localhost:3500",
+    "https://backend.abeerobserver.in",
   ],
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

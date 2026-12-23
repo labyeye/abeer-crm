@@ -230,7 +230,20 @@ const DailyExpenses = () => {
     }
   };
 
+  // The server rejects these without a reference; say so before sending.
+  const missingPaymentRef = (f: any) => {
+    if (f.paymentMethod === "upi" && !String(f.transactionId || "").trim()) return "Enter the UPI Transaction ID";
+    if (f.paymentMethod === "bank_transfer" && !String(f.transactionId || "").trim()) return "Enter the Bank Transaction ID / Ref";
+    if (f.paymentMethod === "cheque" && !String(f.chequeNumber || "").trim()) return "Enter the Cheque Number";
+    return "";
+  };
+
   const handleCreate = async () => {
+    const refProblem = missingPaymentRef(formData);
+    if (refProblem) {
+      addNotification({ type: "error", title: "Payment reference required", message: refProblem });
+      return;
+    }
     try {
       const branchToSend =
         user && user.role === "chairman" ? selectedBranch : user?.branchId;
@@ -303,6 +316,11 @@ const DailyExpenses = () => {
 
   const handleUpdate = async () => {
     if (!editingId) return;
+    const refProblem = missingPaymentRef(editFormData);
+    if (refProblem) {
+      addNotification({ type: "error", title: "Payment reference required", message: refProblem });
+      return;
+    }
     try {
       const payload: any = {
         date: editFormData.date || new Date().toISOString(),
