@@ -83,7 +83,7 @@ export const buildBookingPdfData = (booking: any) => {
       phone: booking.client?.phone || undefined,
       email: booking.client?.email || undefined,
       contact: booking.client?.phone || booking.client?.email || "N/A",
-      gstin: booking.client?.gstin || "",
+      gstin: booking.client?.gstNumber || "",
     },
     branch: {
       name: booking.bookingBranch?.name || booking.branch?.name,

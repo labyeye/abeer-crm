@@ -127,7 +127,7 @@ const AssignedBookings: React.FC = () => {
         phone: b.client?.phone || undefined,
         email: b.client?.email || undefined,
         contact: b.client?.phone || b.client?.email || "N/A",
-        gstin: b.client?.gstin || "",
+        gstin: b.client?.gstNumber || "",
       },
       branch: {
         name: (b.bookingBranch as any)?.name || (b.branch as any)?.name,

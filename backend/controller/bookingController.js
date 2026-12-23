@@ -560,7 +560,7 @@ async function _autoSendQuotationWA(bookingId, sentBy, branchId) {
   const b = await Booking.findById(bookingId)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!b || b.isDeleted) return;
   const phone = b.client?.whatsapp || b.client?.phone;
@@ -633,7 +633,7 @@ async function _autoSendConfirmationWA(bookingId, sentBy, branchId) {
   const b = await Booking.findById(bookingId)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!b || b.isDeleted) return;
   const phone = b.client?.whatsapp || b.client?.phone;
@@ -996,7 +996,7 @@ async function _autoSendWorkDeliverWA(bookingId, sentBy, branchId) {
   const b = await Booking.findById(bookingId)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!b || b.isDeleted) return;
   const phone = b.client?.whatsapp || b.client?.phone;
@@ -1059,7 +1059,7 @@ const sendBookingWhatsAppQuotation = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
 
   if (!booking || booking.isDeleted) {
@@ -1140,7 +1140,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
 
   if (!booking || booking.isDeleted) {
@@ -1226,7 +1226,7 @@ const sendBookingWhatsAppConfirmation = asyncHandler(async (req, res) => {
 // ─── Helper: populate booking for WhatsApp notification endpoints ─────────────
 async function _getBookingForWA(id) {
   return Booking.findById(id)
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
 }
 
@@ -1284,7 +1284,7 @@ const sendWorkComplete = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!booking || booking.isDeleted)
     return res
@@ -1350,7 +1350,7 @@ const sendWorkDeliver = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!booking || booking.isDeleted)
     return res
@@ -1452,7 +1452,7 @@ const sendPaymentReminder = asyncHandler(async (req, res) => {
   const booking = await Booking.findById(req.params.id)
     .populate("branch", "name code gstNumber")
     .populate("bookingBranch", "name code")
-    .populate("client", "name phone whatsapp email address gstin")
+    .populate("client", "name phone whatsapp email address gstNumber")
     .lean();
   if (!booking || booking.isDeleted)
     return res
@@ -1861,7 +1861,7 @@ const createBooking = asyncHandler(async (req, res) => {
   }
 
   await booking.populate([
-    { path: "client", select: "name phone email address" },
+    { path: "client", select: "name phone email address gstNumber" },
     {
       path: "branch",
       select:
@@ -2216,7 +2216,7 @@ const updateBooking = asyncHandler(async (req, res) => {
   const booking = oldBooking;
 
   await booking.populate([
-    { path: "client", select: "name phone email address" },
+    { path: "client", select: "name phone email address gstNumber" },
     {
       path: "branch",
       select:
