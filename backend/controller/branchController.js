@@ -57,27 +57,33 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
   }
 
   const branches = await Branch.find(query)
+    .select("-companyLogo")
     .populate("createdBy", "name email")
     .sort({ createdAt: -1 });
 
   const Staff = require("../models/Staff");
   const Booking = require("../models/Booking");
 
-  const transformedBranches = await Promise.all(
-    branches.map(async (branch) => {
-      const staffCount = await Staff.countDocuments({
-        branch: branch._id,
-        isActive: true,
-      });
+  // Let the database do the counting and adding up, for all branches at once,
+  // instead of loading every booking of every branch.
+  const branchIds = branches.map((branch) => branch._id);
+  const [staffCounts, revenues] = await Promise.all([
+    Staff.aggregate([
+      { $match: { branch: { $in: branchIds }, isActive: true } },
+      { $group: { _id: "$branch", total: { $sum: 1 } } },
+    ]),
+    Booking.aggregate([
+      { $match: { branch: { $in: branchIds }, isDeleted: { $ne: true } } },
+      { $group: { _id: "$branch", total: { $sum: "$pricing.totalAmount" } } },
+    ]),
+  ]);
+  const byBranch = (rows) => new Map(rows.map((r) => [String(r._id), r.total]));
+  const staffByBranch = byBranch(staffCounts);
+  const revenueByBranch = byBranch(revenues);
 
-      const bookings = await Booking.find({
-        branch: branch._id,
-        isDeleted: { $ne: true },
-      });
-
-      const totalBookingRevenue = bookings.reduce((sum, booking) => {
-        return sum + (booking.pricing?.totalAmount || 0);
-      }, 0);
+  const transformedBranches = branches.map((branch) => {
+      const staffCount = staffByBranch.get(String(branch._id)) || 0;
+      const totalBookingRevenue = revenueByBranch.get(String(branch._id)) || 0;
 
       return {
         _id: branch._id,
@@ -100,8 +106,7 @@ exports.getAllBranches = asyncHandler(async (req, res) => {
         panNumber: branch.panNumber,
         userId: branch.userId,
       };
-    }),
-  );
+  });
 
   res.status(200).json({
     success: true,

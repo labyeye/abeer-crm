@@ -1160,3 +1160,12 @@ div.fixed.inset-0[class*="bg-black"]:not([class*="hidden"]):has(form) > :is(div,
     display: none !important;
   }
 }
+
+/* Reports keep their classic look (see postcss-report-classic.js): the new
+   theme's layout font and colour must not leak in through inheritance. */
+.crm-report-classic {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #000;
+  letter-spacing: normal;
+  text-shadow: none;
+}

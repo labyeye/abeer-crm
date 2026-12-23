@@ -151,6 +151,7 @@ const SpecialReports = () => {
   }, [user]);
 
   const [branches, setBranches] = useState<any[]>([]);
+  const [branchesStatus, setBranchesStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [selectedBranchId, setSelectedBranchId] = useState("");
   const [selectedBranch, setSelectedBranch] = useState<any>(null);
 
@@ -532,7 +533,9 @@ const SpecialReports = () => {
             ? res
             : res?.data || res?.branches || [];
           setBranches(list);
+          setBranchesStatus("ready");
         } catch (err) {
+          setBranchesStatus("failed");
           console.error("Failed to load branches:", err);
         }
       } else if (user?.role === "admin") {
@@ -2911,6 +2914,15 @@ const SpecialReports = () => {
                       >
                         Select Branch
                       </button>
+                      {branches.length === 0 && (
+                        <p className="px-4 py-2 text-sm text-gray-500" role="status">
+                          {branchesStatus === "loading"
+                            ? "Loading branches…"
+                            : branchesStatus === "failed"
+                              ? "Branches could not be loaded. Please refresh the page."
+                              : "No branches found"}
+                        </p>
+                      )}
                       {branches.map((branch) => (
                         <button
                           key={branch._id}
@@ -3481,7 +3493,7 @@ const SpecialReports = () => {
               </div>
             </div>
 
-            <div className="border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
+            <div data-no-cards className="crm-report-classic border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
               {activeReport === "loan" && loanData.length > 0 && (
                 <LoanStatementPDF
                   ref={loanPdfRef}

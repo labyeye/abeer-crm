@@ -67,7 +67,7 @@ const PublicDuesStatementPage = () => {
 
   if (renderOnly) {
     return (
-      <div data-pdf-ready="true" className="bg-white">
+      <div data-pdf-ready="true" data-no-cards className="crm-report-classic bg-white">
         {statement}
       </div>
     );
@@ -75,7 +75,7 @@ const PublicDuesStatementPage = () => {
 
   return (
     <div className="min-h-screen bg-gray-100 p-4 overflow-auto">
-      <div className="w-fit mx-auto bg-white shadow">{statement}</div>
+      <div data-no-cards className="crm-report-classic w-fit mx-auto bg-white shadow">{statement}</div>
     </div>
   );
 };
