@@ -37,9 +37,15 @@ textarea.layer-text-editor.layer-text-editor {
 .doc-designer-canvas { overflow: auto; padding: 20px; }
 .doc-designer-sheet { margin: 0 auto; }
 .doc-designer-scale { transform-origin: top left; }
+.doc-designer-body .id-layers { flex: 0 0 auto; max-height: none; }
+.doc-overflow { border-radius: 0; background: #fff3d6; color: #6b4a00; }
+.doc-themes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.id-designer .doc-themes button { justify-content: flex-start; }
+.doc-themes i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003; }
 @media (max-width: 900px) {
   .doc-designer-body { display: flex; flex-direction: column; overflow-y: auto; }
   .doc-designer-canvas { order: -1; flex: 0 0 auto; padding: 10px; max-height: 58vh; border-bottom: 1px solid #cfdfdc; }
   .doc-designer-body > aside { overflow: visible; }
+  .doc-designer-body .id-layers { max-height: 180px; }
   .doc-designer .id-tools, .doc-designer .id-layers { flex-direction: row; flex-wrap: wrap; }
 }

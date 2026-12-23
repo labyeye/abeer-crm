@@ -1,13 +1,17 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Bold, ChevronLeft, ChevronRight, Circle, Eye, EyeOff, ImagePlus, Italic, Minus, Palette, Redo2, RotateCcw, Save, Square, Trash2, Type, Undo2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Circle, EyeOff, ImagePlus, Minus, Palette, Redo2, RotateCcw, Save, Square, Type, Undo2, X } from "lucide-react";
 import { designAPI } from "../../services/api";
 import DesignedDocument, {
-  BlockEdit, DesignEditorContext, DocDesign, DocLayer, emptyDesign, findBlocks, isEmptyDesign, loadDocumentDesign, setCachedDesign,
+  DesignEditorContext, DocDesign, DocLayer, emptyDesign, isEmptyDesign, loadDocumentDesign, setCachedDesign,
 } from "./DesignedDocument";
+import { blocksOf, columnOrder } from "./applyDesign";
+import { BlockEdit } from "./blocks";
+import BlockProperties, { BlockInfo as Properties } from "./BlockProperties";
+import { applyTheme, THEMES } from "./themes";
 import LayerStage, { InlineText, Patch, StageItem } from "./LayerStage";
 import LayerProperties from "./LayerProperties";
-import { FONTS, Kind, readImage, uid } from "./types";
+import { Kind, readImage, uid } from "./types";
 import { useHistory } from "./useHistory";
 import { useDesignerKeys } from "./useDesignerKeys";
 import "../idCards/id-card-designer.css";
@@ -24,10 +28,14 @@ type Props = {
   children: ReactNode;
   onClose: () => void;
 };
-type BlockInfo = { key: string; label: string; text?: string; styleOnly?: boolean; size: number; color: string; box: StageItem };
+type BlockInfo = Properties & { size: number; gone: boolean; box: StageItem };
 
 const BLOCK = "block:";
 const LABELS: Partial<Record<Kind, string>> = { rect: "Rectangle", circle: "Circle", line: "Line", image: "Image" };
+const hex = (css: string, empty: string) => {
+  const [r, g, b, a] = (css.match(/[\d.]+/g) || []).map(Number);
+  return b === undefined || a === 0 ? empty : "#" + [r, g, b].map((n) => Math.round(n).toString(16).padStart(2, "0")).join("");
+};
 const errorText = (e: unknown) => (e instanceof Error && e.message) || "Please try again.";
 
 function Editor({ type, title, fields, className, wrap, children, onClose, initial }: Props & { initial: DocDesign }) {
@@ -41,6 +49,7 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
   const [room, setRoom] = useState(800);
   const [zoom, setZoom] = useState(1);
   const [notice, setNotice] = useState("");
+  const [overflow, setOverflow] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(initial);
   const canvas = useRef<HTMLDivElement>(null);
@@ -65,18 +74,34 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
     if (!current || !doc.current) return;
     const r = current.getBoundingClientRect(), k = r.width / current.offsetWidth || 1;
     const seen = new Set<string>();
-    const next = findBlocks(current).filter((b) => !seen.has(b.key) && seen.add(b.key)).map((b): BlockInfo => {
-      const q = b.el.getBoundingClientRect(), css = getComputedStyle(b.el);
+    let bottom = 0;
+    const all = blocksOf(current), boxes = all.filter((b) => b.kind === "box").reverse(); // innermost first
+    const next = all.filter((b) => !seen.has(b.key) && seen.add(b.key)).map((b): BlockInfo => {
+      const css = getComputedStyle(b.el), inner = getComputedStyle(b.textEl || b.el);
+      const rects = (b.els || [b.el]).map((el) => el.getBoundingClientRect()).filter((q) => q.width && q.height);
+      const left = Math.min(...rects.map((q) => q.left)), top = Math.min(...rects.map((q) => q.top));
+      const w = Math.max(...rects.map((q) => q.right)) - left, h = Math.max(...rects.map((q) => q.bottom)) - top;
+      const gone = !rects.length || css.visibility === "hidden", column = b.kind === "col";
+      if (!gone && b.kind !== "page") bottom = Math.max(bottom, (top + h - r.top) / k);
+      const cell = b.kind === "section" || b.kind === "table" ? b.el.querySelector("th, td") : null;
+      const parent = boxes.find((o) => o.el !== b.el && o.el.contains(b.el));
+      const from = cell ? getComputedStyle(cell) : css;
       return {
-        key: b.key, label: b.label, styleOnly: b.styleOnly, text: b.text ? b.el.innerText.trim() : undefined,
-        size: parseFloat(css.fontSize) * (latest.current.design.blocks[b.key]?.scale || 1), color: css.color,
+        key: b.key, label: b.label, styleOnly: b.styleOnly, kind: b.kind, column: b.column, gone,
+        text: b.text ? b.template ?? b.el.innerText.trim() : undefined, live: Boolean(b.vars && Object.keys(b.vars).length),
+        size: parseFloat(inner.fontSize) * (latest.current.design.blocks[b.key]?.scale || 1),
+        color: hex(inner.color, "#000000"), fill: hex(from.backgroundColor, "#ffffff"), border: hex(from.borderBottomColor, "#000000"),
+        borderWidth: parseFloat(from.borderBottomWidth) || 0, pad: parseFloat(b.kind === "page" ? from.paddingLeft : from.paddingBottom) || 0, radius: parseFloat(css.borderRadius) || 0,
+        width: gone ? 0 : Math.round(w / k), sortable: b.table?.sortable, tableId: b.table?.id, parent: parent && { key: parent.key, label: parent.label },
         box: {
-          id: BLOCK + b.key, rotation: 0, keepRatio: true, noRotate: true, fixedSize: b.styleOnly,
-          x: Math.round((q.left - r.left) / k), y: Math.round((q.top - r.top) / k),
-          w: Math.round(q.width / k), h: Math.round(q.height / k),
+          id: BLOCK + b.key, rotation: 0, keepRatio: true, noRotate: true, fixedSize: b.styleOnly, widthOnly: column,
+          x: gone ? 0 : Math.round((left - r.left) / k), y: gone ? 0 : Math.round((top - r.top) / k),
+          w: gone ? 0 : Math.round(w / k), h: gone ? 0 : Math.round(h / k),
         },
       };
     });
+    const across = current.offsetWidth, tall = across < 1000 ? across * (297 / 210) : across * (210 / 297);
+    setOverflow(bottom > tall + 2);
     setBlocks((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     const dims = { w: current.offsetWidth, h: current.offsetHeight, docW: Math.max(doc.current.scrollWidth, current.offsetWidth), docH: doc.current.offsetHeight };
     setSize((old) => (JSON.stringify(old) === JSON.stringify(dims) ? old : dims));
@@ -85,7 +110,8 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
   const context = useMemo(() => ({ design, onApplied }), [design, onApplied]);
 
   const layer = design.layers.find((l) => l.id === selected);
-  const block = selected?.startsWith(BLOCK) ? blocks.find((b) => BLOCK + b.key === selected) : undefined;
+  // With nothing selected the panel edits the page as a whole.
+  const block = blocks.find((b) => (selected ? BLOCK + b.key === selected : b.kind === "page"));
   const edit: BlockEdit = (block && design.blocks[block.key]) || {};
 
   const withLayer = (d: DocDesign, id: string, patch: Partial<DocLayer>): DocDesign =>
@@ -102,6 +128,10 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
     if (!id.startsWith(BLOCK)) { history.preview(withLayer(start, id, patch)); return; }
     const key = id.slice(BLOCK.length), old = start.blocks[key] || {};
     const next: BlockEdit = {};
+    if (origin.widthOnly) {
+      if (patch.w !== undefined) history.preview(withBlock(start, key, { width: Math.max(20, patch.w) }));
+      return;
+    }
     if (patch.x !== undefined) next.dx = (old.dx || 0) + patch.x - origin.x;
     if (patch.y !== undefined) next.dy = (old.dy || 0) + patch.y - origin.y;
     if (patch.w !== undefined) next.scale = Math.min(6, Math.max(0.2, Math.round(((old.scale || 1) * patch.w * 100) / origin.w) / 100));
@@ -137,9 +167,25 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
       setNotice("");
     } catch (e) { setNotice(errorText(e)); }
   };
+  const replaceImage = async (file: File) => {
+    try { editBlock({ src: (await readImage(file)).src }); setNotice(""); }
+    catch (e) { setNotice(errorText(e)); }
+  };
+  const moveColumn = (direction: 1 | -1) => {
+    const table = page && blocksOf(page).find((b) => b.key === block?.key)?.table;
+    if (!table || block?.column === undefined) return;
+    const order = columnOrder(table, design.blocks);
+    const hidden = (i: number) => design.blocks[`col:${table.keys[i]}`]?.hidden;
+    const from = order.indexOf(block.column);
+    let to = from + direction;
+    while (order[to] !== undefined && hidden(order[to])) to += direction;
+    if (order[to] === undefined) return;
+    order.splice(to, 0, ...order.splice(from, 1));
+    commit(order.reduce((d, column, at) => withBlock(d, `col:${table.keys[column]}`, { order: at }), design));
+  };
   const remove = () => {
     if (layer) commit({ ...design, layers: design.layers.filter((l) => l.id !== layer.id) });
-    else if (block && !block.styleOnly) editBlock({ hidden: true });
+    else if (block && (!block.styleOnly || block.kind === "col")) editBlock({ hidden: true });
     else return;
     setSelected(null);
   };
@@ -192,7 +238,7 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
   const shown = design.layers.filter((l) => l.pages === "first" ? pageIndex === 0 : l.pages === "last" ? pageIndex === pages.length - 1 : true);
   const items: StageItem[] = [
     // Large blocks first, so the smaller ones inside them stay clickable.
-    ...blocks.filter((b) => !design.blocks[b.key]?.hidden).map((b) => b.box).sort((a, b) => b.w * b.h - a.w * a.h),
+    ...blocks.filter((b) => !b.gone && b.kind !== "page").map((b) => b.box).sort((a, b) => b.w * b.h - a.w * a.h),
     ...shown.map((l) => ({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation, locked: l.locked, keepRatio: l.kind === "image" })),
   ];
   const hint = ["date", "page", "pages", ...Object.keys(fields || {})].map((k) => `{{${k}}}`).join(" ");
@@ -216,6 +262,7 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
         <button type="button" aria-label="Close editor" onClick={close}><X size={16} /></button>
       </div>
       {notice && <div className="id-notice" role="status">{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss">×</button></div>}
+      {overflow && <div className="id-notice doc-overflow" role="status">This page is longer than A4, so the bottom may be cut off. Reduce the row spacing or text size.</div>}
       <div className="doc-designer-body">
         <aside>
           <h3>Add</h3>
@@ -238,7 +285,7 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
           <h3>Document</h3>
           <div className="id-layers">
             {blocks.map((b) => (
-              <button type="button" key={b.key} className={selected === BLOCK + b.key ? "is-active" : ""} onClick={() => setSelected(BLOCK + b.key)}>
+              <button type="button" key={b.key} className={block === b && !layer ? "is-active" : ""} onClick={() => setSelected(b.kind === "page" ? null : BLOCK + b.key)}>
                 {design.blocks[b.key]?.hidden && <EyeOff size={14} />} {b.label}
               </button>
             ))}
@@ -272,37 +319,26 @@ function Editor({ type, title, fields, className, wrap, children, onClose, initi
             </>
           ) : block ? (
             <>
-              <strong>{block.label}</strong>
-              {block.text !== undefined && <label>Text<textarea rows={3} value={edit.text ?? block.text} onChange={(e) => editBlock({ text: e.target.value }, "text")} /></label>}
-              <label>Font
-                <select value={edit.font || ""} onChange={(e) => editBlock({ font: e.target.value || undefined })}>
-                  <option value="">Original</option>
-                  {FONTS.map((f) => <option key={f}>{f}</option>)}
-                </select>
-              </label>
-              <div className="id-tools-inline">
-                <button type="button" title="Bold" aria-label="Bold" className={edit.bold ? "is-active" : ""} onClick={() => editBlock({ bold: edit.bold ? undefined : true })}><Bold size={16} /></button>
-                <button type="button" title="Italic" aria-label="Italic" className={edit.italic ? "is-active" : ""} onClick={() => editBlock({ italic: edit.italic ? undefined : true })}><Italic size={16} /></button>
-                {!block.styleOnly && (
-                  <button type="button" title={edit.hidden ? "Show" : "Hide"} aria-label={edit.hidden ? "Show" : "Hide"} onClick={() => editBlock({ hidden: edit.hidden ? undefined : true })}>
-                    {edit.hidden ? <Eye size={16} /> : <Trash2 size={16} />}
-                  </button>
-                )}
-              </div>
-              <div className="id-number-grid">
-                <label>Text colour<input type="color" value={edit.color || "#000000"} onChange={(e) => editBlock({ color: e.target.value }, "color")} /></label>
-                <label>Background<input type="color" value={edit.fill || "#ffffff"} onChange={(e) => editBlock({ fill: e.target.value }, "fill")} /></label>
-              </div>
-              {!block.styleOnly && (
-                <label>Size · {Math.round((edit.scale || 1) * 100)}%
-                  <input type="range" min={30} max={300} value={Math.round((edit.scale || 1) * 100)} onChange={(e) => editBlock({ scale: Number(e.target.value) / 100 }, "scale")} />
-                </label>
+              {block.kind === "page" && (
+                <>
+                  <p className="id-hint">Tap anything on the page to edit it. Double-click text to change it. With nothing selected, these settings change the whole page.</p>
+                  <h3>Ready designs</h3>
+                  <div className="doc-themes">
+                    {THEMES.map((t) => (
+                      <button type="button" key={t.name} onClick={() => commit(applyTheme(design, t, pages.flatMap(blocksOf)))}>
+                        <i style={{ background: t.main }} /> {t.name}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
-              <button type="button" disabled={!Object.keys(edit).length} onClick={() => {
-                const rest = { ...design.blocks };
-                delete rest[block.key];
-                commit({ ...design, blocks: rest });
-              }}><RotateCcw size={16} /> Reset this item</button>
+              <BlockProperties key={block.key} block={block} edit={edit} onChange={editBlock} onImage={replaceImage} onMoveColumn={moveColumn}
+                onSelect={(key) => setSelected(BLOCK + key)}
+                onReset={() => {
+                  const rest = { ...design.blocks };
+                  delete rest[block.key];
+                  commit({ ...design, blocks: rest });
+                }} />
             </>
           ) : (
             <p className="id-hint">Tap anything on the page to move, resize or restyle it. Double-click text to change it.</p>

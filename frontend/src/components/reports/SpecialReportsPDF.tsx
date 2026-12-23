@@ -917,7 +917,7 @@ export const TaskStatementPDF = forwardRef<HTMLDivElement, TaskStatementProps>(
                         lineHeight: "1.4",
                       }}
                     >
-                      Venuw & Address
+                      Venue & Address
                     </div>
                   </th>
                   <th style={thStyle}>
@@ -2000,6 +2000,7 @@ type ClientReportPDFProps = {
   startDate?: string;
   endDate?: string;
   payments?: any[];
+  loans?: any[];
   trueTotals?: {
     totalAmount: number;
     totalReceived: number;
@@ -2017,6 +2018,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
       startDate,
       endDate,
       payments = [],
+      loans = [],
       trueTotals,
     },
     ref,
@@ -2195,6 +2197,46 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     const pages: any[][] = paginate(ledgerDisplayRows, rowsPerPage);
     if (pages.length === 0) pages.push([]);
 
+    // Loans get their own page and stay out of the sales balance above.
+    const periodStart = startDate ? new Date(startDate) : null;
+    periodStart?.setHours(0, 0, 0, 0);
+    const periodEnd = endDate ? new Date(endDate) : null;
+    periodEnd?.setHours(23, 59, 59, 999);
+    const loanRows: any[] = (loans || []).flatMap((loan: any) => {
+      // Repayments are counted up to the end of the period, so the balance is
+      // right even when earlier ones are not listed.
+      let paid = 0;
+      const amount = Number(loan.amount || 0);
+      const repayments = [...(loan.repayments || [])]
+        .filter((p: any) => !periodEnd || new Date(p.date) <= periodEnd)
+        .sort(
+          (a: any, c: any) =>
+            new Date(a.date).getTime() - new Date(c.date).getTime(),
+        )
+        .map((p: any) => {
+          paid += Number(p.amount || 0);
+          return {
+            kind: "repayment",
+            date: p.date,
+            text: "Repayment",
+            transactionId: p.transactionId,
+            paid: Number(p.amount || 0),
+          };
+        })
+        .filter((p: any) => !periodStart || new Date(p.date) >= periodStart);
+      return [
+        {
+          kind: "loan",
+          date: loan.dateReceived,
+          text: `Loan received${loan.purpose ? ` - ${loan.purpose}` : ""} (${Number(loan.interestRate || 0)}% ${loan.interestPeriodUnit || ""})`,
+          amount,
+        },
+        ...repayments,
+        { kind: "total", text: "Total repaid to date", paid },
+      ];
+    });
+    const loanPages: any[][] = loanRows.length ? paginate(loanRows, 10) : [];
+
     const headerBlock = () => (
       <>
         <div className="flex justify-between items-start mb-2 border-b border-gray-600 pb-1">
@@ -2277,8 +2319,14 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
               padding: "12px",
               boxSizing: "border-box",
               backgroundColor: "white",
-              marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
-              pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
+              marginBottom:
+                pageIndex < pages.length - 1 || loanPages.length
+                  ? "12mm"
+                  : undefined,
+              pageBreakAfter:
+                pageIndex < pages.length - 1 || loanPages.length
+                  ? "always"
+                  : "auto",
             }}
           >
             {}
@@ -2703,6 +2751,90 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
                 </div>
               </div>
             </div>
+          </div>
+        ))}
+
+        {loanPages.map((rowsOnPage, pageIndex) => (
+          <div
+            key={`loan-${pageIndex}`}
+            className="client-pdf-page"
+            style={{
+              width,
+              minHeight,
+              fontSize: "9px",
+              padding: "12px",
+              boxSizing: "border-box",
+              backgroundColor: "white",
+              marginBottom:
+                pageIndex < loanPages.length - 1 ? "12mm" : undefined,
+              pageBreakAfter:
+                pageIndex < loanPages.length - 1 ? "always" : "auto",
+            }}
+          >
+            {headerBlock()}
+            <h3 className="text-xs font-bold mb-1 text-center bg-gray-200 p-1 border border-gray-600">
+              LOAN ACCOUNT
+            </h3>
+            <table className="w-full border-collapse border border-gray-600 text-[10px]">
+              <thead>
+                <tr className="bg-gray-300">
+                  <th className="border border-gray-600 p-1 text-left w-20">
+                    Date
+                  </th>
+                  <th className="border border-gray-600 p-1 text-left">
+                    Particulars
+                  </th>
+                  <th className="border border-gray-600 p-1 text-left w-40">
+                    Transaction ID
+                  </th>
+                  <th className="border border-gray-600 p-1 text-right w-28">
+                    Loan Amount (₹)
+                  </th>
+                  <th className="border border-gray-600 p-1 text-right w-28">
+                    Repaid (₹)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rowsOnPage.map((row, idx) => (
+                  <tr
+                    key={idx}
+                    className={
+                      row.kind === "loan"
+                        ? "bg-blue-50 font-semibold"
+                        : row.kind === "total"
+                          ? "bg-gray-100 font-semibold"
+                          : ""
+                    }
+                  >
+                    <td className="border border-gray-600 p-1">
+                      {row.date ? formatDate(row.date) : ""}
+                    </td>
+                    <td className="border border-gray-600 p-1">{row.text}</td>
+                    <td
+                      className="border border-gray-600 p-1"
+                      style={{ wordBreak: "break-all" }}
+                    >
+                      {row.transactionId || (row.kind === "repayment" ? "-" : "")}
+                    </td>
+                    <td className="border border-gray-600 p-1 text-right">
+                      {row.amount != null
+                        ? row.amount.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })
+                        : ""}
+                    </td>
+                    <td className="border border-gray-600 p-1 text-right">
+                      {row.paid != null
+                        ? row.paid.toLocaleString("en-IN", {
+                            minimumFractionDigits: 2,
+                          })
+                        : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ))}
       </div>

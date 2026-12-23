@@ -30,6 +30,7 @@ const loanSchema = new mongoose.Schema(
         amount: { type: Number, required: true },
         date: { type: Date, required: true },
         note: String,
+        transactionId: { type: String, trim: true, maxlength: 100 },
         createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       },
     ],

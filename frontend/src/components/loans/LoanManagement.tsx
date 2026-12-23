@@ -120,6 +120,7 @@ const LoanManagement: React.FC = () => {
   const [repayDate, setRepayDate] = useState<string>(
     new Date().toISOString().slice(0, 10),
   );
+  const [repayTransactionId, setRepayTransactionId] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
   const [schedule, setSchedule] = useState<any[]>([]);
   const emptyForm = {
@@ -175,7 +176,13 @@ const LoanManagement: React.FC = () => {
       } catch (e) {}
       try {
         const c: any = await clientAPI.getClients();
-        const allClients = c.data || c || [];
+        const allClients = [...(c.data || c || [])].sort((a: any, b: any) =>
+          String(a.name || "").trim().localeCompare(
+            String(b.name || "").trim(),
+            "en",
+            { sensitivity: "base", numeric: true },
+          ),
+        );
         if (user?.branchId && user?.role !== "chairman") {
           setClients(
             allClients.filter((cl: any) => {
@@ -294,6 +301,7 @@ const LoanManagement: React.FC = () => {
   const openRepayModal = (loan: any) => {
     setModalLoan(loan);
     setRepayAmount(null);
+    setRepayTransactionId("");
     setRepayDate(new Date().toISOString().slice(0, 10));
     setShowSchedule(false);
     setSchedule([]);
@@ -388,6 +396,7 @@ const LoanManagement: React.FC = () => {
       const res: any = await loanAPI.repayLoan(loan._id, {
         full: true,
         date: repayDate,
+        transactionId: repayTransactionId.trim(),
       });
       addNotification({
         type: "success",
@@ -421,6 +430,7 @@ const LoanManagement: React.FC = () => {
       await loanAPI.repayLoan(loan._id, {
         amount: repayAmount,
         date: repayDate,
+        transactionId: repayTransactionId.trim(),
       });
       addNotification({
         type: "success",
@@ -780,7 +790,7 @@ const LoanManagement: React.FC = () => {
               ) : (
                 <div>
                   <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                    Client
+                    Name
                   </label>
                   <div className="relative">
                     <button
@@ -793,8 +803,8 @@ const LoanManagement: React.FC = () => {
                       <span className="truncate">
                         {form.client
                           ? clients.find((c) => c._id === form.client)?.name ||
-                            "Select Client"
-                          : "Select Client"}
+                            "Select Name"
+                          : "Select Name"}
                       </span>
                       <ChevronDown
                         className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isClientDropdownOpen ? "rotate-180" : ""}`}
@@ -816,7 +826,7 @@ const LoanManagement: React.FC = () => {
                             }}
                             className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                           >
-                            -- Select Client --
+                            -- Select Name --
                           </button>
                           {clients.map((c) => (
                             <button
@@ -1364,7 +1374,7 @@ const LoanManagement: React.FC = () => {
                 ) : (
                   <div>
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
-                      Client
+                      Name
                     </label>
                     <div className="relative">
                       <button
@@ -1377,8 +1387,8 @@ const LoanManagement: React.FC = () => {
                         <span className="truncate">
                           {form.client
                             ? clients.find((c) => c._id === form.client)
-                                ?.name || "Select Client"
-                            : "Select Client"}
+                                ?.name || "Select Name"
+                            : "Select Name"}
                         </span>
                         <ChevronDown
                           className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isEditClientDropdownOpen ? "rotate-180" : ""}`}
@@ -1400,7 +1410,7 @@ const LoanManagement: React.FC = () => {
                               }}
                               className={`w-full text-left px-4 py-2 text-sm transition-colors ${!form.client ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                             >
-                              -- Select Client --
+                              -- Select Name --
                             </button>
                             {clients.map((c) => (
                               <button
@@ -1641,8 +1651,10 @@ const LoanManagement: React.FC = () => {
                   {(() => {
                     const preview = computeFullPayPreview(modalLoan);
                     return (
-                      <div className="flex items-center justify-between p-3 border rounded mt-2">
-                        <div>Days since taken: {preview.daysSince}</div>
+                      <div className="loan-payoff-preview">
+                        <div>
+                          Days since taken: <strong>{preview.daysSince}</strong>
+                        </div>
                         <div>
                           Interest:{" "}
                           <strong>
@@ -1682,6 +1694,23 @@ const LoanManagement: React.FC = () => {
                       className="px-2 py-1 border rounded"
                     />
                   </div>
+                  <div className="mt-2 mb-2">
+                    <label
+                      htmlFor="loan-repay-transaction-id"
+                      className="text-sm text-gray-600 block mb-1"
+                    >
+                      Transaction ID
+                    </label>
+                    <input
+                      id="loan-repay-transaction-id"
+                      type="text"
+                      value={repayTransactionId}
+                      maxLength={100}
+                      onChange={(e) => setRepayTransactionId(e.target.value)}
+                      className="px-2 py-1 border rounded w-full"
+                      placeholder="UPI / bank reference (optional)"
+                    />
+                  </div>
                   <div className="mt-2 flex items-center gap-2">
                     <input
                       type="text"
@@ -1692,7 +1721,7 @@ const LoanManagement: React.FC = () => {
                     />
                     <button
                       onClick={() => handleCustomPay(modalLoan)}
-                      className="px-3 py-1 bg-green-600 text-white rounded"
+                      className="px-4 py-2 bg-green-600 text-white rounded whitespace-nowrap shrink-0"
                     >
                       Pay Custom
                     </button>
@@ -1702,7 +1731,7 @@ const LoanManagement: React.FC = () => {
             )}
 
             <div className="mb-4">
-              <label className="flex items-center gap-2">
+              <label className="no-field-icon flex items-center gap-2">
                 <input
                   type="checkbox"
                   checked={showSchedule}
@@ -1899,6 +1928,11 @@ const LoanManagement: React.FC = () => {
                             <div className="text-xs text-gray-500 mt-0.5">
                               {new Date(r.date).toLocaleDateString("en-GB")}
                             </div>
+                            {r.transactionId && (
+                              <div className="text-xs text-gray-500 mt-0.5 break-all">
+                                Txn ID: {r.transactionId}
+                              </div>
+                            )}
                           </div>
                           <span className={getStatusBadgeClasses("paid")}>
                             paid
@@ -1914,6 +1948,7 @@ const LoanManagement: React.FC = () => {
                           <tr className="text-left text-xs text-gray-500 bg-gray-50">
                             <th className="py-2 px-3">Date</th>
                             <th className="py-2 px-3">Amount</th>
+                            <th className="py-2 px-3">Transaction ID</th>
                             <th className="py-2 px-3">Status</th>
                           </tr>
                         </thead>
@@ -1925,6 +1960,9 @@ const LoanManagement: React.FC = () => {
                               </td>
                               <td className="py-2 px-3 font-medium">
                                 ₹{(r.amount || 0).toLocaleString("en-IN")}
+                              </td>
+                              <td className="py-2 px-3 break-all">
+                                {r.transactionId || "-"}
                               </td>
                               <td className="py-2 px-3">
                                 <span className={getStatusBadgeClasses("paid")}>

@@ -592,6 +592,9 @@ const ClientManagement = () => {
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Client ID
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Name
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -627,13 +630,11 @@ const ClientManagement = () => {
               ) : (
                 filteredClients.map((client) => (
                   <tr key={client._id} className="hover:bg-gray-50 transition">
+                    <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
+                      {client.clientCode || "-"}
+                    </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
                       <ClientName name={client.name} />
-                      {client.clientCode && (
-                        <div className="text-xs font-normal text-gray-500">
-                          {client.clientCode}
-                        </div>
-                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {client.phone}

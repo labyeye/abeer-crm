@@ -776,15 +776,25 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     ? "Payments Given (Receipts)"
                     : "All Payment History & Bills"}
                 </h3>
-                <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
-                  {filteredPayments.length}
-                  {allPayments.length !== filteredPayments.length
-                    ? ` of ${allPayments.length}`
-                    : ""}{" "}
-                  records | ₹
-                  {filteredPayments
-                    .reduce((sum, p) => sum + Number(p.amount || 0), 0)
-                    .toLocaleString("en-IN")}
+                <div className="payment-total-badge">
+                  <div>
+                    <span>Records</span>
+                    <strong>
+                      {filteredPayments.length}
+                      {allPayments.length !== filteredPayments.length && (
+                        <small> of {allPayments.length}</small>
+                      )}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Total Amount</span>
+                    <strong>
+                      ₹
+                      {filteredPayments
+                        .reduce((sum, p) => sum + Number(p.amount || 0), 0)
+                        .toLocaleString("en-IN")}
+                    </strong>
+                  </div>
                 </div>
               </div>
 

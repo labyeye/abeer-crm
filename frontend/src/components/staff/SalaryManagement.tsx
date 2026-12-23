@@ -3220,8 +3220,48 @@ const SalaryManagement = () => {
                           return dateB - dateA;
                         });
 
+                    const taskSource = isEditMode
+                      ? editSalaryPaidTasks
+                      : unpaidTasks;
+                    const selectedKeys = Object.keys(selectedTaskRows).filter(
+                      (k) => selectedTaskRows[k],
+                    );
+                    const selectedTotal = selectedKeys.reduce((sum, key) => {
+                      const task = taskSource.find(
+                        (t: any) => t.taskKey === key,
+                      );
+                      return sum + (task?.amount || 0);
+                    }, 0);
+                    const advanceApplied = Math.min(
+                      selectedAdvanceTotal || 0,
+                      selectedTotal,
+                    );
+                    const payableNow = Math.max(
+                      0,
+                      selectedTotal - advanceApplied,
+                    );
+                    const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+
                     return (
                       <div className="mt-4">
+                        <div className="salary-pay-summary">
+                          <div>
+                            <span>Selected Tasks ({selectedKeys.length})</span>
+                            <strong>{inr(selectedTotal)}</strong>
+                          </div>
+                          {advanceApplied > 0 && (
+                            <div>
+                              <span>Advance deducted</span>
+                              <strong className="is-minus">
+                                - {inr(advanceApplied)}
+                              </strong>
+                            </div>
+                          )}
+                          <div className="is-total">
+                            <span>Payable Now</span>
+                            <strong>{inr(payableNow)}</strong>
+                          </div>
+                        </div>
                         <div className="flex items-center justify-between">
                           <h4 className="font-medium mb-2">
                             {isEditMode
@@ -3372,82 +3412,6 @@ const SalaryManagement = () => {
                                 ))
                               )}
                             </tbody>
-                            <tfoot className="bg-gray-50 border-t-2 border-gray-300">
-                              {(() => {
-                                const taskSource = isEditMode
-                                  ? editSalaryPaidTasks
-                                  : unpaidTasks;
-                                const selectedKeys = Object.keys(
-                                  selectedTaskRows,
-                                ).filter(
-                                  (k) =>
-                                    selectedTaskRows[k] !== false &&
-                                    selectedTaskRows[k],
-                                );
-                                const selectedTotal = selectedKeys.reduce(
-                                  (sum, key) => {
-                                    const task = taskSource.find(
-                                      (t: any) => t.taskKey === key,
-                                    );
-                                    return sum + (task?.amount || 0);
-                                  },
-                                  0,
-                                );
-                                const advanceApplied = Math.min(
-                                  selectedAdvanceTotal || 0,
-                                  selectedTotal,
-                                );
-                                const payableNow = Math.max(
-                                  0,
-                                  selectedTotal - advanceApplied,
-                                );
-                                const inr = (n: number) =>
-                                  `₹${n.toLocaleString("en-IN")}`;
-                                return (
-                                  <>
-                                    <tr className="font-semibold">
-                                      <td
-                                        colSpan={7}
-                                        className="p-2 text-right"
-                                      >
-                                        Selected Tasks ({selectedKeys.length})
-                                        Amount:
-                                      </td>
-                                      <td className="p-2 text-right text-gray-900">
-                                        {inr(selectedTotal)}
-                                      </td>
-                                      <td></td>
-                                    </tr>
-                                    {advanceApplied > 0 && (
-                                      <tr className="text-sm">
-                                        <td
-                                          colSpan={7}
-                                          className="p-2 text-right text-gray-600"
-                                        >
-                                          Advance deducted:
-                                        </td>
-                                        <td className="p-2 text-right text-red-600">
-                                          - {inr(advanceApplied)}
-                                        </td>
-                                        <td></td>
-                                      </tr>
-                                    )}
-                                    <tr className="font-semibold">
-                                      <td
-                                        colSpan={7}
-                                        className="p-2 text-right"
-                                      >
-                                        Payable Now:
-                                      </td>
-                                      <td className="p-2 text-right text-green-700 text-lg">
-                                        {inr(payableNow)}
-                                      </td>
-                                      <td></td>
-                                    </tr>
-                                  </>
-                                );
-                              })()}
-                            </tfoot>
                           </table>
                         </div>
                       </div>

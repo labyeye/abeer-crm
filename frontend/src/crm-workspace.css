@@ -4039,3 +4039,161 @@
   display: block;
   margin: 2px 0 0;
 }
+
+/* Search boxes inside dropdowns and the WhatsApp inbox: plain, inside their frame. */
+#root#root#root .crm-layout .crm-dropdown-panel input[placeholder*="search" i],
+#root#root#root .crm-layout .wa-inbox-search input {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 4px !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #24484a !important;
+  -webkit-text-fill-color: #24484a !important;
+  caret-color: #24484a;
+}
+#root#root#root .crm-layout .crm-dropdown-panel input[placeholder*="search" i]::placeholder,
+#root#root#root .crm-layout .wa-inbox-search input::placeholder {
+  color: #78918d !important;
+  -webkit-text-fill-color: #78918d !important;
+}
+#root#root#root .crm-layout .crm-dropdown-panel > input[placeholder*="search" i] {
+  height: 42px !important;
+  padding: 0 12px !important;
+  background: #fff !important;
+  border-bottom: 1px solid #d5e3e0 !important;
+  border-radius: 0 !important;
+}
+#root#root#root .crm-layout .crm-dropdown-panel > div:has(> input) {
+  border-radius: 0 !important;
+}
+#root#root#root .crm-layout .crm-dropdown-panel > div:has(> input) > svg,
+#root#root#root .crm-layout .wa-inbox-search > svg {
+  flex-shrink: 0;
+  color: #5b8580 !important;
+}
+#root#root#root .crm-layout .wa-inbox-search {
+  padding: 2px 10px;
+}
+#root#root#root .crm-layout .wa-inbox-header h2 {
+  color: #294d42 !important;
+  text-shadow: none;
+}
+
+#root#root#root label.no-field-icon::before {
+  content: none !important;
+}
+#root .outsource-list label + label {
+  border-top: 1px solid #e6efed;
+}
+#root .outsource-list label input {
+  flex-shrink: 0;
+}
+#root#root#root .outsource-dialog > div:first-child {
+  margin: -24px -24px 18px;
+  padding: 14px 24px;
+}
+#root#root#root .outsource-dialog > div:first-child button {
+  color: #fff !important;
+}
+
+.salary-pay-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.salary-pay-summary > div {
+  flex: 1 1 130px;
+  padding: 10px 14px;
+  background: #f2f8f6;
+  border: 1px solid #c4d8d5;
+  border-radius: 12px;
+}
+.salary-pay-summary span {
+  display: block;
+  font-size: 12px;
+  color: #58736f;
+}
+.salary-pay-summary strong {
+  font-size: 18px;
+  color: #24484a;
+}
+.salary-pay-summary .is-minus {
+  color: #b4472f;
+}
+.salary-pay-summary .is-total {
+  background: #dff0e6;
+  border-color: #a5cdb5;
+}
+.salary-pay-summary .is-total strong {
+  color: #1f7347;
+}
+
+.loan-payoff-preview {
+  margin-top: 8px;
+  padding: 4px 14px;
+  border: 1px solid #c4d8d5;
+  border-radius: 12px;
+  background: #f2f8f6;
+}
+.loan-payoff-preview > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+}
+.loan-payoff-preview > div + div {
+  border-top: 1px solid #dce9e5;
+}
+
+.payment-total-badge {
+  display: flex;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.payment-total-badge > div {
+  flex: 1;
+  padding: 7px 16px;
+}
+.payment-total-badge > div + div {
+  border-left: 1px solid rgba(255, 255, 255, 0.3);
+}
+.payment-total-badge span {
+  display: block;
+  font-size: 11px;
+  opacity: 0.9;
+}
+.payment-total-badge strong {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.payment-total-badge small {
+  font-weight: 400;
+}
+
+#root .wa-log-details {
+  padding: 6px 14px;
+  border: 1px solid #9fc4bb;
+  background: #e3f1ec;
+  color: #1f5f58;
+  font-size: 12px;
+  font-weight: 600;
+}
+#root .wa-log-details:hover {
+  background: #d2e8e0;
+}
+
+@media (max-width: 767px) {
+  .booking-page-layout > .grid:first-child > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .payment-total-badge {
+    width: 100%;
+  }
+}

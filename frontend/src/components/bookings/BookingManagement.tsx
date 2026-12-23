@@ -1375,6 +1375,7 @@ const BookingManagement = () => {
     client: any,
     checked: boolean,
   ) => {
+    setStaffDropdownStates((prev) => ({ ...prev, [index]: false }));
     if (checked) {
       setStaffModalIndex(index);
       setStaffModalClient(client);
@@ -2224,17 +2225,17 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
 
   const financialStats = {
     totalBookingAmount: bookings.reduce((sum, b) => {
-      if (b.status === "enquiry") return sum;
+      if (b.status === "enquiry" || b.status === "pending") return sum;
       return sum + (b.pricing?.totalAmount || 0);
     }, 0),
     totalReceived: bookings.reduce((sum, b) => {
-      if (b.status === "enquiry") return sum;
+      if (b.status === "enquiry" || b.status === "pending") return sum;
       const total = b.pricing?.totalAmount || 0;
       const remaining = b.pricing?.remainingAmount || 0;
       return sum + (total - remaining);
     }, 0),
     totalRemaining: bookings.reduce((sum, b) => {
-      if (b.status === "enquiry") return sum;
+      if (b.status === "enquiry" || b.status === "pending") return sum;
       return sum + (b.pricing?.remainingAmount || 0);
     }, 0),
   };
@@ -3694,7 +3695,19 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                           </button>
 
                                           {staffDropdownOpen && (
-                                            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                                            <>
+                                            <div
+                                              className="fixed inset-0 z-[9]"
+                                              onClick={() =>
+                                                setStaffDropdownStates(
+                                                  (prev) => ({
+                                                    ...prev,
+                                                    [idx]: false,
+                                                  }),
+                                                )
+                                              }
+                                            />
+                                            <div className="outsource-list absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
                                               {professionalClients.map(
                                                 (client) => {
                                                   const isSelected = (
@@ -3721,21 +3734,12 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                                       oId = o.clientId || o._id;
                                                     }
 
-                                                    const match =
-                                                      oId === client._id;
-                                                    console.log("Checking:", {
-                                                      clientName: client.name,
-                                                      clientId: client._id,
-                                                      oId,
-                                                      match,
-                                                      outsourceItem: o,
-                                                    });
-                                                    return match;
+                                                    return oId === client._id;
                                                   });
                                                   return (
                                                     <label
                                                       key={client._id}
-                                                      className="flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer"
+                                                      className="no-field-icon flex items-center px-3 py-2 hover:bg-gray-50 cursor-pointer"
                                                     >
                                                       <input
                                                         type="checkbox"
@@ -3758,6 +3762,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                                 },
                                               )}
                                             </div>
+                                            </>
                                           )}
                                         </div>
                                       );
@@ -5053,52 +5058,6 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                       </div>
 
                       <div>
-                        <div className="text-xs text-gray-500">
-                          Advance Amount
-                        </div>
-                        <div className="mt-2">
-                          <input
-                            type="text"
-                            min={0}
-                            value={formData.advanceAmount || 0}
-                            onChange={(e) => {
-                              const val = Number(e.target.value || 0);
-                              setFormData((prev) => {
-                                const subtotal = computeSubtotalFromForm(prev);
-                                const baseTotal =
-                                  Number(prev.totalAmount) > 0
-                                    ? Number(prev.totalAmount)
-                                    : subtotal;
-                                const gstRate = prev.gstRate || 18;
-                                const gst =
-                                  prev.applyGST && !prev.gstIncluded
-                                    ? Number(
-                                        (subtotal * (gstRate / 100)).toFixed(2),
-                                      )
-                                    : 0;
-
-                                const recomputedFinal = Number(
-                                  (
-                                    baseTotal +
-                                    gst -
-                                    (prev.discountAmount || 0)
-                                  ).toFixed(2),
-                                );
-                                return {
-                                  ...prev,
-                                  advanceAmount: val,
-                                  finalAmount: prev.manualFinal
-                                    ? prev.finalAmount
-                                    : recomputedFinal,
-                                };
-                              });
-                            }}
-                            className="w-full px-2 py-1 border rounded"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
                         <div className="text-xs text-gray-500">GST Amount</div>
                         <div className="mt-2 text-sm text-gray-900 font-medium">
                           ₹{(formData.gstAmount || 0).toLocaleString("en-IN")}
@@ -5799,12 +5758,13 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
       {}
       {showStaffOutsourceModal && staffModalClient && (
         <div className="fixed inset-0 flex items-center justify-center z-50">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
+          <div className="outsource-dialog bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-md w-full">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Professional</h3>
               <button
                 onClick={handleStaffModalCancel}
-                className="text-gray-500"
+                aria-label="Close"
+                className="text-white"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -5874,12 +5834,13 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
       {}
       {showEquipOutsourceModal && equipModalData && (
         <div className="fixed inset-0 flex items-center justify-center z-50">
-          <div className="bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
+          <div className="outsource-dialog bg-white shadow-2xl shadow-black/50 rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-auto">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-semibold">Outsource Equipment</h3>
               <button
                 onClick={handleEquipModalCancel}
-                className="text-gray-500"
+                aria-label="Close"
+                className="text-white"
               >
                 <X className="w-5 h-5" />
               </button>

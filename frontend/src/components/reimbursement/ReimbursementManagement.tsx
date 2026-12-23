@@ -1550,6 +1550,13 @@ const ReimbursementManagement: React.FC = () => {
                             </button>
                             {bookings
                               .filter((b) => {
+                                // Finished bookings are not offered, but one
+                                // already saved on this record stays visible.
+                                if (
+                                  b.status === "completed" &&
+                                  b._id !== formData.booking
+                                )
+                                  return false;
                                 if (
                                   formData.branch &&
                                   b.branch?._id !== formData.branch

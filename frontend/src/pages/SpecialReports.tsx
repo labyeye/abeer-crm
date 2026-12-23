@@ -173,6 +173,7 @@ const SpecialReports = () => {
   const [clientBookingRows, setClientBookingRows] = useState<any[]>([]);
   const [clientServiceRows, setClientServiceRows] = useState<any[]>([]);
   const [clientPayments, setClientPayments] = useState<any[]>([]);
+  const [clientLoans, setClientLoans] = useState<any[]>([]);
   const [selectedClient, setSelectedClient] = useState<any>(null);
   const [clientTrueTotals, setClientTrueTotals] = useState<{
     totalAmount: number;
@@ -310,7 +311,7 @@ const SpecialReports = () => {
               activeReport === "dues";
             pageEl.style.width = isPortrait ? "210mm" : "297mm";
             pageEl.style.height = isPortrait ? "297mm" : "210mm";
-            pageEl.style.backgroundColor = "#ffffff";
+            pageEl.style.backgroundColor = prevBg || "#ffffff";
             pageEl.style.boxSizing = "border-box";
             const c = await html2canvas(pageEl, options);
             canvases.push(c);
@@ -1467,6 +1468,33 @@ const SpecialReports = () => {
               setClientPayments([]);
             }
 
+            // Client logins may not read loans; their report simply has none.
+            if (user?.role === "client") {
+              setClientLoans([]);
+            } else {
+              try {
+                const loanRes = await loanAPI.listLoans({
+                  type: "third_party",
+                });
+                const loans = Array.isArray(loanRes)
+                  ? loanRes
+                  : loanRes?.data || loanRes?.loans || [];
+                const periodEnd = endDate ? new Date(endDate) : null;
+                periodEnd?.setHours(23, 59, 59, 999);
+                setClientLoans(
+                  loans.filter(
+                    (l: any) =>
+                      String(l.client?._id || l.client || "") ===
+                        selectedClientId &&
+                      (!periodEnd || new Date(l.dateReceived) <= periodEnd),
+                  ),
+                );
+              } catch (e) {
+                console.warn("Failed to load loans for client:", e);
+                setClientLoans([]);
+              }
+            }
+
             const isProfessional = String(clientObj?.category || "")
               .toLowerCase()
               .includes("professional");
@@ -1715,6 +1743,7 @@ const SpecialReports = () => {
             setClientBookingRows([]);
             setClientServiceRows([]);
             setClientReportRows([]);
+            setClientLoans([]);
           }
           break;
         }
@@ -2909,7 +2938,8 @@ const SpecialReports = () => {
               {activeReport === "client" &&
                 selectedClient &&
                 (clientBookingRows.length > 0 ||
-                  clientServiceRows.length > 0) && (
+                  clientServiceRows.length > 0 ||
+                  clientLoans.length > 0) && (
                   <ClientReportPDF
                     ref={live ? clientPdfRef : undefined}
                     bookingRows={clientBookingRows}
@@ -2919,6 +2949,7 @@ const SpecialReports = () => {
                     startDate={startDate}
                     endDate={endDate}
                     payments={clientPayments}
+                    loans={clientLoans}
                     trueTotals={clientTrueTotals}
                   />
                 )}
@@ -2968,7 +2999,8 @@ const SpecialReports = () => {
                 (activeReport === "staff" && !staffData) ||
                 (activeReport === "client" &&
                   clientBookingRows.length === 0 &&
-                  clientServiceRows.length === 0) ||
+                  clientServiceRows.length === 0 &&
+                  clientLoans.length === 0) ||
                 (activeReport === "income" && incomeData.length === 0) ||
                 (activeReport === "expense" && expenseData.total === 0) ||
                 (activeReport === "balanceSheet" &&

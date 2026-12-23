@@ -193,7 +193,7 @@ const listLoans = asyncHandler(async (req, res) => {
 
 const repayLoan = asyncHandler(async (req, res) => {
   const loanId = req.params.id;
-  let { amount, date, note, full } = req.body;
+  let { amount, date, note, full, transactionId } = req.body;
   const loan = await Loan.findById(loanId);
   if (!loan)
     return res.status(404).json({ success: false, message: "Loan not found" });
@@ -235,6 +235,7 @@ const repayLoan = asyncHandler(async (req, res) => {
     amount: paidAmount,
     date: paidAt,
     note: note || "",
+    transactionId: String(transactionId || "").trim(),
     createdBy: req.user.id,
   });
   loan.remainingAmount = Math.max(

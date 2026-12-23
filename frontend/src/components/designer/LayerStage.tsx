@@ -5,6 +5,8 @@ import "./designer.css";
 export type StageItem = {
   id: string; x: number; y: number; w: number; h: number; rotation: number;
   locked?: boolean; fixedSize?: boolean; keepRatio?: boolean; noRotate?: boolean;
+  /** Stays in place; only its right edge can be dragged (table columns). */
+  widthOnly?: boolean;
 };
 export type Patch = Partial<Pick<StageItem, "x" | "y" | "w" | "h" | "rotation">>;
 export type InlineText = {
@@ -128,13 +130,17 @@ export default function LayerStage(props: Props) {
     }, item);
   };
   const lastTap = useRef({ id: "", at: 0 });
+  // Pointer capture swallows dblclick, so double taps are detected here.
+  const tapped = (id: string) => {
+    const now = Date.now();
+    if (lastTap.current.id === id && now - lastTap.current.at < 450 && textOf(id)) setEditing(id);
+    lastTap.current = { id, at: now };
+  };
   const stop = () => {
     const d = drag.current;
     if (!d) return;
-    // Pointer capture swallows dblclick, so double taps are detected here.
-    const now = Date.now(), id = d.item.id;
-    if (!d.moved && lastTap.current.id === id && now - lastTap.current.at < 450 && textOf(id)) setEditing(id);
-    lastTap.current = d.moved ? { id: "", at: 0 } : { id, at: now };
+    if (d.moved) lastTap.current = { id: "", at: 0 };
+    else tapped(d.item.id);
     drag.current = null;
     setGuides({});
     onEnd();
@@ -165,11 +171,12 @@ export default function LayerStage(props: Props) {
           className={`layer-hit ${i.locked ? "is-locked" : ""}`}
           style={box(i)}
           onPointerDown={(e) => { setEditing(null); if (i.fixedSize) { e.stopPropagation(); onSelect(i.id); } else start(e, "move", i); }}
+          onClick={i.fixedSize ? () => tapped(i.id) : undefined}
         />
       ))}
       {active && !text && (
         <div className={`layer-frame ${active.locked ? "is-locked" : ""}`} style={box(active)}>
-          {!active.locked && !active.fixedSize && HANDLES.filter(([hx, hy]) => !active.keepRatio || (hx && hy)).map(([hx, hy]) => (
+          {!active.locked && (!active.fixedSize || active.widthOnly) && HANDLES.filter(([hx, hy]) => active.widthOnly ? hx === 1 && !hy : !active.keepRatio || (hx && hy)).map(([hx, hy]) => (
             <i
               key={`${hx}${hy}`}
               className={`layer-handle ${hx && hy ? "" : "is-side"}`}

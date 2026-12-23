@@ -880,7 +880,7 @@ const WhatsAppLogs: React.FC = () => {
                       )}
                       <button
                         onClick={() => setSelectedLog(log)}
-                        className="text-xs text-gray-500 hover:text-gray-900 px-2 py-1 rounded hover:bg-gray-100"
+                        className="wa-log-details"
                       >
                         Details
                       </button>
