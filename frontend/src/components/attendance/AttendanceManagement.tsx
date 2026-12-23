@@ -1790,7 +1790,7 @@ const AttendanceManagement = () => {
             {}
             <div className="bg-primary text-white p-6 shadow-md flex-shrink-0">
               <div className="flex justify-between items-center">
-                <h2 className="text-2xl font-bold text-white">
+                <h2 className="text-2xl font-bold !text-white">
                   Record Attendance
                 </h2>
                 <button
@@ -1803,7 +1803,7 @@ const AttendanceManagement = () => {
             </div>
 
             {}
-            <div className="flex-1 px-8 py-4 overflow-y-auto">
+            <div className="flex-1 px-2 sm:px-8 py-4 overflow-y-auto">
               {}
               <div className="flex items-center justify-between p-4 bg-gray-50 border-b border-gray-200">
                 <div>

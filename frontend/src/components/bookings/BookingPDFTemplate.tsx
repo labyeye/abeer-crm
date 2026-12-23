@@ -1,4 +1,5 @@
 import { forwardRef } from "react";
+import DesignedDocument, { DocDesign } from "../designer/DesignedDocument";
 
 interface BookingItem {
   description: string;
@@ -59,6 +60,8 @@ interface BookingData {
   }[];
   qrCodeDataUrl?: string;
   pdfPublicUrl?: string;
+  /** Saved customisation; leave undefined to load it. */
+  pdfDesign?: DocDesign | null;
 }
 
 interface BookingPDFTemplateProps {
@@ -175,34 +178,34 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
     const PageHeader = () => (
       <div className="mb-2">
         <div className="text-center mb-1">
-          <h1 className="text-xs font-bold ml-20">{documentType}</h1>
+          <h1 data-edit="title" data-edit-label="Title" data-edit-text className="text-xs font-bold ml-20">{documentType}</h1>
         </div>
 
         <div className="">
           <div className="flex">
             <div className="flex items-start w-1/2 p-2 border-r-2 border-black ml-20">
-              <div className="text-[9px] leading-tight ml-10">
-                <div className="font-bold text-[11px] mb-0.5">
+              <div data-edit="company" data-edit-label="Company details (all)" className="text-[9px] leading-tight ml-10">
+                <div data-edit="company-name" data-edit-label="Company name" className="font-bold text-[11px] mb-0.5">
                   {data.company?.name}
                 </div>
-                <div className="mb-0">
+                <div data-edit="address" data-edit-label="Address" data-edit-text className="mb-0">
                   Address: DRB MALL, Mothijheel, Muzaffarpur,<br></br>{" "}
                   Bihar-842001, INDIA
                 </div>
-                <div className="mb-0">Mobile:+91 9835654377 +91 9939392175</div>
-                <div className="mb-0">
+                <div data-edit="mobile" data-edit-label="Mobile" data-edit-text className="mb-0">Mobile:+91 9835654377 +91 9939392175</div>
+                <div data-edit="email" data-edit-label="Email" data-edit-text className="mb-0">
                   Email: reportabeermotionpicture@gmail.com
                 </div>
-                <div className="mb-0">CIN: U59111BR2024TTC070910</div>
-                <div className="mb-0">GSTIN: 10ABBCA2108A1ZX</div>
+                <div data-edit="cin" data-edit-label="CIN" data-edit-text className="mb-0">CIN: U59111BR2024TTC070910</div>
+                <div data-edit="gstin" data-edit-label="Our GSTIN" data-edit-text className="mb-0">GSTIN: 10ABBCA2108A1ZX</div>
 
-                <div className="mb-0">Bank: HDFC Bank</div>
-                <div className="mb-0">A/c No: 50200101348320</div>
-                <div className="mb-0">IFSC: HDFC0003716</div>
+                <div data-edit="bank" data-edit-label="Bank" data-edit-text className="mb-0">Bank: HDFC Bank</div>
+                <div data-edit="account" data-edit-label="Account number" data-edit-text className="mb-0">A/c No: 50200101348320</div>
+                <div data-edit="ifsc" data-edit-label="IFSC" data-edit-text className="mb-0">IFSC: HDFC0003716</div>
               </div>
             </div>
             <div className="w-1/2 p-2 text-[9px]">
-              <div className="grid grid-cols-2 ml-6 gap-x-2 gap-y-0">
+              <div data-edit="client" data-edit-label="Client details" className="grid grid-cols-2 ml-6 gap-x-2 gap-y-0">
                 <div className="font-semibold">Name:</div>
                 <div className="font-semibold">{data.client.name}</div>
 
@@ -246,7 +249,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
     const PageFooter = () => (
       <>
         <div className="flex justify-between mt-4 px-4">
-          <div className="flex flex-col items-center gap-2">
+          <div data-edit="qr" data-edit-label="QR code" className="flex flex-col items-center gap-2">
             {data.qrCodeDataUrl ? (
               <img
                 src={data.qrCodeDataUrl}
@@ -257,19 +260,19 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
               <div className="w-24 h-24 border border-black" />
             )}
           </div>
-          <div className="text-center flex-1 mt-10">
+          <div data-edit="terms" data-edit-label="Terms line" data-edit-text className="text-center flex-1 mt-10">
             Terms & Conditions printed on the reverse are legally binding
           </div>
           <div className="text-center mt-10">
             <div className="border-t border-black w-48 mb-1"></div>
-            <div className="text-[9px] font-semibold">Authorized Signatory</div>
+            <div data-edit="signature" data-edit-label="Signature text" data-edit-text className="text-[9px] font-semibold">Authorized Signatory</div>
           </div>
         </div>
         <div className="text-center text-[9px] italic mb-2 text-gray-600"></div>
       </>
     );
     const TableHeader = () => (
-      <div className="bg-gray-100 border-b-2 border-black">
+      <div data-edit="table-head" data-edit-label="Table heading" data-edit-style className="bg-gray-100 border-b-2 border-black">
         <div className="grid grid-cols-12 font-bold text-[10px] py-1.5 px-2">
           <div className="col-span-10 border-r border-black px-2 text-center">
             SERVICE DESCRIPTION
@@ -389,7 +392,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       }
     };
     const TotalsSection = () => (
-      <div className="border-t-2 border-black">
+      <div data-edit="totals" data-edit-label="Totals" data-edit-style className="border-t-2 border-black">
         {data.discountAmount !== undefined && data.discountAmount > 0 && (
           <div className="grid grid-cols-12 text-[9px] py-1 px-2 border-b border-gray-300 bg-pink-50">
             <div className="col-span-6 border-r border-black px-1.5">
@@ -503,13 +506,25 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
       </div>
     );
 
+    const money = (n?: number) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
     return (
+      <DesignedDocument
+        type={data.status === "enquiry" ? "quotation" : "invoice"}
+        design={data.pdfDesign}
+        fields={{
+          clientName: data.client.name,
+          bookingNumber: data.bookingNumber,
+          bookingDate: formatDate(data.date),
+          total: money(finalTotal),
+          event: data.event || "",
+        }}
+      >
       <div ref={ref} className="bg-white font-sans text-black">
         {}
         {Array.from({ length: totalPages }, (_, pageIndex) => (
           <div
             key={pageIndex}
-            className="p-8"
+            className="invoice-pdf-page p-8"
             style={{
               width: "210mm",
               minHeight: "280mm",
@@ -524,7 +539,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
 
             {}
             <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-              <div style={{ flex: 1 }}>{renderItemsForPage(pageIndex)}</div>
+              <div data-edit="rows" data-edit-label="Service rows" data-edit-style style={{ flex: 1 }}>{renderItemsForPage(pageIndex)}</div>
             </div>
 
             {pageIndex === totalPages - 1 && <TotalsSection />}
@@ -532,6 +547,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
           </div>
         ))}
       </div>
+      </DesignedDocument>
     );
   },
 );

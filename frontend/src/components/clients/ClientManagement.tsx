@@ -37,6 +37,7 @@ interface Branch {
 
 interface Client {
   _id: string;
+  clientCode?: string;
   name: string;
   email: string;
   phone: string;
@@ -308,6 +309,7 @@ const ClientManagement = () => {
   const filteredClients = clients.filter((client) => {
     const matchesSearch =
       client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      client.clientCode?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       client.phone.includes(searchTerm) ||
       client.email.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesStatus =
@@ -535,6 +537,7 @@ const ClientManagement = () => {
                 <div className="p-4">
                   <dl className="client-mobile-details">
                     {[
+                      { icon: Tag, label: "Client ID", value: client.clientCode },
                       { icon: Phone, label: "Phone", value: client.phone, href: client.phone ? `tel:${client.phone}` : "" },
                       { icon: Mail, label: "Email", value: client.email, href: client.email ? `mailto:${client.email}` : "", wide: true },
                       { icon: Tag, label: "Category", value: client.category, capitalize: true },
@@ -626,6 +629,11 @@ const ClientManagement = () => {
                   <tr key={client._id} className="hover:bg-gray-50 transition">
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
                       <ClientName name={client.name} />
+                      {client.clientCode && (
+                        <div className="text-xs font-normal text-gray-500">
+                          {client.clientCode}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {client.phone}

@@ -1,4 +1,12 @@
 import { useState, useRef, useEffect } from "react";
+import DesignedDocument, {
+  loadDocumentDesign,
+} from "../components/designer/DesignedDocument";
+import DocumentDesigner, {
+  canEditDesigns,
+  EditDesignButton,
+} from "../components/designer/DocumentDesigner";
+import FitToWidth from "../components/reports/FitToWidth";
 import WhatsAppButton from "../components/whatsapp/WhatsAppButton";
 import { whatsappAPI } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
@@ -134,7 +142,7 @@ const SpecialReports = () => {
     (Array.isArray(user?.additionalRoles) &&
       user?.additionalRoles.includes(role));
 
-  const [wizardStep, setWizardStep] = useState(0);
+  const [editingDesign, setEditingDesign] = useState(false);
   const [activeReport, setActiveReport] = useState<ReportType>("task");
   const [startDate, setStartDate] = useState(() => {
     const date = new Date();
@@ -240,6 +248,25 @@ const SpecialReports = () => {
   };
 
   const capturePageCanvases = async (): Promise<HTMLCanvasElement[] | null> => {
+    await loadDocumentDesign(`report-${activeReport}`);
+    // Phones show the report scaled down; capture it at full size.
+    const scaled = getActiveRef()?.current?.closest<HTMLElement>("[data-fit-width]");
+    const zoom = scaled?.style.zoom || "";
+    if (scaled) {
+      scaled.dataset.capturing = "1";
+      scaled.style.zoom = "";
+    }
+    try {
+      return await captureFullSizeCanvases();
+    } finally {
+      if (scaled) {
+        delete scaled.dataset.capturing;
+        scaled.style.zoom = zoom;
+      }
+    }
+  };
+
+  const captureFullSizeCanvases = async (): Promise<HTMLCanvasElement[] | null> => {
     const r = getActiveRef();
     const node = r?.current as HTMLElement | null;
     if (!node) {
@@ -2839,6 +2866,122 @@ const SpecialReports = () => {
     { id: "dues", label: "Dues Statement", icon: IndianRupee },
   ];
 
+  const designType = `report-${activeReport}`;
+  const designFields = {
+    clientName: activeReport === "client" ? selectedClient?.name || "" : "",
+    branch: selectedBranch?.name || "",
+    from: startDate,
+    to: endDate,
+  };
+  // The live copy is what gets downloaded; the design editor shows another.
+  const reportDocument = (live = true) => (
+    <>
+              {activeReport === "loan" && loanData.length > 0 && (
+                <LoanStatementPDF
+                  ref={live ? loanPdfRef : undefined}
+                  loans={loanData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "task" && taskData.length > 0 && (
+                <TaskStatementPDF
+                  ref={live ? taskPdfRef : undefined}
+                  tasks={taskData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "staff" && staffData && (
+                <StaffStatementPDF
+                  ref={live ? staffPdfRef : undefined}
+                  data={staffData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "client" &&
+                selectedClient &&
+                (clientBookingRows.length > 0 ||
+                  clientServiceRows.length > 0) && (
+                  <ClientReportPDF
+                    ref={live ? clientPdfRef : undefined}
+                    bookingRows={clientBookingRows}
+                    rows={clientServiceRows}
+                    client={selectedClient}
+                    branch={selectedBranch}
+                    startDate={startDate}
+                    endDate={endDate}
+                    payments={clientPayments}
+                    trueTotals={clientTrueTotals}
+                  />
+                )}
+
+              {activeReport === "income" && incomeData.length > 0 && (
+                <IncomeStatementPDF
+                  ref={live ? incomePdfRef : undefined}
+                  data={incomeData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "expense" && (
+                <ExpenseStatementPDF
+                  ref={live ? expensePdfRef : undefined}
+                  data={expenseData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "balanceSheet" && balanceSheetData && (
+                <BalanceSheetPDF
+                  ref={live ? balanceSheetPdfRef : undefined}
+                  data={balanceSheetData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {activeReport === "dues" && duesData.length > 0 && (
+                <DuesStatementPDF
+                  ref={live ? duesPdfRef : undefined}
+                  data={duesData}
+                  branch={selectedBranch}
+                  startDate={startDate}
+                  endDate={endDate}
+                />
+              )}
+
+              {((activeReport === "loan" && loanData.length === 0) ||
+                (activeReport === "task" && taskData.length === 0) ||
+                (activeReport === "staff" && !staffData) ||
+                (activeReport === "client" &&
+                  clientBookingRows.length === 0 &&
+                  clientServiceRows.length === 0) ||
+                (activeReport === "income" && incomeData.length === 0) ||
+                (activeReport === "expense" && expenseData.total === 0) ||
+                (activeReport === "balanceSheet" &&
+                  (!balanceSheetData || balanceSheetData.income.total === 0)) ||
+                (activeReport === "dues" && duesData.length === 0)) && (
+                <div className="text-center py-12 text-gray-500">
+                  <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                  <p>No data available for the selected criteria</p>
+                </div>
+              )}
+    </>
+  );
+
   const reportTypes = allReportTypes.filter((type) => {
     if (user?.role === "staff" && !hasRole("chairman"))
       return type.id === "task" || type.id === "staff";
@@ -2846,28 +2989,11 @@ const SpecialReports = () => {
     return true;
   });
 
-  const wizardSteps = user?.role === "chairman"
-    ? ["Branch", "Report type", "Dates & filters"]
-    : ["Report type", "Dates & filters"];
-  const currentStep = Math.min(wizardStep, wizardSteps.length - 1);
-  const branchStep = user?.role === "chairman" && currentStep === 0;
-  const typeStep = currentStep === (user?.role === "chairman" ? 1 : 0);
-  const detailsStep = currentStep === wizardSteps.length - 1;
-
   return (
     <div className="special-reports">
       <div className="special-reports-content">
-        <nav className="report-wizard-progress" aria-label="Report creation steps">
-          {wizardSteps.map((label, index) => <button type="button" key={label}
-            className={`report-wizard-step ${index === currentStep ? "is-current" : index < currentStep ? "is-complete" : ""}`}
-            aria-current={index === currentStep ? "step" : undefined} disabled={index > currentStep}
-            onClick={() => { setWizardStep(index); setShowPreview(false); }}>
-            <span>{index < currentStep ? "✓" : index + 1}</span>{label}
-          </button>)}
-        </nav>
-
-        {branchStep && (
-          <div className="report-section report-step-enter" key="branch-step">
+        {user?.role === "chairman" && (
+          <div className="report-section">
             <div className="report-section-heading">
               <Building2 className="h-5 w-5 text-blue-600" />
               <h3 className="text-lg font-semibold">Select Branch</h3>
@@ -2950,7 +3076,7 @@ const SpecialReports = () => {
           </div>
         )}
 
-        {typeStep && <div className="report-section report-step-enter" key="type-step">
+        <div className="report-section">
           <div className="report-section-heading">
             <FileText className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
@@ -2968,7 +3094,11 @@ const SpecialReports = () => {
             </div>
           )}
           <div
-            className="report-type-grid"
+            className={`report-type-grid ${
+              user?.role === "chairman" && !selectedBranchId
+                ? "opacity-50 pointer-events-none"
+                : ""
+            }`}
           >
             {reportTypes.map((type) => (
               <button
@@ -2990,9 +3120,9 @@ const SpecialReports = () => {
               </button>
             ))}
           </div>
-        </div>}
+        </div>
 
-        {detailsStep && <div className="report-section report-step-enter" key="details-step">
+        <div className="report-section">
           <div className="report-section-heading">
             <Calendar className="h-5 w-5 text-blue-600" />
             <h3 className="text-lg font-semibold">
@@ -3291,21 +3421,16 @@ const SpecialReports = () => {
               </button>
             </div>
           </div>
-        </div>}
-
-        <div className="report-wizard-actions">
-          {currentStep > 0 && <button type="button" className="report-wizard-back"
-            onClick={() => { setWizardStep(currentStep - 1); setShowPreview(false); }}>Back</button>}
-          {!detailsStep && <button type="button" className="report-wizard-next"
-            disabled={branchStep && !selectedBranchId}
-            onClick={() => setWizardStep(currentStep + 1)}>Next <ChevronDown size={16} /></button>}
         </div>
 
         {showPreview && (
-          <div data-no-toolbar className="bg-white rounded-lg shadow-sm p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold mb-4">Report Preview</h3>
-              <div className="flex items-center gap-2">
+          <div data-no-toolbar className="bg-white rounded-lg shadow-sm p-3 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <h3 className="text-lg font-semibold">Report Preview</h3>
+              <div className="report-preview-actions flex flex-wrap items-center gap-2">
+                {canEditDesigns(user) && (
+                  <EditDesignButton onClick={() => setEditingDesign(true)} />
+                )}
                 <button
                   onClick={handlePreviewReport}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm flex items-center gap-2"
@@ -3416,7 +3541,7 @@ const SpecialReports = () => {
                     <select
                       value={manualDuesClientId}
                       onChange={(e) => setManualDuesClientId(e.target.value)}
-                      className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                      className="w-full sm:w-auto min-w-0 px-3 py-2 border border-gray-300 rounded-lg text-sm"
                     >
                       <option value="">Select client to send…</option>
                       {duesData.map((d: any) => (
@@ -3494,109 +3619,23 @@ const SpecialReports = () => {
               </div>
             </div>
 
-            <div data-no-cards className="crm-report-classic border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-4">
-              {activeReport === "loan" && loanData.length > 0 && (
-                <LoanStatementPDF
-                  ref={loanPdfRef}
-                  loans={loanData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "task" && taskData.length > 0 && (
-                <TaskStatementPDF
-                  ref={taskPdfRef}
-                  tasks={taskData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "staff" && staffData && (
-                <StaffStatementPDF
-                  ref={staffPdfRef}
-                  data={staffData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "client" &&
-                selectedClient &&
-                (clientBookingRows.length > 0 ||
-                  clientServiceRows.length > 0) && (
-                  <ClientReportPDF
-                    ref={clientPdfRef}
-                    bookingRows={clientBookingRows}
-                    rows={clientServiceRows}
-                    client={selectedClient}
-                    branch={selectedBranch}
-                    startDate={startDate}
-                    endDate={endDate}
-                    payments={clientPayments}
-                    trueTotals={clientTrueTotals}
-                  />
-                )}
-
-              {activeReport === "income" && incomeData.length > 0 && (
-                <IncomeStatementPDF
-                  ref={incomePdfRef}
-                  data={incomeData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "expense" && (
-                <ExpenseStatementPDF
-                  ref={expensePdfRef}
-                  data={expenseData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "balanceSheet" && balanceSheetData && (
-                <BalanceSheetPDF
-                  ref={balanceSheetPdfRef}
-                  data={balanceSheetData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {activeReport === "dues" && duesData.length > 0 && (
-                <DuesStatementPDF
-                  ref={duesPdfRef}
-                  data={duesData}
-                  branch={selectedBranch}
-                  startDate={startDate}
-                  endDate={endDate}
-                />
-              )}
-
-              {((activeReport === "loan" && loanData.length === 0) ||
-                (activeReport === "task" && taskData.length === 0) ||
-                (activeReport === "staff" && !staffData) ||
-                (activeReport === "client" && clientReportRows.length === 0) ||
-                (activeReport === "income" && incomeData.length === 0) ||
-                (activeReport === "expense" && expenseData.total === 0) ||
-                (activeReport === "balanceSheet" &&
-                  (!balanceSheetData || balanceSheetData.income.total === 0)) ||
-                (activeReport === "dues" && duesData.length === 0)) && (
-                <div className="text-center py-12 text-gray-500">
-                  <FileText className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                  <p>No data available for the selected criteria</p>
-                </div>
-              )}
-            </div>
+            <FitToWidth className="crm-report-classic border border-gray-300 rounded-lg overflow-auto bg-gray-100 p-2 sm:p-4">
+              <DesignedDocument type={designType} fields={designFields}>
+                {reportDocument()}
+              </DesignedDocument>
+            </FitToWidth>
+            {editingDesign && (
+              <DocumentDesigner
+                wrap
+                type={designType}
+                title={`${allReportTypes.find((t) => t.id === activeReport)?.label || "Report"} design`}
+                fields={designFields}
+                className="crm-report-classic"
+                onClose={() => setEditingDesign(false)}
+              >
+                {reportDocument(false)}
+              </DocumentDesigner>
+            )}
           </div>
         )}
       </div>

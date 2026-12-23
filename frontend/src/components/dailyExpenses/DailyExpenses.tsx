@@ -431,7 +431,8 @@ const DailyExpenses = () => {
               </div>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-white hover:text-primary-100 transition"
+                aria-label="Close"
+                className="text-gray-500 hover:text-gray-700 transition"
               >
                 <Plus className="w-6 h-6 rotate-45" />
               </button>
@@ -1628,8 +1629,8 @@ const DailyExpenses = () => {
             <div className="md:hidden crm-separated-cards">
               {filteredExpenses.map((exp) => (
                 <div key={exp._id} className="crm-separated-card p-4 hover:bg-gray-50 transition">
-                  <div className="flex items-start justify-between mb-2">
-                    <div>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div className="min-w-0 break-words">
                       <span className={categoryBadgeClass(exp.purpose)}>
                         {exp.purpose}
                       </span>
@@ -1637,7 +1638,7 @@ const DailyExpenses = () => {
                         {formatDateDMY(exp.date || exp.createdAt)}
                       </p>
                     </div>
-                    <p className="text-base font-bold text-gray-900">
+                    <p className="shrink-0 text-base font-bold text-gray-900">
                       ₹{exp.amount?.toLocaleString("en-IN")}
                     </p>
                   </div>

@@ -711,6 +711,26 @@ function buildToolbar(table: HTMLTableElement) {
   return bar;
 }
 
+// A page whose search row is this toolbar can put its "Add ..." button at the end
+// of it: the page's own <button data-crm-toolbar-add> stays the one that acts,
+// and CSS hides it while the copy is shown (no table, no copy).
+function syncToolbarAdd(table: HTMLTableElement, bar: HTMLElement) {
+  const page = table.closest(".crm-workspace-content");
+  const findSource = () => page?.querySelector<HTMLButtonElement>("button[data-crm-toolbar-add]");
+  const source = findSource();
+  if (!source || bar.querySelector("[data-toolbar-add-copy]")) return;
+  const label = source.textContent?.trim() || "Add";
+  const button = el("button", "crm-service-add", { type: "button", title: label });
+  button.setAttribute("aria-label", label);
+  button.dataset.toolbarAddCopy = "1";
+  button.dataset.crmMobileIcon = "1";
+  button.innerHTML =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
+  button.appendChild(el("span", "", { textContent: label }));
+  button.onclick = () => findSource()?.click();
+  bar.appendChild(button);
+}
+
 // A page can add its own entries to the Export menu by rendering a hidden
 // <button data-crm-export-extra="Label">; the menu item clicks it.
 function syncExtraExportItems(table: HTMLTableElement) {
@@ -859,6 +879,7 @@ function addExportBars() {
       syncBulk(table, bar);
       placeExport(table);
       syncExtraExportItems(table);
+      syncToolbarAdd(table, bar);
       // nothing left in the toolbar once Export moved to the header: drop the empty row
       const exportOnly = EXPORT_ONLY_PATHS.includes(window.location.pathname.replace(/\/+$/, ""));
       bar.style.display = Array.from(bar.children).some((c) => !(c as HTMLElement).classList.contains("flex-1")) ? "" : "none";
@@ -1047,7 +1068,35 @@ function markCardTables() {
         cell.toggleAttribute("data-card-empty", !(cell.innerText || "").trim() &&
           !cell.querySelector("img, svg, button, input, a, select"));
       });
+      // Two columns: a value left alone on the last line gets the whole width.
+      const plain = cells.filter((c) => !c.matches("[data-card-title], [data-card-actions], [data-card-empty], .bulk-cell"));
+      plain.forEach((c, i) => c.toggleAttribute("data-card-wide", plain.length % 2 === 1 && i === plain.length - 1));
     });
+  });
+}
+
+// Phones: menus opened from small icon buttons are anchored to that button, so
+// they can hang off either edge of the screen. Slide them back inside.
+const POPUPS = ".crm-client-filter-panel, .crm-filter-panel, .crm-export-options, .absolute[class*='top-full'][class*='shadow']";
+function keepPopupsOnScreen() {
+  if (!window.matchMedia("(max-width: 767px)").matches) return;
+  const margin = 12;
+  document.querySelectorAll<HTMLElement>(POPUPS).forEach((popup) => {
+    const anchor = popup.offsetParent;
+    if (!anchor) return; // closed
+    const anchorBox = anchor.getBoundingClientRect();
+    popup.style.maxWidth = `${window.innerWidth - margin * 2}px`;
+    if (anchorBox.width < 100) {
+      popup.style.right = "auto";
+      popup.style.minWidth = "200px";
+    }
+    // offsetLeft/offsetWidth ignore the opening animation's transform.
+    const left = anchorBox.left + popup.offsetLeft;
+    const maxLeft = window.innerWidth - margin - popup.offsetWidth;
+    const target = Math.max(margin, Math.min(left, maxLeft));
+    if (Math.abs(target - left) < 1) return;
+    popup.style.right = "auto";
+    popup.style.left = `${target - anchorBox.left}px`;
   });
 }
 
@@ -1078,9 +1127,16 @@ export function installUiEnhancer() {
       markPageToolbars();
       markPrimaryActions();
       markCardTables();
+      keepPopupsOnScreen(); // icon buttons have their final size only now
     }, 120);
   };
+  document.addEventListener("toggle", keepPopupsOnScreen, true); // <details> menus
+  // Filter buttons animate to icon size, which moves the menu they anchor.
+  document.addEventListener("transitionend", (event) => {
+    if ((event.target as Element).matches?.(".crm-icon-filter")) keepPopupsOnScreen();
+  });
   const onMutate = () => {
+    keepPopupsOnScreen();
     staggerPageReveals();
     run();
   };

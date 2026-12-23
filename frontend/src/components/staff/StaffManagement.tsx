@@ -1306,9 +1306,9 @@ const StaffManagement = () => {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium capitalize ${getSalaryTypebadgeClasses(staff.staffType)}`}
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium capitalize whitespace-nowrap ${getSalaryTypebadgeClasses(staff.staffType)}`}
                   >
                     {String(staff.staffType).replace(/_/g, " ")}
                   </span>
@@ -1586,7 +1586,7 @@ const StaffManagement = () => {
                         .catch(() => alert("Unable to read this image. Please choose a JPG or PNG."));
                     }
                   }}
-                  className="mb-4"
+                  className="block w-full max-w-full mb-4"
                 />
                 {staffPhoto && (
                   <img

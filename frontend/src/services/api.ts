@@ -1361,4 +1361,17 @@ export const duesStatementAPI = {
     ).data,
 };
 
+export interface SavedDesign<T = unknown> {
+  name: string;
+  design: T;
+}
+export const designAPI = {
+  list: async <T>(type: string): Promise<SavedDesign<T>[]> =>
+    (await api.get(`/designs/${type}`)).data?.data || [],
+  save: async (type: string, name: string, design: unknown) =>
+    (await api.put(`/designs/${type}`, { name, design }, { skipCrudUi: true } as object)).data,
+  remove: async (type: string, name: string) =>
+    (await api.delete(`/designs/${type}`, { params: { name }, skipCrudUi: true } as object)).data,
+};
+
 export default api;

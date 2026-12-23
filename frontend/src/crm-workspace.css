@@ -1439,6 +1439,10 @@
   color: #f5f9fa;
   background: linear-gradient(120deg, #387d7e, #285e68);
 }
+/* The Add button is shown in the search row instead (see syncToolbarAdd). */
+#root .crm-workspace-content:has([data-toolbar-add-copy]) .crm-toolbar-add-source {
+  display: none;
+}
 .crm-layout table .crm-service-badge,
 .crm-layout table .crm-badge-day,
 .crm-layout table .crm-badge-task,
@@ -2586,94 +2590,6 @@
   color: #294c43;
 }
 
-.report-wizard-progress {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 4px 0;
-}
-.crm-workspace-content .special-reports .report-wizard-step {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: 1px solid #c5dcd0;
-  border-radius: 10px;
-  padding: 8px 13px;
-  background: #e7eee9;
-  color: #536b60;
-  font-size: 13px;
-  font-weight: 600;
-}
-.report-wizard-step span {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #d5e3da;
-}
-.crm-workspace-content .special-reports .report-wizard-step.is-current {
-  background: #e0f0e7;
-  border-color: #589d80;
-  color: #215b46;
-}
-.report-wizard-step.is-current span,
-.report-wizard-step.is-complete span {
-  background: #317b62;
-  color: white;
-}
-.report-wizard-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.crm-workspace-content
-  .special-reports
-  :is(.report-wizard-next, .report-wizard-back) {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 17px;
-  border-radius: 9px;
-  border: 1px solid #b7d5c5;
-  font-size: 14px;
-  font-weight: 600;
-}
-.crm-workspace-content .special-reports .report-wizard-next {
-  background: #28745f;
-  color: white;
-  border-color: #28745f;
-}
-.report-wizard-next svg {
-  transform: rotate(-90deg);
-}
-.crm-workspace-content .special-reports .report-wizard-next:disabled {
-  background: #c8d9d0;
-  color: #536b60;
-}
-.crm-workspace-content .special-reports .report-wizard-back {
-  background: #eef5f0;
-  color: #315b49;
-}
-.report-step-enter {
-  animation: report-step-in 0.24s ease-out;
-}
-@keyframes report-step-in {
-  from {
-    opacity: 0;
-    transform: translateX(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .report-step-enter {
-    animation: none;
-  }
-}
-
 .special-reports .report-type-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -3740,4 +3656,368 @@
 .crm-workspace-content .client-mobile-actions {
   padding-top: 12px;
   border-top: 1px solid #d6e6dc;
+}
+
+/* Phones: long values must never push form fields or buttons off screen. */
+@media (max-width: 767px) {
+  #root .fixed.inset-0 .grid > * {
+    min-width: 0;
+  }
+  #root .booking-service-fields button.truncate > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #root .booking-service-fields button.truncate > svg {
+    flex-shrink: 0;
+  }
+  #root .crm-client-filter-panel :is(label, select, input) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #root .report-preview-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .fixed-expenses-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .fixed-expenses-heading {
+    min-width: 0;
+    gap: 8px;
+  }
+  .fixed-expenses-heading h3 {
+    font-size: 17px;
+  }
+  .fixed-expenses-add {
+    white-space: nowrap;
+    padding: 8px 10px;
+  }
+  .crm-layout .crm-category-pill {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 14px;
+  }
+}
+@media (max-width: 480px) {
+  #root .crm-workspace-content .payment-filter-row > .payment-record-button.payment-record-button {
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+  }
+  #root .payment-filter-row > .payment-record-button > span {
+    display: none;
+  }
+}
+@media (max-width: 340px) {
+  #root .observer-sidebar,
+  #root .observer-members {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #root .observer-tabs button {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}
+@media (min-width: 768px) {
+  #root .report-zoom-toggle {
+    display: none !important;
+  }
+}
+
+/*
+ * One look for every field: text boxes, dates, dropdowns and pickers.
+ * Kept last and in one place so no screen can drift from it.
+ */
+#root#root#root :is(.crm-layout, .doc-designer) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="search"]):not([placeholder*="search" i]), select, textarea, button:has(> span):has(> svg.lucide-chevron-down:last-child):not(header *, nav *, .crm-icon-filter), .relative > button.justify-between:has(> span):has(> svg:last-child):not(header *, nav *, .crm-icon-filter), .crm-searchable-picker > button, .field-disabled):not(.opacity-0):not(.layer-text-editor) {
+  border: 1px solid #c4d8d5 !important;
+  border-radius: 10px !important;
+  background-color: #fff !important;
+  color: #24484a;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+}
+#root#root#root :is(.crm-layout, .doc-designer) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="search"]):not([placeholder*="search" i]), select, button:has(> span):has(> svg.lucide-chevron-down:last-child):not(header *, nav *, .crm-icon-filter), .relative > button.justify-between:has(> span):has(> svg:last-child):not(header *, nav *, .crm-icon-filter), .crm-searchable-picker > button, .field-disabled):not(.opacity-0):not(td *) {
+  height: 42px !important;
+  min-height: 42px !important;
+  padding-block: 0 !important;
+}
+#root#root#root :is(.crm-layout, .doc-designer) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="search"]):not([placeholder*="search" i]), select, textarea, button:has(> span):has(> svg.lucide-chevron-down:last-child):not(header *, nav *, .crm-icon-filter), .relative > button.justify-between:has(> span):has(> svg:last-child):not(header *, nav *, .crm-icon-filter), .crm-searchable-picker > button, .field-disabled):focus-visible {
+  border-color: #2c7f7c !important;
+  outline: 2px solid rgba(44, 127, 124, 0.22) !important;
+  outline-offset: 0 !important;
+}
+#root#root#root :is(.crm-layout, .doc-designer) :is(input, select, textarea, button):disabled {
+  cursor: not-allowed;
+}
+#root#root#root :is(.crm-layout, .doc-designer) select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 34px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 11px center !important;
+  background-size: 16px !important;
+}
+#root#root#root#root#root#root :is(.crm-layout, .doc-designer) button:has(> span):has(> svg:last-child):is(.justify-between, :has(> svg.lucide-chevron-down)):not(header *, nav *, .crm-icon-filter) {
+  background-image: none !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between !important;
+  gap: 8px;
+}
+/* iPhone centres dates and gives them their own height. */
+#root#root#root :is(.crm-layout, .doc-designer) input:is([type="date"], [type="time"], [type="month"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+#root#root#root :is(.crm-layout, .doc-designer) input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+#root#root#root :is(.crm-layout, .doc-designer) .crm-dropdown-panel input {
+  border: 0 !important;
+}
+#root#root#root :is(.crm-layout, .doc-designer) :is(input[type="search"], input[placeholder*="search" i]),
+#root#root#root :is(.crm-layout, .doc-designer) :has(> input:is([type="search"], [placeholder*="search" i])):not(.crm-dropdown-panel, .crm-dropdown-panel *) {
+  border-radius: 10px !important;
+}
+#root#root .id-designer label[data-fi]::before {
+  content: none;
+}
+#root .id-layers button {
+  display: block;
+  white-space: nowrap;
+  min-height: 34px;
+}
+@media (max-width: 767px) {
+  #root .booking-service-fields :is(input, select):not([type="checkbox"]) {
+    width: 100%;
+  }
+}
+#root button:has(> svg.lucide-chevron-down:last-child) > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#root button:has(> span) > svg.lucide-chevron-down:last-child {
+  flex-shrink: 0;
+}
+#root .doc-designer .id-layers {
+  max-height: none;
+  overflow: visible;
+}
+#root#root#root .crm-layout button.justify-between > span + svg:last-child,
+#root#root#root .crm-layout button:has(> span) > svg.lucide-chevron-down:last-child {
+  color: #7b9592;
+}
+#root#root#root header button > svg.lucide-chevron-down:last-child {
+  color: inherit;
+}
+/* Labels wrapped around their field have no room for the icon beside them. */
+#root#root .crm-layout label[data-fi]:has(select, input:not([type="checkbox"]):not([type="radio"]))::before {
+  content: none;
+}
+#root#root .crm-client-filter-panel select {
+  width: 100% !important;
+  max-width: none;
+}
+#root input[type="file"] {
+  color: #617773;
+  font-size: 13px;
+}
+#root input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 9px 14px;
+  border: 1px solid #c4d8d5;
+  border-radius: 10px;
+  background: #e6f0ed;
+  color: #285b5b;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+#root#root#root .crm-layout button:has(> svg.absolute:last-child) {
+  padding-right: 38px !important;
+}
+/* Phones: the popup already has padding, so its heading and form must not add
+   their own on top of it. */
+@media (max-width: 767px) {
+  #root .crm-layout .fixed.inset-0.flex.p-4:has(> div form) {
+    padding-inline: 10px;
+  }
+  #root .crm-layout .fixed.inset-0.flex > div > .p-6:has(> form) > :is(form, .p-6, .px-6) {
+    padding-inline: 0;
+  }
+  #root .crm-layout .fixed.inset-0.flex > div > .p-6:has(> form) > .p-6:first-child {
+    padding-block: 4px 14px;
+  }
+  #root .crm-layout .fixed.inset-0.flex > div > .p-6:has(> form) > form {
+    padding-block: 16px 4px;
+  }
+}
+@media (max-width: 767px) {
+  #root .crm-workspace-content table.crm-card-table > tbody > tr > td[data-card-wide] {
+    grid-column: 1 / -1;
+  }
+  /* The page title already says it; search and cards line up with the page. */
+  #root .crm-workspace-content .category-list {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    overflow: visible;
+  }
+  #root .category-list-heading {
+    display: none;
+  }
+}
+/* Service Categories cards: name and actions share the heading, types below. */
+@media (max-width: 767px) {
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0;
+    padding: 0 0 14px;
+  }
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr > td[data-card-title] {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    margin: 0 !important;
+    padding: 9px 14px !important;
+    font-size: 15px;
+  }
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr > td[data-card-actions] {
+    grid-area: 1 / 2;
+    padding: 9px 12px 9px 0 !important;
+    background: #e0eee7 !important;
+    border-bottom: 1px solid #c4dacd !important;
+  }
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr > td[data-card-actions] > div {
+    flex-wrap: nowrap;
+  }
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr > td[data-card-wide] {
+    grid-area: 2 / 1 / auto / -1;
+    padding: 12px 14px 0 !important;
+  }
+  #root#root .crm-workspace-content .category-list table.crm-card-table > tbody > tr > td[data-card-wide]::before {
+    content: none;
+  }
+}
+/* Desktop: types wrap inside their column so the actions are always visible. */
+@media (min-width: 768px) {
+  #root#root .crm-workspace-content .category-list table {
+    table-layout: fixed;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #root .category-list th:first-child {
+    width: 21%;
+  }
+  #root .category-list th:last-child {
+    width: 170px;
+  }
+  #root .category-list td {
+    white-space: normal;
+  }
+  #root .category-list .crm-category-pill {
+    max-width: 100%;
+    white-space: normal;
+    border-radius: 14px;
+  }
+  #root .category-list .crm-table-toolbar {
+    padding: 12px 16px;
+  }
+}
+/* WhatsApp Logs: clickable stat cards and category chips. */
+#root .wa-stat {
+  min-width: 0;
+  border-radius: 14px;
+  cursor: pointer;
+}
+#root .wa-stat > * {
+  height: 100%;
+}
+#root .wa-stat.is-active,
+#root .wa-stat:focus-visible {
+  outline: 2px solid #e3f5ec;
+  outline-offset: 2px;
+}
+#root .crm-workspace-content button.wa-chip {
+  padding: 7px 16px;
+  border: 1px solid rgba(228, 250, 240, 0.5) !important;
+  border-radius: 999px !important;
+  background: rgba(20, 62, 70, 0.35) !important;
+  color: #f1fbf6 !important;
+  font-size: 14px;
+}
+#root .crm-workspace-content button.wa-chip.is-active {
+  background: #f1faf5 !important;
+  color: #1f5a57 !important;
+  font-weight: 600;
+}
+/* No month-on-month figure here, so the number gets that space. */
+#root .wa-stat .crm-activity-trend {
+  display: none;
+}
+#root .wa-stat .crm-activity-main strong {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+#root .wa-status {
+  padding: 4px 10px !important;
+  border: 1px solid rgba(47, 111, 106, 0.28) !important;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 16px;
+  white-space: nowrap;
+}
+#root .wa-status.bg-teal-100 {
+  background: #d3eeea !important;
+  color: #1f625e !important;
+}
+@media (min-width: 768px) and (max-width: 1500px) {
+  #root .wa-table th,
+  #root .wa-table td {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  #root .wa-table th:first-child,
+  #root .wa-table td:first-child {
+    padding-left: 14px !important;
+  }
+  #root .wa-table td p.truncate {
+    max-width: 110px;
+  }
+  #root .wa-table td code {
+    overflow-wrap: anywhere;
+  }
+}
+/* Metric cards: never split a number across lines; shrink it to fit instead. */
+#root .crm-activity-card .crm-activity-main {
+  container-type: inline-size;
+}
+#root .crm-activity-card .crm-activity-main strong {
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: min(clamp(18px, 1.8vw, 28px), 15cqi);
+}
+#root .crm-activity-card.no-trend {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+#root .crm-activity-card.no-trend .crm-activity-main small {
+  display: block;
+  margin: 2px 0 0;
 }

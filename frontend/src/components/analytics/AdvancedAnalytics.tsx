@@ -396,16 +396,16 @@ const AdvancedAnalytics = () => {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2">
-            <label className="text-sm font-medium text-gray-700">Period:</label>
+        <div className="flex flex-wrap items-center gap-3 max-w-full">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <label className="w-full sm:w-auto text-sm font-medium text-gray-700">Period:</label>
             <input
               type="date"
               value={dateRange.startDate}
               onChange={(e) =>
                 setDateRange({ ...dateRange, startDate: e.target.value })
               }
-              className="rounded-lg border border-gray-300 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-w-0 flex-1 sm:flex-none rounded-lg border border-gray-300 px-2 sm:px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               style={{ WebkitAppearance: "none", appearance: "none" }}
             />
             <span className="text-gray-500">to</span>
@@ -415,7 +415,7 @@ const AdvancedAnalytics = () => {
               onChange={(e) =>
                 setDateRange({ ...dateRange, endDate: e.target.value })
               }
-              className="rounded-lg border border-gray-300 px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-w-0 flex-1 sm:flex-none rounded-lg border border-gray-300 px-2 sm:px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               style={{ WebkitAppearance: "none", appearance: "none" }}
             />
           </div>
@@ -581,7 +581,7 @@ const AdvancedAnalytics = () => {
                   return (
                     <div
                       key={index}
-                      className="flex flex-col items-center flex-1"
+                      className="flex flex-col items-center flex-1 min-w-0 text-center"
                     >
                       <div className="w-full flex flex-col items-center">
                         <div className="text-xs text-gray-600 mb-1">
@@ -596,7 +596,7 @@ const AdvancedAnalytics = () => {
                         {month.month}
                       </div>
                       <div className="text-xs text-gray-500">
-                        {month.bookings} bookings
+                        {month.bookings}<span className="hidden sm:inline"> bookings</span>
                       </div>
                     </div>
                   );

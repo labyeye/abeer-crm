@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
-import { Type, Square, Circle, ImagePlus, UserRound, QrCode, Printer, Save, Trash2, Copy, ArrowUp, ArrowDown, Undo2, Redo2, Download, Upload } from "lucide-react";
-import { staffAPI } from "../../services/api";
+import { Type, Square, Circle, ImagePlus, Minus, UserRound, QrCode, Printer, Save, Trash2, Undo2, Redo2, Download, Upload } from "lucide-react";
+import { clientAPI, designAPI, staffAPI } from "../../services/api";
+import LayerStage, { InlineText, Patch } from "../designer/LayerStage";
+import LayerProperties from "../designer/LayerProperties";
+import { Kind, Layer, readImage, uid } from "../designer/types";
+import { useHistory } from "../designer/useHistory";
+import { useDesignerKeys } from "../designer/useDesignerKeys";
 import "./id-card-designer.css";
 
 const W = 856, H = 540, SCALE = 2;
-type Kind = "text" | "rect" | "circle" | "image" | "photo" | "qr";
-type Layer = {
-  id: string; kind: Kind; x: number; y: number; w: number; h: number;
-  color: string; rotation: number; text?: string; size?: number; font?: string;
-  bold?: boolean; align?: CanvasTextAlign; src?: string; radius?: number;
-};
+type Audience = "crew" | "client";
 type Side = { background: string; layers: Layer[] };
 type Orientation = "landscape" | "portrait";
 type Preset = "teal" | "navy" | "minimal" | "amber" | "blank";
-type Design = { version: 1; name: string; orientation?: Orientation; front: Side; back: Side };
+type Design = { version: 1; name: string; audience?: Audience; orientation?: Orientation; front: Side; back: Side };
 const dimensions = (orientation?: Orientation) => orientation === "portrait"
   ? { width: H, height: W, mmWidth: 54, mmHeight: 85.6 }
   : { width: W, height: H, mmWidth: 85.6, mmHeight: 54 };
@@ -23,11 +23,19 @@ const presets: { id: Preset; name: string }[] = [
   { id: "minimal", name: "Minimal clean" }, { id: "amber", name: "Amber studio" },
   { id: "blank", name: "Blank canvas" },
 ];
-type Person = { _id: string; name?: string; employeeId?: string; designation?: string; department?: string; phone?: string; avatarUrl?: string; branch?: { name?: string }; user?: { email?: string } };
-const uid = () => Math.random().toString(36).slice(2, 12);
+type Person = { _id: string; name?: string; employeeId?: string; designation?: string; department?: string; phone?: string; avatarUrl?: string; address?: string; gst?: string; branch?: { name?: string }; user?: { email?: string } };
+type ClientRecord = { _id: string; clientCode?: string; name?: string; category?: string; phone?: string; email?: string; gstNumber?: string; branch?: { name?: string } | string; address?: string | Record<string, unknown> };
+const clientToPerson = (c: ClientRecord): Person => ({
+  _id: c._id, name: c.name, employeeId: c.clientCode || "CL-" + c._id.slice(-6).toUpperCase(),
+  designation: c.category === "professional" ? "Professional Client" : "Client", department: "Client",
+  phone: c.phone, gst: c.gstNumber, user: { email: c.email },
+  branch: typeof c.branch === "object" ? c.branch : undefined,
+  address: typeof c.address === "string" ? c.address
+    : ["street", "city", "state", "pincode"].map(k => c.address?.[k]).filter(Boolean).join(", "),
+});
 const layer = (kind: Kind, x: number, y: number, w: number, h: number, extra: Partial<Layer> = {}): Layer =>
   ({ id: uid(), kind, x, y, w, h, color: "#285e68", rotation: 0, ...extra });
-const makeDesign = (style: Preset = "teal", orientation: Orientation = "landscape"): Design => {
+const makeDesign = (style: Preset = "teal", orientation: Orientation = "landscape", audience: Audience = "crew"): Design => {
   const dark = style === "navy" ? "#223552" : style === "amber" ? "#82551d" : style === "minimal" ? "#355c55" : "#285e68";
   const front: Side = { background: "#f5f9fa", layers: [] };
   const back: Side = { background: "#f5f9fa", layers: [] };
@@ -121,12 +129,18 @@ const makeDesign = (style: Preset = "teal", orientation: Orientation = "landscap
   if (style === "amber") {
     front.background = "#fff7e9"; back.background = "#fff7e9";
   }
-  return { version: 1, orientation, name: presets.find(p => p.id === style)?.name || "Untitled design", front, back };
+  if (audience === "client")
+    [front, back].forEach(s => s.layers.forEach(l => {
+      if (l.text) l.text = l.text.replace("CREW", "CLIENT").replace("Employee ID", "Client ID").replace("Department: {{department}}", "Email: {{email}}");
+    }));
+  return { version: 1, orientation, audience, name: presets.find(p => p.id === style)?.name || "Untitled design", front, back };
 };
 const sample: Person = { _id: "sample", name: "Sample Crew Member", employeeId: "CREW0001", designation: "Cinematographer", department: "Production", phone: "0000000000", branch: { name: "Main Branch" } };
+const clientSample: Person = { ...sample, name: "Sample Client", employeeId: "CL-000001", designation: "Client", department: "Client" };
 const fields = (p: Person): Record<string, string> => ({
   name: p.name || "—", id: p.employeeId || "—", designation: p.designation || "—",
   department: p.department || "—", branch: p.branch?.name || "—", phone: p.phone || "—", email: p.user?.email || "—",
+  address: p.address || "—", gst: p.gst || "—",
 });
 const resolve = (s: string, p: Person) => s.replace(/\{\{(\w+)\}\}/g, (_, k: string) => fields(p)[k] || "—");
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -141,6 +155,27 @@ function loadImage(src?: string): Promise<HTMLImageElement | null> {
   }));
   return imageCache.get(src)!;
 }
+/** Breaks text at the box width; long values shrink until they fit the box. */
+function layoutText(ctx: CanvasRenderingContext2D, l: Layer, value: string) {
+  const wrap = (size: number) => {
+    ctx.font = (l.italic ? "italic " : "") + (l.bold ? "700 " : "400 ") + size + 'px "' + (l.font || "Arial") + '", Arial';
+    return value.split("\n").flatMap(row => {
+      const out: string[] = [];
+      let line = "";
+      row.split(" ").forEach(word => {
+        const next = line ? line + " " + word : word;
+        if (line && ctx.measureText(next).width > l.w) { out.push(line); line = word; } else line = next;
+      });
+      return [...out, line];
+    });
+  };
+  const wanted = l.size || 26, typed = value.split("\n").length;
+  let size = wanted, lines = wrap(size);
+  // Text that already fits on its own lines is drawn exactly as sized.
+  while (size > 8 && (lines.some(line => ctx.measureText(line).width > l.w) ||
+    (lines.length > typed && lines.length * size * 1.15 > l.h + 2))) lines = wrap(--size);
+  return { size, lines };
+}
 function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
@@ -150,7 +185,7 @@ async function drawSide(canvas: HTMLCanvasElement, side: Side, person: Person, o
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const images = await Promise.all(side.layers.map(l => {
-    if (l.kind === "qr") return QRCode.toDataURL(person.employeeId || person._id, { margin: 1, width: 300 }).then(loadImage).catch(() => null);
+    if (l.kind === "qr") return QRCode.toDataURL((l.text && resolve(l.text, person).trim()) || person.employeeId || person._id, { margin: 1, width: 300 }).then(loadImage).catch(() => null);
     return loadImage(l.kind === "photo" ? person.avatarUrl : l.kind === "image" ? l.src : undefined);
   }));
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -163,22 +198,33 @@ async function drawSide(canvas: HTMLCanvasElement, side: Side, person: Person, o
     ctx.rotate(l.rotation * Math.PI / 180);
     ctx.translate(-l.w / 2, -l.h / 2);
     ctx.fillStyle = l.color;
-    if (l.kind === "rect") {
-      rounded(ctx, 0, 0, l.w, l.h, l.radius || 0); ctx.fill();
-    } else if (l.kind === "circle") {
-      ctx.beginPath(); ctx.ellipse(l.w / 2, l.h / 2, l.w / 2, l.h / 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = l.opacity ?? 1;
+    if (["rect", "circle", "line"].includes(l.kind)) {
+      if (l.kind === "circle") { ctx.beginPath(); ctx.ellipse(l.w / 2, l.h / 2, l.w / 2, l.h / 2, 0, 0, Math.PI * 2); }
+      else rounded(ctx, 0, 0, l.w, l.h, l.radius || 0);
+      ctx.fill();
+      if (l.borderWidth) {
+        ctx.clip(); // draw the border inside the shape
+        ctx.lineWidth = l.borderWidth * 2; ctx.strokeStyle = l.borderColor || "#24484a"; ctx.stroke();
+      }
     } else if (l.kind === "text") {
       ctx.beginPath(); ctx.rect(0, 0, l.w, l.h); ctx.clip();
-      const size = l.size || 26;
-      ctx.font = (l.bold ? "700 " : "400 ") + size + "px " + (l.font || "Arial");
+      const { size, lines } = layoutText(ctx, l, resolve(l.text || "", person));
       ctx.textAlign = l.align || "left"; ctx.textBaseline = "middle";
       const x = l.align === "center" ? l.w / 2 : l.align === "right" ? l.w : 0;
-      const lines = resolve(l.text || "", person).split("\n");
-      lines.forEach((line, n) => ctx.fillText(line, x, size / 2 + n * size * 1.15));
+      lines.forEach((line, n) => {
+        const y = size / 2 + n * size * 1.15;
+        ctx.fillText(line, x, y);
+        if (l.underline) {
+          const w = ctx.measureText(line).width;
+          ctx.fillRect(l.align === "center" ? x - w / 2 : l.align === "right" ? x - w : 0, y + size * .45, w, Math.max(1, size * .06));
+        }
+      });
     } else {
       const img = images[i];
       rounded(ctx, 0, 0, l.w, l.h, l.radius || 0); ctx.clip();
-      ctx.fillStyle = l.kind === "qr" ? "#ffffff" : "#d7e8e7"; ctx.fillRect(0, 0, l.w, l.h);
+      // Uploaded logos keep their transparency.
+      if (l.kind !== "image") { ctx.fillStyle = l.kind === "qr" ? "#ffffff" : "#d7e8e7"; ctx.fillRect(0, 0, l.w, l.h); }
       if (img) {
         const factor = l.kind === "photo" ? Math.max(l.w / img.width, l.h / img.height) : Math.min(l.w / img.width, l.h / img.height);
         const iw = img.width * factor, ih = img.height * factor;
@@ -192,10 +238,6 @@ async function drawSide(canvas: HTMLCanvasElement, side: Side, person: Person, o
     ctx.restore();
   });
 }
-const localPoint = (l: Layer, x: number, y: number) => {
-  const a = -l.rotation * Math.PI / 180, dx = x - l.x - l.w / 2, dy = y - l.y - l.h / 2;
-  return { x: dx * Math.cos(a) - dy * Math.sin(a) + l.w / 2, y: dx * Math.sin(a) + dy * Math.cos(a) + l.h / 2 };
-};
 const storageKey = "abeer-id-card-designs-v1";
 function readLibrary(): Design[] {
   try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); } catch { return []; }
@@ -204,92 +246,82 @@ function validDesign(d: any): d is Design {
   return d?.version === 1 && typeof d.name === "string" &&
     (d.orientation === undefined || d.orientation === "landscape" || d.orientation === "portrait") && [d.front, d.back].every(s =>
     typeof s?.background === "string" && Array.isArray(s.layers) && s.layers.every((l: Layer) =>
-      ["text", "rect", "circle", "image", "photo", "qr"].includes(l.kind) &&
+      ["text", "rect", "circle", "line", "image", "photo", "qr"].includes(l.kind) &&
       [l.x, l.y, l.w, l.h, l.rotation].every(Number.isFinite) && l.w > 0 && l.h > 0 &&
       typeof l.color === "string" && typeof l.id === "string"));
 }
 
-function TemplateThumbnail({ preset, orientation }: { preset: Preset; orientation: Orientation }) {
+function TemplateThumbnail({ preset, orientation, audience }: { preset: Preset; orientation: Orientation; audience: Audience }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { width, height } = dimensions(orientation);
   useEffect(() => {
     let cancelled = false;
     const temp = document.createElement("canvas");
     temp.width = width * SCALE; temp.height = height * SCALE;
-    drawSide(temp, makeDesign(preset, orientation).front, sample, orientation).then(() => {
+    drawSide(temp, makeDesign(preset, orientation, audience).front, audience === "client" ? clientSample : sample, orientation).then(() => {
       if (!cancelled) ref.current?.getContext("2d")?.drawImage(temp, 0, 0);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [preset, orientation, width, height]);
+  }, [preset, orientation, audience, width, height]);
   return <canvas ref={ref} width={width * SCALE} height={height * SCALE} aria-hidden="true"/>;
 }
 
 export default function IdCardDesigner() {
-  const [design, setDesign] = useState<Design>(() => makeDesign());
+  const history = useHistory<Design>(() => makeDesign());
+  const { value: design, commit } = history;
   const [side, setSide] = useState<"front" | "back">("front");
   const [selected, setSelected] = useState<string | null>(null);
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<Record<Audience, Person[]>>({ crew: [], client: [] });
   const [personId, setPersonId] = useState(() => new URLSearchParams(window.location.search).get("staff") || "sample");
+  const [photos, setPhotos] = useState<Record<string, string>>({});
   const [library, setLibrary] = useState<Design[]>(readLibrary);
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [both, setBoth] = useState(true);
   const [printing, setPrinting] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const overlay = useRef<HTMLCanvasElement>(null);
   const upload = useRef<HTMLInputElement>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
-  const history = useRef<Design[]>([]), future = useRef<Design[]>([]);
-  const drag = useRef<{ start: Design; item: Layer; x: number; y: number; resize: boolean; moved: boolean } | null>(null);
-  const person = people.find(p => p._id === personId) || sample;
+  const audience = design.audience || "crew";
+  const found = people[audience].find(p => p._id === personId) || (audience === "client" ? clientSample : sample);
+  const person: Person = photos[found._id] ? { ...found, avatarUrl: photos[found._id] } : found;
+  const personKey = JSON.stringify(person);
   const orientation = design.orientation || "landscape";
   const { width, height, mmWidth, mmHeight } = dimensions(orientation);
   const current = design[side], active = current.layers.find(l => l.id === selected);
   useEffect(() => {
     let mounted = true;
-    staffAPI.getStaff().then(res => {
+    const load = (key: Audience, request: Promise<any>, map: (row: any) => Person) => request.then(res => {
       const list = res?.data?.data || res?.data || res;
-      if (mounted && Array.isArray(list)) setPeople(list);
-    }).catch(() => { if (mounted) setNotice("Crew list could not be loaded. Sample preview is available."); });
+      if (mounted && Array.isArray(list)) setPeople(old => ({ ...old, [key]: list.map(map) }));
+    }).catch(() => { if (mounted) setNotice((key === "crew" ? "Crew" : "Client") + " list could not be loaded. Sample preview is available."); });
+    load("crew", staffAPI.getStaff(), p => p);
+    load("client", clientAPI.getClients(), clientToPerson);
+    designAPI.list<Design>("id-card").then(rows => {
+      if (!mounted) return;
+      const shared = rows.map(row => row.design).filter(validDesign);
+      setLibrary(local => [...shared, ...local.filter(d => !shared.some(o => o.name === d.name))]);
+    }).catch(() => {}); // designs saved in this browser still work
     return () => { mounted = false; };
   }, []);
   useEffect(() => {
     // Render offscreen so an older image request cannot overwrite a newer edit.
     let cancelled = false;
     const temp = document.createElement("canvas"); temp.width = width * SCALE; temp.height = height * SCALE;
-    drawSide(temp, current, person, orientation).then(() => {
+    drawSide(temp, current, JSON.parse(personKey), orientation).then(() => {
       if (!cancelled) canvas.current?.getContext("2d")?.drawImage(temp, 0, 0);
     });
     return () => { cancelled = true; };
-  }, [current, person, orientation, width, height]);
-  useEffect(() => {
-    const ctx = overlay.current?.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0); ctx.clearRect(0, 0, width, height);
-    if (!active) return;
-    ctx.save(); ctx.translate(active.x + active.w / 2, active.y + active.h / 2);
-    ctx.rotate(active.rotation * Math.PI / 180); ctx.translate(-active.w / 2, -active.h / 2);
-    ctx.strokeStyle = "#1689d2"; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-    ctx.strokeRect(0, 0, active.w, active.h); ctx.setLineDash([]);
-    ctx.fillStyle = "#1689d2"; ctx.fillRect(active.w - 7, active.h - 7, 14, 14); ctx.restore();
-  }, [active, width, height]);
-  const commit = (next: Design) => {
-    history.current.push(design); if (history.current.length > 60) history.current.shift();
-    future.current = []; setDesign(next);
-  };
-  const updateSide = (next: Side) => commit({ ...design, [side]: next });
-  const updateLayer = (patch: Partial<Layer>) => {
-    if (active) updateSide({ ...current, layers: current.layers.map(l => l.id === active.id ? { ...l, ...patch } : l) });
-  };
+  }, [current, personKey, orientation, width, height]);
+  const updateSide = (next: Side, key = "") => commit({ ...design, [side]: next }, key);
+  const patchLayer = (d: Design, id: string, patch: Partial<Layer>): Design =>
+    ({ ...d, [side]: { ...d[side], layers: d[side].layers.map(l => l.id === id ? { ...l, ...patch } : l) } });
   const add = (kind: Kind, extra: Partial<Layer> = {}) => {
-    const l = layer(kind, 80, 150, kind === "text" ? 300 : 140, kind === "text" ? 48 : 140,
+    const w = extra.w || (kind === "text" || kind === "line" ? 300 : 140), h = extra.h || (kind === "text" ? 48 : kind === "line" ? 4 : 140);
+    const l = layer(kind, Math.round((width - w) / 2), Math.round((height - h) / 2), w, h,
       { ...(kind === "text" ? { text: "Your text", size: 28 } : {}), ...extra });
     updateSide({ ...current, layers: [...current.layers, l] }); setSelected(l.id);
-  };
-  const undo = () => {
-    const prev = history.current.pop(); if (prev) { future.current.push(design); setDesign(prev); setSelected(null); }
-  };
-  const redo = () => {
-    const next = future.current.pop(); if (next) { history.current.push(design); setDesign(next); setSelected(null); }
   };
   const remove = () => {
     if (active) { updateSide({ ...current, layers: current.layers.filter(l => l.id !== active.id) }); setSelected(null); }
@@ -304,59 +336,56 @@ export default function IdCardDesigner() {
     if (i < 0 || j < 0 || j >= layers.length) return;
     [layers[i], layers[j]] = [layers[j], layers[i]]; updateSide({ ...current, layers });
   };
-  const point = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * width / r.width, y: (e.clientY - r.top) * height / r.height };
+  useDesignerKeys({
+    undo: history.undo, redo: history.redo, remove, duplicate, clear: () => setSelected(null),
+    nudge: (dx, dy) => { if (active && !active.locked) commit(patchLayer(design, active.id, { x: active.x + dx, y: active.y + dy }), "nudge" + active.id); },
+  });
+  const textOf = (id: string): InlineText | null => {
+    const l = current.layers.find(v => v.id === id);
+    return l?.kind === "text" ? { ...l, value: l.text || "", size: l.size || 26, font: l.font || "Arial" } : null;
   };
-  const pointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const p = point(e);
-    const handle = active && localPoint(active, p.x, p.y);
-    const resize = Boolean(handle && active && Math.abs(handle.x - active.w) < 18 && Math.abs(handle.y - active.h) < 18);
-    const hit = resize ? active : [...current.layers].reverse().find(l => {
-      const q = localPoint(l, p.x, p.y); return q.x >= 0 && q.y >= 0 && q.x <= l.w && q.y <= l.h;
-    });
-    setSelected(hit?.id || null);
-    if (hit) {
-      e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { start: design, item: hit, x: p.x, y: p.y, resize, moved: false };
-    }
-  };
-  const pointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const d = drag.current; if (!d) return;
-    const p = point(e), dx = p.x - d.x, dy = p.y - d.y;
-    if (Math.abs(dx) + Math.abs(dy) < 1 && !d.moved) return;
-    d.moved = true;
-    const l = d.item;
-    const patch = d.resize
-      ? { w: Math.max(16, l.w + dx), h: Math.max(16, l.h + dy) }
-      : { x: Math.round(l.x + dx), y: Math.round(l.y + dy) };
-    const s = d.start[side];
-    setDesign({ ...d.start, [side]: { ...s, layers: s.layers.map(v => v.id === l.id ? { ...v, ...patch } : v) } });
-  };
-  const pointerUp = () => {
-    const d = drag.current; drag.current = null;
-    if (d?.moved) { history.current.push(d.start); future.current = []; }
+  const changeAudience = (next: Audience) => {
+    if (next === audience) return;
+    const [from, to] = next === "client" ? ["CREW", "CLIENT"] : ["CLIENT", "CREW"];
+    const [idFrom, idTo] = next === "client" ? ["Employee ID", "Client ID"] : ["Client ID", "Employee ID"];
+    const swap = (s: Side): Side => ({ ...s, layers: s.layers.map(l => l.text ? { ...l, text: l.text.replace(from, to).replace(idFrom, idTo) } : l) });
+    commit({ ...design, audience: next, front: swap(design.front), back: swap(design.back) });
+    setPersonId("sample"); setSelected(null);
   };
   const [preview, setPreview] = useState<string[]>([]);
-  const fileToData = (file: File): Promise<string> => new Promise((resolveFile, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolveFile(String(reader.result));
-    reader.onerror = reject; reader.readAsDataURL(file);
-  });
   const addImage = async (file?: File) => {
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
-      setNotice("Choose an image smaller than 2 MB."); return;
-    }
-    try { add("image", { src: await fileToData(file) }); setNotice(""); }
-    catch { setNotice("Image could not be read."); }
+    try {
+      const { src, ratio } = await readImage(file);
+      add("image", { src, w: 200, h: Math.round(200 / ratio) }); setNotice("");
+    } catch (e) { setNotice((e as Error).message); }
   };
-  const save = () => {
+  const setPhoto = async (file?: File) => {
+    if (!file) return;
+    try { const { src } = await readImage(file, 800); setPhotos(old => ({ ...old, [found._id]: src })); setNotice(""); }
+    catch (e) { setNotice((e as Error).message); }
+  };
+  const save = async () => {
     const named = { ...design, name: design.name.trim() || "Untitled design" };
     const next = [...library.filter(d => d.name !== named.name), named];
+    setSaving(true);
+    let local = true;
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { local = false; }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next)); setLibrary(next); setNotice("Design saved in this browser.");
-    } catch { setNotice("Browser storage is full. Export your design as JSON instead."); }
+      await designAPI.save("id-card", named.name, named);
+      setLibrary(next); setNotice("Design saved. It is available on all your devices.");
+    } catch {
+      if (local) setLibrary(next);
+      setNotice(local ? "Server could not be reached. Design saved in this browser only." : "Design could not be saved. Export it as JSON instead.");
+    } finally { setSaving(false); }
+  };
+  const removeSaved = async () => {
+    if (!window.confirm('Delete the saved design "' + design.name + '"?')) return;
+    try {
+      await designAPI.remove("id-card", design.name.trim());
+      const next = library.filter(d => d.name !== design.name.trim());
+      localStorage.setItem(storageKey, JSON.stringify(next)); setLibrary(next); setNotice("Saved design deleted.");
+    } catch { setNotice("Design could not be deleted. Please try again."); }
   };
   const download = (url: string, filename: string) => {
     const a = document.createElement("a"); a.href = url; a.download = filename; a.click();
@@ -394,13 +423,13 @@ export default function IdCardDesigner() {
       win.focus(); win.print();
       setTimeout(() => frame.remove(), 60000);
     };
-    frame.srcdoc = '<!doctype html><html><head><title>Employee ID cards</title><style>@page{size:' + mmWidth + 'mm ' + mmHeight + 'mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:' + mmWidth + 'mm;height:' + mmHeight + 'mm;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body>' +
+    frame.srcdoc = '<!doctype html><html><head><title>ID cards</title><style>@page{size:' + mmWidth + 'mm ' + mmHeight + 'mm;margin:0}html,body{margin:0;padding:0}img{display:block;width:' + mmWidth + 'mm;height:' + mmHeight + 'mm;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head><body>' +
       preview.map(src => '<img alt="ID card" src="' + src + '">').join("") + '</body></html>';
     document.body.appendChild(frame);
   };
   const applyTemplate = (value: Preset) => {
     if (!window.confirm("Replace the current canvas with this template?")) return;
-    commit(makeDesign(value, orientation)); setSelected(null); setSide("front");
+    commit(makeDesign(value, orientation, audience)); setSelected(null); setSide("front");
   };
   const changeOrientation = (next: Orientation) => {
     if (next === orientation) return;
@@ -416,12 +445,18 @@ export default function IdCardDesigner() {
   };
   return (
     <div className="id-designer">
-      <div className="id-intro">Design crew ID cards, personalize them with staff details, and print at card size.</div>
+      <div className="id-intro">Design ID cards for crew and clients, fill in their details automatically, and print at card size.</div>
       <div className="id-toolbar">
-        <label> Crew member
+        <label> Card for
+          <select value={audience} onChange={e => changeAudience(e.target.value as Audience)}>
+            <option value="crew">Crew</option>
+            <option value="client">Client</option>
+          </select>
+        </label>
+        <label> {audience === "client" ? "Client" : "Crew member"}
           <select value={personId} onChange={e => setPersonId(e.target.value)}>
             <option value="sample">Sample preview</option>
-            {people.map(p => <option key={p._id} value={p._id}>{p.name} · {p.employeeId}</option>)}
+            {people[audience].map(p => <option key={p._id} value={p._id}>{p.name} · {audience === "client" ? p.phone || p.employeeId : p.employeeId}</option>)}
           </select>
         </label>
         <label> Orientation
@@ -438,14 +473,15 @@ export default function IdCardDesigner() {
             {library.map((d, i) => <option key={i} value={i}>{d.name}</option>)}
           </select>
         </label>
-        <button onClick={save}><Save size={16}/> Save</button>
+        <button onClick={save} disabled={saving}><Save size={16}/> {saving ? "Saving…" : "Save"}</button>
+        {library.some(d => d.name === design.name.trim()) && <button onClick={removeSaved} title="Delete saved design" aria-label="Delete saved design"><Trash2 size={16}/></button>}
         <button onClick={openPreview} disabled={printing}><Printer size={16}/> Print ID</button>
       </div>
       <section className="id-template-library">
         <div><h3>Template library</h3><p className="id-hint">Choose a ready-made layout for the current orientation.</p></div>
         <div className="id-template-grid">
           {presets.map(p => <button key={p.id} className="id-template-card" onClick={() => applyTemplate(p.id)}>
-            <TemplateThumbnail preset={p.id} orientation={orientation}/>
+            <TemplateThumbnail preset={p.id} orientation={orientation} audience={audience}/>
             <span>{p.name}</span>
           </button>)}
         </div>
@@ -458,11 +494,14 @@ export default function IdCardDesigner() {
             <button onClick={() => add("text")}><Type size={17}/> Text</button>
             <button onClick={() => add("rect", { radius: 8 })}><Square size={17}/> Rectangle</button>
             <button onClick={() => add("circle")}><Circle size={17}/> Circle</button>
+            <button onClick={() => add("line")}><Minus size={17}/> Line</button>
             <button onClick={() => upload.current?.click()}><ImagePlus size={17}/> Image / logo</button>
-            <button onClick={() => add("photo")}><UserRound size={17}/> Crew photo</button>
+            <button onClick={() => add("photo")}><UserRound size={17}/> Photo</button>
             <button onClick={() => add("qr")}><QrCode size={17}/> ID QR</button>
           </div>
           <input hidden ref={upload} type="file" accept="image/*" onChange={e => { addImage(e.target.files?.[0]); e.target.value = ""; }}/>
+          <button onClick={() => photoRef.current?.click()} title="Used for this person until you leave the page"><UserRound size={17}/> Set person's photo</button>
+          <input hidden ref={photoRef} type="file" accept="image/*" onChange={e => { setPhoto(e.target.files?.[0]); e.target.value = ""; }}/>
           <h3>Layers</h3>
           <div className="id-layers">
             {[...current.layers].reverse().map(l => <button key={l.id} className={selected === l.id ? "is-active" : ""} onClick={() => setSelected(l.id)}>
@@ -476,22 +515,25 @@ export default function IdCardDesigner() {
               {(["front", "back"] as const).map(s => <button key={s} className={side === s ? "is-active" : ""} onClick={() => { setSide(s); setSelected(null); }}>{s}</button>)}
             </div>
             <div className="id-tools-inline">
-              <button onClick={undo} title="Undo" disabled={!history.current.length}><Undo2 size={16}/></button>
-              <button onClick={redo} title="Redo" disabled={!future.current.length}><Redo2 size={16}/></button>
+              <button onClick={history.undo} title="Undo" aria-label="Undo" disabled={!history.canUndo}><Undo2 size={16}/></button>
+              <button onClick={history.redo} title="Redo" aria-label="Redo" disabled={!history.canRedo}><Redo2 size={16}/></button>
             </div>
           </div>
           <div className={"id-canvas-wrap " + (orientation === "portrait" ? "is-portrait" : "")} style={{ aspectRatio: width + " / " + height }}>
             <canvas ref={canvas} width={width * SCALE} height={height * SCALE} aria-label="ID card design canvas"/>
-            <canvas ref={overlay} width={width * SCALE} height={height * SCALE} className="id-overlay"
-              onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}/>
+            <LayerStage key={side} items={current.layers.map(l => ({ id: l.id, x: l.x, y: l.y, w: l.w, h: l.h, rotation: l.rotation, locked: l.locked, keepRatio: l.kind === "image" || l.kind === "qr" }))}
+              width={width} height={height} selected={selected} onSelect={setSelected}
+              onBegin={history.begin} onEnd={history.end}
+              onChange={(id: string, patch: Patch) => history.preview(patchLayer(history.base.current || design, id, patch))}
+              textOf={textOf} onText={(id, text) => commit(patchLayer(design, id, { text }), "text" + id)}/>
           </div>
-          <p className="id-hint">Drag elements to move. Drag the blue corner to resize. Select a layer to edit its properties.</p>
+          <p className="id-hint">Drag to move, pull a dot to resize, use the round arrow to rotate. Double-click text to type.</p>
           <div className="id-stage-bar">
-            <label className="id-color"> Background <input type="color" value={current.background} onChange={e => updateSide({ ...current, background: e.target.value })}/></label>
+            <label className="id-color"> Background <input type="color" value={current.background} onChange={e => updateSide({ ...current, background: e.target.value }, "background")}/></label>
             <label className="id-check"><input type="checkbox" checked={both} onChange={e => setBoth(e.target.checked)}/> Print both sides</label>
           </div>
           <div className="id-stage-bar">
-            <label> Design name <input value={design.name} onChange={e => commit({ ...design, name: e.target.value })}/></label>
+            <label> Design name <input value={design.name} onChange={e => commit({ ...design, name: e.target.value }, "name")}/></label>
             <div className="id-tools-inline">
               <button onClick={exportDesign}><Download size={16}/> JSON</button>
               <button onClick={() => importRef.current?.click()}><Upload size={16}/> Import</button>
@@ -503,35 +545,11 @@ export default function IdCardDesigner() {
         <aside className="id-panel">
           <h3>Properties</h3>
           {!active ? <p className="id-hint">Select an element on the canvas or in Layers.</p> : <>
-            <div className="id-tools-inline">
-              <button onClick={duplicate} title="Duplicate"><Copy size={16}/></button>
-              <button onClick={remove} title="Delete"><Trash2 size={16}/></button>
-              <button onClick={() => reorder(1)} title="Bring forward"><ArrowUp size={16}/></button>
-              <button onClick={() => reorder(-1)} title="Send backward"><ArrowDown size={16}/></button>
-            </div>
-            {active.kind === "text" && <>
-              <label> Text <textarea value={active.text || ""} onChange={e => updateLayer({ text: e.target.value })}/></label>
-              <p className="id-hint">Fields · {"{{name}} {{id}} {{designation}} {{department}} {{branch}} {{phone}} {{email}}"}</p>
-              <label> Font
-                <select value={active.font || "Arial"} onChange={e => updateLayer({ font: e.target.value })}>
-                  {["Arial", "Verdana", "Georgia", "Tahoma", "monospace", "sans-serif"].map(f => <option key={f}>{f}</option>)}
-                </select>
-              </label>
-              <label> Font size <input type="number" min="8" max="160" value={active.size || 26} onChange={e => updateLayer({ size: Math.max(8, Number(e.target.value)) })}/></label>
-              <label className="id-check"><input type="checkbox" checked={!!active.bold} onChange={e => updateLayer({ bold: e.target.checked })}/> Bold</label>
-              <label> Alignment
-                <select value={active.align || "left"} onChange={e => updateLayer({ align: e.target.value as CanvasTextAlign })}>
-                  <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
-                </select>
-              </label>
-            </>}
-            {["text", "rect", "circle"].includes(active.kind) && <label> Color <input type="color" value={active.color} onChange={e => updateLayer({ color: e.target.value })}/></label>}
-            {["rect", "image", "photo"].includes(active.kind) && <label> Corner radius <input type="number" min="0" value={active.radius || 0} onChange={e => updateLayer({ radius: Math.max(0, Number(e.target.value)) })}/></label>}
-            <div className="id-number-grid">
-              {(["x", "y", "w", "h", "rotation"] as const).map(k => <label key={k}>{({ x: "X", y: "Y", w: "Width", h: "Height", rotation: "Rotation" })[k]}
-                <input type="number" value={Math.round(active[k])} onChange={e => updateLayer({ [k]: k === "w" || k === "h" ? Math.max(16, Number(e.target.value)) : Number(e.target.value) })}/>
-              </label>)}
-            </div>
+            <LayerProperties layer={active} width={width} height={height}
+              fieldsHint={Object.keys(fields(person)).map(k => "{{" + k + "}}").join(" ")}
+              onChange={(patch, key) => commit(patchLayer(design, active.id, patch), key && active.id + key)}
+              onDuplicate={duplicate} onDelete={remove} onReorder={reorder}/>
+            {active.kind === "qr" && <label>QR content<input value={active.text || ""} placeholder="ID number" onChange={e => commit(patchLayer(design, active.id, { text: e.target.value }), "qr" + active.id)}/></label>}
           </>}
         </aside>
       </div>

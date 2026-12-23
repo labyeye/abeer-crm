@@ -1326,7 +1326,7 @@ const LoanManagement: React.FC = () => {
                   </div>
                 </div>
                 {form.type === "bank" ? (
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="text-sm font-medium text-gray-700 block mb-1.5">
                         Bank Name
@@ -1425,7 +1425,7 @@ const LoanManagement: React.FC = () => {
                   </div>
                 )}
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
                       Amount
@@ -1471,7 +1471,7 @@ const LoanManagement: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
                       Interest Period

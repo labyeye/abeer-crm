@@ -86,6 +86,7 @@ const PublicBookingPdfPage = () => {
 
         setPdfData({
           ...buildBookingPdfData(payload.data),
+          pdfDesign: payload.data.pdfDesign ?? null,
           pdfPublicUrl: window.location.href,
           qrCodeDataUrl,
         });

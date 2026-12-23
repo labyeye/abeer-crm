@@ -17,10 +17,8 @@
 }
 
 .crm-sidebar-brand img {
-  background: #f1faf7;
-  border-radius: 12px;
-  padding: 5px 9px;
-  max-width: 175px;
+  width: 100%;
+  max-width: 205px;
   object-fit: contain;
 }
 
@@ -291,7 +289,7 @@
 }
 
 .crm-sidebar-brand img {
-  height: 34px;
+  height: auto;
 }
 
 .crm-nav-groups {

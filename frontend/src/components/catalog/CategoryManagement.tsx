@@ -122,8 +122,8 @@ const CategoryManagement: React.FC = () => {
         </p>
       </div>
 
-      <div className="flex justify-end">
-        <button type="button" className="crm-service-add" onClick={() => setFormOpen(true)}>
+      <div className="crm-toolbar-add-source flex justify-end">
+        <button type="button" data-crm-toolbar-add className="crm-service-add" onClick={() => setFormOpen(true)}>
           <Plus size={16}/> Add Service
         </button>
       </div>
@@ -213,7 +213,7 @@ const CategoryManagement: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center gap-3 mt-6">
+        <div className="flex flex-wrap items-center gap-3 mt-6">
           <button
             onClick={handleAddOrUpdate}
             className="px-5 py-2.5 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition font-medium"
@@ -284,8 +284,8 @@ const CategoryManagement: React.FC = () => {
       </div>}
 
       {details && <RecordDetailsModal title="Service details" name={details.name} createdBy={details.createdBy} createdAt={details.createdAt} onClose={() => setDetails(null)}/>}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="p-4 bg-gray-50 border-b border-gray-200">
+      <div className="category-list bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="category-list-heading p-4 bg-gray-50 border-b border-gray-200">
           <h3 className="text-lg font-semibold text-gray-900">
             All Categories
           </h3>

@@ -362,6 +362,21 @@ const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
   );
 };
 
+// The month a booking belongs to is when the work happens. Many bookings are
+// entered months later, so the entry date would put them in the wrong month.
+const bookingWorkDate = (booking: BookingStat): Date | null => {
+  const b = booking as any;
+  const list = b.functionDetailsList?.length
+    ? b.functionDetailsList
+    : [b.functionDetails];
+  const times = list
+    .map((f: any) => new Date(f?.date || f?.startDate || "").getTime())
+    .filter((t: number) => !Number.isNaN(t));
+  if (times.length) return new Date(Math.min(...times));
+  const created = new Date(booking.createdAt || "");
+  return Number.isNaN(created.getTime()) ? null : created;
+};
+
 const MonthlyBookingChart = ({
   bookings,
   distribution,
@@ -387,9 +402,9 @@ const MonthlyBookingChart = ({
       };
     });
     bookings.forEach((booking) => {
-      if (!booking.createdAt) return;
-      const date = new Date(booking.createdAt);
-      if (Number.isNaN(date.getTime())) return;
+      if (!distribution && !isRevenueBooking(booking)) return;
+      const date = bookingWorkDate(booking);
+      if (!date) return;
       const month = months.find(
         (m) => m.key === date.getFullYear() * 12 + date.getMonth(),
       );
@@ -405,7 +420,7 @@ const MonthlyBookingChart = ({
       else month.other++;
     });
     return months;
-  }, [bookings]);
+  }, [bookings, distribution]);
 
   return (
     <div className="crm-booking-chart bg-white rounded-2xl p-6 shadow-md border border-gray-100 flex flex-col mt-5">
@@ -414,8 +429,8 @@ const MonthlyBookingChart = ({
       </h3>
       <p className="text-sm text-gray-500 mt-0.5 mb-4">
         {distribution
-          ? "Status of bookings created each month"
-          : "Bookings created · Last 6 months"}
+          ? "Status of bookings by event month"
+          : "By event date · Last 6 months"}
       </p>
       <div className="flex-1 min-h-0">
         <ResponsiveContainer width="100%" height="100%">
@@ -438,7 +453,7 @@ const MonthlyBookingChart = ({
               tick={{ fontSize: 11, fill: "#52716f" }}
               tickLine={false}
             />
-            <Tooltip />
+            <Tooltip cursor={{ fill: "rgba(22, 139, 135, 0.08)" }} />
             {distribution ? (
               <>
                 <Bar
@@ -1473,54 +1488,54 @@ const Dashboard = () => {
 
       return [
         {
-          title: "Total Amount: Your Bookings",
+          title: "Your Bookings",
           value: fmtCurrency(ownBookingsTotal),
-          change: "Own Bookings",
+          change: "Total amount",
           changeType: "neutral" as const,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-indigo-600",
         },
         {
-          title: "Total Amount: Bookings Assigned",
+          title: "Bookings Assigned",
           value: fmtCurrency(assignedBookingsTotal),
-          change: "Given Bookings",
+          change: "Total amount",
           changeType: "neutral" as const,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-emerald-600",
         },
         {
-          title: "Total Amount: Payment Received",
+          title: "Payment Received",
           value: fmtCurrency(paymentReceivedDailyExpenses),
-          change: "Daily Expenses",
+          change: "Paid to you",
           changeType: "increase" as const,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-amber-600",
         },
         {
-          title: "Total Amount: Payment Given",
+          title: "Payment Given",
           value: fmtCurrency(paymentGivenReceivedPayment),
-          change: "Received Payment",
+          change: "Paid by you",
           changeType: "decrease" as const,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-rose-600",
         },
         {
-          title: "Total Amount: Remaining",
+          title: "Remaining to Receive",
           value: fmtCurrency(remainingPaymentReceived),
-          change: "Payment Received",
+          change: "For assigned bookings",
           changeType: "neutral" as const,
           icon: IndianRupee,
           iconColor: "text-white",
           color: "bg-blue-600",
         },
         {
-          title: "Total Amount: Remaining",
+          title: "Remaining to Pay",
           value: fmtCurrency(remainingPaymentGiven),
-          change: "Payment Given",
+          change: "For your bookings",
           changeType: "neutral" as const,
           icon: IndianRupee,
           iconColor: "text-white",

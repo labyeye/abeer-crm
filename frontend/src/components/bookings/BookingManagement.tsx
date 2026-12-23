@@ -27,6 +27,11 @@ import { useReactToPrint } from "react-to-print";
 import { useAuth } from "../../contexts/AuthContext";
 import QRCode from "qrcode";
 import { buildBookingPdfData } from "./bookingPdfUtils";
+import { loadDocumentDesign } from "../designer/DesignedDocument";
+import DocumentDesigner, {
+  canEditDesigns,
+  EditDesignButton,
+} from "../designer/DocumentDesigner";
 import { CLEAN_QR_OPTIONS } from "../../utils/cleanQr";
 
 import {
@@ -217,6 +222,7 @@ const BookingManagement = () => {
   // Off-screen rendering for direct WhatsApp send (no modal)
   const waPdfRef = useRef<HTMLDivElement>(null);
   const [waPdfData, setWaPdfData] = useState<any>(null);
+  const [editingDesign, setEditingDesign] = useState(false);
   const waPdfCallbackRef = useRef<{
     resolve: (blob: Blob) => void;
     reject: (err: Error) => void;
@@ -1553,6 +1559,9 @@ const BookingManagement = () => {
     });
   };
 
+  const designType = (booking: { status?: string }) =>
+    booking.status === "enquiry" ? "quotation" : "invoice";
+
   const generatePDF = async (booking: Booking) => {
     try {
       const shareRes = await bookingAPI.getBookingPdfShareLink(booking._id);
@@ -1578,6 +1587,7 @@ const BookingManagement = () => {
         clientName: (booking as any).client?.name || "",
       };
 
+      await loadDocumentDesign(designType(booking));
       setPdfBookingData(pdfData);
       setShowPDFModal(true);
     } catch (error) {
@@ -1654,6 +1664,7 @@ const BookingManagement = () => {
           clientName: (booking as any).client?.name || "",
           status: (booking as any).status,
         };
+        await loadDocumentDesign(designType(booking));
         waPdfCallbackRef.current = { resolve, reject };
         setWaPdfData(pdfData);
       } catch (err) {
@@ -3169,7 +3180,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                             </div>
                             {}
                             <div>
-                              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+                              <div className="booking-service-fields grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
                                 <div>
                                   <label className="text-sm text-gray-600 block mb-1">
                                     Service
@@ -3362,7 +3373,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                       );
                                     })()
                                   ) : (
-                                    <div className="w-full h-10 px-3 flex items-center border rounded text-sm text-gray-400 bg-gray-50 cursor-not-allowed">
+                                    <div className="field-disabled w-full h-10 px-3 flex items-center border rounded text-sm opacity-60 cursor-not-allowed">
                                       Select service first
                                     </div>
                                   )}
@@ -5649,7 +5660,10 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                   ? "Quotation Preview"
                   : "Invoice Preview"}
               </h2>
-              <div className="flex items-center space-x-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                {canEditDesigns(user) && (
+                  <EditDesignButton onClick={() => setEditingDesign(true)} />
+                )}
                 <button
                   onClick={handlePrint}
                   className="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-all shadow-sm hover:shadow-md font-medium"
@@ -5732,7 +5746,8 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
             {}
             <div className="flex-1 overflow-auto bg-gray-50 p-6">
               <div
-                className="bg-white shadow-lg rounded-lg mx-auto"
+                data-no-cards
+                className="crm-report-classic bg-white shadow-lg rounded-lg mx-auto"
                 style={{ maxWidth: "210mm" }}
               >
                 <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
@@ -5741,9 +5756,32 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
           </div>
         </div>
       )}
+      {editingDesign && pdfBookingData && (
+        <DocumentDesigner
+          className="crm-report-classic"
+          type={designType(pdfBookingData)}
+          title={
+            pdfBookingData.status === "enquiry"
+              ? "Quotation design"
+              : "Invoice design"
+          }
+          fields={{
+            clientName: "",
+            bookingNumber: "",
+            bookingDate: "",
+            total: "",
+            event: "",
+          }}
+          onClose={() => setEditingDesign(false)}
+        >
+          <BookingPDFTemplate data={pdfBookingData} />
+        </DocumentDesigner>
+      )}
       {/* Off-screen BookingPDFTemplate for direct WhatsApp capture */}
       {waPdfData && (
         <div
+          data-no-cards
+          className="crm-report-classic"
           style={{
             position: "fixed",
             left: "-9999px",

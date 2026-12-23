@@ -2227,7 +2227,7 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
             <div>
               <p className="text-gray-600 text-[10px]">Client ID</p>
               <p className="font-semibold text-[10px]">
-                {client?._id?.slice(-6) || "-"}
+                {client?.clientCode || client?._id?.slice(-6) || "-"}
               </p>
             </div>
             <div>

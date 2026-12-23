@@ -6,6 +6,7 @@ import { useNotification } from "../../contexts/NotificationContext";
 import { Download, Eye, FileText, X, Printer } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import BookingPDFTemplate from "./BookingPDFTemplate";
+import { loadDocumentDesign } from "../designer/DesignedDocument";
 import { ACTION_BTN } from "../ui/ActionButton";
 
 const statusLabel = (s: string) => {
@@ -43,7 +44,10 @@ const AssignedBookings: React.FC = () => {
     }_${pdfBookingData?.bookingNumber}`,
   });
 
-  const generatePDF = (booking: any) => {
+  const generatePDF = async (booking: any) => {
+    await loadDocumentDesign(
+      booking.status === "enquiry" ? "quotation" : "invoice",
+    );
     const b: any = booking as any;
     const functionEntries =
       b.functionDetailsList && b.functionDetailsList.length > 0
@@ -534,7 +538,7 @@ const AssignedBookings: React.FC = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 bg-gray-50">
-              <div className="max-w-[210mm] mx-auto shadow-2xl mb-8">
+              <div data-no-cards className="crm-report-classic max-w-[210mm] mx-auto shadow-2xl mb-8">
                 <BookingPDFTemplate ref={pdfRef} data={pdfBookingData} />
               </div>
             </div>

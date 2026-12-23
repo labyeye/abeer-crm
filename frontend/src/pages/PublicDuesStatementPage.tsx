@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClientReportPDF } from "../components/reports/SpecialReportsPDF";
+import DesignedDocument from "../components/designer/DesignedDocument";
 import { buildLifetimeClientReport } from "../utils/lifetimeClientReport";
 
 const API_BASE =
@@ -58,10 +59,16 @@ const PublicDuesStatementPage = () => {
   const statement = (
     <>
       <style>{`.client-pdf-page { min-height: 0 !important; margin: 0 !important; }`}</style>
-      <ClientReportPDF
-        ref={pdfRef}
-        {...buildLifetimeClientReport(data[0].report, data[0])}
-      />
+      <DesignedDocument
+        type="report-client"
+        design={data[0].pdfDesign ?? null}
+        fields={{ clientName: data[0].clientName }}
+      >
+        <ClientReportPDF
+          ref={pdfRef}
+          {...buildLifetimeClientReport(data[0].report, data[0])}
+        />
+      </DesignedDocument>
     </>
   );
 

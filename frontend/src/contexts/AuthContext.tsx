@@ -11,6 +11,7 @@ interface User {
   companyId?: string;
   branchId?: string;
   avatar?: string;
+  phone?: string;
   availableRoles?: string[];
   additionalRoles?: string[];
   staffId?: string;

@@ -832,7 +832,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 {user?.role !== "client" && (
               <button
                 onClick={() => setShowModal(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
+                aria-label="Record Payment"
+                className="payment-record-button inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-primary/90 transition-all shadow-md shadow-primary/20 active:scale-95 text-sm font-medium whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>Record Payment</span>
@@ -1691,6 +1692,20 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                               }`}
                             />
                           </button>
+                          <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-5 w-5 text-gray-400 pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+                          />
+                        </svg>
                           {isBookingDropdownOpen && selectedClient && (
                             <>
                               <div
@@ -1764,20 +1779,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                             </>
                           )}
                         </div>
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-                          />
-                        </svg>
                       </>
                     ) : (
                       <div className="bg-white border border-gray-200 rounded p-3 max-h-56 overflow-y-auto">

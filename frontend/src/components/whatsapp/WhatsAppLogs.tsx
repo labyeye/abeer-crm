@@ -16,9 +16,12 @@ import {
   Trash2,
   ListChecks,
   ChevronDown,
+  LayoutTemplate,
+  MessageSquare,
 } from "lucide-react";
 import { whatsappAPI } from "../../services/api";
 import { ACTION_BTN } from "../ui/ActionButton";
+import StatCard from "../ui/StatCard";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -111,6 +114,17 @@ function fmt(date?: string) {
   });
 }
 
+/** Date above time, so three date columns fit without scrolling. */
+function DateTime({ value }: { value?: string }) {
+  const [date, time] = fmt(value).split(/,\s*/);
+  return (
+    <>
+      {date}
+      {time && <span className="block text-gray-400"> {time}</span>}
+    </>
+  );
+}
+
 const STATUS_CONFIG: Record<
   string,
   { label: string; color: string; icon: React.ReactNode }
@@ -156,7 +170,7 @@ function StatusBadge({ status }: { status: string }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.pending;
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}
+      className={`wa-status inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.color}`}
     >
       {cfg.icon}
       {cfg.label}
@@ -343,9 +357,9 @@ const WhatsAppLogs: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center">
+          <div className="w-10 h-10 shrink-0 rounded-xl bg-green-100 flex items-center justify-center">
             <WhatsAppIcon className="w-5 h-5 text-[#25D366]" />
           </div>
           <div>
@@ -355,7 +369,7 @@ const WhatsAppLogs: React.FC = () => {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => {
               setShowNoticeModal(true);
@@ -385,8 +399,9 @@ const WhatsAppLogs: React.FC = () => {
               setShowTemplates(next);
               if (next) fetchTemplates();
             }}
-            className="px-3 py-2 text-sm text-gray-600 border rounded-lg hover:bg-gray-50"
+            className="flex items-center gap-2 px-3 py-2 text-sm text-white bg-primary rounded-lg"
           >
+            <LayoutTemplate className="w-4 h-4" />
             Templates
           </button>
           <button
@@ -558,37 +573,40 @@ const WhatsAppLogs: React.FC = () => {
       {/* Stats cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { key: "total", label: "Total", color: "bg-gray-50 text-gray-700" },
-          { key: "sent", label: "Sent", color: "bg-blue-50 text-blue-700" },
-          {
-            key: "delivered",
-            label: "Delivered",
-            color: "bg-teal-50 text-teal-700",
-          },
-          { key: "read", label: "Read", color: "bg-green-50 text-green-700" },
-          {
-            key: "pending",
-            label: "Pending",
-            color: "bg-yellow-50 text-yellow-700",
-          },
-          { key: "failed", label: "Failed", color: "bg-red-50 text-red-700" },
-        ].map((s) => (
-          <button
-            key={s.key}
-            onClick={() =>
-              s.key !== "total" &&
-              setStatusFilter(statusFilter === s.key ? "all" : s.key)
-            }
-            className={`p-3 rounded-xl text-left transition-all ${s.color} ${
-              statusFilter === s.key ? "ring-2 ring-offset-1 ring-current" : ""
-            } ${s.key !== "total" ? "cursor-pointer hover:opacity-80" : "cursor-default"}`}
-          >
-            <p className="text-xl font-bold">
-              {stats[s.key as keyof Stats] ?? 0}
-            </p>
-            <p className="text-xs font-medium mt-0.5">{s.label}</p>
-          </button>
-        ))}
+          { key: "total", label: "Total", icon: MessageSquare },
+          { key: "sent", label: "Sent", icon: Send },
+          { key: "delivered", label: "Delivered", icon: CheckCircle },
+          { key: "read", label: "Read", icon: Eye },
+          { key: "pending", label: "Pending", icon: Clock },
+          { key: "failed", label: "Failed", icon: AlertCircle },
+        ].map((s) => {
+          const active = s.key !== "total" && statusFilter === s.key;
+          // Clicking a card filters the list; Total (or the same card) clears it.
+          const toggle = () =>
+            setStatusFilter(s.key === "total" || active ? "all" : s.key);
+          return (
+            <div
+              key={s.key}
+              role="button"
+              tabIndex={0}
+              aria-pressed={active}
+              title={s.key === "total" ? "Show all" : `Show ${s.label.toLowerCase()} only`}
+              onClick={toggle}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                toggle();
+              }}
+              className={`wa-stat ${active ? "is-active" : ""}`}
+            >
+              <StatCard
+                title={s.label}
+                value={stats[s.key as keyof Stats] ?? 0}
+                icon={s.icon}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {retryMsg && (
@@ -658,7 +676,8 @@ const WhatsAppLogs: React.FC = () => {
           <button
             key={c.k}
             onClick={() => setCategoryFilter(c.k)}
-            className={`px-4 py-1.5 text-sm rounded-full border ${categoryFilter === c.k ? "bg-gray-900 text-white border-gray-900" : "text-gray-600 hover:bg-gray-50"}`}
+            aria-pressed={categoryFilter === c.k}
+            className={`wa-chip ${categoryFilter === c.k ? "is-active" : ""}`}
           >
             {c.l}
           </button>
@@ -737,7 +756,7 @@ const WhatsAppLogs: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table data-native-bulk="1" className="w-full text-sm">
+            <table data-native-bulk="1" className="wa-table w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
                   {bulkMode && (
@@ -840,15 +859,16 @@ const WhatsAppLogs: React.FC = () => {
                       )}
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                      {fmt(log.sentAt || log.createdAt)}
+                      <DateTime value={log.sentAt || log.createdAt} />
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                      {fmt(log.deliveredAt)}
+                      <DateTime value={log.deliveredAt} />
                     </td>
                     <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                      {fmt(log.readAt)}
+                      <DateTime value={log.readAt} />
                     </td>
                     <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                       {log.canRetry && (
                         <button
                           disabled={retrying !== null}
@@ -873,6 +893,7 @@ const WhatsAppLogs: React.FC = () => {
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
