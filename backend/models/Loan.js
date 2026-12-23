@@ -42,4 +42,6 @@ const loanSchema = new mongoose.Schema(
 
 loanSchema.index({ company: 1, branch: 1 });
 
+loanSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Loan", loanSchema);

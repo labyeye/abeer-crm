@@ -40,6 +40,23 @@ const cookieParser = require("cookie-parser");
 const app = express();
 
 app.use(require("compression")());
+
+// Log slow API calls (and send their duration) so we can see which pages wait on what.
+app.use((req, res, next) => {
+  const started = process.hrtime.bigint();
+  const writeHead = res.writeHead;
+  res.writeHead = function (...args) {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    res.setHeader("Server-Timing", `app;dur=${ms.toFixed(0)}`);
+    res.setHeader("Timing-Allow-Origin", "*");
+    return writeHead.apply(this, args);
+  };
+  res.on("finish", () => {
+    const ms = Number(process.hrtime.bigint() - started) / 1e6;
+    if (ms > 1000) console.warn(`[slow] ${req.method} ${req.originalUrl} ${ms.toFixed(0)}ms`);
+  });
+  next();
+});
 app.use(express.json({ limit: "50mb" }));
 
 app.use(express.urlencoded({ limit: "50mb", extended: true }));

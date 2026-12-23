@@ -1,16 +1,18 @@
+import { lazy, Suspense } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { NotificationProvider } from "./contexts/NotificationContext";
 import { LocationProvider } from "./contexts/LocationContext";
 import LoginPage from "./pages/LoginPage";
-import PublicBookingPdfPage from "./pages/PublicBookingPdfPage";
-import PublicReceivePaymentPdfPage from "./pages/PublicReceivePaymentPdfPage";
-import PublicDuesStatementPage from "./pages/PublicDuesStatementPage";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import AppLoading from "./components/ui/AppLoading";
 import LocationGuard from "./components/location/LocationGuard";
 import FeedbackHost from "./components/ui/Feedback";
 import ExportPreviewHost from "./components/ui/ExportPreviewHost";
+
+const PublicBookingPdfPage = lazy(() => import("./pages/PublicBookingPdfPage"));
+const PublicReceivePaymentPdfPage = lazy(() => import("./pages/PublicReceivePaymentPdfPage"));
+const PublicDuesStatementPage = lazy(() => import("./pages/PublicDuesStatementPage"));
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -39,13 +41,25 @@ function App() {
       "/public/dues-statement",
     );
     if (isPublicBookingPdf) {
-      return <PublicBookingPdfPage />;
+      return (
+        <Suspense fallback={<AppLoading />}>
+          <PublicBookingPdfPage />
+        </Suspense>
+      );
     }
     if (isPublicReceivePaymentPdf) {
-      return <PublicReceivePaymentPdfPage />;
+      return (
+        <Suspense fallback={<AppLoading />}>
+          <PublicReceivePaymentPdfPage />
+        </Suspense>
+      );
     }
     if (isPublicDuesStatement) {
-      return <PublicDuesStatementPage />;
+      return (
+        <Suspense fallback={<AppLoading />}>
+          <PublicDuesStatementPage />
+        </Suspense>
+      );
     }
   }
 

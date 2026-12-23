@@ -245,4 +245,6 @@ quotationSchema.index({ quotationNumber: 1 });
 quotationSchema.index({ status: 1 });
 quotationSchema.index({ "followUp.nextFollowUp": 1 });
 
+quotationSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Quotation", quotationSchema);

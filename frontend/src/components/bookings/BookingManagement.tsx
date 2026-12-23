@@ -38,8 +38,7 @@ import {
   serviceCategoryAPI,
   whatsappAPI,
 } from "../../services/api";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
+import { elementToPdfBlob } from "../../utils/elementToPdf";
 import WhatsAppButton, {
   BookingWhatsAppMenu,
   buildBookingOptions,
@@ -1613,27 +1612,7 @@ const BookingManagement = () => {
         return;
       }
       try {
-        const el = waPdfRef.current;
-        const scale = window.devicePixelRatio || 1;
-        const canvas = await (html2canvas as any)(el, {
-          scale,
-          useCORS: true,
-          logging: false,
-        });
-        const imgData = canvas.toDataURL("image/png");
-        const pdf = new jsPDF("p", "mm", "a4");
-        const pageW = pdf.internal.pageSize.getWidth();
-        const pageH = pdf.internal.pageSize.getHeight();
-        const elW = el.offsetWidth;
-        const elH = el.scrollHeight;
-        const imgH = (elH * pageW) / elW;
-        let y = 0;
-        while (y < imgH) {
-          if (y > 0) pdf.addPage();
-          pdf.addImage(imgData, "PNG", 0, -y, pageW, imgH);
-          y += pageH;
-        }
-        const blob = pdf.output("blob") as unknown as Blob;
+        const blob = await elementToPdfBlob(waPdfRef.current);
         waPdfCallbackRef.current?.resolve(blob);
       } catch (err) {
         waPdfCallbackRef.current?.reject(err as Error);
@@ -1685,29 +1664,7 @@ const BookingManagement = () => {
   // Captures the rendered BookingPDFTemplate and returns a PDF Blob (same as download)
   const captureBookingPdfBlob = async (): Promise<Blob> => {
     if (!pdfRef.current) throw new Error("PDF not rendered");
-    const el = pdfRef.current;
-    const scale = window.devicePixelRatio || 1;
-    const canvas = await html2canvas(el, {
-      scale,
-      useCORS: true,
-      logging: false,
-    } as any);
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF("p", "mm", "a4");
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    // Use the element's CSS pixel dimensions — not the scaled canvas — so proportions
-    // are always correct regardless of devicePixelRatio.
-    const elW = el.offsetWidth;
-    const elH = el.scrollHeight;
-    const imgH = (elH * pageW) / elW;
-    let y = 0;
-    while (y < imgH) {
-      if (y > 0) pdf.addPage();
-      pdf.addImage(imgData, "PNG", 0, -y, pageW, imgH);
-      y += pageH;
-    }
-    return pdf.output("blob") as unknown as Blob;
+    return elementToPdfBlob(pdfRef.current);
   };
 
   const handleExportGST = async (format: "json" | "xls" = "json") => {

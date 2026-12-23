@@ -1,3 +1,4 @@
+import { assetBytes } from "../../utils/assetBytes";
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
@@ -302,8 +303,8 @@ const buildReceiptPdfBytes = async (
 ): Promise<Uint8Array> => {
   try {
     const [templateBytes, fontBytes] = await Promise.all([
-      fetch(moneyReceiptTemplateUrl).then((r) => r.arrayBuffer()),
-      fetch(customFont).then((res) => res.arrayBuffer()),
+      assetBytes(moneyReceiptTemplateUrl),
+      assetBytes(customFont),
     ]);
 
     const doc = await PDFDocument.load(templateBytes);

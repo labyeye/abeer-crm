@@ -6,7 +6,7 @@
  *  1. Bookings with event in exactly 2 days → send event reminders (client + staff),
  *     and again on the event day (assigned staff + professionals only)
  *  2. Pending/enquiry bookings → quotation follow-up: 4 times, once a week, within 30 days of the quotation
- *  3. Clients with outstanding dues → payment follow-up once a week, on Monday from 10 AM IST
+ *  3. Clients with outstanding dues → payment follow-up once a week, on Monday from 7 AM IST
  */
 
 const WhatsAppLog = require("../models/WhatsAppLog");
@@ -83,7 +83,7 @@ function istNow() {
 }
 
 const EVENT_DAY_SEND_HOUR = 7;
-const PAYMENT_FOLLOWUP_SEND_HOUR = 10;
+const PAYMENT_FOLLOWUP_SEND_HOUR = 7; // Monday 7 AM IST
 
 // ─── job implementations ─────────────────────────────────────────────────────
 
@@ -509,7 +509,7 @@ async function processQuotationFollowUps() {
   }
 }
 
-// Payment follow-ups go out once a week, on Monday from 10 AM (India time), for
+// Payment follow-ups go out once a week, on Monday from 7 AM (India time), for
 // as long as the client still owes money.
 async function processPaymentFollowUps() {
   const { weekday, hour } = istNow();
@@ -636,14 +636,21 @@ function start() {
   // Initial run after 60 seconds (give DB time to connect)
   setTimeout(runAllJobs, 60 * 1000);
 
-  // Then every hour
-  _interval = setInterval(runAllJobs, 60 * 60 * 1000);
+  // Then every hour on the hour (+1 min), so "7 AM" jobs go out at 7:01,
+  // not at whatever minute the server happened to start.
+  const HOUR_MS = 60 * 60 * 1000;
+  const untilNextHour = HOUR_MS - (Date.now() % HOUR_MS) + 60 * 1000;
+  _interval = setTimeout(() => {
+    runAllJobs();
+    _interval = setInterval(runAllJobs, HOUR_MS);
+  }, untilNextHour);
 
-  console.log("[WA Scheduler] Started — running hourly");
+  console.log("[WA Scheduler] Started — running hourly, on the hour");
 }
 
 function stop() {
   if (_interval) {
+    clearTimeout(_interval);
     clearInterval(_interval);
     _interval = null;
     console.log("[WA Scheduler] Stopped");

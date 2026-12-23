@@ -70,4 +70,7 @@ paymentSchema.index({ client: 1 });
 paymentSchema.index({ booking: 1 });
 paymentSchema.index({ invoice: 1 });
 
+paymentSchema.index({ date: -1 });
+paymentSchema.index({ client: 1, date: -1 });
+
 module.exports = mongoose.model("Payment", paymentSchema);

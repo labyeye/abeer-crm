@@ -211,4 +211,6 @@ staffSchema.index({ branch: 1 });
 staffSchema.index({ employeeId: 1 });
 staffSchema.index({ userId: 1 });
 
+staffSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Staff", staffSchema);

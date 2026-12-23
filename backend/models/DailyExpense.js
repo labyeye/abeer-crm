@@ -71,4 +71,6 @@ DailyExpenseSchema.pre("validate", function (next) {
   next();
 });
 
+DailyExpenseSchema.index({ date: -1 });
+
 module.exports = mongoose.model("DailyExpense", DailyExpenseSchema);

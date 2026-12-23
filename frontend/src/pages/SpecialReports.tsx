@@ -492,7 +492,7 @@ const SpecialReports = () => {
     if (!canvases || canvases.length === 0) return;
     try {
       if (canvases.length === 1) {
-        setCapturedImage(canvases[0].toDataURL("image/png"));
+        setCapturedImage(canvases[0].toDataURL("image/jpeg", 0.9));
         setShowImagePreviewModal(true);
         return;
       }
@@ -512,7 +512,7 @@ const SpecialReports = () => {
         offset += c.height;
       }
 
-      setCapturedImage(combined.toDataURL("image/png"));
+      setCapturedImage(combined.toDataURL("image/jpeg", 0.9));
       setShowImagePreviewModal(true);
     } catch (err: any) {
       console.error("Preview generation failed:", err);
@@ -3595,7 +3595,7 @@ const SpecialReports = () => {
               <div className="flex items-center gap-2">
                 <a
                   href={capturedImage}
-                  download={`${activeReport}_report_${new Date().toISOString().split("T")[0]}.png`}
+                  download={`${activeReport}_report_${new Date().toISOString().split("T")[0]}.jpg`}
                   className="px-3 py-1 bg-green-600 text-white rounded-lg"
                 >
                   Download

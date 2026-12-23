@@ -14,4 +14,6 @@ const WhatsAppFeedbackSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-module.exports = mongoose.model("WhatsAppFeedback", WhatsAppFeedbackSchema);
+WhatsAppFeedbackSchema.index({ receivedAt: -1 });
+
+module.exports =mongoose.model("WhatsAppFeedback", WhatsAppFeedbackSchema);

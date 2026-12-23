@@ -234,4 +234,6 @@ notificationSchema.index({ status: 1 });
 notificationSchema.index({ scheduledFor: 1 });
 notificationSchema.index({ type: 1 });
 
+notificationSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Notification", notificationSchema);

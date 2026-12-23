@@ -131,4 +131,6 @@ expenseSchema.index({ status: 1 });
 expenseSchema.index({ expenseDate: 1 });
 expenseSchema.index({ category: 1 });
 
+expenseSchema.index({ branch: 1, expenseDate: -1 });
+
 module.exports = mongoose.model("Expense", expenseSchema);

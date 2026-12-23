@@ -67,4 +67,6 @@ const advanceSchema = new mongoose.Schema(
 advanceSchema.index({ staff: 1 });
 advanceSchema.index({ branch: 1 });
 
+advanceSchema.index({ createdAt: -1 });
+
 module.exports = mongoose.model("Advance", advanceSchema);

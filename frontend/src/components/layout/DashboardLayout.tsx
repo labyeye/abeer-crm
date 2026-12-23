@@ -2,6 +2,7 @@ import { useState, useEffect, lazy, Suspense } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import PageSkeleton from "../ui/PageSkeleton";
 
 const Dashboard = lazy(() => import("../dashboard/Dashboard"));
 const StaffManagement = lazy(() => import("../staff/StaffManagement"));
@@ -77,6 +78,7 @@ const DashboardLayout = () => {
   };
 
   const [activeTab, setActiveTab] = useState(getInitialTab());
+  const skeletonVariant = ["dashboard", "analytics"].includes(activeTab) ? "charts" : "page";
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const hasAccess = (allowedRoles: string[]): boolean => {
@@ -349,9 +351,7 @@ const DashboardLayout = () => {
             key={activeTab}
             className={`w-full max-w-full mx-auto ${activeTab === "dashboard" ? "" : "crm-workspace-content"}`}
           >
-            <Suspense
-              fallback={<div className="p-8 text-center text-gray-500">Loading…</div>}
-            >
+            <Suspense fallback={<PageSkeleton variant={skeletonVariant} />}>
               {renderContent()}
             </Suspense>
           </div>

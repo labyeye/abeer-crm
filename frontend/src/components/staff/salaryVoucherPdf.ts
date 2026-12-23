@@ -1,3 +1,4 @@
+import { assetBytes } from "../../utils/assetBytes";
 import { PDFDocument, PDFFont, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import crewSalaryTemplateUrl from "../../images/crewMemberSalary.pdf?url";
@@ -73,8 +74,8 @@ export const buildSalaryVoucherPdfBytes = async (
   data: SalaryVoucherData,
 ): Promise<Uint8Array> => {
   const [templateBytes, fontBytes] = await Promise.all([
-    fetch(crewSalaryTemplateUrl).then((r) => r.arrayBuffer()),
-    fetch(customFont).then((r) => r.arrayBuffer()),
+    assetBytes(crewSalaryTemplateUrl),
+    assetBytes(customFont),
   ]);
   const doc = await PDFDocument.load(templateBytes);
   doc.registerFontkit(fontkit);

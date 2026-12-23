@@ -389,4 +389,7 @@ bookingSchema.index({ "functionDetailsList.date": 1 });
 
 bookingSchema.index({ "services.service": 1 });
 
+bookingSchema.index({ branch: 1, "functionDetails.date": -1 });
+bookingSchema.index({ client: 1, "functionDetails.date": -1 });
+
 module.exports = mongoose.model("Booking", bookingSchema);
