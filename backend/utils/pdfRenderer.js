@@ -117,6 +117,11 @@ async function renderOnce({ path, apiPath, data, pdfOptions }) {
       await page.waitForSelector('[data-pdf-ready="true"]', {
         timeout: STEP_TIMEOUT_MS,
       });
+      await page.evaluate(() =>
+        Promise.all(
+          Array.from(document.images, (img) => img.decode().catch(() => {})),
+        ),
+      );
     } catch (err) {
       if (process.env.BOOKING_PDF_DEBUG) {
         await page

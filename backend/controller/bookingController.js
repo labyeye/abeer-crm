@@ -474,10 +474,17 @@ const getPublicBookingPdfData = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
-    data: booking,
+    data: {
+      ...booking,
+      pdfDesign: await getDocumentDesign(bookingDesignType(booking)),
+    },
   });
 });
 
+const {
+  getDocumentDesign,
+  bookingDesignType,
+} = require("../utils/documentDesigns");
 const {
   generateBookingPdf,
   generateBookingPdfBuffer,

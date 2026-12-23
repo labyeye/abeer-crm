@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const { renderPagePdf } = require("./pdfRenderer");
+const { getDocumentDesign, bookingDesignType } = require("./documentDesigns");
 
 /**
  * Renders the booking PDF with the same BookingPDFTemplate React component
@@ -17,7 +18,10 @@ async function generateBookingPdfBuffer(booking) {
   return renderPagePdf({
     path: `/public/booking-pdf/${booking._id}?token=${token}&renderOnly=1`,
     apiPath: `/bookings/public/${booking._id}/pdf-data`,
-    data: booking,
+    data: {
+      ...booking,
+      pdfDesign: await getDocumentDesign(bookingDesignType(booking)),
+    },
   });
 }
 

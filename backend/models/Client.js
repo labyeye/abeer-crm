@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { nextClientCode } = require("../utils/clientCode");
 
 const clientSchema = new mongoose.Schema(
   {
@@ -7,6 +8,8 @@ const clientSchema = new mongoose.Schema(
       ref: "Branch",
       required: true,
     },
+    // Shown to people as "Client ID", e.g. LABH20261223A. Never changes.
+    clientCode: { type: String, unique: true, sparse: true, immutable: true },
     name: {
       type: String,
       required: true,
@@ -80,5 +83,10 @@ clientSchema.index({ email: 1 });
 
 clientSchema.index({ createdAt: -1 });
 clientSchema.index({ branch: 1, createdAt: -1 });
+
+clientSchema.pre("save", async function () {
+  if (this.isNew && !this.clientCode)
+    this.clientCode = await nextClientCode(this.name, this.createdAt);
+});
 
 module.exports = mongoose.model("Client", clientSchema);

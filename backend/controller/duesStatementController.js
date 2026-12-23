@@ -6,6 +6,7 @@ const Branch = require("../models/Branch");
 const {
   generateDuesStatementPdfBuffer,
 } = require("../utils/duesStatementPdfGenerator");
+const { getDocumentDesign } = require("../utils/documentDesigns");
 const Payment = require("../models/Payment");
 const DailyExpense = require("../models/DailyExpense");
 
@@ -198,6 +199,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
     success: true,
     data: [
       {
+        pdfDesign: await getDocumentDesign("report-client"),
         clientName: client.name,
         clientPhone: client.phone || client.whatsapp || "-",
         bookingCount: bookings.length,
@@ -210,6 +212,7 @@ const getPublicDuesStatementData = asyncHandler(async (req, res) => {
         report: {
           client: {
             _id: client._id,
+            clientCode: client.clientCode,
             name: client.name,
             phone: client.phone,
             whatsapp: client.whatsapp,

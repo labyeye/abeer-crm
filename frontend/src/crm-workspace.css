@@ -4012,7 +4012,25 @@
 #root .crm-activity-card .crm-activity-main strong {
   overflow-wrap: normal;
   word-break: normal;
-  font-size: min(clamp(18px, 1.8vw, 28px), 15cqi);
+  font-size: clamp(16px, 20cqi, clamp(18px, 1.8vw, 26px));
+}
+@media (min-width: 768px) {
+  /* A fixed trend column keeps the numbers the same size on every card. */
+  #root .crm-activity-card:not(.no-trend) {
+    grid-template-columns: 32px minmax(0, 1fr) 58px;
+    gap: 8px;
+  }
+  #root .crm-activity-card:not(.no-trend) .crm-activity-icon {
+    width: 32px;
+    height: 32px;
+  }
+  #root .crm-activity-card .crm-activity-trend {
+    width: 58px;
+  }
+  #root .crm-activity-card .crm-activity-trend span {
+    padding: 3px 5px;
+    font-size: 10px;
+  }
 }
 #root .crm-activity-card.no-trend {
   grid-template-columns: auto minmax(0, 1fr);

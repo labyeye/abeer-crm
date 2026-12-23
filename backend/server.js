@@ -141,6 +141,7 @@ app.use("/api/integrations", integrations);
 app.use("/api/whatsapp", whatsapp);
 app.use("/api/activity-logs", require("./routes/activityLogRoutes"));
 app.use("/api/dues-statement", require("./routes/duesStatementRoutes"));
+app.use("/api/designs", require("./routes/documentDesignRoutes"));
 
 app.use(errorHandler);
 

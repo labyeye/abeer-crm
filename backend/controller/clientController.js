@@ -70,6 +70,7 @@ const getAllClients = asyncHandler(async (req, res) => {
   if (search) {
     query.$or = [
       { name: { $regex: search, $options: "i" } },
+      { clientCode: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
       { "address.city": { $regex: search, $options: "i" } },

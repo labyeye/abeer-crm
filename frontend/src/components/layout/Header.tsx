@@ -115,9 +115,10 @@ const Header: React.FC<HeaderProps> = ({ dashboard = false, title = "Dashboard O
                 <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary-500 to-primary-600 flex items-center justify-center shadow-sm">
                   <span className="text-white font-semibold text-sm">
                     {user?.name
-                      ?.split(" ")
-                      .map((n) => n[0])
-                      .join("")}
+                      ?.split(/[^\p{L}\p{N}]+/u)
+                      .map((n) => n[0] || "")
+                      .join("")
+                      .slice(0, 2)}
                   </span>
                 </div>
               )}
