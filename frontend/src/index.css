@@ -240,8 +240,29 @@
     }
   }
 
-  .page-animate {
-    animation: fadeUp 0.35s ease-out backwards;
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid) {
+    animation: statSlideIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(3) {
+    animation-delay: 0.18s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(4) {
+    animation-delay: 0.27s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(5) {
+    animation-delay: 0.36s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(6) {
+    animation-delay: 0.45s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(7) {
+    animation-delay: 0.54s;
+  }
+  .page-animate > *:not(.fixed):not([role="dialog"]):not(.crm-loading):not(.grid):nth-child(8) {
+    animation-delay: 0.63s;
   }
 
   h2 {
@@ -1025,7 +1046,6 @@ div.fixed.inset-0[class*="bg-black"]:not([class*="hidden"]) {
 div.fixed.inset-0[class*="bg-black"] > * {
   margin-top: auto !important;
   margin-bottom: auto !important;
-  max-height: none !important;
   animation: modalSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes overlayFade {
@@ -1047,32 +1067,48 @@ div.fixed.inset-0[class*="bg-black"] > * {
   }
 }
 
+.crm-reveal-item {
+  animation: statSlideIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--reveal-i, 0) * 0.28s) backwards !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-reveal-item {
+    animation: none !important;
+  }
+}
+
 /* 8. Stat cards slide in when the page opens */
 .stat-card-in {
-  animation: statSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: statSlideIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .grid > .stat-card-in:nth-child(2) {
-  animation-delay: 0.06s;
+  animation-delay: 0.09s;
 }
 .grid > .stat-card-in:nth-child(3) {
-  animation-delay: 0.12s;
-}
-.grid > .stat-card-in:nth-child(4) {
   animation-delay: 0.18s;
 }
+.grid > .stat-card-in:nth-child(4) {
+  animation-delay: 0.27s;
+}
 .grid > .stat-card-in:nth-child(5) {
-  animation-delay: 0.24s;
+  animation-delay: 0.36s;
 }
 .grid > .stat-card-in:nth-child(6) {
-  animation-delay: 0.3s;
+  animation-delay: 0.45s;
+}
+.grid > .stat-card-in:nth-child(7) {
+  animation-delay: 0.54s;
+}
+.grid > .stat-card-in:nth-child(8) {
+  animation-delay: 0.63s;
 }
 @keyframes statSlideIn {
   from {
-    transform: translateX(-40px);
+    transform: translateY(24px);
     opacity: 0;
   }
   to {
-    transform: translateX(0);
+    transform: translateY(0);
     opacity: 1;
   }
 }
@@ -1097,6 +1133,14 @@ div.fixed.inset-0[class*="bg-black"]:not([class*="hidden"]) {
   align-items: center;
   justify-content: center;
   overflow-y: auto;
+}
+
+/* Form modals: keep scrolling inside the modal box itself */
+div.fixed.inset-0[class*="bg-black"]:not([class*="hidden"]):has(form) > :is(div, section):not(.overflow-hidden) {
+  max-height: 90vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Phone: Export and the page's action buttons share one row. */

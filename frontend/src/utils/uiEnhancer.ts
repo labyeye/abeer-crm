@@ -195,6 +195,39 @@ function limitDigits(e: Event) {
     )!.set!.call(t, clean);
 }
 
+function staggerPageReveals() {
+  const roots = document.querySelectorAll<HTMLElement>(
+    ".page-animate:not(.crm-loading), .crm-dashboard:not(.crm-loading)",
+  );
+  roots.forEach((root) => {
+    const selector = [
+      ".crm-activity-card",
+      ".stat-card-in",
+      ".crm-chart-grid > div",
+      ".crm-table-section",
+      ".grid > .bg-white:not(.fixed)",
+      ".overflow-x-auto",
+      ":scope > *:not(.fixed):not([role='dialog']):not(.crm-loading):not(.grid):not(.crm-table-section)",
+    ].join(", ");
+    const candidates = Array.from(root.querySelectorAll<HTMLElement>(selector));
+    const filtered = candidates.filter((el) => {
+      if (el.closest(".fixed, [role='dialog'], .crm-loading")) return false;
+      // Avoid animating both a parent container and a child reveal item inside it
+      return !candidates.some(
+        (other) => other !== el && other.contains(el),
+      );
+    });
+    let nextIdx = 0;
+    filtered.forEach((el) => {
+      if (!el.dataset.revealTagged) {
+        el.dataset.revealTagged = "1";
+        el.style.setProperty("--reveal-i", String(nextIdx++));
+        el.classList.add("crm-reveal-item");
+      }
+    });
+  });
+}
+
 function tagStatCards() {
   document
     .querySelectorAll<HTMLElement>(".grid:not([data-sc])")
@@ -1047,9 +1080,14 @@ export function installUiEnhancer() {
       markCardTables();
     }, 120);
   };
-  new MutationObserver(run).observe(document.body, {
+  const onMutate = () => {
+    staggerPageReveals();
+    run();
+  };
+  new MutationObserver(onMutate).observe(document.body, {
     childList: true,
     subtree: true,
   });
+  staggerPageReveals();
   run();
 }

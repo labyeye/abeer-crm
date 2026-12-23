@@ -325,6 +325,10 @@ const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
                 stroke="#F98125"
                 strokeWidth={3}
                 dot={{ r: 3 }}
+                isAnimationActive={true}
+                animationDuration={1500}
+                animationBegin={0}
+                animationEasing="ease-out"
               />
               <Line
                 type="monotone"
@@ -333,6 +337,10 @@ const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
                 stroke="#000000"
                 strokeWidth={3}
                 dot={{ r: 3 }}
+                isAnimationActive={true}
+                animationDuration={1500}
+                animationBegin={250}
+                animationEasing="ease-out"
               />
               <Line
                 type="monotone"
@@ -341,6 +349,10 @@ const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
                 stroke="#2563EB"
                 strokeWidth={3}
                 dot={{ r: 3 }}
+                isAnimationActive={true}
+                animationDuration={1500}
+                animationBegin={500}
+                animationEasing="ease-out"
               />
             </LineChart>
           </ResponsiveContainer>
@@ -434,18 +446,30 @@ const MonthlyBookingChart = ({
                   name="Confirmed"
                   stackId="status"
                   fill="#168b87"
+                  isAnimationActive={true}
+                  animationDuration={1400}
+                  animationBegin={0}
+                  animationEasing="ease-out"
                 />
                 <Bar
                   dataKey="completed"
                   name="Completed"
                   stackId="status"
                   fill="#80b9a7"
+                  isAnimationActive={true}
+                  animationDuration={1400}
+                  animationBegin={180}
+                  animationEasing="ease-out"
                 />
                 <Bar
                   dataKey="cancelled"
                   name="Cancelled"
                   stackId="status"
                   fill="#d78978"
+                  isAnimationActive={true}
+                  animationDuration={1400}
+                  animationBegin={360}
+                  animationEasing="ease-out"
                 />
                 <Bar
                   dataKey="other"
@@ -453,6 +477,10 @@ const MonthlyBookingChart = ({
                   stackId="status"
                   fill="#668e83"
                   radius={[4, 4, 0, 0]}
+                  isAnimationActive={true}
+                  animationDuration={1400}
+                  animationBegin={540}
+                  animationEasing="ease-out"
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
               </>
@@ -462,6 +490,9 @@ const MonthlyBookingChart = ({
                 name="Bookings"
                 fill="#168b87"
                 radius={[6, 6, 0, 0]}
+                isAnimationActive={true}
+                animationDuration={1400}
+                animationEasing="ease-out"
               />
             )}
           </BarChart>
@@ -501,48 +532,66 @@ const rollingMetric = <T,>(
   };
 };
 
+// In-flight request deduplication map so parallel Dashboard effects never fire
+// identical API queries twice.
+const inFlightRequests = new Map<string, Promise<any>>();
+function dedupedGet<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const existing = inFlightRequests.get(key);
+  if (existing) return existing as Promise<T>;
+  const promise = fetcher().finally(() => {
+    inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, promise);
+  return promise;
+}
+
 const BookingActivityCards = ({ bookings }: { bookings: BookingStat[] }) => {
   const cards = useMemo(() => {
     const end = Date.now();
     const day = 86400000;
     const start = end - 30 * day;
     const previousStart = start - 30 * day;
-    const metrics = [
-      { title: "Bookings", icon: Calendar, amount: (b: BookingStat) => 1 },
-      {
-        title: "Confirmed",
-        icon: CheckCircle,
-        amount: (b: BookingStat) =>
-          Number(String(b.status).toLowerCase() === "confirmed"),
-      },
-      {
-        title: "Completed",
-        icon: CheckCircle,
-        amount: (b: BookingStat) =>
-          Number(String(b.status).toLowerCase() === "completed"),
-      },
-      {
-        title: "Booking value",
-        icon: IndianRupee,
-        amount: (b: BookingStat) =>
-          isRevenueBooking(b) ? Number(b.pricing?.totalAmount) || 0 : 0,
-      },
+    const bucketSize = 3 * day;
+
+    const acc = [
+      { title: "Bookings", icon: Calendar, current: 0, previous: 0, bars: Array<number>(10).fill(0) },
+      { title: "Confirmed", icon: CheckCircle, current: 0, previous: 0, bars: Array<number>(10).fill(0) },
+      { title: "Completed", icon: CheckCircle, current: 0, previous: 0, bars: Array<number>(10).fill(0) },
+      { title: "Booking value", icon: IndianRupee, current: 0, previous: 0, bars: Array<number>(10).fill(0) },
     ];
-    return metrics.map((metric) => {
-      let current = 0;
-      let previous = 0;
-      const bars = Array<number>(10).fill(0);
-      bookings.forEach((booking) => {
-        const time = new Date(booking.createdAt).getTime();
-        const amount = metric.amount(booking);
-        if (time >= start && time <= end) {
-          current += amount;
-          const index = Math.min(9, Math.floor((time - start) / (3 * day)));
-          bars[index] += amount;
-        } else if (time >= previousStart && time < start) previous += amount;
-      });
-      return { ...metric, current, previous, bars };
-    });
+
+    // Single O(N) pass: parse timestamp once and update all 4 metric buckets together
+    for (let i = 0; i < bookings.length; i++) {
+      const booking = bookings[i];
+      const time = new Date(booking.createdAt).getTime();
+      if (!Number.isFinite(time)) continue;
+
+      const isCurr = time >= start && time <= end;
+      const isPrev = !isCurr && time >= previousStart && time < start;
+      if (!isCurr && !isPrev) continue;
+
+      const status = String(booking.status).toLowerCase();
+      const confirmedVal = status === "confirmed" ? 1 : 0;
+      const completedVal = status === "completed" ? 1 : 0;
+      const revenueVal = isRevenueBooking(booking)
+        ? Number(booking.pricing?.totalAmount) || 0
+        : 0;
+      const vals = [1, confirmedVal, completedVal, revenueVal];
+
+      if (isCurr) {
+        const bucketIdx = Math.min(9, Math.floor((time - start) / bucketSize));
+        for (let m = 0; m < 4; m++) {
+          acc[m].current += vals[m];
+          acc[m].bars[bucketIdx] += vals[m];
+        }
+      } else {
+        for (let m = 0; m < 4; m++) {
+          acc[m].previous += vals[m];
+        }
+      }
+    }
+
+    return acc;
   }, [bookings]);
 
   return (
@@ -557,7 +606,6 @@ const BookingActivityCards = ({ bookings }: { bookings: BookingStat[] }) => {
             title={title}
             icon={Icon}
             value={`${title === "Booking value" ? "₹" : ""}${Math.round(current).toLocaleString("en-IN")}`}
-            detail="Last 30 days"
             percent={percent}
             bars={bars}
           />
@@ -600,10 +648,13 @@ const Dashboard = () => {
   const [comparisonPayments, setComparisonPayments] = useState<any[] | null>(
     null,
   );
+  const [comparisonPaymentsReady, setComparisonPaymentsReady] =
+    useState(false);
   const [comparisonCosts, setComparisonCosts] = useState<{
     expenses: any[];
     fixed: any[];
   } | null>(null);
+  const [comparisonCostsReady, setComparisonCostsReady] = useState(false);
   const [revenueTrend, setRevenueTrend] = useState<
     Array<{ month: string; value: number }>
   >([]);
@@ -867,16 +918,39 @@ const Dashboard = () => {
     setBookingActivityReady(false);
     setBookingActivityFailed(false);
     const loadBookings = async () => {
-      const all: BookingStat[] = [];
-      const limit = 100;
-      for (let page = 1; !cancelled; page++) {
-        const response: any = await bookingAPI.getBookings({ limit, page });
-        const rows = Array.isArray(response?.data) ? response.data : [];
-        all.push(...rows);
-        const total =
-          typeof response?.total === "number" ? response.total : undefined;
-        if (rows.length < limit || (total !== undefined && all.length >= total))
-          break;
+      const limit = 1000;
+      const firstResponse: any = await bookingAPI.getBookings({
+        limit,
+        page: 1,
+      });
+      if (cancelled) return;
+      const firstRows = Array.isArray(firstResponse?.data)
+        ? firstResponse.data
+        : [];
+      const total =
+        typeof firstResponse?.total === "number"
+          ? firstResponse.total
+          : firstRows.length;
+
+      let all: BookingStat[] = [...firstRows];
+      if (firstRows.length === limit && total > limit) {
+        const totalPages = Math.ceil(total / limit);
+        const remainingPages = Array.from(
+          { length: totalPages - 1 },
+          (_, i) => i + 2,
+        );
+        const restResponses = await Promise.all(
+          remainingPages.map((page) =>
+            bookingAPI.getBookings({ limit, page }),
+          ),
+        );
+        if (cancelled) return;
+        for (const res of restResponses) {
+          const rows = Array.isArray((res as any)?.data)
+            ? (res as any).data
+            : [];
+          all = all.concat(rows);
+        }
       }
       if (!cancelled) {
         setRevenueBookings(all);
@@ -899,6 +973,7 @@ const Dashboard = () => {
     if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
     let cancelled = false;
     setComparisonPayments(null);
+    setComparisonPaymentsReady(false);
     const end = new Date();
     const start = new Date(end.getTime() - 60 * 86400000);
     paymentAPI
@@ -914,6 +989,9 @@ const Dashboard = () => {
       })
       .catch(() => {
         /* Comparison remains unavailable. */
+      })
+      .finally(() => {
+        if (!cancelled) setComparisonPaymentsReady(true);
       });
     return () => {
       cancelled = true;
@@ -924,6 +1002,7 @@ const Dashboard = () => {
     if (!hasAnyRole(["chairman", "company_admin", "branch_head"])) return;
     let cancelled = false;
     setComparisonCosts(null);
+    setComparisonCostsReady(false);
     const end = new Date();
     const start = new Date(end.getTime() - 60 * 86400000);
     const range = {
@@ -939,7 +1018,7 @@ const Dashboard = () => {
       expenseAPI.getExpenses(range),
       dailyExpensesAPI.getExpenses({ ...range, limit: 5000 }),
       fixedExpenseAPI.getFixedExpenses({ limit: 1000 }),
-      reimbursementAPI.getReimbursements(),
+      dedupedGet("reimbursements", () => reimbursementAPI.getReimbursements()),
       loanAPI.listLoans({ limit: 200 }),
       staffAPI.getAllSalaries({ limit: 2000 }),
     ])
@@ -992,6 +1071,9 @@ const Dashboard = () => {
       })
       .catch(() => {
         /* Keep existing monthly totals if history is unavailable. */
+      })
+      .finally(() => {
+        if (!cancelled) setComparisonCostsReady(true);
       });
     return () => {
       cancelled = true;
@@ -1110,7 +1192,7 @@ const Dashboard = () => {
           }),
           fixedExpenseAPI.getMonthlyTotal(fixedExpenseParams),
           fixedExpenseAPI.getMonthlyStatus(fixedExpenseParams),
-          reimbursementAPI.getReimbursements(),
+          dedupedGet("reimbursements", () => reimbursementAPI.getReimbursements()),
           loanAPI.listLoans({ limit: 100 }),
           staffAPI.getAllSalaries({
             month: today.getMonth() + 1,
@@ -1541,17 +1623,66 @@ const Dashboard = () => {
       !bookingActivityReady
     )
       return null;
-    const bookingDate = (b: BookingStat) => b.createdAt;
+
+    // Single O(N) pass over revenueBookings for bookings, active, and revenue metrics
+    const end = Date.now();
+    const day = 86400000;
+    const start = end - 30 * day;
+    const previousStart = start - 30 * day;
+    const bucketSize = 3 * day;
+
+    let bCurr = 0, bPrev = 0;
+    let aCurr = 0, aPrev = 0;
+    let rCurr = 0, rPrev = 0;
+    const bBars = Array<number>(10).fill(0);
+    const aBars = Array<number>(10).fill(0);
+    const rBars = Array<number>(10).fill(0);
+
+    for (let i = 0; i < revenueBookings.length; i++) {
+      const b = revenueBookings[i];
+      if (!b.createdAt) continue;
+      const time = new Date(String(b.createdAt)).getTime();
+      if (!Number.isFinite(time)) continue;
+
+      const isCurr = time >= start && time <= end;
+      const isPrev = !isCurr && time >= previousStart && time < start;
+      if (!isCurr && !isPrev) continue;
+
+      const status = String(b.status).toLowerCase();
+      const isActive = status === "in_progress" || status === "confirmed" ? 1 : 0;
+      const rev = isRevenueBooking(b) ? Number(b.pricing?.totalAmount) || 0 : 0;
+
+      if (isCurr) {
+        const idx = Math.min(9, Math.floor((time - start) / bucketSize));
+        bCurr += 1;
+        bBars[idx] += 1;
+        aCurr += isActive;
+        aBars[idx] += isActive;
+        rCurr += rev;
+        rBars[idx] += rev;
+      } else {
+        bPrev += 1;
+        aPrev += isActive;
+        rPrev += rev;
+      }
+    }
+
     const metrics = {
-      bookings: rollingMetric(revenueBookings, bookingDate, () => 1),
-      active: rollingMetric(revenueBookings, bookingDate, (b) =>
-        Number(
-          ["in_progress", "confirmed"].includes(String(b.status).toLowerCase()),
-        ),
-      ),
-      revenue: rollingMetric(revenueBookings, bookingDate, (b) =>
-        isRevenueBooking(b) ? Number(b.pricing?.totalAmount) || 0 : 0,
-      ),
+      bookings: {
+        current: bCurr,
+        percent: bPrev ? ((bCurr - bPrev) / bPrev) * 100 : null,
+        bars: bBars,
+      },
+      active: {
+        current: aCurr,
+        percent: aPrev ? ((aCurr - aPrev) / aPrev) * 100 : null,
+        bars: aBars,
+      },
+      revenue: {
+        current: rCurr,
+        percent: rPrev ? ((rCurr - rPrev) / rPrev) * 100 : null,
+        bars: rBars,
+      },
       income:
         comparisonPayments &&
         rollingMetric(
@@ -1942,7 +2073,8 @@ const Dashboard = () => {
                 stroke="#F98125"
                 strokeWidth={3}
                 fill="url(#colorRevenue)"
-                animationDuration={1000}
+                animationDuration={1500}
+                animationEasing="ease-out"
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -1951,19 +2083,16 @@ const Dashboard = () => {
     );
   };
 
+  const isExecutive = hasAnyRole(["chairman", "company_admin", "branch_head"]);
   const dashboardReady =
     !loading &&
-    (!hasAnyRole(["chairman", "company_admin", "branch_head"]) ||
-      bookingActivityReady ||
-      bookingActivityFailed);
+    (!isExecutive ||
+      ((bookingActivityReady || bookingActivityFailed) &&
+        comparisonPaymentsReady &&
+        comparisonCostsReady));
   const hiddenColumnRules = useEmptyTableColumns(dashboardRef, dashboardReady);
 
-  if (
-    loading ||
-    (hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
-      !bookingActivityReady &&
-      !bookingActivityFailed)
-  ) {
+  if (!dashboardReady) {
     return (
       <div
         className="crm-dashboard crm-loading space-y-6"
@@ -2001,10 +2130,9 @@ const Dashboard = () => {
   return (
     <div ref={dashboardRef} className="crm-dashboard space-y-6 page-animate">
       {hiddenColumnRules && <style>{hiddenColumnRules}</style>}
-      {hasAnyRole(["chairman", "company_admin", "branch_head"]) &&
-        bookingActivityReady && (
-          <BookingActivityCards bookings={revenueBookings} />
-        )}
+      {isExecutive && bookingActivityReady && (
+        <BookingActivityCards bookings={revenueBookings} />
+      )}
       {}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
         {statsWithPayments.map((stat, index) => {
@@ -2039,7 +2167,6 @@ const Dashboard = () => {
               title={title}
               value={`${currency ? "₹" : ""}${Math.round(metric.current).toLocaleString("en-IN")}`}
               icon={stat.icon}
-              detail="Last 30 days"
               percent={metric.percent}
               bars={metric.bars}
             />
@@ -2051,7 +2178,6 @@ const Dashboard = () => {
           <StatCard
             dashboard
             title="Expenses"
-            detail="Last 30 days"
             value={`₹${Math.round(dashboardStats.expenses.current).toLocaleString("en-IN")}`}
             icon={TrendingUp}
             percent={dashboardStats.expenses.percent}
@@ -2075,7 +2201,6 @@ const Dashboard = () => {
           <StatCard
             dashboard
             title="Fixed & loan payments"
-            detail="Last 30 days"
             value={`₹${Math.round(dashboardStats.fixed.current).toLocaleString("en-IN")}`}
             icon={IndianRupee}
             percent={dashboardStats.fixed.percent}

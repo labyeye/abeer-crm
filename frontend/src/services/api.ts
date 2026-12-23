@@ -62,7 +62,7 @@ const VITE_API_URL = (
 type APIData = Record<string, unknown>;
 
 const api = axios.create({
-  baseURL: VITE_API_URL || "https://backend.abeerobserver.in/api",
+  baseURL: VITE_API_URL || "http://localhost:3500/api",
   headers: {
     "Content-Type": "application/json",
   },
@@ -1224,7 +1224,8 @@ export const activityAPI = {
 
 export const whatsappAPI = {
   getInbox: async () => (await api.get("/whatsapp/inbox")).data,
-  getInboxMessages: async (phone: string) => (await api.get(`/whatsapp/inbox/${phone}`)).data,
+  getInboxMessages: async (phone: string) =>
+    (await api.get(`/whatsapp/inbox/${phone}`)).data,
   sendInboxReply: async (phone: string, text: string) =>
     (await api.post(`/whatsapp/inbox/${phone}`, { text })).data,
   send: async (data: {

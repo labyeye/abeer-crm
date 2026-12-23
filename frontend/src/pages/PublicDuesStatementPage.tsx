@@ -4,7 +4,7 @@ import { buildLifetimeClientReport } from "../utils/lifetimeClientReport";
 
 const API_BASE =
   (import.meta as unknown as { env?: { VITE_API_URL?: string } })?.env
-    ?.VITE_API_URL || "https://backend.abeerobserver.in/api";
+    ?.VITE_API_URL || "http://localhost:3500/api";
 
 const PublicDuesStatementPage = () => {
   const [loading, setLoading] = useState(true);

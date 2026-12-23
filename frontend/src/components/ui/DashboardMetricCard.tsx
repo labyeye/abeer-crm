@@ -10,7 +10,7 @@ interface DashboardMetricCardProps {
 }
 
 const DashboardMetricCard = ({
-  title, value, icon: Icon, detail = "Current total", percent, bars,
+  title, value, icon: Icon, detail, percent, bars,
 }: DashboardMetricCardProps) => {
   const maximum = Math.max(...(bars || []), 1);
   return (

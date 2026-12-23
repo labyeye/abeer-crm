@@ -319,50 +319,55 @@ const Sidebar: React.FC<SidebarProps> = ({
         {}
         <nav aria-label="Main navigation" className="flex-1 px-3 overflow-y-auto">
           <div className="crm-nav-groups">
-            {groups.map((group) => {
-              const items = filteredMenuItems.filter((item) => group.ids.includes(item.id));
-              if (!items.length) return null;
-              const isCollapsed = collapsed.includes(group.name);
-              return (
-                <section key={group.name} className="crm-nav-group">
-                  <button
-                    className="crm-group-toggle"
-                    aria-expanded={!isCollapsed}
-                    onClick={() => setCollapsed((previous) =>
-                      previous.includes(group.name)
-                        ? previous.filter((name) => name !== group.name)
-                        : [...previous, group.name]
-                    )}
-                  >
-                    <span>{group.name}</span>
-                    <ChevronDown size={13} className={isCollapsed ? "-rotate-90" : ""} />
-                  </button>
-                  <div className={`crm-group-content ${isCollapsed ? "is-collapsed" : ""}`} aria-hidden={isCollapsed}>
-                    <div className="crm-group-inner">
-                  {items.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        tabIndex={isCollapsed ? -1 : undefined}
-                        aria-current={isActive ? "page" : undefined}
-                        onClick={() => {
-                          setActiveTab(item.id);
-                          setIsOpen(false);
-                        }}
-                        className={`crm-nav-item ${isActive ? "is-active" : ""}`}
-                      >
-                        <span className="crm-nav-icon"><Icon size={16} /></span>
-                        <span className="text-[13px] font-medium">{item.name}</span>
-                      </button>
-                    );
-                  })}
+            {(() => {
+              let navIndex = 0;
+              return groups.map((group) => {
+                const items = filteredMenuItems.filter((item) => group.ids.includes(item.id));
+                if (!items.length) return null;
+                const isCollapsed = collapsed.includes(group.name);
+                return (
+                  <section key={group.name} className="crm-nav-group">
+                    <button
+                      className="crm-group-toggle"
+                      aria-expanded={!isCollapsed}
+                      onClick={() => setCollapsed((previous) =>
+                        previous.includes(group.name)
+                          ? previous.filter((name) => name !== group.name)
+                          : [...previous, group.name]
+                      )}
+                    >
+                      <span>{group.name}</span>
+                      <ChevronDown size={13} className={isCollapsed ? "-rotate-90" : ""} />
+                    </button>
+                    <div className={`crm-group-content ${isCollapsed ? "is-collapsed" : ""}`} aria-hidden={isCollapsed}>
+                      <div className="crm-group-inner">
+                    {items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = activeTab === item.id;
+                      const currentIndex = navIndex++;
+                      return (
+                        <button
+                          key={item.id}
+                          tabIndex={isCollapsed ? -1 : undefined}
+                          aria-current={isActive ? "page" : undefined}
+                          style={{ "--nav-i": currentIndex } as React.CSSProperties}
+                          onClick={() => {
+                            setActiveTab(item.id);
+                            setIsOpen(false);
+                          }}
+                          className={`crm-nav-item ${isActive ? "is-active" : ""}`}
+                        >
+                          <span className="crm-nav-icon"><Icon size={16} /></span>
+                          <span className="text-[13px] font-medium">{item.name}</span>
+                        </button>
+                      );
+                    })}
+                      </div>
                     </div>
-                  </div>
-                </section>
-              );
-            })}
+                  </section>
+                );
+              });
+            })()}
           </div>
         </nav>
       </div>
