@@ -1093,7 +1093,7 @@
   top: calc(100% + 6px);
   right: 0;
   min-width: 180px;
-  z-index: 55;
+  z-index: 45;
   padding: 6px;
   background: #f5faf6;
   color: #24484a;
@@ -1870,7 +1870,7 @@
   display: block;
   position: relative;
   flex: 0 0 auto;
-  z-index: 65;
+  z-index: 40; /* must stay below page dialogs (z-50) */
 }
 #root .booking-filter-menu > .crm-client-filter-trigger {
   border-radius: 9999px !important;
@@ -2168,7 +2168,7 @@
   left: auto;
   right: 0;
   min-width: 240px;
-  z-index: 70;
+  z-index: 45;
 }
 #root .payment-filter-panel input {
   padding: 6px 8px;
