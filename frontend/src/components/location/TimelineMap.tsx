@@ -192,7 +192,7 @@ const TimelineMap: React.FC<TimelineMapProps> = ({
   );
 
   return (
-    <div className="relative w-full h-full rounded-lg overflow-hidden shadow-lg">
+    <div className="relative isolate w-full h-full rounded-lg overflow-hidden shadow-lg">
       <MapContainer
         center={[startPoint.lat, startPoint.lng]}
         zoom={13}

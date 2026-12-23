@@ -138,7 +138,7 @@ const LiveLocationMap: React.FC<LiveLocationMapProps> = ({
   const pulseMarker = createPulseMarker("#10b981");
 
   return (
-    <div className="relative w-full h-full rounded-lg overflow-hidden shadow-lg">
+    <div className="relative isolate w-full h-full rounded-lg overflow-hidden shadow-lg">
       <MapContainer
         center={mapCenter}
         zoom={mapZoom}

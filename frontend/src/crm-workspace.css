@@ -1870,7 +1870,7 @@
   display: block;
   position: relative;
   flex: 0 0 auto;
-  z-index: 40; /* must stay below page dialogs (z-50) */
+  z-index: 15; /* below the mobile sidebar (20-30) and page dialogs (50) */
 }
 #root .booking-filter-menu > .crm-client-filter-trigger {
   border-radius: 9999px !important;
