@@ -1976,6 +1976,7 @@ type ClientReportRow = {
   serviceName: string;
   serviceType: string[];
   amountForService: number | null;
+  totalBookingAmount?: number;
   assignedBooking?: string;
   professionalPaidAmount?: number;
   inventoryName?: string;
@@ -2030,10 +2031,12 @@ export const ClientReportPDF = forwardRef<HTMLDivElement, ClientReportPDFProps>(
     let openingBalance = 0;
 
     (bookingRows || []).forEach((row: any) => {
-      if (row.amountForService && row.amountForService > 0) {
+      // A booking saved without any price still belongs in the ledger.
+      const unpriced = !(Number(row.totalBookingAmount) > 0);
+      if (row.amountForService > 0 || unpriced) {
         ledgerTransactions.push({
           date: row.bookingDate,
-          particulars: `Service - ${row.serviceName || row.serviceNeeded || "Service"}${row.serviceType ? ` ${row.serviceType}` : ""}`,
+          particulars: `Service - ${row.serviceName || row.serviceNeeded || "Service"}${row.serviceType ? ` ${row.serviceType}` : ""}${row.amountForService > 0 ? "" : " (amount not entered)"}`,
           voucherType: "Sales",
           voucherNo: row.bookingNumber || "-",
           debit: Number(row.amountForService) || 0,

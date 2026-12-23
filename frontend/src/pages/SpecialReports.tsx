@@ -1667,6 +1667,7 @@ const SpecialReports = () => {
                   paymentStatus:
                     r.paymentStatus || r.booking?.paymentStatus || "pending",
                   amountForService: Number(r.amountForService) || 0,
+                  totalBookingAmount: Number(r.totalBookingAmount) || 0,
                 });
               } else {
                 serviceRows.push(r);
