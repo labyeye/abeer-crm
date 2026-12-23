@@ -72,12 +72,8 @@ exports.protect = async (req, res, next) => {
 
 exports.authorize = (...roles) => {
   return async (req, res, next) => {
-    let freshUser = await User.findById(req.user._id);
-    if (!freshUser) {
-      const Client = require("../models/Client");
-      freshUser = await Client.findById(req.user._id);
-      if (freshUser && !freshUser.role) freshUser.role = "client";
-    }
+    // `protect` has just loaded this user, so don't query the database again.
+    const freshUser = req.user;
 
     if (!freshUser) {
       return next(new ErrorResponse("User not found", 401));

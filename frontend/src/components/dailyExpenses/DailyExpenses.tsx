@@ -15,7 +15,7 @@ import {
   X,
   UserRound,
 } from "lucide-react";
-import { dailyExpensesAPI, branchAPI, clientAPI } from "../../services/api";
+import { dailyExpensesAPI, branchAPI, clientAPI, withPhotos } from "../../services/api";
 import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
@@ -189,6 +189,11 @@ const DailyExpenses = () => {
       const res = await dailyExpensesAPI.getExpenses();
       const list = (res && (res.data || res)) || [];
       setExpenses(list);
+      // Rows first; photos fill in when they arrive.
+      dailyExpensesAPI
+        .getPhotos()
+        .then((photos) => setExpenses((rows) => withPhotos(rows, "paidBy", photos)))
+        .catch(() => {});
     } catch (err) {
       addNotification({
         type: "error",

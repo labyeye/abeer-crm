@@ -210,6 +210,7 @@ const staffSchema = new mongoose.Schema({
 staffSchema.index({ branch: 1 });
 staffSchema.index({ employeeId: 1 });
 staffSchema.index({ userId: 1 });
+staffSchema.index({ user: 1 });
 
 staffSchema.index({ createdAt: -1 });
 

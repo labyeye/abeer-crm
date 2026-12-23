@@ -1,3 +1,4 @@
+import { resizeImage } from "../../utils/resizeImage";
 import IndiaAddressFields from "../common/IndiaAddressFields";
 import { distinctBranchCode } from "../../utils/branchLabel";
 import PageSkeleton from "../ui/PageSkeleton";
@@ -1580,11 +1581,9 @@ const StaffManagement = () => {
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        setStaffPhoto(reader.result as string);
-                      };
-                      reader.readAsDataURL(file);
+                      resizeImage(file)
+                        .then(setStaffPhoto)
+                        .catch(() => alert("Unable to read this image. Please choose a JPG or PNG."));
                     }
                   }}
                   className="mb-4"

@@ -330,16 +330,31 @@ exports.getReimbursements = asyncHandler(async (req, res, next) => {
     }
   }
 
+  // ?photos=only: each staff photo once, loaded after the rows.
+  if (req.query.photos === "only") {
+    const staffIds = await Reimbursement.distinct("staff", filter);
+    const people = await Staff.find({ _id: { $in: staffIds.filter(Boolean) } })
+      .select("avatarUrl")
+      .lean();
+    return res.status(200).json({
+      success: true,
+      photos: Object.fromEntries(
+        people.filter((p) => p.avatarUrl).map((p) => [String(p._id), p.avatarUrl]),
+      ),
+    });
+  }
+
   const skip = (parseInt(page) - 1) * parseInt(limit);
 
   const reimbursements = await Reimbursement.find(filter)
-    .populate("staff", "name employeeId designation phone email avatarUrl")
+    .populate("staff", "name employeeId designation phone email")
     .populate("client", "name phone email")
     .populate("booking", "bookingNumber functionDetails client")
     .populate("branch", "name code")
     .sort({ createdAt: -1 })
     .skip(skip)
-    .limit(parseInt(limit));
+    .limit(parseInt(limit))
+    .lean();
 
   const total = await Reimbursement.countDocuments(filter);
 

@@ -25,6 +25,7 @@ import {
   clientAPI,
   bookingAPI,
   branchAPI,
+  withPhotos,
 } from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -247,6 +248,11 @@ const ReimbursementManagement: React.FC = () => {
             ? reimbursementsRes.data
             : reimbursementsRes.data?.data || [],
       );
+      // Rows first; photos fill in when they arrive.
+      reimbursementAPI
+        .getPhotos(params)
+        .then((photos) => setReimbursements((rows) => withPhotos(rows, "staff", photos)))
+        .catch(() => {});
       setStaff(
         Array.isArray(staffRes)
           ? staffRes

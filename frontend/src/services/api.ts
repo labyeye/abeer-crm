@@ -772,6 +772,13 @@ export const taskAPI = {
   },
 };
 
+// Photos load separately, after the rows are on screen: { personId: photo }.
+export const withPhotos = <T,>(rows: T[], field: "paidBy" | "staff", photos: Record<string, string>): T[] =>
+  rows.map((row: any) => {
+    const photo = photos[row?.[field]?._id];
+    return photo ? { ...row, [field]: { ...row[field], avatarUrl: photo } } : row;
+  });
+
 export const dailyExpensesAPI = {
   getFixedSummary: async () => {
     const response = await api.get("/daily-expenses/summary/fixed");
@@ -780,6 +787,12 @@ export const dailyExpensesAPI = {
   getExpenses: async (params?: QueryParams) => {
     const response = await api.get("/daily-expenses", { params });
     return response.data;
+  },
+  getPhotos: async (params?: QueryParams): Promise<Record<string, string>> => {
+    const response = await api.get("/daily-expenses", {
+      params: { ...params, photos: "only" },
+    });
+    return response.data?.photos || {};
   },
 
   getExpense: async (id: string) => {
@@ -1181,6 +1194,12 @@ export const reimbursementAPI = {
   getReimbursements: async (params?: QueryParams) => {
     const response = await api.get("/reimbursements", { params });
     return response.data;
+  },
+  getPhotos: async (params?: QueryParams): Promise<Record<string, string>> => {
+    const response = await api.get("/reimbursements", {
+      params: { ...params, photos: "only" },
+    });
+    return response.data?.photos || {};
   },
 
   getReimbursementById: async (id: string) => {

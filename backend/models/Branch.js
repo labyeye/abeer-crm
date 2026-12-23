@@ -166,5 +166,6 @@ const branchSchema = new mongoose.Schema(
 branchSchema.index({ code: 1 });
 branchSchema.index({ companyName: 1 });
 branchSchema.index({ status: 1 });
+branchSchema.index({ admin: 1 });
 
 module.exports = mongoose.model("Branch", branchSchema);

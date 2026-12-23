@@ -164,10 +164,10 @@ const ProfitChart = ({ bookings }: { bookings: BookingStat[] }) => {
         await Promise.all([
           load(() => expenseAPI.getExpenses(range)),
           load(() => dailyExpensesAPI.getExpenses({ ...range, limit: 5000 })),
-          load(() => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
-          load(() => reimbursementAPI.getReimbursements()),
-          load(() => loanAPI.listLoans({ limit: 200 })),
-          load(() => staffAPI.getAllSalaries({ limit: 2000 })),
+          load(() => dedupedGet("fixed-1000", () => fixedExpenseAPI.getFixedExpenses({ limit: 1000 }))),
+          load(() => dedupedGet("reimbursements", () => reimbursementAPI.getReimbursements())),
+          load(() => dedupedGet("loans-200", () => loanAPI.listLoans({ limit: 200 }))),
+          load(() => dedupedGet("salaries-2000", () => staffAPI.getAllSalaries({ limit: 2000 }))),
         ]);
 
       bookings
@@ -1017,10 +1017,10 @@ const Dashboard = () => {
     Promise.all([
       expenseAPI.getExpenses(range),
       dailyExpensesAPI.getExpenses({ ...range, limit: 5000 }),
-      fixedExpenseAPI.getFixedExpenses({ limit: 1000 }),
+      dedupedGet("fixed-1000", () => fixedExpenseAPI.getFixedExpenses({ limit: 1000 })),
       dedupedGet("reimbursements", () => reimbursementAPI.getReimbursements()),
-      loanAPI.listLoans({ limit: 200 }),
-      staffAPI.getAllSalaries({ limit: 2000 }),
+      dedupedGet("loans-200", () => loanAPI.listLoans({ limit: 200 })),
+      dedupedGet("salaries-2000", () => staffAPI.getAllSalaries({ limit: 2000 })),
     ])
       .then((responses) => {
         const [expenses, daily, fixed, reimbursements, loans, salaries] =

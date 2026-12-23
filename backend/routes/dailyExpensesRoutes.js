@@ -8,15 +8,13 @@ const Staff = require("../models/Staff");
 const FixedExpense = require("../models/FixedExpense");
 
 // Attach staff photos to the user who paid, when a staff profile exists.
-async function addPayerPhotos(expenses) {
-  const rows = expenses.map(expense => expense.toObject());
-  const ids = rows.map(row => row.paidBy?._id).filter(Boolean);
-  if (!ids.length) return rows;
-  const staff = await Staff.find({ user: { $in: ids } }).select("user avatarUrl").lean();
-  const photos = new Map(staff.map(person => [String(person.user), person.avatarUrl]));
-  return rows.map(row => row.paidBy
-    ? { ...row, paidBy: { ...row.paidBy, avatarUrl: photos.get(String(row.paidBy._id)) || "" } }
-    : row);
+// Photos are large base64 strings, so each one is sent once, keyed by user id,
+// instead of being repeated on every expense row.
+async function payerPhotos(userIds) {
+  const staff = await Staff.find({ user: { $in: userIds.filter(Boolean) } }).select("user avatarUrl").lean();
+  return Object.fromEntries(
+    staff.filter((person) => person.avatarUrl).map((person) => [String(person.user), person.avatarUrl]),
+  );
 }
 
 const { updateBranchStats } = require("../utils/branchUtils");
@@ -80,13 +78,20 @@ router.get(
         query.client = client;
       }
 
+      // ?photos=only: just the payer photos for this list, loaded after the rows.
+      if (req.query.photos === "only") {
+        const userIds = await DailyExpense.distinct("paidBy", query);
+        return res.status(200).json({ success: true, photos: await payerPhotos(userIds) });
+      }
+
       const expenses = await DailyExpense.find(query)
         .populate("paidBy", "name")
         .populate("client", "name email phone")
         .populate("branch", "name code")
-        .sort({ date: -1 });
+        .sort({ date: -1 })
+        .lean();
 
-      res.status(200).json({ success: true, data: await addPayerPhotos(expenses) });
+      res.status(200).json({ success: true, data: expenses });
     } catch (error) {
       console.error("Daily expenses fetch error:", error);
       res.status(500).json({ success: false, message: "Server Error" });

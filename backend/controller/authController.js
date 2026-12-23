@@ -153,7 +153,9 @@ exports.getMe = asyncHandler(async (req, res, next) => {
   let availableRoles = [user.role || "client"];
   let staffRecord = null;
   let effectiveRole = user.role || "client";
-  staffRecord = await Staff.findOne({ user: user._id });
+  staffRecord = await Staff.findOne({ user: user._id })
+    .select("additionalRoles designation")
+    .lean();
   if (staffRecord && user.role === "staff") {
     const addRoles = Array.isArray(staffRecord.additionalRoles)
       ? staffRecord.additionalRoles.map((r) => String(r || "").toLowerCase())

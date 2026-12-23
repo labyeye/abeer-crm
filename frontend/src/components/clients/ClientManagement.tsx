@@ -14,6 +14,11 @@ import {
   Plus,
   Filter,
   ChevronDown,
+  Phone,
+  Mail,
+  Tag,
+  Building2,
+  MapPin,
 } from "lucide-react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI } from "../../services/api";
@@ -516,40 +521,45 @@ const ClientManagement = () => {
             filteredClients.map((client) => (
               <div key={client._id} className="overflow-hidden">
                 {}
-                <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-white text-sm">
-                      <ClientName name={client.name} />
-                    </p>
-                    <p className="text-xs text-white/70">{client.phone}</p>
-                  </div>
+                <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between gap-3">
+                  <p className="font-bold text-white text-sm min-w-0">
+                    <ClientName name={client.name} />
+                  </p>
                   <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusBadgeClasses(client.status)}`}
+                    className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${getStatusBadgeClasses(client.status)}`}
                   >
                     {client.status}
                   </span>
                 </div>
                 {}
-                <div className="p-4 hover:bg-gray-50 transition">
-                  <div className="flex flex-wrap gap-2 mb-2">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getCategoryBadgeClasses(client.category)}`}
-                    >
-                      {client.category}
-                    </span>
-                    {client.branch?.name && (
-                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-                        {client.branch.name}
-                      </span>
-                    )}
-                    {client.address.city && (
-                      <span className="text-xs text-gray-500">
-                        {client.address.city}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-gray-400 mb-2">{client.email}</p>
-                  <div className="flex items-center gap-2">
+                <div className="p-4">
+                  <dl className="client-mobile-details">
+                    {[
+                      { icon: Phone, label: "Phone", value: client.phone, href: client.phone ? `tel:${client.phone}` : "" },
+                      { icon: Mail, label: "Email", value: client.email, href: client.email ? `mailto:${client.email}` : "", wide: true },
+                      { icon: Tag, label: "Category", value: client.category, capitalize: true },
+                      { icon: Building2, label: "Branch", value: client.branch?.name },
+                      {
+                        icon: MapPin,
+                        label: "Address",
+                        value: [client.address?.street, client.address?.city, client.address?.state, client.address?.pincode].filter(Boolean).join(", "),
+                        wide: true,
+                      },
+                    ]
+                      .filter((row) => row.value)
+                      .map(({ icon: Icon, label, value, href, wide, capitalize }) => (
+                        <div key={label} className={wide ? "is-wide" : ""}>
+                          <span className="client-mobile-icon"><Icon size={15} aria-hidden="true" /></span>
+                          <div>
+                            <dt>{label}</dt>
+                            <dd className={capitalize ? "capitalize" : ""}>
+                              {href ? <a href={href}>{value}</a> : value}
+                            </dd>
+                          </div>
+                        </div>
+                      ))}
+                  </dl>
+                  <div className="client-mobile-actions flex items-center gap-2">
                     <button
                       onClick={() => handleEditClient(client)}
                       className={ACTION_BTN.edit}
