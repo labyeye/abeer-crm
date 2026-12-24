@@ -1,4 +1,5 @@
 import { chooseExport } from "../../utils/exportPreview";
+import { PagerBar, usePager } from "../ui/Pager";
 import PageSkeleton from "../ui/PageSkeleton";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useState, useEffect, useRef } from "react";
@@ -154,6 +155,7 @@ const BookingManagement = () => {
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterBranch, setFilterBranch] = useState("all");
   const [filterClient, setFilterClient] = useState("all");
+  const pager = usePager([searchTerm, filterStatus, filterBranch, filterClient]);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
@@ -2215,6 +2217,12 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
 
     return matchesSearch && matchesStatus && matchesBranch && matchesClient;
   });
+  const pageBookings = pager.rows(
+    filteredBookings.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    ),
+  );
 
   const stats = {
     total: bookings.length,
@@ -2503,14 +2511,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredBookings
-                .sort((a, b) => {
-                  return (
-                    new Date(b.createdAt).getTime() -
-                    new Date(a.createdAt).getTime()
-                  );
-                })
-                .map((booking) => (
+              {pageBookings.map((booking) => (
                   <tr key={booking._id || booking.bookingNumber}>
                     <td className="px-4 py-2 whitespace-nowrap">
                       <div>
@@ -2749,14 +2750,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
 
         {}
         <div className="lg:hidden space-y-4">
-          {filteredBookings
-            .sort((a, b) => {
-              return (
-                new Date(b.createdAt).getTime() -
-                new Date(a.createdAt).getTime()
-              );
-            })
-            .map((booking) => (
+          {pageBookings.map((booking) => (
               <div
                 key={booking._id || booking.bookingNumber}
                 className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden"
@@ -2968,6 +2962,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
               </div>
             ))}
         </div>
+        <PagerBar pager={pager} total={filteredBookings.length} />
 
         {filteredBookings.length === 0 && (
           <div className="text-center py-12">

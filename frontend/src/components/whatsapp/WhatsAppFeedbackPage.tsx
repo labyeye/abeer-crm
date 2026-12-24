@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useState } from "react";
 import { whatsappAPI } from "../../services/api";
@@ -24,6 +25,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [ratingFilter, setRatingFilter] = useState("");
+  const pager = usePager([feedbacks.length]);
 
   const fetchFeedback = async () => {
     setLoading(true);
@@ -184,7 +186,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {feedbacks.map((f) => (
+              {pager.rows(feedbacks).map((f) => (
                 <tr key={f._id} className="hover:bg-gray-50">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -230,6 +232,7 @@ const WhatsAppFeedbackPage: React.FC = () => {
             </tbody>
           </table>
         )}
+        <PagerBar pager={pager} total={feedbacks.length} />
       </div>
     </div>
   );

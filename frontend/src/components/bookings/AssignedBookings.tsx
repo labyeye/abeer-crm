@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 import React, { useEffect, useState, useRef } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { bookingAPI } from "../../services/api";
@@ -32,6 +33,7 @@ const AssignedBookings: React.FC = () => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
   const [bookings, setBookings] = useState<any[]>([]);
+  const pager = usePager([]);
   const [loading, setLoading] = useState(false);
   const [showPDFModal, setShowPDFModal] = useState(false);
   const [pdfBookingData, setPdfBookingData] = useState<any>(null);
@@ -186,7 +188,7 @@ const AssignedBookings: React.FC = () => {
     try {
       let res: any;
       if (user.role === "client") {
-        res = await bookingAPI.getBookings({ limit: 100 });
+        res = await bookingAPI.getBookings({ limit: 1000 });
       } else {
         res = await bookingAPI.getBookingsForStaff(user.id);
       }
@@ -268,7 +270,7 @@ const AssignedBookings: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredBookings.map((b) => (
+                {pager.rows(filteredBookings).map((b) => (
                   <tr
                     key={b._id}
                     className="hover:bg-gray-50 transition-colors"
@@ -386,7 +388,7 @@ const AssignedBookings: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-4">
-            {filteredBookings.map((b: any) => {
+            {pager.rows(filteredBookings).map((b: any) => {
               const functionEntries =
                 b.functionDetailsList && b.functionDetailsList.length > 0
                   ? b.functionDetailsList
@@ -504,6 +506,7 @@ const AssignedBookings: React.FC = () => {
           </div>
         )}
       </div>
+      <PagerBar pager={pager} total={filteredBookings.length} />
       {showPDFModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[9999] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl animate-in fade-in zoom-in duration-300">

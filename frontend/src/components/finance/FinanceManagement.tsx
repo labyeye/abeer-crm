@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 import { useState, useEffect } from "react";
 import {
   branchAPI,
@@ -64,6 +65,7 @@ const FinanceManagement = () => {
   >([]);
   const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
   const [pendingInvoices, setPendingInvoices] = useState<any[]>([]);
+  const invoicePager = usePager();
   const [mergedTransactions, setMergedTransactions] = useState<any[]>([]);
   const [dailyByBranchState, setDailyByBranchState] = useState<
     Record<string, number>
@@ -1386,7 +1388,7 @@ const FinanceManagement = () => {
                     <p>No pending invoices</p>
                   </div>
                 ) : (
-                  pendingInvoices.map((invoice) => (
+                  invoicePager.rows(pendingInvoices).map((invoice) => (
                     <div
                       key={invoice.id}
                       className="flex items-center justify-between p-4 bg-amber-50 rounded-lg border border-amber-200"
@@ -1421,6 +1423,7 @@ const FinanceManagement = () => {
                   ))
                 )}
               </div>
+              <PagerBar pager={invoicePager} total={pendingInvoices.length} />
             </div>
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-xl font-semibold text-gray-900 mb-6">

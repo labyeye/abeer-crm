@@ -1,4 +1,5 @@
 import { resizeImage } from "../../utils/resizeImage";
+import { PagerBar, usePager } from "../ui/Pager";
 import IndiaAddressFields from "../common/IndiaAddressFields";
 import { distinctBranchCode } from "../../utils/branchLabel";
 import PageSkeleton from "../ui/PageSkeleton";
@@ -188,6 +189,7 @@ const StaffManagement = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterBranch, setFilterBranch] = useState("all");
+  const pager = usePager([searchTerm, filterStatus, filterBranch]);
   const [showAddModal, setShowAddModal] = useState(false);
   const [recordDetails, setRecordDetails] = useState<StaffMember | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -292,7 +294,7 @@ const StaffManagement = () => {
 
   useEffect(() => {
     fetchStaff();
-  }, [filterBranch, filterStatus, searchTerm]);
+  }, [filterBranch, filterStatus]); // search filters the loaded list, no reload per letter
 
   const fetchStaff = async () => {
     try {
@@ -310,10 +312,6 @@ const StaffManagement = () => {
       if (filterStatus !== "all") {
         params.status = filterStatus;
       }
-      if (searchTerm.trim()) {
-        params.search = searchTerm.trim();
-      }
-
       console.log("🔍 Final params being sent to API:", params);
       const staffResponse = await staffAPI.getStaff(params);
       console.log("📦 Full API response:", staffResponse);
@@ -1243,7 +1241,7 @@ const StaffManagement = () => {
             </p>
           </div>
         ) : (
-          filteredStaff.map((staff) => (
+          pager.rows(filteredStaff).map((staff) => (
             <div key={staff._id} className="overflow-hidden">
               {}
               <div className="crm-mobile-card-heading px-4 py-3 flex items-center gap-3">
@@ -1410,7 +1408,7 @@ const StaffManagement = () => {
                   </td>
                 </tr>
               ) : (
-                filteredStaff.map((staff) => (
+                pager.rows(filteredStaff).map((staff) => (
                   <tr key={staff._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center space-x-3">
@@ -1546,6 +1544,7 @@ const StaffManagement = () => {
           </table>
         </div>
       </div>
+      <PagerBar pager={pager} total={filteredStaff.length} />
 
       {}
       {recordDetails && <RecordDetailsModal title="Crew details" name={recordDetails.name} createdBy={recordDetails.createdBy} createdAt={recordDetails.createdAt} onClose={() => setRecordDetails(null)}/>}

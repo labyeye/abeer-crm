@@ -185,7 +185,7 @@ const WhatsAppLogs: React.FC = () => {
   const [pagination, setPagination] = useState<Pagination>({
     total: 0,
     page: 1,
-    limit: 50,
+    limit: 10,
     pages: 1,
   });
   const [stats, setStats] = useState<Stats>({
@@ -228,7 +228,7 @@ const WhatsAppLogs: React.FC = () => {
   const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
-      const params: Record<string, unknown> = { page, limit: 50 };
+      const params: Record<string, unknown> = { page, limit: 10 };
       if (search) params.search = search;
       if (statusFilter !== "all") params.status = statusFilter;
       if (entityFilter !== "all") params.entityType = entityFilter;
@@ -239,7 +239,7 @@ const WhatsAppLogs: React.FC = () => {
       const res = await whatsappAPI.getLogs(params);
       setLogs(res.data || []);
       setPagination(
-        res.pagination || { total: 0, page: 1, limit: 50, pages: 1 },
+        res.pagination || { total: 0, page: 1, limit: 10, pages: 1 },
       );
     } catch (err) {
       console.error("Failed to fetch WhatsApp logs", err);

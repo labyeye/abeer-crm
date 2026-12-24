@@ -1,4 +1,5 @@
 import IndiaAddressFields from "../common/IndiaAddressFields";
+import { PagerBar, usePager } from "../ui/Pager";
 import { distinctBranchCode } from "../../utils/branchLabel";
 import PageSkeleton from "../ui/PageSkeleton";
 import React, { useState, useEffect, useCallback } from "react";
@@ -80,6 +81,7 @@ interface Stats {
 const BranchManagement = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const pager = usePager([searchTerm, filterStatus]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [stats, setStats] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -559,7 +561,7 @@ const BranchManagement = () => {
               No branches found
             </div>
           ) : (
-            filteredBranches.map((branch) => (
+            pager.rows(filteredBranches).map((branch) => (
               <div key={branch._id} className="overflow-hidden">
                 {/* Header */}
                 <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
@@ -653,7 +655,7 @@ const BranchManagement = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredBranches.map((branch) => (
+                {pager.rows(filteredBranches).map((branch) => (
                   <tr key={branch._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="crm-branch-name">
@@ -741,6 +743,7 @@ const BranchManagement = () => {
             </table>
           </div>
         </div>
+        <PagerBar pager={pager} total={filteredBranches.length} />
 
         {/* Create Modal */}
         {showCreateModal && (

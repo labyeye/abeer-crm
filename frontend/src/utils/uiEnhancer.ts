@@ -319,9 +319,17 @@ function detectCols(t: HTMLTableElement) {
   return { dateCol, numCols };
 }
 
+// Paged lists (components/ui/Pager) draw ten rows; ask for the rest when all are needed.
+const showAllRows = (table: HTMLTableElement, all: boolean) =>
+  window.dispatchEvent(new CustomEvent("crm:show-all-rows", { detail: { table, all } }));
+const isFiltering = (st?: TState) =>
+  Boolean(st && (st.q.trim() || (st.column >= 0 && st.match.trim()) || st.from || st.to ||
+    (st.col >= 0 && (st.min !== "" || st.max !== ""))));
+
 function applyFilters(t: HTMLTableElement) {
   const st = states.get(t);
   if (!st) return;
+  showAllRows(t, isFiltering(st));
   const q = st.q.trim().toLowerCase();
   const from = st.from ? new Date(st.from).getTime() : -Infinity;
   const to = st.to ? new Date(st.to).setHours(23, 59, 59, 999) : Infinity;
@@ -467,7 +475,9 @@ const download = (blob: Blob, name: string) => {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
 async function exportTable(table: HTMLTableElement, kind: "pdf" | "xls") {
+  showAllRows(table, true);
   const data = tableData(table);
+  showAllRows(table, isFiltering(states.get(table)));
   const title = document.querySelector(".crm-page-header h1, h1, h2")?.textContent?.trim() || "Export";
   await exportTabularData(title, data.heads, data.rows, kind);
 }

@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 import { useState, useEffect } from "react";
 import {
   X,
@@ -103,6 +104,9 @@ const AttendanceManagement = () => {
   const [leavePurposeText, setLeavePurposeText] = useState<string>("");
   const [leaveRequestLoading, setLeaveRequestLoading] = useState(false);
   const [staffSearchTerm, setStaffSearchTerm] = useState("");
+  const pager = usePager([staffSearchTerm]);
+  const leavePager = usePager([]);
+  const myPager = usePager([]);
   const [attendanceDetailsModalStaff, setAttendanceDetailsModalStaff] =
     useState<Staff | null>(null);
   const [attendanceDetailsHistory, setAttendanceDetailsHistory] = useState<
@@ -537,6 +541,7 @@ const AttendanceManagement = () => {
     }
   };
 
+  const leaveGroups = groupEmergencyLeaves(emergencyLeaves);
   const filteredStaffList = staffList.filter((staff: Staff) => {
     const term = staffSearchTerm.toLowerCase();
     return (
@@ -666,7 +671,7 @@ const AttendanceManagement = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {myAttendanceHistory.map((record) => {
+                {myPager.rows(myAttendanceHistory).map((record) => {
                   const StatusIcon = getStatusIcon(record.status);
                   return (
                     <div
@@ -763,6 +768,7 @@ const AttendanceManagement = () => {
                 })}
               </div>
             )}
+            <PagerBar pager={myPager} total={myAttendanceHistory.length} />
           </div>
         </div>
 
@@ -962,7 +968,7 @@ const AttendanceManagement = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredStaffList.map((staff: Staff) => (
+              {pager.rows(filteredStaffList).map((staff: Staff) => (
                 <tr key={staff._id} className="border-b">
                   <td className="p-2 whitespace-nowrap">
                     <div className="flex items-center gap-3">
@@ -1012,6 +1018,7 @@ const AttendanceManagement = () => {
             </tbody>
           </table>
         </div>
+        <PagerBar pager={pager} total={filteredStaffList.length} />
         {showCheckInModal && (
           <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
             <div className="bg-white shadow-2xl shadow-black/50 rounded-none sm:rounded-xl w-full max-w-full sm:max-w-7xl h-full sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6">
@@ -1683,7 +1690,7 @@ const AttendanceManagement = () => {
                     </td>
                   </tr>
                 ) : (
-                  groupEmergencyLeaves(emergencyLeaves).map(
+                  leavePager.rows(leaveGroups).map(
                     (g: any, idx: number) => {
                       const isEmergency =
                         typeof g.notes === "string" &&
@@ -1775,6 +1782,7 @@ const AttendanceManagement = () => {
               </tbody>
             </table>
           </div>
+          <PagerBar pager={leavePager} total={leaveGroups.length} />
         </div>
       </div>
 

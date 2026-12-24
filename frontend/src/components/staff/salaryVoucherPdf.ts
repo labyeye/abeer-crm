@@ -2,6 +2,7 @@ import { assetBytes } from "../../utils/assetBytes";
 import { PDFDocument, PDFFont, StandardFonts } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import crewSalaryTemplateUrl from "../../images/crewMemberSalary.pdf?url";
+import { buildCustomReceipt } from "../receiptDesigner/customReceipt";
 import customFont from "../../assets/fonts/ShareTechMono-Regular.ttf";
 import {
   drawText,
@@ -73,6 +74,8 @@ const money = (n?: number) =>
 export const buildSalaryVoucherPdfBytes = async (
   data: SalaryVoucherData,
 ): Promise<Uint8Array> => {
+  const custom = await buildCustomReceipt("receipt-salary", data);
+  if (custom) return custom;
   const [templateBytes, fontBytes] = await Promise.all([
     assetBytes(crewSalaryTemplateUrl),
     assetBytes(customFont),

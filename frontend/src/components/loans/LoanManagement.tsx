@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { PagerBar, usePager } from "../ui/Pager";
 import { loanAPI, branchAPI, clientAPI } from "../../services/api";
 import { useAuth } from "../../contexts/AuthContext";
 import StatCard from "../ui/StatCard";
@@ -108,6 +109,7 @@ const LoanManagement: React.FC = () => {
   const [loanSearch, setLoanSearch] = useState("");
   const [loanStatusFilter, setLoanStatusFilter] = useState("all");
   const [loanTypeFilter, setLoanTypeFilter] = useState("all");
+  const pager = usePager([loanSearch, loanStatusFilter, loanTypeFilter]);
   const [loanFiltersOpen, setLoanFiltersOpen] = useState(false);
   const [summary, setSummary] = useState<any>({
     count: 0,
@@ -1044,7 +1046,7 @@ const LoanManagement: React.FC = () => {
             No loans found
           </div>
         ) : (
-          filteredLoans.map((l) => {
+          pager.rows(filteredLoans).map((l) => {
             const status = getLoanStatus(l);
             return (
               <div key={l._id} className="overflow-hidden">
@@ -1151,7 +1153,7 @@ const LoanManagement: React.FC = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100">
-              {filteredLoans.map((l) => {
+              {pager.rows(filteredLoans).map((l) => {
                 const status = getLoanStatus(l);
                 return (
                   <tr key={l._id} className="hover:bg-gray-50 transition">
@@ -1215,6 +1217,7 @@ const LoanManagement: React.FC = () => {
           </table>
         </div>
       </div>
+      <PagerBar pager={pager} total={filteredLoans.length} />
       {}
       {modalLoan && (
         <div className="fixed inset-0 bg-black bg-opacity-40 z-40 flex items-center justify-center p-4">

@@ -1,4 +1,5 @@
 import { categoryBadgeClass } from "../../utils/badgeTone";
+import { PagerBar, usePager } from "../ui/Pager";
 import { CalendarDays, CalendarClock, Calendar, Wallet, CheckCircle2, Trophy } from "lucide-react";
 import DashboardMetricCard from "../ui/DashboardMetricCard";
 import PageSkeleton from "../ui/PageSkeleton";
@@ -69,6 +70,7 @@ const DailyExpenses = () => {
   const [editingPurposeId, setEditingPurposeId] = useState<string | null>(null);
   const [editingPurposeName, setEditingPurposeName] = useState("");
   const [clients, setClients] = useState<any[]>([]);
+  const [clientPhotos, setClientPhotos] = useState<Record<string, string>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState<any>({
@@ -135,6 +137,7 @@ const DailyExpenses = () => {
   const [filterPurpose, setFilterPurpose] = useState("all");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
+  const pager = usePager([filterSearch, filterPurpose, filterDateFrom, filterDateTo]);
   const [isFilterPurposeOpen, setIsFilterPurposeOpen] = useState(false);
 
   const handlePrint = useReactToPrint({
@@ -229,6 +232,7 @@ const DailyExpenses = () => {
   };
 
   const fetchClients = async () => {
+    clientAPI.getPhotos().then(setClientPhotos).catch(() => {});
     try {
       const cRes = await clientAPI.getClients();
       const list = (cRes && (cRes.data || cRes)) || [];
@@ -1654,7 +1658,7 @@ const DailyExpenses = () => {
           <>
             {}
             <div className="md:hidden crm-separated-cards">
-              {filteredExpenses.map((exp) => (
+              {pager.rows(filteredExpenses).map((exp) => (
                 <div key={exp._id} className="crm-separated-card p-4 hover:bg-gray-50 transition">
                   <div className="flex items-start justify-between gap-3 mb-2">
                     <div className="min-w-0 break-words">
@@ -1761,7 +1765,7 @@ const DailyExpenses = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-100">
-                  {filteredExpenses.map((exp) => (
+                  {pager.rows(filteredExpenses).map((exp) => (
                     <tr key={exp._id} className="hover:bg-gray-50 transition">
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {formatDateDMY(exp.date || exp.createdAt)}
@@ -1777,7 +1781,7 @@ const DailyExpenses = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
                         {exp.client ? (
                           <div className="payment-client-person">
-                            <ExpenseClientAvatar photo={exp.client.avatarUrl || exp.client.profileImage} />
+                            <ExpenseClientAvatar photo={clientPhotos[exp.client._id]} />
                             <span>{exp.client.name}</span>
                           </div>
                         ) : (
@@ -1887,6 +1891,7 @@ const DailyExpenses = () => {
                 </tbody>
               </table>
             </div>
+            <PagerBar pager={pager} total={filteredExpenses.length} />
           </>
         )}
       </div>

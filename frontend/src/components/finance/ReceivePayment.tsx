@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
+import { PagerBar, usePager } from "../ui/Pager";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
@@ -50,6 +51,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
   const [clients, setClients] = useState<any[]>([]);
+  const [clientPhotos, setClientPhotos] = useState<Record<string, string>>({});
   const [clientsLoading, setClientsLoading] = useState<boolean>(false);
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -101,6 +103,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [filterClient, setFilterClient] = useState("all");
   const [filterDateFrom, setFilterDateFrom] = useState("");
   const [filterDateTo, setFilterDateTo] = useState("");
+  const pager = usePager([filterSearch, filterMethod, filterClient, filterDateFrom, filterDateTo]);
+  const receivedPager = usePager([selectedClient]);
   const [paymentFiltersOpen, setPaymentFiltersOpen] = useState(false);
 
   const getReceiptPublicUrl = async (payment: any) => {
@@ -146,6 +150,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   };
 
   useEffect(() => {
+    clientAPI.getPhotos().then(setClientPhotos).catch(() => {});
     (async () => {
       setClientsLoading(true);
       try {
@@ -907,7 +912,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 bg-white">
-                        {filteredPayments.map((p: any) => {
+                        {pager.rows(filteredPayments).map((p: any) => {
                           const advanceCredit = Number(p.advanceCredit || 0);
 
                           return (
@@ -946,7 +951,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                                     const client = (typeof p.client === "object" && p.client) ||
                                       clients.find(c => c._id === p.client);
                                     const name = client?.name || client?.displayName || "—";
-                                    const photo = client?.avatarUrl || client?.profileImage;
+                                    const photo = clientPhotos[client?._id];
                                     return <div className="payment-client-person">
                                       <PaymentClientAvatar photo={photo} />
                                       <span>{name}</span>
@@ -1161,6 +1166,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </div>
                 </div>
               )}
+              <PagerBar pager={pager} total={filteredPayments.length} />
               </div>
             </div>
 
@@ -1208,7 +1214,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 bg-white">
-                        {dailyExpenses.map((d: any) => (
+                        {receivedPager.rows(dailyExpenses).map((d: any) => (
                           <tr
                             key={d._id}
                             className="hover:bg-gray-50/80 transition-all duration-150"
@@ -1262,6 +1268,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     </div>
                   </div>
                 )}
+                <PagerBar pager={receivedPager} total={dailyExpenses.length} />
               </div>
             )}
           </div>

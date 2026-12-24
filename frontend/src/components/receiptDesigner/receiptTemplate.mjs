@@ -43,6 +43,28 @@ export const VALUES = {
     ["paidBy", "Paid by", "Amit Singh"],
     ["notes", "Notes", "Camera and lights for two days"],
   ],
+  "receipt-salary": [
+    ["date", "Date", "24/12/2026"],
+    ["dateBoxes", "Date (one digit per box)", "24122026"],
+    ["name", "Crew name", "Rahul Kumar"],
+    ["employeeId", "Employee ID", "EMP-0042"],
+    ["phone", "Phone", "9876543210"],
+    ["department", "Department", "Production"],
+    ["designation", "Designation", "Photographer"],
+    ["salaryType", "Salary type", "Monthly"],
+    ["amount", "Amount", "25,000.00/-"],
+    ["amountWords", "Amount in words", "Twenty Five Thousand Rupees only"],
+    ["method", "Payment method", "UPI"],
+    ["transactionId", "Transaction / cheque no.", "TXN123456789"],
+    ["totalEarned", "Total earned", "1,50,000.00"],
+    ["totalPaid", "Total paid", "1,25,000.00"],
+    ["totalPending", "Total pending", "25,000.00"],
+    ["advanceTaken", "Advance taken", "20,000.00"],
+    ["advanceRepaid", "Advance repaid", "15,000.00"],
+    ["advanceBalance", "Advance balance", "5,000.00"],
+    ["netBalance", "Net balance", "20,000.00"],
+    ["notes", "Notes", "Salary for December"],
+  ],
 };
 
 // [value, x mm, baseline mm, width mm, text size, lines, font]
@@ -73,6 +95,27 @@ const DEFAULTS = {
     ["reference", 95.5, 47.2, 105, 9],
     ["notes", 19.5, 55, 150, 8, 3],
     ["voucherNumber", 86, 88, 60, 10, 1, "mono"],
+  ],
+  "receipt-salary": [
+    ["dateBoxes", 158.56, 11.6, 33.9, 9],
+    ["name", 21, 23.9, 85, 9],
+    ["employeeId", 128, 23.9, 25, 9],
+    ["phone", 171.5, 23.9, 30, 9],
+    ["department", 31, 31.7, 33, 9],
+    ["designation", 87, 31.7, 35, 9],
+    ["salaryType", 144, 31.7, 56, 9],
+    ["amountWords", 41, 39.5, 100, 8],
+    ["amount", 157, 40.4, 28, 12, 1, "mono"],
+    ["method", 37.5, 47.2, 28, 9],
+    ["transactionId", 90.3, 47.2, 46, 9],
+    ["totalEarned", 167, 47.2, 34, 8],
+    ["totalPaid", 38.5, 55, 27, 8],
+    ["totalPending", 100.5, 55, 37, 8],
+    ["advanceTaken", 172, 55, 30, 8],
+    ["advanceRepaid", 45.3, 62.8, 20, 8],
+    ["advanceBalance", 103.4, 62.8, 33, 8],
+    ["netBalance", 159, 62.8, 42, 8],
+    ["notes", 19.5, 70.6, 98, 8],
   ],
 };
 
@@ -106,7 +149,10 @@ const METHODS = { cash: "Cash", card: "Card", upi: "UPI", bank_transfer: "Bank T
 const nameOf = (o) => (o && typeof o === "object" ? o.name || o.displayName || o.code || "" : "");
 const bookingNo = (b) => (typeof b === "string" ? b : b?.bookingNumber || b?.title || "");
 
-/** Turns a payment or a daily expense into the text for every field. */
+const money = (n) =>
+  new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
+
+/** Turns a payment, daily expense or salary voucher into the text for every field. */
 export function receiptValues(type, record) {
   const amount = Number(record.amount || 0);
   const client = record.client && typeof record.client === "object" ? record.client : {};
@@ -115,6 +161,17 @@ export function receiptValues(type, record) {
   const date = day && !Number.isNaN(day.getTime())
     ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }).format(day)
     : "";
+  if (type === "receipt-salary") {
+    const values = { date, dateBoxes: date.replace(/\D/g, "") };
+    for (const key of ["name", "employeeId", "phone", "department", "designation", "salaryType", "transactionId", "notes"])
+      values[key] = record[key] || "";
+    for (const key of ["totalEarned", "totalPaid", "totalPending", "advanceTaken", "advanceRepaid", "advanceBalance", "netBalance"])
+      values[key] = record[key] == null ? "" : money(record[key]);
+    return {
+      ...values, amount: `${money(amount)}/-`, amountWords: amountInWords(amount),
+      method: METHODS[String(record.method || "").toLowerCase()] || record.method || "",
+    };
+  }
   const address = client.address;
   const bookings = [record.booking, ...(record.bookings || []), ...(record.allocations || []).map((a) => a?.booking)].filter(Boolean);
   const allocated = (record.allocations || []).map((a) => bookingNo(a?.booking)).filter(Boolean);
@@ -130,7 +187,7 @@ export function receiptValues(type, record) {
     clientPhone: client.phone || "",
     clientAddress: typeof address === "string" ? address
       : [address?.street, address?.city, address?.state, address?.pincode].filter(Boolean).join(", "),
-    amount: `${new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)}/-`,
+    amount: `${money(amount)}/-`,
     amountWords: amountInWords(amount),
     method: METHODS[String(method).toLowerCase()] || method,
     reference: record.transactionId || record.reference || record.chequeNumber || "",

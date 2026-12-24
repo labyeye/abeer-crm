@@ -77,6 +77,22 @@ const getAllClients = asyncHandler(async (req, res) => {
     ];
   }
 
+  // ?photos=only: { clientId: photo }, loaded after the rows.
+  if (req.query.photos === "only") {
+    const people = await Client.find({
+      ...query,
+      avatarUrl: { $exists: true, $nin: ["", null] },
+    })
+      .select("+avatarUrl")
+      .lean();
+    return res.status(200).json({
+      success: true,
+      photos: Object.fromEntries(
+        people.map((p) => [String(p._id), p.avatarUrl]),
+      ),
+    });
+  }
+
   const clients = await Client.find(query)
     .populate("branch", "name code")
     .sort({ createdAt: -1 });
@@ -174,6 +190,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     panNumber,
     userId,
     password,
+    avatarUrl,
   } = req.body;
 
   const userRole = String(req.user.role || "")
@@ -253,6 +270,7 @@ const createClient = asyncHandler(async (req, res, next) => {
     aadharNumber,
     panNumber,
     userId,
+    avatarUrl: avatarUrl || undefined,
 
     password: password ? await bcrypt.hash(String(password), 12) : undefined,
     branch: branchToUse,
@@ -290,7 +308,7 @@ const updateClient = asyncHandler(async (req, res) => {
   Object.keys(req.body || {}).forEach((k) => {
     const v = req.body[k];
     if (v === undefined) return;
-    if (v === "" && k !== "alternatePhone") return;
+    if (v === "" && k !== "alternatePhone" && k !== "avatarUrl") return;
     payload[k] = v;
   });
 

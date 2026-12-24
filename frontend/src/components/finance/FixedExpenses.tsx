@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 import { useEffect, useState, useMemo } from "react";
 import { fixedExpenseAPI, inventoryAPI, staffAPI } from "../../services/api";
 import { Plus, Trash, X, Wallet } from "lucide-react";
@@ -9,6 +10,7 @@ import { SearchableSelect } from "../common/SearchableSelect";
 const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
   const { addNotification } = useNotification();
   const [list, setList] = useState<any[]>([]);
+  const pager = usePager([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [paymentDates, setPaymentDates] = useState<Record<string, string>>({});
@@ -289,7 +291,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                 </div>
               ) : (
                 <div className="divide-y divide-gray-100">
-                  {list.map((f) => (
+                  {pager.rows(list).map((f) => (
                     <div
                       key={f._id}
                       className="fixed-expense-row"
@@ -367,6 +369,7 @@ const FixedExpenses = ({ onClose }: { onClose?: () => void }) => {
                   ))}
                 </div>
               )}
+              <PagerBar pager={pager} total={list.length} />
             </div>
           )}
         </div>

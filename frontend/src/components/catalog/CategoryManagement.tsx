@@ -1,4 +1,5 @@
 import { categoryBadgeClass } from "../../utils/badgeTone";
+import { PagerBar, usePager } from "../ui/Pager";
 import PageSkeleton from "../ui/PageSkeleton";
 import { Edit, Trash2, Plus, X, Info } from "lucide-react";
 import React, { useEffect, useState } from "react";
@@ -10,6 +11,7 @@ import { ACTION_BTN } from "../ui/ActionButton";
 const CategoryManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const [categories, setCategories] = useState<any[]>([]);
+  const pager = usePager([]);
   const [name, setName] = useState("");
   const [typeInput, setTypeInput] = useState("");
   const [types, setTypes] = useState<string[]>([]);
@@ -313,7 +315,7 @@ const CategoryManagement: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {categories.map((c) => (
+                {pager.rows(categories).map((c) => (
                   <tr key={c._id} className="hover:bg-gray-50 transition">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="font-semibold text-gray-900">
@@ -375,6 +377,7 @@ const CategoryManagement: React.FC = () => {
             </table>
           </div>
         )}
+        <PagerBar pager={pager} total={categories.length} />
       </div>
     </div>
   );

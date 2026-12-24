@@ -21,6 +21,18 @@ const clientSchema = new mongoose.Schema(
     email: String,
     alternatePhone: { type: String, trim: true },
     whatsapp: String,
+    // Small data URL. Left out of queries unless asked for, so bookings,
+    // payments and client lists stay light: use GET /clients?photos=only.
+    avatarUrl: {
+      type: String,
+      select: false,
+      maxlength: [400000, "Photo is too large. Choose a smaller one."],
+      validate: {
+        validator: (v) =>
+          !v || /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v),
+        message: "Photo must be a JPG, PNG or WebP image",
+      },
+    },
     address: {
       street: String,
       city: String,

@@ -5,17 +5,24 @@ import { designAPI } from "../../services/api";
 import { assetBytes } from "../../utils/assetBytes";
 import paymentTemplate from "../../images/moneyreciept.pdf?url";
 import expenseTemplate from "../../images/paymentVoucher.pdf?url";
+import salaryTemplate from "../../images/crewMemberSalary.pdf?url";
 import monoFontUrl from "../../assets/fonts/ShareTechMono-Regular.ttf";
 import { fillTemplate, ReceiptDesign, receiptValues, ReceiptType } from "./receiptTemplate.mjs";
 
 export { monoFontUrl };
+
+const ORIGINALS: Record<ReceiptType, string> = {
+  "receipt-payment": paymentTemplate,
+  "receipt-expense": expenseTemplate,
+  "receipt-salary": salaryTemplate,
+};
 
 export const toBytes = (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
 export const templateBytes = (type: ReceiptType, design: Pick<ReceiptDesign, "template">) =>
   design.template
     ? Promise.resolve(toBytes(design.template))
-    : assetBytes(type === "receipt-payment" ? paymentTemplate : expenseTemplate).then((b) => new Uint8Array(b.slice(0)));
+    : assetBytes(ORIGINALS[type]).then((b) => new Uint8Array(b.slice(0)));
 
 export const loadReceiptDesign = async (type: ReceiptType): Promise<ReceiptDesign | null> =>
   (await designAPI.list<ReceiptDesign>(type)).find((d) => d.name === "default")?.design || null;

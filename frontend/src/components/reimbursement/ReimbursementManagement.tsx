@@ -1,4 +1,5 @@
 import PageSkeleton from "../ui/PageSkeleton";
+import { PagerBar, usePager } from "../ui/Pager";
 import React, { useState, useEffect, useRef } from "react";
 import {
   Plus,
@@ -122,6 +123,7 @@ const ReimbursementManagement: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState("");
+  const pager = usePager([searchTerm, filterStatus, filterType]);
   const [showPDFModal, setShowPDFModal] = useState(false);
   const [pdfReimbursementData, setPdfReimbursementData] =
     useState<Reimbursement | null>(null);
@@ -776,7 +778,7 @@ const ReimbursementManagement: React.FC = () => {
                 </p>
               </div>
             ) : (
-              filteredReimbursements.map((reimbursement) => (
+              pager.rows(filteredReimbursements).map((reimbursement) => (
                 <div key={reimbursement._id} className="overflow-hidden">
                   {}
                   <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
@@ -920,7 +922,7 @@ const ReimbursementManagement: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    filteredReimbursements.map((reimbursement) => (
+                    pager.rows(filteredReimbursements).map((reimbursement) => (
                       <tr
                         key={reimbursement._id}
                         className="hover:bg-gray-50 transition-colors"
@@ -1027,6 +1029,7 @@ const ReimbursementManagement: React.FC = () => {
               </table>
             </div>
           </div>
+          <PagerBar pager={pager} total={filteredReimbursements.length} />
         </div>
 
         {}

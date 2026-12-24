@@ -23,6 +23,7 @@ const DRAG_TYPE = "application/x-receipt-value";
 const TITLES: Record<ReceiptType, string> = {
   "receipt-payment": "Payment receipt template",
   "receipt-expense": "Expense receipt template",
+  "receipt-salary": "Salary receipt template",
 };
 const FONTS: Record<ReceiptField["font"], { family: string; weight: number }> = {
   sans: { family: "Helvetica, Arial, sans-serif", weight: 400 },

@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { lazy, Suspense, useEffect, useState, useMemo } from "react";
+import { PagerBar, usePager } from "../ui/Pager";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -20,6 +21,7 @@ import {
   Printer,
   Download,
   UserRound,
+  Palette,
 } from "lucide-react";
 import StatCard from "../ui/StatCard";
 import PageSkeleton from "../ui/PageSkeleton";
@@ -27,6 +29,11 @@ import CrewOptionDetails from "./CrewOptionDetails";
 import { exportTabularData } from "../../utils/uiEnhancer";
 import { previewSalaryVoucherPdf } from "./salaryVoucherPdf";
 import { ACTION_BTN } from "../ui/ActionButton";
+import { canEditDesigns } from "../designer/DocumentDesigner";
+
+const ReceiptDesigner = lazy(
+  () => import("../receiptDesigner/ReceiptDesigner"),
+);
 
 const SalaryStaffPerson = ({ name, photo }: { name: string; photo?: string }) => {
   const [failed, setFailed] = useState(false);
@@ -48,6 +55,7 @@ const SalaryManagement = () => {
     return person?.avatarUrl || (id ? staffList.find(s => s._id === id)?.avatarUrl : "") || "";
   };
 
+  const [editingTemplate, setEditingTemplate] = useState(false);
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
   const [editAdvanceId, setEditAdvanceId] = useState<string | null>(null);
   const [advanceForm, setAdvanceForm] = useState({
@@ -195,6 +203,7 @@ const SalaryManagement = () => {
   const [editSalaryId, setEditSalaryId] = useState<string | null>(null);
   const [salarySearchTerm, setSalarySearchTerm] = useState("");
   const [salaryStatusFilter, setSalaryStatusFilter] = useState("all");
+  const pager = usePager([salarySearchTerm, salaryStatusFilter, selectedStaffId]);
   const [isStatusDropdownOpen, setIsStatusDropdownOpen] = useState(false);
   const [isStaffPaymentDropdownOpen, setIsStaffPaymentDropdownOpen] =
     useState(false);
@@ -2044,6 +2053,19 @@ const SalaryManagement = () => {
                   </button>
                 </>
               )}
+              {canEditDesigns(user) && (
+                <button
+                  type="button"
+                  onClick={() => setEditingTemplate(true)}
+                  data-crm-mobile-icon="1"
+                  title="Receipt template"
+                  aria-label="Receipt template"
+                  className="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl transition-all font-medium text-sm whitespace-nowrap"
+                >
+                  <Palette className="w-4 h-4" />
+                  <span>Receipt template</span>
+                </button>
+              )}
             </div>
             {/* Unified Salary + Advance Records Table */}
             <div className="salary-records bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -2060,7 +2082,7 @@ const SalaryManagement = () => {
                     No records found
                   </div>
                 ) : (
-                  combinedRecords.map((rec: any, idx: number) => {
+                  pager.rows(combinedRecords).map((rec: any, idx: number) => {
                     if (rec.recordType === "advance") {
                       const a = rec;
                       const staffObj = a.staff
@@ -2240,7 +2262,7 @@ const SalaryManagement = () => {
                         </td>
                       </tr>
                     ) : (
-                      combinedRecords.map((rec: any, idx: number) => {
+                      pager.rows(combinedRecords).map((rec: any, idx: number) => {
                         if (rec.recordType === "advance") {
                           const a = rec;
                           const staffObj = a.staff
@@ -2774,6 +2796,7 @@ const SalaryManagement = () => {
                   </tbody>
                 </table>
               </div>
+              <PagerBar pager={pager} total={combinedRecords.length} />
             </div>
           </div>
         )}
@@ -3806,6 +3829,14 @@ const SalaryManagement = () => {
             </div>
           </div>
         </div>
+      )}
+      {editingTemplate && (
+        <Suspense fallback={null}>
+          <ReceiptDesigner
+            type="receipt-salary"
+            onClose={() => setEditingTemplate(false)}
+          />
+        </Suspense>
       )}
     </>
   );

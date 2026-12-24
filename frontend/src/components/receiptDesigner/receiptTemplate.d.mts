@@ -1,4 +1,4 @@
-export type ReceiptType = "receipt-payment" | "receipt-expense";
+export type ReceiptType = "receipt-payment" | "receipt-expense" | "receipt-salary";
 
 export type ReceiptField = {
   id: string;

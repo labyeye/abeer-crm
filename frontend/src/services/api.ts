@@ -472,6 +472,14 @@ export const clientAPI = {
     return response.data;
   },
 
+  /** { clientId: photo }; client records do not carry their photo. */
+  getPhotos: async (params?: QueryParams): Promise<Record<string, string>> => {
+    const response = await api.get("/clients", {
+      params: { ...params, photos: "only" },
+    });
+    return response.data?.photos || {};
+  },
+
   getClient: async (id: string) => {
     const response = await api.get(`/clients/${id}`);
     return response.data;

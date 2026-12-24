@@ -46,7 +46,7 @@ const ActivityLogs: React.FC = () => {
     total: 0,
     page: 1,
     pages: 1,
-    limit: 50,
+    limit: 10,
   });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -64,7 +64,7 @@ const ActivityLogs: React.FC = () => {
     try {
       const res = await activityAPI.getLogs({
         page,
-        limit: 50,
+        limit: 10,
         search: search || undefined,
         action,
         entity,

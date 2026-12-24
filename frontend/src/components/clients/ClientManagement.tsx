@@ -1,4 +1,5 @@
 import IndiaAddressFields from "../common/IndiaAddressFields";
+import { PagerBar, usePager } from "../ui/Pager";
 import PageSkeleton from "../ui/PageSkeleton";
 import ClientName from "../dashboard/ClientName";
 import React, { useState, useEffect, useCallback } from "react";
@@ -28,6 +29,7 @@ import StatCard from "../ui/StatCard";
 import PasswordInput from "../ui/PasswordInput";
 import ImportButton from "../ui/ImportButton";
 import { ACTION_BTN } from "../ui/ActionButton";
+import { resizeImage } from "../../utils/resizeImage";
 
 interface Branch {
   _id: string;
@@ -42,16 +44,16 @@ interface Client {
   email: string;
   phone: string;
   alternatePhone?: string;
-  address: {
-    street: string;
-    city: string;
-    state: string;
-    pincode: string;
+  address?: {
+    street?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
   };
-  reference: {
-    name: string;
-    phone: string;
-    relationship: string;
+  reference?: {
+    name?: string;
+    phone?: string;
+    relationship?: string;
   };
   category: "individual" | "professional";
   status: "active" | "inactive" | "lead";
@@ -80,6 +82,7 @@ const ClientManagement = () => {
   const [selectedBranchFilter, setSelectedBranchFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const pager = usePager([searchTerm, filterStatus, selectedBranchFilter]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -120,6 +123,10 @@ const ClientManagement = () => {
     branch: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  // undefined = not touched, "" = removed
+  const [newPhoto, setNewPhoto] = useState<string>();
+  const shownPhoto = newPhoto ?? (selectedClient ? photos[selectedClient._id] : "");
   const { addNotification } = useNotification();
   const fetchClients = useCallback(async () => {
     try {
@@ -130,6 +137,8 @@ const ClientManagement = () => {
       } else {
         if (user?.branchId) params.branch = user.branchId;
       }
+      // Rows first; photos fill in when they arrive.
+      clientAPI.getPhotos(params).then(setPhotos).catch(() => {});
       const response = await clientAPI.getClients(
         Object.keys(params).length ? params : undefined,
       );
@@ -188,6 +197,7 @@ const ClientManagement = () => {
   }, [isChairman, fetchBranches]);
 
   const resetForm = () => {
+    setNewPhoto(undefined);
     setFormData({
       name: "",
       email: "",
@@ -222,13 +232,15 @@ const ClientManagement = () => {
 
   const handleEditClient = (client: Client) => {
     setSelectedClient(client);
+    setNewPhoto(undefined);
     setFormData({
       name: client.name,
       email: client.email,
       phone: client.phone,
       alternatePhone: client.alternatePhone || "",
-      address: client.address,
-      reference: client.reference,
+      // Imported clients can lack these.
+      address: { street: "", city: "", state: "", pincode: "", ...client.address },
+      reference: { name: "", phone: "", relationship: "", ...client.reference },
       category: client.category,
       password: "",
       status: client.status,
@@ -244,7 +256,10 @@ const ClientManagement = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
-    const payload = { ...formData };
+    const payload = {
+      ...formData,
+      ...(newPhoto === undefined ? {} : { avatarUrl: newPhoto }),
+    };
     if (!isChairman) {
       payload.branch = user?.branchId || "";
     }
@@ -520,12 +535,12 @@ const ClientManagement = () => {
               No clients found
             </div>
           ) : (
-            filteredClients.map((client) => (
+            pager.rows(filteredClients).map((client) => (
               <div key={client._id} className="overflow-hidden">
                 {}
                 <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between gap-3">
                   <p className="font-bold text-white text-sm min-w-0">
-                    <ClientName name={client.name} />
+                    <ClientName name={client.name} photo={photos[client._id]} />
                   </p>
                   <span
                     className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${getStatusBadgeClasses(client.status)}`}
@@ -628,13 +643,13 @@ const ClientManagement = () => {
                   </td>
                 </tr>
               ) : (
-                filteredClients.map((client) => (
+                pager.rows(filteredClients).map((client) => (
                   <tr key={client._id} className="hover:bg-gray-50 transition">
                     <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap">
                       {client.clientCode || "-"}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      <ClientName name={client.name} />
+                      <ClientName name={client.name} photo={photos[client._id]} />
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {client.phone}
@@ -660,7 +675,7 @@ const ClientManagement = () => {
                       {client.branch?.name || "-"}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
-                      {client.address.city}
+                      {client.address?.city}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
@@ -688,6 +703,7 @@ const ClientManagement = () => {
             </tbody>
           </table>
         </div>
+        <PagerBar pager={pager} total={filteredClients.length} />
       </div>
 
       {}
@@ -713,6 +729,52 @@ const ClientManagement = () => {
               </div>
 
               <form onSubmit={handleSubmit} className="p-4 md:p-6 space-y-3 client-management-form">
+                <div>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    Client Photo
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-4">
+                    {shownPhoto && (
+                      <img
+                        src={shownPhoto}
+                        alt="Client"
+                        className="w-20 h-20 rounded-full object-cover"
+                      />
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      aria-label="Client photo"
+                      className="block max-w-full"
+                      onChange={(e) => {
+                        const input = e.target;
+                        const file = input.files?.[0];
+                        if (!file) return;
+                        resizeImage(file, 320)
+                          .then(setNewPhoto)
+                          .catch(() =>
+                            addNotification({
+                              type: "error",
+                              title: "Photo",
+                              message:
+                                "This image could not be read. Choose a JPG or PNG.",
+                            }),
+                          )
+                          // lets the same file be chosen again
+                          .finally(() => (input.value = ""));
+                      }}
+                    />
+                    {shownPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setNewPhoto("")}
+                        className="px-4 py-2 text-sm font-medium border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50"
+                      >
+                        Remove photo
+                      </button>
+                    )}
+                  </div>
+                </div>
                 {}
                 <div>
                   <h3 className="text-lg font-semibold text-gray-900 mb-4">
