@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import PageSkeleton from "../ui/PageSkeleton";
 import { PagerBar, usePager } from "../ui/Pager";
 import { useState, useEffect } from "react";
@@ -305,6 +306,7 @@ const FinanceManagement = () => {
           .map((b: any) => ({
             id: b._id,
             client: b.client?.name || "",
+            clientId: b.client?._id,
             amount:
               b.pricing?.remainingAmount ||
               b.pricing?.totalAmount - b.pricing?.advanceAmount ||
@@ -332,6 +334,7 @@ const FinanceManagement = () => {
             date: b.functionDetails?.date || b.createdAt,
             status: b.status,
             client: b.client?.name,
+            clientId: b.client?._id,
           })),
         ].sort(
           (a: any, b: any) =>
@@ -524,6 +527,7 @@ const FinanceManagement = () => {
         .map((b: any) => ({
           id: b._id,
           client: b.client?.name || "",
+          clientId: b.client?._id,
           amount:
             b.pricing?.remainingAmount ||
             b.pricing?.totalAmount - b.pricing?.advanceAmount ||
@@ -551,6 +555,7 @@ const FinanceManagement = () => {
           date: b.functionDetails?.date || b.createdAt,
           status: b.status,
           client: b.client?.name,
+          clientId: b.client?._id,
         })),
       ].sort(
         (a: any, b: any) =>
@@ -1342,7 +1347,7 @@ const FinanceManagement = () => {
                             {tx.title}
                           </p>
                           <p className="text-sm text-gray-500">
-                            {tx.client || tx.vendor || tx.branchName || "N/A"}
+                            {tx.client ? <ClientName name={tx.client} id={tx.clientId} /> : tx.vendor || tx.branchName || "N/A"}
                           </p>
                         </div>
                       </div>
@@ -1399,7 +1404,7 @@ const FinanceManagement = () => {
                         </div>
                         <div>
                           <p className="font-medium text-gray-900">
-                            {invoice.client}
+                            <ClientName name={invoice.client} id={invoice.clientId} />
                           </p>
                           <p className="text-sm text-gray-500">
                             Due:{" "}

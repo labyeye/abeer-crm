@@ -1,3 +1,4 @@
+import ClientName from "../components/dashboard/ClientName";
 import { useState, useRef, useEffect } from "react";
 import DesignedDocument, {
   loadDocumentDesign,
@@ -3433,7 +3434,7 @@ const SpecialReports = () => {
                                 : "text-gray-700 hover:bg-blue-50/50"
                             }`}
                           >
-                            {client.name} - {client.category}
+                            <ClientName name={client.name} id={client._id} /> - {client.category}
                           </button>
                         ))}
                       </div>

@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import { categoryBadgeClass } from "../../utils/badgeTone";
 import { PagerBar, usePager } from "../ui/Pager";
 import { CalendarDays, CalendarClock, Calendar, Wallet, CheckCircle2, Trophy } from "lucide-react";
@@ -785,7 +786,7 @@ const DailyExpenses = () => {
                                     : "text-gray-700 hover:bg-primary-50/50"
                                 }`}
                               >
-                                {c.name} {c.email ? `(${c.email})` : ""}
+                                <ClientName name={c.name} id={c._id} /> {c.email ? `(${c.email})` : ""}
                               </button>
                             ))}
                           </div>
@@ -1391,7 +1392,7 @@ const DailyExpenses = () => {
                                 : "text-gray-700 hover:bg-primary-50/50"
                             }`}
                           >
-                            {c.name} {c.email ? `(${c.email})` : ""}
+                            <ClientName name={c.name} id={c._id} /> {c.email ? `(${c.email})` : ""}
                           </button>
                         ))}
                       </div>

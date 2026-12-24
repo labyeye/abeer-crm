@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import { exportTabularData } from "../../utils/uiEnhancer";
 import { notify } from "../ui/Feedback";
 import { useEffect, useState } from "react";
@@ -1536,7 +1537,7 @@ const ReportsAndAnalytics = () => {
                         <ul className="text-sm text-gray-700 space-y-1">
                           {branchBookings?.map((b: any) => (
                             <li key={b._id}>
-                              {b.client?.name || b.client} — {b.status}
+                              {b.client?.name ? <ClientName name={b.client.name} id={b.client._id} /> : b.client} — {b.status}
                             </li>
                           ))}
                         </ul>

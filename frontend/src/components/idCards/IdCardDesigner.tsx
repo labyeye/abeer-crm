@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Type, Square, Circle, ImagePlus, Minus, UserRound, QrCode, Printer, Save, Trash2, Undo2, Redo2, Download, Upload } from "lucide-react";
 import { clientAPI, designAPI, staffAPI } from "../../services/api";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 import LayerStage, { InlineText, Patch } from "../designer/LayerStage";
 import LayerProperties from "../designer/LayerProperties";
 import { Kind, Layer, readImage, uid } from "../designer/types";
@@ -285,7 +286,10 @@ export default function IdCardDesigner() {
   const importRef = useRef<HTMLInputElement>(null);
   const audience = design.audience || "crew";
   const found = people[audience].find(p => p._id === personId) || (audience === "client" ? clientSample : sample);
-  const person: Person = photos[found._id] ? { ...found, avatarUrl: photos[found._id] } : found;
+  const clientPhotos = useClientPhotos();
+  // A photo set on this page wins over the saved one.
+  const personPhoto = photos[found._id] || (audience === "client" ? clientPhotos[found._id] : "");
+  const person: Person = personPhoto ? { ...found, avatarUrl: personPhoto } : found;
   const personKey = JSON.stringify(person);
   const orientation = design.orientation || "landscape";
   const { width, height, mmWidth, mmHeight } = dimensions(orientation);

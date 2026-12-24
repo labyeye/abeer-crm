@@ -841,7 +841,7 @@ const LoanManagement: React.FC = () => {
                               }}
                               className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                             >
-                              <div className="font-medium">{c.name}</div>
+                              <div className="font-medium"><ClientName name={c.name} id={c._id} /></div>
                               <div className="text-[10px] opacity-60">
                                 {c.phone}
                               </div>
@@ -1227,7 +1227,7 @@ const LoanManagement: React.FC = () => {
               {modalLoan._editing ? "Edit Loan" : "Repay Loan"} -{" "}
               {modalLoan.type === "bank"
                 ? modalLoan.bankName
-                : modalLoan.client?.name}
+                : <ClientName name={modalLoan.client?.name} id={modalLoan.client?._id} />}
             </h3>
             {modalLoan && modalLoan._editing ? (
               <div className="grid grid-cols-1 gap-3">
@@ -1426,7 +1426,7 @@ const LoanManagement: React.FC = () => {
                                 }}
                                 className={`w-full text-left px-4 py-2 text-sm transition-colors ${form.client === c._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                               >
-                                <div className="font-medium">{c.name}</div>
+                                <div className="font-medium"><ClientName name={c.name} id={c._id} /></div>
                                 <div className="text-[10px] opacity-60">
                                   {c.phone}
                                 </div>

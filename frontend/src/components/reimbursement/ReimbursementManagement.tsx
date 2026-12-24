@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import PageSkeleton from "../ui/PageSkeleton";
 import { PagerBar, usePager } from "../ui/Pager";
 import React, { useState, useEffect, useRef } from "react";
@@ -1061,8 +1062,10 @@ const ReimbursementManagement: React.FC = () => {
                         {selectedReimbursement.staff ? "Staff" : "Client"}
                       </p>
                       <p className="font-semibold text-gray-900">
-                        {selectedReimbursement.staff?.name ||
-                          selectedReimbursement.client?.name}
+                        <ReimbursementPerson
+                          name={selectedReimbursement.staff?.name || selectedReimbursement.client?.name}
+                          avatarUrl={selectedReimbursement.staff ? selectedReimbursement.staff.avatarUrl : clientPhotos[selectedReimbursement.client?._id || ""]}
+                        />
                       </p>
                       {!selectedReimbursement.staff &&
                         selectedReimbursement.client && (
@@ -1497,7 +1500,7 @@ const ReimbursementManagement: React.FC = () => {
                                           : "text-gray-600 hover:bg-gray-50"
                                       }`}
                                     >
-                                      {c.name}
+                                      <ClientName name={c.name} id={c._id} />
                                     </button>
                                   ))}
                               </div>

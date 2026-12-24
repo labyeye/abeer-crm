@@ -3750,7 +3750,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                                         className="mr-2"
                                                       />
                                                       <span className="text-sm">
-                                                        {client.name} -{" "}
+                                                        <ClientName name={client.name} id={client._id} />{" "}
                                                         {client.phone}
                                                       </span>
                                                     </label>
@@ -4517,9 +4517,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                                                         className={`w-full text-left px-3 py-1.5 text-xs transition-colors ${(typeof equip.rentingFromPersonId === "object" ? equip.rentingFromPersonId?._id : equip.rentingFromPersonId) === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                                                                       >
                                                                         <div className="font-medium">
-                                                                          {
-                                                                            pc.name
-                                                                          }
+                                                                          <ClientName name={pc.name} id={pc._id} />
                                                                         </div>
                                                                         <div className="text-[9px] opacity-70">
                                                                           {
@@ -5771,7 +5769,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                   Selected Professional
                 </label>
                 <div className="mt-1 text-sm">
-                  {staffModalClient.name} - {staffModalClient.phone}
+                  <ClientName name={staffModalClient.name} id={staffModalClient._id} /> {staffModalClient.phone}
                 </div>
               </div>
               <div>
@@ -5987,7 +5985,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                             }}
                             className={`w-full text-left px-4 py-2 text-sm transition-colors ${equipModalData.rentingFromPersonId === pc._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                           >
-                            <div className="font-medium">{pc.name}</div>
+                            <div className="font-medium"><ClientName name={pc.name} id={pc._id} /></div>
                             <div className="text-xs opacity-70">{pc.phone}</div>
                           </button>
                         ))}

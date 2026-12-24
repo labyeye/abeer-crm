@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import ClientName from "./ClientName";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 import CrewNames from "./CrewNames";
 import { useEmptyTableColumns } from "./useEmptyTableColumns";
 import {
@@ -630,7 +631,16 @@ const BookingActivityCards = ({ bookings }: { bookings: BookingStat[] }) => {
   );
 };
 
+// Professional clients hired as crew: { name: photo }.
+const outsourcePhotos = (service: any, photos: Record<string, string>) =>
+  Object.fromEntries(
+    (Array.isArray(service?.outsourceStaff) ? service.outsourceStaff : [])
+      .map((os: any) => [os?.name, photos[os?.personId?._id || os?.personId]])
+      .filter(([name, photo]: string[]) => name && photo),
+  );
+
 const Dashboard = () => {
+  const clientPhotos = useClientPhotos();
   const { user } = useAuth();
   const dashboardRef = useRef<HTMLDivElement>(null);
   const [inventoryStats, setInventoryStats] = useState<any>(null);
@@ -3074,20 +3084,23 @@ const Dashboard = () => {
                           time:
                             serviceEntry.time || b.functionDetails?.time || {},
                           serviceStaffNames,
-                          crewPhotos: Object.fromEntries(
-                            (serviceEntry.assignedStaff || [])
-                              .filter(
-                                (person: any) =>
-                                  person &&
-                                  typeof person === "object" &&
-                                  person.name &&
+                          crewPhotos: {
+                            ...outsourcePhotos(serviceEntry, clientPhotos),
+                            ...Object.fromEntries(
+                              (serviceEntry.assignedStaff || [])
+                                .filter(
+                                  (person: any) =>
+                                    person &&
+                                    typeof person === "object" &&
+                                    person.name &&
+                                    person.avatarUrl,
+                                )
+                                .map((person: any) => [
+                                  person.name,
                                   person.avatarUrl,
-                              )
-                              .map((person: any) => [
-                                person.name,
-                                person.avatarUrl,
-                              ]),
-                          ),
+                                ]),
+                            ),
+                          },
                           equipmentNames,
                         };
                       });
@@ -3555,17 +3568,20 @@ const Dashboard = () => {
                     venue: serviceEntry.venue || b.functionDetails?.venue || {},
                     time: serviceEntry.time || b.functionDetails?.time || {},
                     serviceStaffNames,
-                    crewPhotos: Object.fromEntries(
-                      (serviceEntry.assignedStaff || [])
-                        .filter(
-                          (person: any) =>
-                            person &&
-                            typeof person === "object" &&
-                            person.name &&
-                            person.avatarUrl,
-                        )
-                        .map((person: any) => [person.name, person.avatarUrl]),
-                    ),
+                    crewPhotos: {
+                      ...outsourcePhotos(serviceEntry, clientPhotos),
+                      ...Object.fromEntries(
+                        (serviceEntry.assignedStaff || [])
+                          .filter(
+                            (person: any) =>
+                              person &&
+                              typeof person === "object" &&
+                              person.name &&
+                              person.avatarUrl,
+                          )
+                          .map((person: any) => [person.name, person.avatarUrl]),
+                      ),
+                    },
                     equipmentNames,
                   };
                 });
