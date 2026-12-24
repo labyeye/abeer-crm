@@ -24,6 +24,7 @@ interface AuthContextType {
   logout: () => void;
   hasPermission: (permission: string) => boolean;
   switchRole: (newRole: string) => Promise<void>;
+  updatePhoto: (photo: string) => Promise<void>;
   shouldForceLocationPrompt: (user: User) => boolean;
 }
 
@@ -235,6 +236,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
+  const updatePhoto = async (photo: string) => {
+    await authAPI.updatePhoto(photo);
+    if (!user) return;
+    const updated = { ...user, avatar: photo };
+    localStorage.setItem("user", JSON.stringify(updated));
+    setUser(updated);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -244,6 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         logout,
         hasPermission,
         switchRole,
+        updatePhoto,
         shouldForceLocationPrompt,
       }}
     >

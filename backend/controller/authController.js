@@ -4,6 +4,7 @@ const Staff = require("../models/Staff");
 const bcrypt = require("bcryptjs");
 const { generateToken } = require("../config/jwt");
 const asyncHandler = require("../utils/asyncHandler");
+const { photoProblem } = require("../utils/photo");
 
 exports.register = asyncHandler(async (req, res, next) => {
   const { name, email, password, phone, role } = req.body;
@@ -106,10 +107,13 @@ exports.login = asyncHandler(async (req, res, next) => {
         availableRoles: availableRoles,
         additionalRoles: staffRecord ? staffRecord.additionalRoles || [] : [],
         staffId: staffRecord ? staffRecord._id : null,
+        avatar: staffRecord?.avatarUrl || "",
       },
     });
   }
-  const client = await Client.findOne({ email }).select("+password");
+  const client = await Client.findOne({ email }).select(
+    "+password +avatarUrl",
+  );
   if (!client) {
     console.log("❌ No user or client found for email:", email);
     return res
@@ -139,6 +143,7 @@ exports.login = asyncHandler(async (req, res, next) => {
       phone: client.phone,
       branchId: client.branch,
       category: client.category,
+      avatar: client.avatarUrl || "",
     },
   });
 });
@@ -154,7 +159,7 @@ exports.getMe = asyncHandler(async (req, res, next) => {
   let staffRecord = null;
   let effectiveRole = user.role || "client";
   staffRecord = await Staff.findOne({ user: user._id })
-    .select("additionalRoles designation")
+    .select("additionalRoles designation avatarUrl")
     .lean();
   if (staffRecord && user.role === "staff") {
     const addRoles = Array.isArray(staffRecord.additionalRoles)
@@ -180,6 +185,11 @@ exports.getMe = asyncHandler(async (req, res, next) => {
     }
   }
 
+  // Client photos are left out of normal queries, so ask for it.
+  const photoOwner =
+    staffRecord ||
+    (await Client.findById(user._id).select("+avatarUrl").lean());
+
   res.status(200).json({
     success: true,
     user: {
@@ -187,6 +197,7 @@ exports.getMe = asyncHandler(async (req, res, next) => {
       name: user.name,
       email: user.email,
       role: effectiveRole,
+      avatar: photoOwner?.avatarUrl || "",
       phone: user.phone,
       branchId: user.branch || user.branchId,
       availableRoles: availableRoles,
@@ -196,6 +207,26 @@ exports.getMe = asyncHandler(async (req, res, next) => {
     },
   });
 });
+
+// PUT /api/auth/photo { avatarUrl }: change or remove ("") your own photo.
+exports.updateMyPhoto = asyncHandler(async (req, res) => {
+  const avatarUrl = req.body.avatarUrl || "";
+  const problem = photoProblem(avatarUrl);
+  if (problem) return res.status(400).json({ success: false, message: problem });
+
+  const own = { $set: { avatarUrl } };
+  let result = await Staff.updateOne({ user: req.user._id }, own);
+  if (!result.matchedCount)
+    result = await Client.updateOne({ _id: req.user._id }, own);
+  if (!result.matchedCount) {
+    return res.status(404).json({
+      success: false,
+      message: "This account has no staff or client profile for a photo",
+    });
+  }
+  res.status(200).json({ success: true, data: { avatarUrl } });
+});
+
 exports.changePassword = asyncHandler(async (req, res, next) => {
   const { currentPassword, newPassword } = req.body;
 
@@ -295,6 +326,7 @@ exports.switchRole = asyncHandler(async (req, res, next) => {
       branchId: user.branch,
       availableRoles: availableRoles,
       staffId: staffRecord._id,
+      avatar: staffRecord.avatarUrl || "",
     },
   });
 });

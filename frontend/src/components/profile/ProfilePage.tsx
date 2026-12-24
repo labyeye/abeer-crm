@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { User, Building, Shield, Eye, EyeOff } from "lucide-react";
+import { User, Building, Shield, Eye, EyeOff, Camera, Loader2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { authAPI } from "../../services/api";
+import { resizeImage } from "../../utils/resizeImage";
 import PasswordInput from "../ui/PasswordInput";
 
 const ProfilePage = () => {
-  const { user } = useAuth();
+  const { user, updatePhoto } = useAuth();
+  const canChangePhoto = user?.role === "client" || !!user?.staffId;
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const { addNotification } = useNotification();
   const [activeTab, setActiveTab] = useState("profile");
   const [showPassword, setShowPassword] = useState(false);
@@ -17,6 +20,31 @@ const ProfilePage = () => {
     newPassword: "",
     confirmPassword: "",
   });
+
+  const savePhoto = async (file?: File) => {
+    setSavingPhoto(true);
+    try {
+      const photo = file
+        ? await resizeImage(file, 320).catch(() => {
+            throw new Error("This image could not be read. Choose a JPG or PNG.");
+          })
+        : "";
+      await updatePhoto(photo);
+      addNotification({
+        type: "success",
+        title: "Photo",
+        message: file ? "Your photo has been updated." : "Your photo has been removed.",
+      });
+    } catch (err: any) {
+      addNotification({
+        type: "error",
+        title: "Photo not saved",
+        message: err?.message || "Please try again.",
+      });
+    } finally {
+      setSavingPhoto(false);
+    }
+  };
 
   const handleSecurityUpdate = async () => {
     const { currentPassword, newPassword, confirmPassword } = securitySettings;
@@ -86,7 +114,7 @@ const ProfilePage = () => {
       <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
         <div className="bg-primary h-20 sm:h-36"></div>
         <div className="relative px-4 pb-4 sm:px-6 sm:pb-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-end space-y-3 sm:space-y-0 sm:space-x-6 -mt-12 sm:-mt-16">
+          <div className="flex flex-col sm:flex-row items-start space-y-3 sm:space-y-0 sm:space-x-6 -mt-12">
             <div className="relative">
               {user?.avatar ? (
                 <img
@@ -104,9 +132,33 @@ const ProfilePage = () => {
                   </span>
                 </div>
               )}
+              {canChangePhoto && (
+                <label
+                  title="Change photo"
+                  className="absolute bottom-0 right-0 w-9 h-9 rounded-full border-2 border-white bg-primary text-white flex items-center justify-center cursor-pointer focus-within:ring-2 focus-within:ring-primary"
+                >
+                  {savingPhoto ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Camera className="w-4 h-4" />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label="Change photo"
+                    className="sr-only"
+                    disabled={savingPhoto}
+                    onChange={(e) => {
+                      const input = e.target;
+                      const file = input.files?.[0];
+                      if (file) savePhoto(file).finally(() => (input.value = ""));
+                    }}
+                  />
+                </label>
+              )}
             </div>
 
-            <div className="flex-1 min-w-0 w-full">
+            <div className="flex-1 min-w-0 w-full sm:pt-14">
               <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 break-words">{user?.name}</h2>
               <div className="flex flex-wrap items-center mt-1 gap-x-2 gap-y-1">
                 <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold bg-primary/10 text-primary capitalize">
@@ -123,6 +175,16 @@ const ProfilePage = () => {
                   <Building className="w-4 h-4 mr-1.5" />
                   <span>{user?.companyId || "Abeer CRM"}</span>
                 </div>
+                {canChangePhoto && user?.avatar && (
+                  <button
+                    type="button"
+                    onClick={() => savePhoto()}
+                    disabled={savingPhoto}
+                    className="text-sm text-gray-600 underline hover:text-gray-900 disabled:opacity-60"
+                  >
+                    Remove photo
+                  </button>
+                )}
               </div>
             </div>
           </div>

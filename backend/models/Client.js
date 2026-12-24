@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const { nextClientCode } = require("../utils/clientCode");
+const { photoProblem } = require("../utils/photo");
 
 const clientSchema = new mongoose.Schema(
   {
@@ -26,11 +27,9 @@ const clientSchema = new mongoose.Schema(
     avatarUrl: {
       type: String,
       select: false,
-      maxlength: [400000, "Photo is too large. Choose a smaller one."],
       validate: {
-        validator: (v) =>
-          !v || /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v),
-        message: "Photo must be a JPG, PNG or WebP image",
+        validator: (v) => !photoProblem(v),
+        message: (props) => photoProblem(props.value),
       },
     },
     address: {

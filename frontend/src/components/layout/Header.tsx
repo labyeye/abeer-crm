@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Menu, LogOut, User, ChevronDown } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
-import { staffAPI, clientAPI } from "../../services/api";
+import { staffAPI } from "../../services/api";
 import logo from "../../images/abeer-mobile.png";
 interface HeaderProps {
   dashboard?: boolean;
@@ -20,44 +20,24 @@ const Header: React.FC<HeaderProps> = ({ dashboard = false, title = "Dashboard O
   useEffect(() => {
     if (!user) return;
 
-    if (user.avatar) {
-      setProfileImage(user.avatar);
+    // Staff and clients get their photo with the account itself.
+    if (user.avatar || user.staffId || user.role === "client") {
+      setProfileImage(user.avatar || null);
       return;
     }
 
     const fetchImage = async () => {
       try {
-        if (
-          user.role === "staff" ||
-          user.role === "admin" ||
-          user.role === "chairman"
-        ) {
-          if (user.staffId) {
-            const res = await staffAPI.getStaffMember(user.staffId);
-            const staff = res.data || res;
-            if (staff?.avatarUrl) setProfileImage(staff.avatarUrl);
-          } else {
-            const res = await staffAPI.getStaff();
-            const list = Array.isArray(res)
-              ? res
-              : res?.data || res?.staff || [];
-            if (Array.isArray(list)) {
-              const found = list.find(
-                (s: any) =>
-                  s.user === user.id ||
-                  s.user?._id === user.id ||
-                  s.email === user.email,
-              );
-              if (found?.avatarUrl) setProfileImage(found.avatarUrl);
-            }
-          }
-        } else if (user.role === "client") {
-          const res = await clientAPI.getClient(user.id);
-          const client = res.data || res;
-
-          if (client?.avatar || client?.logo || client?.image) {
-            setProfileImage(client.avatar || client.logo || client.image);
-          }
+        const res = await staffAPI.getStaff();
+        const list = Array.isArray(res) ? res : res?.data || res?.staff || [];
+        if (Array.isArray(list)) {
+          const found = list.find(
+            (s: any) =>
+              s.user === user.id ||
+              s.user?._id === user.id ||
+              s.email === user.email,
+          );
+          if (found?.avatarUrl) setProfileImage(found.avatarUrl);
         }
       } catch (err) {
         console.error("Failed to fetch profile image", err);

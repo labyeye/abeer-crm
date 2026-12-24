@@ -198,6 +198,12 @@ export const authAPI = {
     return response.data;
   },
 
+  /** Changes the signed-in person's own photo; "" removes it. */
+  updatePhoto: async (avatarUrl: string) => {
+    const response = await api.put("/auth/photo", { avatarUrl });
+    return response.data;
+  },
+
   changePassword: async (currentPassword: string, newPassword: string) => {
     const response = await api.put("/auth/change-password", {
       currentPassword,
