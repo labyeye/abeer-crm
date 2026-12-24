@@ -734,6 +734,47 @@ function _formatEventInfoForStaffMessage(fd) {
   return { eventDateTime, venueAndAddress, service };
 }
 
+// Professional clients hired on one service: outsourced crew and the owners of
+// rented equipment. Someone who is both is listed once, with their items.
+function _outsourcePeople(fd) {
+  const people = new Map();
+  const add = (ref, name, phone) => {
+    const id = String(ref?._id || ref || phone || "");
+    if (!id) return null;
+    if (!people.has(id))
+      people.set(id, {
+        _id: id,
+        name: ref?.name || name || "Sir",
+        phone: ref?.whatsapp || ref?.phone || phone || "",
+        items: [],
+      });
+    return people.get(id);
+  };
+  (fd?.outsourceStaff || []).forEach((o) => add(o.personId, o.name, o.phone));
+  (fd?.outsourceEquipment || []).forEach((oe) => {
+    const person = add(
+      oe.rentingFromPersonId,
+      oe.rentingFromPersonName,
+      oe.rentingFromPersonPhone,
+    );
+    if (person && oe.name)
+      person.items.push(`${oe.name}${oe.qty > 1 ? ` x${oe.qty}` : ""}`);
+  });
+  return [...people.values()];
+}
+
+// Everyone working on a booking: in-house staff and outsourced professionals.
+const _assignedPeopleIds = (booking) =>
+  [
+    ...(booking.staffAssignment || []).map((a) =>
+      String(a.staff?._id || a.staff || ""),
+    ),
+    ...(booking.functionDetailsList || []).flatMap((fd) => [
+      ...(fd.assignedStaff || []).map((s) => String(s?._id || s || "")),
+      ..._outsourcePeople(fd).map((p) => p._id),
+    ]),
+  ].filter(Boolean);
+
 // Sends the staff_assignment template to any assigned staff who haven't
 // been notified yet. Staff assigned to multiple services/events within the
 // same booking (via functionDetailsList[].assignedStaff) get one message
@@ -747,6 +788,14 @@ async function notifyAssignedStaffForBooking(bookingId) {
     .populate("staffAssignment.staff", "name phone whatsapp")
     .populate("functionDetailsList.assignedStaff", "name phone whatsapp")
     .populate("functionDetailsList.inventorySelection", "name")
+    .populate(
+      "functionDetailsList.outsourceStaff.personId",
+      "name phone whatsapp",
+    )
+    .populate(
+      "functionDetailsList.outsourceEquipment.rentingFromPersonId",
+      "name phone whatsapp",
+    )
     .populate("branch", "name code gstNumber");
   if (!booking || booking.isDeleted) return;
   if (booking.status === "enquiry") return;
@@ -763,7 +812,7 @@ async function notifyAssignedStaffForBooking(bookingId) {
 
   const WhatsAppLog = require("../models/WhatsAppLog");
 
-  const sendIfNotAlready = async (staff, fd, automationType) => {
+  const sendIfNotAlready = async (staff, fd, automationType, extra = {}) => {
     if (!staff?._id) return;
     const phone = staff.whatsapp || staff.phone;
     if (!phone) return;
@@ -794,6 +843,7 @@ async function notifyAssignedStaffForBooking(bookingId) {
       entityId: booking._id,
       branch: booking.branch,
       automationType,
+      ...extra,
     });
   };
 
@@ -821,6 +871,27 @@ async function notifyAssignedStaffForBooking(bookingId) {
           ? `staff_assignment_${staff?._id}_event${i}`
           : `staff_assignment_${staff?._id}`;
       await sendIfNotAlready(staff, eventFd, automationType);
+    }
+
+    // Outsourced crew and equipment owners. An outsource entry added after the
+    // event is only book-keeping, so nobody is messaged about a past date.
+    const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const eventDay =
+      eventFd.date &&
+      new Date(new Date(eventFd.date).getTime() + 5.5 * 3600e3)
+        .toISOString()
+        .slice(0, 10);
+    if (eventDay && eventDay < today) continue;
+    for (const person of _outsourcePeople(eventFd)) {
+      await sendIfNotAlready(
+        person,
+        eventFd,
+        `staff_assignment_${person._id}_event${i}`,
+        {
+          recipientType: "client",
+          inventory: person.items.join(", ") || "-",
+        },
+      );
     }
   }
 }
@@ -1952,12 +2023,8 @@ const createBooking = asyncHandler(async (req, res) => {
     // No-ops while status is "enquiry" — see notifyAssignedStaffForBooking.
     // Staff picked in the booking form live in functionDetailsList[].assignedStaff
     // (not only the legacy staffAssignment list), so check both.
-    const hasAssignedStaff =
-      booking.staffAssignment?.length ||
-      (booking.functionDetailsList || []).some(
-        (fd) => Array.isArray(fd.assignedStaff) && fd.assignedStaff.length,
-      );
-    if (hasAssignedStaff) {
+    // Outsourced professionals are included too.
+    if (_assignedPeopleIds(booking).length) {
       notifyAssignedStaffForBooking(booking._id).catch((err) =>
         console.error(
           "[WA] Staff assignment notify on create failed:",
@@ -2179,16 +2246,7 @@ const updateBooking = asyncHandler(async (req, res) => {
   // Staff can be assigned either via the legacy top-level staffAssignment
   // array (auto task assignment) or per-event functionDetailsList.assignedStaff
   // (the booking-edit UI) — check both so the WhatsApp notify below doesn't miss it.
-  const oldStaffIds = new Set(
-    [
-      ...(oldBooking.staffAssignment || []).map((a) =>
-        String(a.staff?._id || a.staff),
-      ),
-      ...(oldBooking.functionDetailsList || []).flatMap((fd) =>
-        (fd.assignedStaff || []).map((s) => String(s?._id || s)),
-      ),
-    ].filter(Boolean),
-  );
+  const oldStaffIds = new Set(_assignedPeopleIds(oldBooking));
 
   try {
     oldBooking.set(req.body);
@@ -2250,14 +2308,7 @@ const updateBooking = asyncHandler(async (req, res) => {
   // Notify assigned staff via WhatsApp — but only once the booking has left
   // "enquiry" status. Staff can be pre-assigned while a booking is still an
   // enquiry; the notification is deferred until the client confirms.
-  const newStaffIds = [
-    ...(booking.staffAssignment || []).map((a) =>
-      String(a.staff?._id || a.staff),
-    ),
-    ...(booking.functionDetailsList || []).flatMap((fd) =>
-      (fd.assignedStaff || []).map((s) => String(s?._id || s)),
-    ),
-  ].filter(Boolean);
+  const newStaffIds = _assignedPeopleIds(booking);
   const staffAssignmentChanged = newStaffIds.some((id) => !oldStaffIds.has(id));
   const statusLeftEnquiry = oldStatus === "enquiry" && nextStatus !== "enquiry";
 

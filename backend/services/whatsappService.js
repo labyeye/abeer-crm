@@ -596,6 +596,7 @@ class WhatsAppService {
     clientName,
     clientPhone,
     inventory,
+    recipientType = "staff",
     sentBy,
     branch,
     entityId,
@@ -616,7 +617,7 @@ class WhatsAppService {
     return this.sendTemplate({
       to,
       recipientName,
-      recipientType: "staff",
+      recipientType,
       entityType: "booking",
       entityId,
       templateName: "staff_assignment",
