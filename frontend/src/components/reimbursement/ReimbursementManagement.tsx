@@ -30,6 +30,7 @@ import {
 } from "../../services/api";
 import { useNotification } from "../../contexts/NotificationContext";
 import { useAuth } from "../../contexts/AuthContext";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 import { useReactToPrint } from "react-to-print";
 import ReimbursementPDFTemplate from "./ReimbursementPDFTemplate";
 import { BranchDropdown } from "../common/BranchDropdown";
@@ -107,6 +108,7 @@ interface Reimbursement {
 const ReimbursementManagement: React.FC = () => {
   const { addNotification } = useNotification();
   const { user } = useAuth();
+  const clientPhotos = useClientPhotos();
   const { appendBranchFilter, canSelectBranch, branchId } = useBranchFilter();
 
   const [reimbursements, setReimbursements] = useState<Reimbursement[]>([]);
@@ -784,7 +786,7 @@ const ReimbursementManagement: React.FC = () => {
                   <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between">
                     <div>
                       <ReimbursementPerson name={reimbursement.staff?.name || reimbursement.client?.name}
-                        avatarUrl={reimbursement.staff?.avatarUrl} isClient={!reimbursement.staff && !!reimbursement.client} />
+                        avatarUrl={reimbursement.staff ? reimbursement.staff.avatarUrl : clientPhotos[reimbursement.client?._id || ""]} isClient={!reimbursement.staff && !!reimbursement.client} />
                       <p className="text-xs text-white/70 mt-1">₹{reimbursement.totalAmount.toLocaleString("en-IN")}</p>
                     </div>
                     <div className="flex flex-wrap gap-1 justify-end">
@@ -929,7 +931,7 @@ const ReimbursementManagement: React.FC = () => {
                       >
                         <td className="px-6 py-4 whitespace-nowrap">
                           <ReimbursementPerson name={reimbursement.staff?.name || reimbursement.client?.name}
-                            avatarUrl={reimbursement.staff?.avatarUrl} isClient={!reimbursement.staff && !!reimbursement.client} />
+                            avatarUrl={reimbursement.staff ? reimbursement.staff.avatarUrl : clientPhotos[reimbursement.client?._id || ""]} isClient={!reimbursement.staff && !!reimbursement.client} />
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">

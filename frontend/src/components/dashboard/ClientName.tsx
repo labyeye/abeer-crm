@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { User } from "lucide-react";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 
 const palette = ["#287b80", "#527d72", "#457c94", "#877457", "#557e83", "#658266"];
 
-const ClientName = ({ name, photo }: { name?: string; photo?: string }) => {
+const ClientName = ({ name, id }: { name?: string; id?: string }) => {
+  const photo = useClientPhotos()[id || ""];
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [photo]);
   const label = name || "Unknown";

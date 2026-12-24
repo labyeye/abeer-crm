@@ -79,9 +79,25 @@ const getAllClients = asyncHandler(async (req, res) => {
 
   // ?photos=only: { clientId: photo }, loaded after the rows.
   if (req.query.photos === "only") {
+    // A branch also sees clients of other branches who booked with it.
+    const { branch: ownBranch, ...rest } = query;
     const people = await Client.find({
-      ...query,
-      avatarUrl: { $exists: true, $nin: ["", null] },
+      $and: [
+        rest,
+        { avatarUrl: { $exists: true, $nin: ["", null] } },
+        ownBranch
+          ? {
+              $or: [
+                { branch: ownBranch },
+                {
+                  _id: {
+                    $in: await Booking.distinct("client", { branch: ownBranch }),
+                  },
+                },
+              ],
+            }
+          : {},
+      ],
     })
       .select("+avatarUrl")
       .lean();

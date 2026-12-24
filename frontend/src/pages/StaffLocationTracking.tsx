@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useLocation } from "../contexts/LocationContext";
 import { staffAPI, clientAPI } from "../services/api";
+import { useClientPhotos } from "../hooks/useClientPhotos";
 import LiveLocationMap from "../components/location/LiveLocationMap";
 import TimelineMap from "../components/location/TimelineMap";
 import { format, subDays } from "date-fns";
@@ -46,6 +47,7 @@ const MemberAvatar: React.FC<{ name: string; url?: string }> = ({ name, url }) =
 type ViewMode = "live" | "timeline";
 
 const StaffLocationTracking: React.FC = () => {
+  const clientPhotos = useClientPhotos();
   const { connected, allLocations, getTimeline } = useLocation();
 
   const [staffList, setStaffList] = useState<Staff[]>([]);
@@ -365,7 +367,7 @@ const StaffLocationTracking: React.FC = () => {
                             }`}
                           >
                             <div className="flex items-center gap-3">
-                              <MemberAvatar name={client.name} url={client.avatarUrl} />
+                              <MemberAvatar name={client.name} url={clientPhotos[client._id]} />
                               <div className="flex-1 min-w-0">
                                 <div className="observer-member-name">
                                   {client.name}

@@ -106,7 +106,7 @@ router.get("/inbox", protect, authorize("chairman", "admin"), inboxHandler(async
     { $sort: { "latest.sentAt": -1 } },
   ]);
   // WhatsApp does not provide profile photos in incoming webhooks. Use a
-  // matching CRM staff photo when one is available.
+  // matching CRM client or staff photo when one is available.
   const Staff = require("../models/Staff");
   const normalizePhone = value => {
     const digits = String(value || "").replace(/\D/g, "");
@@ -114,7 +114,14 @@ router.get("/inbox", protect, authorize("chairman", "admin"), inboxHandler(async
   };
   const staff = await Staff.find({ avatarUrl: { $exists: true, $ne: "" } })
     .select("phone avatarUrl").lean();
-  const photos = new Map(staff.map(person => [normalizePhone(person.phone), person.avatarUrl]));
+  const clients = await require("../models/Client")
+    .find({ isDeleted: false, avatarUrl: { $exists: true, $nin: ["", null] } })
+    .select("phone whatsapp +avatarUrl").lean();
+  const photos = new Map([
+    ...clients.flatMap(person => [person.phone, person.whatsapp].filter(Boolean)
+      .map(phone => [normalizePhone(phone), person.avatarUrl])),
+    ...staff.map(person => [normalizePhone(person.phone), person.avatarUrl]),
+  ]);
   res.json({ success: true, data: conversations.map(conversation => ({
     ...conversation, avatarUrl: photos.get(normalizePhone(conversation._id)) || "",
   })) });

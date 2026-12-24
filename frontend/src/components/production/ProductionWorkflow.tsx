@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import PageSkeleton from "../ui/PageSkeleton";
 import { useState, useEffect } from "react";
 import {
@@ -25,7 +26,7 @@ interface ProductionProject {
   projectName: string;
   booking: {
     bookingNumber: string;
-    client: { name: string; phone: string };
+    client: { _id?: string; name: string; phone: string };
     functionDetails: { type: string; date: string };
   };
   stages: ProductionStage[];
@@ -660,8 +661,7 @@ const ProductionWorkflow = () => {
                   {}
                   <div className="space-y-2">
                     <div className="flex items-center text-sm text-gray-600">
-                      <User className="w-4 h-4 mr-2" />
-                      {project.booking.client.name}
+                      <ClientName name={project.booking.client.name} id={project.booking.client._id} />
                     </div>
                     <div className="flex items-center text-sm text-gray-600">
                       <Calendar className="w-4 h-4 mr-2" />
@@ -755,7 +755,7 @@ const ProductionWorkflow = () => {
                   <div className="flex justify-between">
                     <span className="text-gray-600">Client:</span>
                     <span className="text-gray-900">
-                      {selectedProject.booking.client.name}
+                      <ClientName name={selectedProject.booking.client.name} id={selectedProject.booking.client._id} />
                     </span>
                   </div>
                   <div className="flex justify-between">

@@ -30,6 +30,7 @@ import PasswordInput from "../ui/PasswordInput";
 import ImportButton from "../ui/ImportButton";
 import { ACTION_BTN } from "../ui/ActionButton";
 import { resizeImage } from "../../utils/resizeImage";
+import { refreshClientPhotos, useClientPhotos } from "../../hooks/useClientPhotos";
 
 interface Branch {
   _id: string;
@@ -123,7 +124,7 @@ const ClientManagement = () => {
     branch: "",
   });
   const [submitting, setSubmitting] = useState(false);
-  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const photos = useClientPhotos();
   // undefined = not touched, "" = removed
   const [newPhoto, setNewPhoto] = useState<string>();
   const shownPhoto = newPhoto ?? (selectedClient ? photos[selectedClient._id] : "");
@@ -137,8 +138,6 @@ const ClientManagement = () => {
       } else {
         if (user?.branchId) params.branch = user.branchId;
       }
-      // Rows first; photos fill in when they arrive.
-      clientAPI.getPhotos(params).then(setPhotos).catch(() => {});
       const response = await clientAPI.getClients(
         Object.keys(params).length ? params : undefined,
       );
@@ -283,6 +282,7 @@ const ClientManagement = () => {
           message: "Client created successfully",
         });
       }
+      if (newPhoto !== undefined) refreshClientPhotos();
       fetchClients();
       setShowAddModal(false);
       setShowEditModal(false);
@@ -540,7 +540,7 @@ const ClientManagement = () => {
                 {}
                 <div className="crm-mobile-card-heading px-4 py-3 flex items-center justify-between gap-3">
                   <p className="font-bold text-white text-sm min-w-0">
-                    <ClientName name={client.name} photo={photos[client._id]} />
+                    <ClientName name={client.name} id={client._id} />
                   </p>
                   <span
                     className={`shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${getStatusBadgeClasses(client.status)}`}
@@ -649,7 +649,7 @@ const ClientManagement = () => {
                       {client.clientCode || "-"}
                     </td>
                     <td className="px-4 py-3 text-sm font-medium text-gray-900">
-                      <ClientName name={client.name} photo={photos[client._id]} />
+                      <ClientName name={client.name} id={client._id} />
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-600">
                       {client.phone}

@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import { chooseExport } from "../../utils/exportPreview";
 import { PagerBar, usePager } from "../ui/Pager";
 import PageSkeleton from "../ui/PageSkeleton";
@@ -2533,7 +2534,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                     <td className="px-4 py-2 whitespace-nowrap">
                       <div>
                         <div className="text-sm font-medium text-gray-900">
-                          {booking.client.name}
+                          <ClientName name={booking.client.name} id={booking.client._id} />
                         </div>
                         <div className="text-sm text-gray-500">
                           {booking.client.phone}
@@ -2797,7 +2798,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                   <div className="flex justify-between items-start mb-3">
                     <div className="flex-1">
                       <div className="text-sm font-semibold text-gray-900">
-                        {booking.client.name}
+                        <ClientName name={booking.client.name} id={booking.client._id} />
                       </div>
                       <div className="text-xs text-gray-500">
                         {booking.client.phone}
@@ -3075,7 +3076,7 @@ ${registerRows.length ? `<tr>${totalsRow}</tr>` : ""}</table></body></html>`;
                                   className={`w-full text-left px-4 py-2 text-sm transition-colors ${formData.clientId === client._id ? "bg-primary/10 text-primary font-bold" : "text-gray-600 hover:bg-gray-50"}`}
                                 >
                                   <div className="font-medium">
-                                    {client.name}
+                                    <ClientName name={client.name} id={client._id} />
                                   </div>
                                   <div className="text-[10px] opacity-70">
                                     {client.phone}

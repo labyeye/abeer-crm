@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { PagerBar, usePager } from "../ui/Pager";
 import { useAuth } from "../../contexts/AuthContext";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
 import WhatsAppButton from "../whatsapp/WhatsAppButton";
@@ -51,7 +52,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const { user } = useAuth();
   const { addNotification } = useNotification();
   const [clients, setClients] = useState<any[]>([]);
-  const [clientPhotos, setClientPhotos] = useState<Record<string, string>>({});
+  const clientPhotos = useClientPhotos();
   const [clientsLoading, setClientsLoading] = useState<boolean>(false);
   const [selectedClient, setSelectedClient] = useState<string | null>(null);
   const [bookings, setBookings] = useState<any[]>([]);
@@ -150,7 +151,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   };
 
   useEffect(() => {
-    clientAPI.getPhotos().then(setClientPhotos).catch(() => {});
     (async () => {
       setClientsLoading(true);
       try {
@@ -782,19 +782,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
           <div className="mx-auto space-y-8">
             {}
             <div className="payment-history-controls">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-                <h3 className="text-base font-semibold text-gray-800">
-                  {user?.role === "client"
-                    ? "Payments Given (Receipts)"
-                    : "All Payment History & Bills"}
+              {user?.role !== "client" && (
+                <h3 className="text-base font-semibold text-gray-800 mb-3">
+                  All Payment History & Bills
                 </h3>
-              </div>
+              )}
 
               {/* Payment filters */}
               <div className="payment-filter-row">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <input type="text" placeholder="Search client, booking, ref..." value={filterSearch}
+                  <input type="text" placeholder={user?.role === "client" ? "Search booking, ref..." : "Search client, booking, ref..."} value={filterSearch}
                     onChange={e => setFilterSearch(e.target.value)}
                     className="w-full pl-9 pr-4 py-2 text-sm border rounded-lg" />
                 </div>
@@ -853,6 +851,12 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                   </button>
                 )}
               </div>
+
+              {user?.role === "client" && (
+                <h3 className="text-base font-semibold text-gray-800 mb-3">
+                  Payments Given (Receipts)
+                </h3>
+              )}
 
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
               {allPaymentsLoading ? (
@@ -1172,7 +1176,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
 
             {}
             {(user?.role === "client" || selectedClient) && (
-              <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
+              <div data-no-toolbar className="bg-white rounded-xl shadow-lg border border-gray-200 p-6">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xl font-bold text-gray-800">
                     {user?.role === "client"

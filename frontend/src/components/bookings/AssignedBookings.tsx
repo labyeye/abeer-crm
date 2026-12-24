@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import PageSkeleton from "../ui/PageSkeleton";
 import { PagerBar, usePager } from "../ui/Pager";
 import React, { useEffect, useState, useRef } from "react";
@@ -428,7 +429,7 @@ const AssignedBookings: React.FC = () => {
 
                       <div className="text-sm text-gray-600 mt-2">
                         <div className="font-medium text-gray-800">
-                          {b.client?.name || "N/A"}
+                          {b.client?.name ? <ClientName name={b.client.name} id={b.client._id} /> : "N/A"}
                         </div>
                         {b.client?.phone && (
                           <div className="text-xs text-gray-500">

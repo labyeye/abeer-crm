@@ -21,6 +21,7 @@ import {
 import { dailyExpensesAPI, branchAPI, clientAPI, withPhotos } from "../../services/api";
 import WhatsAppButton from "../whatsapp/WhatsAppButton";
 import { useAuth } from "../../contexts/AuthContext";
+import { useClientPhotos } from "../../hooks/useClientPhotos";
 import { useNotification } from "../../contexts/NotificationContext";
 import FixedExpenses from "../finance/FixedExpenses";
 import { useReactToPrint } from "react-to-print";
@@ -70,7 +71,7 @@ const DailyExpenses = () => {
   const [editingPurposeId, setEditingPurposeId] = useState<string | null>(null);
   const [editingPurposeName, setEditingPurposeName] = useState("");
   const [clients, setClients] = useState<any[]>([]);
-  const [clientPhotos, setClientPhotos] = useState<Record<string, string>>({});
+  const clientPhotos = useClientPhotos();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState<any>({
@@ -232,7 +233,6 @@ const DailyExpenses = () => {
   };
 
   const fetchClients = async () => {
-    clientAPI.getPhotos().then(setClientPhotos).catch(() => {});
     try {
       const cRes = await clientAPI.getClients();
       const list = (cRes && (cRes.data || cRes)) || [];
@@ -1674,10 +1674,13 @@ const DailyExpenses = () => {
                     </p>
                   </div>
                   {exp.client && (
-                    <p className="text-sm text-gray-600 mb-1">
-                      <span className="font-medium">Client:</span>{" "}
-                      {exp.client.name}
-                    </p>
+                    <div className="payment-client-person text-sm text-gray-600 mb-1">
+                      <ExpenseClientAvatar photo={clientPhotos[exp.client._id]} />
+                      <span>
+                        <span className="font-medium">Client:</span>{" "}
+                        {exp.client.name}
+                      </span>
+                    </div>
                   )}
                   {exp.paidBy?.name && (
                     <div className="payment-client-person text-sm mb-1">

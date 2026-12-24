@@ -2497,7 +2497,7 @@ const Dashboard = () => {
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
-                            <ClientName name={row.booking.client?.name} />
+                            <ClientName name={row.booking.client?.name} id={row.booking.client?._id} />
                           </td>
                           <td className="px-5 py-4 border-r border-gray-200">
                             <div
@@ -2652,7 +2652,7 @@ const Dashboard = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Client</span>
                       <span className="font-semibold text-gray-900 text-right">
-                        <ClientName name={row.booking.client?.name} />
+                        <ClientName name={row.booking.client?.name} id={row.booking.client?._id} />
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
@@ -3185,7 +3185,7 @@ const Dashboard = () => {
                             </span>
                           </td>
                           <td className="px-5 py-4 text-sm text-gray-900 font-medium max-w-[220px] break-words border-r border-gray-200">
-                            <ClientName name={row.booking.client?.name} />
+                            <ClientName name={row.booking.client?.name} id={row.booking.client?._id} />
                           </td>
                           {(user?.role === "staff" || hasRole("chairman")) && (
                             <td className="px-5 py-4 text-sm text-gray-900 font-medium border-r border-gray-200">
@@ -3640,7 +3640,7 @@ const Dashboard = () => {
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Customer</span>
                       <span className="font-semibold text-gray-900 text-right">
-                        <ClientName name={row.booking.client?.name} />
+                        <ClientName name={row.booking.client?.name} id={row.booking.client?._id} />
                       </span>
                     </div>
                     {(user?.role === "staff" || hasRole("chairman")) &&

@@ -1,3 +1,4 @@
+import ClientName from "../dashboard/ClientName";
 import React, { useEffect, useState } from "react";
 import { PagerBar, usePager } from "../ui/Pager";
 import { loanAPI, branchAPI, clientAPI } from "../../services/api";
@@ -1057,7 +1058,7 @@ const LoanManagement: React.FC = () => {
                       {l.type.replace("_", " ")} Loan
                     </p>
                     <p className="text-xs text-white/70">
-                      {l.type === "bank" ? l.bankName : l.client?.name}
+                      {l.type === "bank" || !l.client ? l.bankName : <ClientName name={l.client.name} id={l.client._id} />}
                     </p>
                   </div>
                   <span className={getStatusBadgeClasses(status)}>
@@ -1165,7 +1166,7 @@ const LoanManagement: React.FC = () => {
                       {l.type.replace("_", " ")}
                     </td>
                     <td className="px-4 py-3">
-                      {l.type === "bank" ? l.bankName : l.client?.name}
+                      {l.type === "bank" || !l.client ? l.bankName : <ClientName name={l.client.name} id={l.client._id} />}
                     </td>
                     <td className="px-4 py-3 font-medium">
                       ₹{(l.amount || 0).toLocaleString("en-IN")}
