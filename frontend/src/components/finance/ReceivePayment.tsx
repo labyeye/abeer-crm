@@ -1180,8 +1180,8 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-xl font-bold text-gray-800">
                     {user?.role === "client"
-                      ? "Payments Received (from Daily Expenses)"
-                      : "Payments Made to Client (from Daily Expenses)"}
+                      ? "Payments Received"
+                      : "Payments Made to Client"}
                   </h3>
                   <div className="text-sm text-gray-500 font-medium bg-gray-50 px-3 py-1 rounded-full border border-gray-100">
                     Total Records: {dailyExpenses.length} | Total Amount: ₹
