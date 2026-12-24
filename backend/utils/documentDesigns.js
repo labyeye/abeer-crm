@@ -12,6 +12,8 @@ const DESIGN_TYPES = [
   "report-expense",
   "report-balanceSheet",
   "report-dues",
+  "receipt-payment",
+  "receipt-expense",
 ];
 
 /**

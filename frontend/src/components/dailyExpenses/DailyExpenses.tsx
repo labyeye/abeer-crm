@@ -2,9 +2,11 @@ import { categoryBadgeClass } from "../../utils/badgeTone";
 import { CalendarDays, CalendarClock, Calendar, Wallet, CheckCircle2, Trophy } from "lucide-react";
 import DashboardMetricCard from "../ui/DashboardMetricCard";
 import PageSkeleton from "../ui/PageSkeleton";
-import { useEffect, useState, useRef } from "react";
+import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import {
   Plus,
+  Palette,
+  Check,
   Edit,
   Trash,
   IndianRupee,
@@ -23,7 +25,12 @@ import FixedExpenses from "../finance/FixedExpenses";
 import { useReactToPrint } from "react-to-print";
 import ExpensePDFTemplate from "../finance/ExpensePDFTemplate";
 import { downloadExpenseVoucherPdf } from "../finance/expenseVoucherPdf";
+import { canEditDesigns } from "../designer/DocumentDesigner";
 import { ACTION_BTN } from "../ui/ActionButton";
+
+const ReceiptDesigner = lazy(
+  () => import("../receiptDesigner/ReceiptDesigner"),
+);
 
 const ExpenseClientAvatar = ({ photo }: { photo?: string }) => {
   const [failed, setFailed] = useState(false);
@@ -45,6 +52,7 @@ const DailyExpenses = () => {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(false);
   const [formData, setFormData] = useState<any>({
     date: "",
     purpose: "",
@@ -422,10 +430,10 @@ const DailyExpenses = () => {
       {showForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg flex justify-between items-center">
+            <div className="crm-popup-heading sticky top-0 px-6 py-4 flex justify-between items-center">
               <div>
                 <h3 className="text-xl font-bold">Add New Expense</h3>
-                <p className="text-primary-900 text-sm mt-1">
+                <p className="text-sm mt-1">
                   Create a new daily expense record
                 </p>
               </div>
@@ -893,7 +901,7 @@ const DailyExpenses = () => {
                   <h4 className="text-sm font-semibold text-gray-700 mb-2">
                     Add New Purpose
                   </h4>
-                  <div className="flex items-center space-x-2">
+                  <div className="purpose-edit-row">
                     <input
                       placeholder="Enter purpose name"
                       value={newPurposeName}
@@ -930,18 +938,22 @@ const DailyExpenses = () => {
                           });
                         }
                       }}
-                      className="px-4 py-2 bg-primary  text-white rounded-lg hover:bg-primary  transition"
+                      className="purpose-icon-btn is-save"
+                      aria-label="Save purpose"
+                      title="Save"
                     >
-                      Save
+                      <Check className="w-5 h-5" />
                     </button>
                     <button
                       onClick={() => {
                         setShowAddPurpose(false);
                         setNewPurposeName("");
                       }}
-                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                      className="purpose-icon-btn"
+                      aria-label="Cancel"
+                      title="Cancel"
                     >
-                      Cancel
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
                 </div>
@@ -953,7 +965,7 @@ const DailyExpenses = () => {
                   <h4 className="text-sm font-semibold text-gray-700 mb-2">
                     Edit Purpose
                   </h4>
-                  <div className="flex items-center space-x-2">
+                  <div className="purpose-edit-row">
                     <input
                       placeholder="Edit purpose name"
                       value={editingPurposeName}
@@ -999,18 +1011,22 @@ const DailyExpenses = () => {
                           });
                         }
                       }}
-                      className="px-4 py-2 bg-secondary-600 text-white rounded-lg hover:bg-secondary-700 transition"
+                      className="purpose-icon-btn is-save"
+                      aria-label="Save purpose"
+                      title="Save"
                     >
-                      Save
+                      <Check className="w-5 h-5" />
                     </button>
                     <button
                       onClick={() => {
                         setEditingPurposeId(null);
                         setEditingPurposeName("");
                       }}
-                      className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                      className="purpose-icon-btn"
+                      aria-label="Cancel"
+                      title="Cancel"
                     >
-                      Cancel
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
                 </div>
@@ -1058,7 +1074,7 @@ const DailyExpenses = () => {
       {showEditModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-gradient-to-r from-primary-600 to-primary-700 text-white p-6 rounded-t-lg">
+            <div className="crm-popup-heading sticky top-0 px-6 py-4">
               <h3 className="text-xl font-bold">Edit Expense</h3>
               <p className="text-primary-100 text-sm mt-1">
                 Update expense details
@@ -1590,6 +1606,17 @@ const DailyExpenses = () => {
             <CalendarClock className="w-5 h-5" />
             <span>Fixed Expenses</span>
           </button>
+          {canEditDesigns(user) && (
+            <button
+              type="button"
+              onClick={() => setEditingTemplate(true)}
+              aria-label="Receipt template"
+              className="payment-record-button flex-1 md:flex-none inline-flex items-center justify-center px-5 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm active:scale-95 gap-2 font-medium"
+            >
+              <Palette className="w-5 h-5" />
+              <span>Receipt template</span>
+            </button>
+          )}
       </div>
       {expenses.length !== filteredExpenses.length && (
         <p className="text-xs text-gray-400">Showing {filteredExpenses.length} of {expenses.length} expenses</p>
@@ -1870,6 +1897,14 @@ const DailyExpenses = () => {
           <ExpensePDFTemplate ref={pdfRef} data={selectedExpenseForPDF} />
         )}
       </div>
+      {editingTemplate && (
+        <Suspense fallback={null}>
+          <ReceiptDesigner
+            type="receipt-expense"
+            onClose={() => setEditingTemplate(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

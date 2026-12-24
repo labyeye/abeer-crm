@@ -38,6 +38,7 @@ interface BookingData {
   currentDues?: number;
   totalDues?: number;
   event?: string;
+  notes?: string;
   videoOutput?: string;
   photoOutput?: string;
   rawOutput?: string;
@@ -79,6 +80,7 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
         ? data.schedule.length
         : data.items.length;
     const totalPages = Math.ceil(totalItems / ROWS_PER_PAGE);
+    const notes = (data.notes || "").trim();
     const numberToWords = (num: number): string => {
       if (num === 0) return "Zero";
 
@@ -542,6 +544,17 @@ const BookingPDFTemplate = forwardRef<HTMLDivElement, BookingPDFTemplateProps>(
               <div data-edit="rows" data-edit-label="Service rows" data-edit-style style={{ flex: 1 }}>{renderItemsForPage(pageIndex)}</div>
             </div>
 
+            {pageIndex === totalPages - 1 && notes && (
+              <div
+                data-edit="notes"
+                data-edit-label="Booking notes"
+                data-edit-style
+                className="border-t border-gray-300 px-3 py-2 text-[9px] leading-relaxed"
+                style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                <strong>Notes:</strong> {notes}
+              </div>
+            )}
             {pageIndex === totalPages - 1 && <TotalsSection />}
             <PageFooter />
           </div>

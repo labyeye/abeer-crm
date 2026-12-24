@@ -154,6 +154,7 @@ const AssignedBookings: React.FC = () => {
       gstAmount: b.pricing?.gstAmount || 0,
       discountAmount: b.pricing?.discountAmount || 0,
       event: b.event,
+      notes: b.notes,
       videoOutput: b.videoOutput,
       photoOutput: b.photoOutput,
       rawOutput: b.rawOutput,

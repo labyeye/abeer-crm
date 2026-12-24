@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useNotification } from "../../contexts/NotificationContext";
 import { clientAPI, paymentAPI, dailyExpensesAPI } from "../../services/api";
@@ -21,6 +21,7 @@ import {
   Search,
   Filter,
   UserRound,
+  Palette,
 } from "lucide-react";
 import {
   DEFAULT_RECEIPT_QR_POSITION_MM,
@@ -31,6 +32,11 @@ import {
 import { whatsappAPI } from "../../services/api";
 import { withResolvedBranch } from "./paymentBranch";
 import { ACTION_BTN } from "../ui/ActionButton";
+import { canEditDesigns } from "../designer/DocumentDesigner";
+
+const ReceiptDesigner = lazy(
+  () => import("../receiptDesigner/ReceiptDesigner"),
+);
 
 const PaymentClientAvatar: React.FC<{ photo?: string }> = ({ photo }) => {
   const [failed, setFailed] = useState(false);
@@ -85,6 +91,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
     Record<string, number>
   >({});
   const [showModal, setShowModal] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState(false);
   const [deleteConfirmPayment, setDeleteConfirmPayment] = useState<any>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -776,26 +783,6 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                     ? "Payments Given (Receipts)"
                     : "All Payment History & Bills"}
                 </h3>
-                <div className="payment-total-badge">
-                  <div>
-                    <span>Records</span>
-                    <strong>
-                      {filteredPayments.length}
-                      {allPayments.length !== filteredPayments.length && (
-                        <small> of {allPayments.length}</small>
-                      )}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Total Amount</span>
-                    <strong>
-                      ₹
-                      {filteredPayments
-                        .reduce((sum, p) => sum + Number(p.amount || 0), 0)
-                        .toLocaleString("en-IN")}
-                    </strong>
-                  </div>
-                </div>
               </div>
 
               {/* Payment filters */}
@@ -849,6 +836,17 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                 <span>Record Payment</span>
               </button>
             )}
+                {canEditDesigns(user) && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingTemplate(true)}
+                    aria-label="Receipt template"
+                    className="payment-record-button inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 text-sm font-medium whitespace-nowrap"
+                  >
+                    <Palette className="w-4 h-4" />
+                    <span>Receipt template</span>
+                  </button>
+                )}
               </div>
 
               <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -1274,7 +1272,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="bg-white shadow-2xl shadow-black/50 rounded-xl max-w-8xl max-h-[90vh] overflow-y-auto">
-            <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+            <div className="crm-popup-heading sticky top-0 px-6 py-4 flex justify-between items-center">
               <h3 className="text-xl font-bold text-gray-900">
                 {editingPaymentId ? "Edit Payment" : "Record New Payment"}
               </h3>
@@ -1947,7 +1945,7 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
                       </div>
                     )}
                   </div>
-                  <div className="flex-1">
+                  <div className="flex-1 mt-5">
                     <label className="block text-sm font-semibold text-gray-700 mb-2">
                       Amount
                     </label>
@@ -2268,6 +2266,14 @@ const ReceivePayment: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
             </div>
           </div>
         </div>
+      )}
+      {editingTemplate && (
+        <Suspense fallback={null}>
+          <ReceiptDesigner
+            type="receipt-payment"
+            onClose={() => setEditingTemplate(false)}
+          />
+        </Suspense>
       )}
     </>
   );

@@ -7,6 +7,8 @@ const Payment = require("../models/Payment");
 const Booking = require("../models/Booking");
 const Counter = require("../models/Counter");
 const asyncHandler = require("../utils/asyncHandler");
+const { getDocumentDesign } = require("../utils/documentDesigns");
+const { receiptPublicLink } = require("../utils/customReceipt");
 
 // Move a client's advance balance by delta (never below 0).
 async function adjustClientAdvance(clientId, delta) {
@@ -149,7 +151,10 @@ router.get(
 
     return res.status(200).json({
       success: true,
-      data: payment,
+      data: {
+        ...payment,
+        pdfDesign: await getDocumentDesign("receipt-payment"),
+      },
     });
   }),
 );
@@ -175,20 +180,7 @@ router.get(
       return res.status(403).json({ success: false, message: access.message });
     }
 
-    const token = jwt.sign(
-      {
-        purpose: "receive_payment_pdf",
-        paymentId: String(payment._id),
-      },
-      process.env.JWT_SECRET,
-      process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN
-        ? { expiresIn: process.env.PAYMENT_PDF_TOKEN_EXPIRES_IN }
-        : {},
-    );
-
-    const frontendBase =
-      process.env.FRONTEND_PUBLIC_URL || "https://abeerobserver.in";
-    const publicUrl = `${frontendBase}/public/receive-payment-pdf/${payment._id}?token=${token}`;
+    const { token, publicUrl } = receiptPublicLink(payment._id);
 
     return res.status(200).json({
       success: true,

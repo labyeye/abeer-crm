@@ -45,6 +45,16 @@ router.put(
         .status(400)
         .json({ success: false, message: "Design name and content are required" });
     }
+    if (
+      req.params.type.startsWith("receipt-") &&
+      (name.trim() !== "default" ||
+        !Array.isArray(design.fields) ||
+        typeof design.template !== "string")
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Receipt template is not valid" });
+    }
     if (Buffer.byteLength(JSON.stringify(design)) > MAX_BYTES) {
       return res.status(413).json({
         success: false,

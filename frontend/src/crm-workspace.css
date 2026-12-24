@@ -1013,7 +1013,7 @@
 
 /* Consistent spacing between page sections */
 .crm-dashboard {
-  gap: 10px !important;
+  gap: 16px !important;
 }
 .crm-dashboard .crm-chart-grid {
   margin-top: 0 !important;
@@ -1023,7 +1023,7 @@
 }
 .crm-workspace-content > .flex.flex-col,
 .crm-workspace-content > div > .flex.flex-col {
-  row-gap: 10px !important;
+  row-gap: 16px !important;
 }
 .crm-workspace-content > :is(.space-y-4, .space-y-6, .space-y-8),
 .crm-workspace-content > div > :is(.space-y-4, .space-y-6, .space-y-8) {
@@ -1038,7 +1038,7 @@
   > :is(.space-y-4, .space-y-6, .space-y-8)
   > :not([hidden])
   ~ :not([hidden]) {
-  margin-top: 10px;
+  margin-top: 16px;
   margin-bottom: 0;
 }
 
@@ -4149,34 +4149,6 @@
   border-top: 1px solid #dce9e5;
 }
 
-.payment-total-badge {
-  display: flex;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
-}
-.payment-total-badge > div {
-  flex: 1;
-  padding: 7px 16px;
-}
-.payment-total-badge > div + div {
-  border-left: 1px solid rgba(255, 255, 255, 0.3);
-}
-.payment-total-badge span {
-  display: block;
-  font-size: 11px;
-  opacity: 0.9;
-}
-.payment-total-badge strong {
-  font-size: 16px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.payment-total-badge small {
-  font-weight: 400;
-}
-
 #root .wa-log-details {
   padding: 6px 14px;
   border: 1px solid #9fc4bb;
@@ -4193,7 +4165,77 @@
   .booking-page-layout > .grid:first-child > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
-  .payment-total-badge {
-    width: 100%;
+}
+
+/* Popup headings stay on top of the fields that scroll under them. The
+   dropdown menus inside the popups use z-index 60-70. */
+#root#root#root .crm-popup-heading {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: linear-gradient(115deg, #285e68, #397c7e);
+  border: 0;
+  border-radius: 16px 16px 0 0;
+}
+#root#root#root .crm-popup-heading :is(h2, h3, p, button) {
+  color: #f5f9fa !important;
+  text-shadow: none;
+}
+/* Labels that already have an icon do not need the automatic one. */
+#root label[data-fi]:has(> svg)::before {
+  content: none;
+}
+
+/* Add / edit purpose: the name takes the row, save and cancel are icons. */
+.purpose-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.purpose-edit-row input {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+#root#root#root .purpose-icon-btn {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid #b9d0cb;
+  border-radius: 50% !important;
+  background: #fff;
+  color: #35595a;
+}
+#root#root#root .purpose-icon-btn.is-save {
+  border-color: #2f6f6f;
+  background: #2f6f6f;
+  color: #fff;
+}
+
+/* Phones: clear space between cards, and no white box joining them together. */
+@media (max-width: 767px) {
+  #root#root .crm-workspace-content .grid:has(> .crm-activity-card),
+  #root#root .crm-workspace-content .salary-metrics,
+  #root#root .crm-dashboard > .grid,
+  #root#root .crm-dashboard .crm-chart-grid {
+    gap: 12px;
+  }
+  /* The grid gap already separates these; do not add a second margin. */
+  #root#root .crm-workspace-content .crm-separated-cards > * {
+    margin-block: 0 !important;
+  }
+  #root#root .crm-workspace-content table.crm-card-table > tbody > tr {
+    margin-bottom: 16px;
+  }
+  #root#root .crm-workspace-content table.crm-card-table > tbody > tr:last-child {
+    margin-bottom: 0;
+  }
+  #root#root#root .crm-workspace-content .bg-white:not(.fixed *):has(> .crm-card-table-wrap):not(:has(> :is(h2, h3, .flex.justify-between))) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 }

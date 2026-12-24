@@ -9,6 +9,7 @@ type Repayment = {
   amount?: number;
   date?: string;
   note?: string;
+  transactionId?: string;
   createdBy?: any;
 };
 
@@ -20,6 +21,7 @@ type Loan = {
   amount: number;
   dateReceived?: string;
   interestRate?: number;
+  interestPeriodUnit?: string;
   tenure?: number;
   tenureUnit?: "years" | "months";
   remainingAmount?: number;
@@ -42,7 +44,6 @@ type LoanStatementProps = {
   branch?: Branch;
   startDate?: string;
   endDate?: string;
-  loansPerPage?: number;
 };
 
 type TaskStatementProps = {
@@ -221,17 +222,6 @@ div, p, span, label {
   // ... baaki styles
 }
 `;
-const calculateEMI = (loan: Loan) => {
-  const months =
-    loan.tenureUnit === "years" ? (loan.tenure || 0) * 12 : loan.tenure || 0;
-  if (!months || months <= 0) return 0;
-  const r = (loan.interestRate || 0) / 100 / 12;
-  const P = loan.amount || 0;
-  if (r === 0) return P / months;
-  const emi = (P * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
-  return emi;
-};
-
 // First page of every report carries the header + summary, so it only gets
 // FIRST_PAGE_ROWS rows; the remaining pages use the normal rowsPerPage.
 const FIRST_PAGE_ROWS = 5;
@@ -249,388 +239,429 @@ const pageStart = (pageIndex: number, perPage: number) =>
     ? 0
     : Math.min(FIRST_PAGE_ROWS, perPage) + (pageIndex - 1) * perPage;
 
-export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
-  ({ loans = [], branch, startDate, endDate, loansPerPage = 2 }, ref) => {
-    const totalLoanAmount = loans.reduce((s, l) => s + (l.amount || 0), 0);
-    const totalInterest = loans.reduce(
-      (s, l) => s + ((l.interestRate || 0) * (l.amount || 0)) / 100,
-      0,
-    );
-    const totalOutstanding = loans.reduce(
-      (s, l) => s + (l.remainingAmount || 0),
-      0,
-    );
+const LOAN_PAGE_HEIGHT = 940; // px left for content on an A4 page
+const inr = (n: number) =>
+  `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-    const isLandscape = false;
-    const width = isLandscape ? "297mm" : "210mm";
-    const height = isLandscape ? "210mm" : "297mm";
-    const minHeight = isLandscape ? "210mm" : "297mm";
-    const localPageStyles = `${pageStyles}\n@media print { @page { size: A4 ${isLandscape ? "landscape" : "portrait"}; margin: 6mm; } }\n.pdf-page table { table-layout: fixed !important; width: 100% !important; }\n.pdf-page td, .pdf-page th { overflow-wrap: break-word !important; word-break: break-word !important; }`;
+const dayStart = (d?: string) => (d ? new Date(d).setHours(0, 0, 0, 0) : null);
+const dayEnd = (d?: string) =>
+  d ? new Date(d).setHours(23, 59, 59, 999) : null;
 
-    const pages: Loan[][] = [];
-    let currentPage: Loan[] = [];
-    const LARGE_REPAYMENT_THRESHOLD = 8;
-    for (const loan of loans) {
-      const repaymentsLen = Array.isArray(loan.repayments)
-        ? loan.repayments.length
-        : 0;
-      if (repaymentsLen > LARGE_REPAYMENT_THRESHOLD) {
-        if (currentPage.length > 0) {
-          pages.push(currentPage);
-          currentPage = [];
-        }
-        pages.push([loan]);
-        continue;
-      }
+type LoanRow = {
+  date?: string;
+  text: string;
+  paid?: number;
+  totalPaid: number;
+  balance: number;
+};
 
-      currentPage.push(loan);
-      if (currentPage.length >= loansPerPage) {
-        pages.push(currentPage);
-        currentPage = [];
-      }
+// Everything one loan prints: its figures and the payments of the period.
+const loanAccount = (loan: Loan, startDate?: string, endDate?: string) => {
+  const amount = Number(loan.amount || 0);
+  const outstanding = Number(loan.remainingAmount || 0);
+  const payments = [...(loan.repayments || [])].sort(
+    (a, b) => new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime(),
+  );
+  const listed = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const principalPaid = Math.max(0, amount - outstanding);
+  // Reductions made by editing the loan have no payment entry of their own.
+  const unlisted = Math.max(0, Math.round((principalPaid - listed) * 100) / 100);
+  const paid = listed + unlisted;
+
+  const months =
+    loan.tenureUnit === "years" ? (loan.tenure || 0) * 12 : loan.tenure || 0;
+  // Same rule as the Loans page: "monthly" above 3% is really a yearly rate.
+  const rawRate = Number(loan.interestRate || 0);
+  const perMonth = loan.interestPeriodUnit === "monthly" && rawRate <= 3;
+  const rate = rawRate / 100 / (perMonth ? 1 : 12);
+  const emi = !months
+    ? 0
+    : rate
+      ? (amount * rate * Math.pow(1 + rate, months)) /
+        (Math.pow(1 + rate, months) - 1)
+      : amount / months;
+
+  const from = dayStart(startDate);
+  const to = dayEnd(endDate);
+  const rows: LoanRow[] = [];
+  let totalPaid = unlisted;
+  let before = unlisted;
+  for (const p of payments) {
+    const at = new Date(p.date || 0).getTime();
+    totalPaid += Number(p.amount || 0);
+    if (from !== null && at < from) {
+      before = totalPaid;
+      continue;
     }
-    if (currentPage.length > 0) pages.push(currentPage);
-    if (pages.length === 0) pages.push([]);
+    if (to !== null && at > to) continue;
+    rows.push({
+      date: p.date,
+      text:
+        [p.transactionId && `Txn ID: ${p.transactionId}`, p.note]
+          .filter(Boolean)
+          .join(" · ") || "-",
+      paid: Number(p.amount || 0),
+      totalPaid,
+      balance: Math.max(0, amount - totalPaid),
+    });
+  }
+  if (before > 0)
+    rows.unshift({
+      text: "Paid earlier (brought forward)",
+      totalPaid: before,
+      balance: Math.max(0, amount - before),
+    });
+
+  return {
+    loan,
+    name:
+      (loan.type === "bank" ? loan.bankName : loan.client?.name) || "Unnamed",
+    kind: loan.type === "bank" ? "Bank loan" : "Third-party loan",
+    amount,
+    outstanding,
+    paid,
+    interestPaid: Math.max(
+      0,
+      Math.round((listed - principalPaid) * 100) / 100,
+    ),
+    months,
+    rateText: rawRate ? `${rawRate}% ${perMonth ? "per month" : "per year"}` : "No interest",
+    emi,
+    periodPaid: rows.reduce((s, r) => s + (r.paid || 0), 0),
+    rows,
+  };
+};
+type LoanAccount = ReturnType<typeof loanAccount>;
+
+type LoanSection =
+  | { kind: "summary"; from: number; accounts: LoanAccount[]; last: boolean }
+  | {
+      kind: "loan";
+      no: number;
+      account: LoanAccount;
+      rows: LoanRow[];
+      first: boolean;
+      last: boolean;
+    };
+
+// Fills each page from the top; a long loan continues on the next page.
+const loanPagesOf = (accounts: LoanAccount[]) => {
+  const pages: LoanSection[][] = [[]];
+  let left = LOAN_PAGE_HEIGHT - 76; // the four totals on page one
+  const newPage = () => {
+    pages.push([]);
+    left = LOAN_PAGE_HEIGHT;
+  };
+  const rowHeight = (chars: number, perLine: number) =>
+    25 + Math.max(0, Math.ceil(chars / perLine) - 1) * 14;
+
+  let at = 0;
+  do {
+    left -= 66; // title and column names
+    const from = at;
+    while (at < accounts.length) {
+      const h = rowHeight(accounts[at].name.length, 22);
+      const total = at === accounts.length - 1 ? 27 : 0;
+      if (left < h + total && at > from) break;
+      left -= h;
+      at++;
+    }
+    const last = at >= accounts.length;
+    pages[pages.length - 1].push({
+      kind: "summary",
+      from,
+      accounts: accounts.slice(from, at),
+      last,
+    });
+    if (last) left -= 27;
+    else newPage();
+  } while (at < accounts.length);
+
+  accounts.forEach((account, index) => {
+    const { rows } = account;
+    let from = 0;
+    let first = true;
+    do {
+      const head = first ? 150 : 70;
+      const firstRow = rows.length ? rowHeight(rows[from].text.length, 38) : 27;
+      if (left < head + firstRow + 27 && pages[pages.length - 1].length)
+        newPage();
+      left -= head;
+      let to = from;
+      while (to < rows.length) {
+        const h = rowHeight(rows[to].text.length, 38);
+        const total = to === rows.length - 1 ? 27 : 0;
+        if (left < h + total && to > from) break;
+        left -= h;
+        to++;
+      }
+      const last = to >= rows.length;
+      pages[pages.length - 1].push({
+        kind: "loan",
+        no: index + 1,
+        account,
+        rows: rows.slice(from, to),
+        first,
+        last,
+      });
+      if (last) left -= rows.length ? 27 : 54;
+      else newPage();
+      from = to;
+      first = false;
+    } while (from < rows.length);
+  });
+  return pages;
+};
+
+const loanStyles = `
+@media print { @page { size: A4 portrait; margin: 0; } }
+.loan-pdf-page { color: #1f2937; font-family: Arial, sans-serif; font-size: 10px; line-height: 1.35; }
+.loan-pdf-page table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.loan-pdf-page :is(th, td) { border: 1px solid #9ca3af; padding: 5px 7px; font-size: 10px; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.loan-pdf-page th { background: #e5e7eb; font-weight: 700; }
+.loan-pdf-page :is(th, td).num { text-align: right; white-space: nowrap; }
+.loan-pdf-page tr.total td { background: #f3f4f6; font-weight: 700; }
+.loan-pdf-page td.label { background: #f9fafb; color: #4b5563; }
+.loan-pdf-page td.value { font-weight: 600; }
+.loan-pdf-page h3 { margin: 16px 0 0; padding: 6px 8px; font-size: 11px; font-weight: 700; color: #ffffff; background: #285e68; }
+`;
+
+export const LoanStatementPDF = forwardRef<HTMLDivElement, LoanStatementProps>(
+  ({ loans = [], branch, startDate, endDate }, ref) => {
+    const accounts = loans.map((l) => loanAccount(l, startDate, endDate));
+    const pages = loanPagesOf(accounts);
+    const sum = (
+      key: "amount" | "paid" | "outstanding" | "interestPaid",
+    ) => accounts.reduce((s, a) => s + a[key], 0);
+    const interestPaid = sum("interestPaid");
+
+    const summary = (section: LoanSection & { kind: "summary" }) => (
+      <div key={`summary-${section.from}`}>
+        <h3>All Loans{section.from > 0 ? " (continued)" : ""}</h3>
+        <table>
+          <colgroup>
+            {["6%", "24%", "16%", "13%", "14%", "13%", "14%"].map((w, i) => (
+              <col key={i} style={{ width: w }} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Name</th>
+              <th>Loan Type</th>
+              <th>Received On</th>
+              <th className="num">Loan Amount</th>
+              <th className="num">Paid</th>
+              <th className="num">Outstanding</th>
+            </tr>
+          </thead>
+          <tbody>
+            {section.accounts.map((a, i) => (
+              <tr key={a.loan._id}>
+                <td>{section.from + i + 1}</td>
+                <td>{a.name}</td>
+                <td>{a.kind}</td>
+                <td>{formatDate(a.loan.dateReceived)}</td>
+                <td className="num">{inr(a.amount)}</td>
+                <td className="num">{inr(a.paid)}</td>
+                <td className="num">{inr(a.outstanding)}</td>
+              </tr>
+            ))}
+            {section.last && (
+              <tr className="total">
+                <td colSpan={4}>Total</td>
+                <td className="num">{inr(sum("amount"))}</td>
+                <td className="num">{inr(sum("paid"))}</td>
+                <td className="num">{inr(sum("outstanding"))}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    );
+
+    const loanSection = (section: LoanSection & { kind: "loan" }) => {
+      const { account: a, rows } = section;
+      const details = [
+        ["Loan Amount", inr(a.amount), "Received On", formatDate(a.loan.dateReceived)],
+        ["Interest Rate", a.rateText, "Tenure", a.months ? `${a.months} months` : "-"],
+        ["Monthly EMI", a.emi ? inr(a.emi) : "-", "Outstanding Today", inr(a.outstanding)],
+      ];
+      return (
+        <div key={`${a.loan._id}-${section.first ? 0 : rows[0]?.date}`}>
+          <h3>
+            {section.no}. {a.name} - {a.kind}
+            {section.first ? "" : " (continued)"}
+          </h3>
+          {section.first && (
+            <table style={{ marginBottom: "6px" }}>
+              <colgroup>
+                {["20%", "30%", "20%", "30%"].map((w, i) => (
+                  <col key={i} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <tbody>
+                {details.map(([l1, v1, l2, v2]) => (
+                  <tr key={l1}>
+                    <td className="label">{l1}</td>
+                    <td className="value">{v1}</td>
+                    <td className="label">{l2}</td>
+                    <td className="value">{v2}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <table>
+            <colgroup>
+              {["15%", "37%", "16%", "16%", "16%"].map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Transaction ID / Note</th>
+                <th className="num">Payment</th>
+                <th className="num">Paid So Far</th>
+                <th className="num">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.date ? formatDate(r.date) : ""}</td>
+                  <td>{r.text}</td>
+                  <td className="num">{r.paid ? inr(r.paid) : "-"}</td>
+                  <td className="num">{inr(r.totalPaid)}</td>
+                  <td className="num">{inr(r.balance)}</td>
+                </tr>
+              ))}
+              {a.rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: "center" }}>
+                    No payments in this period
+                  </td>
+                </tr>
+              )}
+              {section.last && (
+                <tr className="total">
+                  <td colSpan={2}>Paid in this period</td>
+                  <td className="num">{inr(a.periodPaid)}</td>
+                  <td colSpan={2}></td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      );
+    };
+
+    const totals = [
+      ["Loans", String(accounts.length)],
+      ["Total Loan Amount", inr(sum("amount"))],
+      [
+        interestPaid > 0
+          ? `Total Paid (incl. ${inr(interestPaid)} interest)`
+          : "Total Paid",
+        inr(sum("paid")),
+      ],
+      ["Outstanding Today", inr(sum("outstanding"))],
+    ];
 
     return (
       <div ref={ref}>
-        {pages.map((pageLoans, pageIndex) => (
+        {pages.map((sections, pageIndex) => (
           <div
             key={pageIndex}
             className="bg-white pdf-page loan-pdf-page"
             style={{
-              width,
-              height,
-              minHeight,
-              fontSize: "9px",
+              width: "210mm",
+              height: "297mm",
               boxSizing: "border-box",
               position: "relative",
-              padding: "10mm",
-
-              paddingBottom: "120px",
+              padding: "9mm 10mm",
               backgroundColor: "white",
               overflow: "hidden",
               marginBottom: pageIndex < pages.length - 1 ? "12mm" : undefined,
               pageBreakAfter: pageIndex < pages.length - 1 ? "always" : "auto",
             }}
           >
-            <style dangerouslySetInnerHTML={{ __html: localPageStyles }} />
+            <style dangerouslySetInnerHTML={{ __html: loanStyles }} />
 
-            <div className="flex justify-between items-start mb-2 mt-5">
-              <div className="flex items-start"></div>
-              <div className="text-right text-[10px]">
-                <div className="font-semibold">
-                  Prepared On: {formatDate(new Date().toISOString())}
-                </div>
-                <div>
-                  Statement Period: {formatDate(startDate || "")} to{" "}
-                  {formatDate(endDate || "")}
-                </div>
-                {branch && <div>Branch: {branch.name}</div>}
-              </div>
-            </div>
-
-            <h2 className="text-center text-lg font-bold mb-4">
-              Loan Statement
-            </h2>
-
-            {pageIndex === 0 && (
-              <>
-                <table className="w-full border-collapse border border-gray-400 mt-2">
-                  <tfoot>
-                    <tr className="font-bold bg-gray-50">
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Loan Amount{" "}
-                        {totalLoanAmount.toLocaleString("en-IN")}/-
-                      </td>
-                      <td
-                        colSpan={3}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Interest Amount:{" "}
-                        {totalInterest.toLocaleString("en-IN", {
-                          maximumFractionDigits: 0,
-                        })}
-                        /-
-                      </td>
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Paid Amount:{" "}
-                        {loans
-                          .reduce(
-                            (sum, l) =>
-                              sum +
-                              ((l.amount || 0) - (l.remainingAmount || 0)),
-                            0,
-                          )
-                          .toLocaleString("en-IN", {
-                            maximumFractionDigits: 0,
-                          })}
-                        /-
-                      </td>
-                      <td
-                        colSpan={2}
-                        className="border border-gray-400 p-2 text-xs"
-                      >
-                        Total Outstanding Amount:{" "}
-                        {totalOutstanding.toLocaleString("en-IN")}/-
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </>
-            )}
-
-            <div className="w-full">
-              {pageLoans.map((loan) => {
-                const emi = calculateEMI(loan);
-                const totalMonths =
-                  loan.tenureUnit === "years"
-                    ? (loan.tenure || 0) * 12
-                    : loan.tenure || 0;
-                const paidAmount =
-                  (loan.amount || 0) - (loan.remainingAmount || 0);
-                const loanName =
-                  loan.type === "bank" ? loan.bankName : loan.client?.name;
-                const repayments = Array.isArray(loan.repayments)
-                  ? loan.repayments
-                  : [];
-
-                return (
-                  <div
-                    key={loan._id}
-                    className="avoid-break border border-gray-300 mb-4 p-2"
-                  >
-                    <table
-                      className="w-full mb-3"
-                      style={{ tableLayout: "fixed" }}
-                    >
-                      <tbody>
-                        <tr>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ width: "13%", whiteSpace: "nowrap" }}
-                          >
-                            Name:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{
-                              width: "27%",
-                              whiteSpace: "normal",
-                              wordBreak: "break-word",
-                            }}
-                          >
-                            {loanName}
-                          </td>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ width: "12%", whiteSpace: "nowrap" }}
-                          >
-                            Amount:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{ width: "10%", whiteSpace: "nowrap" }}
-                          >
-                            {(loan.amount || 0).toLocaleString("en-IN") +
-                              "\u00A0/-"}
-                          </td>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ width: "12%", whiteSpace: "nowrap" }}
-                          >
-                            Date Received:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{ width: "10%", whiteSpace: "nowrap" }}
-                          >
-                            {formatDate(loan.dateReceived)}
-                          </td>
-                        </tr>
-                        <tr>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            Interest Rate:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            {loan.interestRate || 0}%
-                          </td>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            Tenure:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            {totalMonths} months
-                          </td>
-                          <td
-                            className="text-xs font-semibold"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            EMI:
-                          </td>
-                          <td
-                            className="text-xs"
-                            style={{ whiteSpace: "nowrap" }}
-                          >
-                            {emi.toLocaleString("en-IN", {
-                              maximumFractionDigits: 2,
-                            }) + "\u00A0/-"}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    <table className="w-full border-collapse border border-gray-300 text-xs mb-2">
-                      <thead>
-                        <tr className="bg-gray-100">
-                          <th className="border border-gray-300 p-1 align-middle">
-                            Date
-                          </th>
-                          <th className="border border-gray-300 p-1 text-right align-middle">
-                            Amount Paid
-                          </th>
-                          <th className="border border-gray-300 p-1 text-right align-middle">
-                            Paid So Far
-                          </th>
-                          <th className="border border-gray-300 p-1 text-right align-middle">
-                            Remaining
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {repayments.length > 0 ? (
-                          repayments.map((payment: any, idx: number) => {
-                            const amountPaid = payment.amount || 0;
-                            const totalPaidSoFar = repayments
-                              .slice(0, idx + 1)
-                              .reduce(
-                                (sum: number, p: any) => sum + (p.amount || 0),
-                                0,
-                              );
-                            const remainingAfterPayment =
-                              (loan.amount || 0) - totalPaidSoFar;
-
-                            if (startDate && payment.date) {
-                              const s = new Date(startDate);
-                              s.setHours(0, 0, 0, 0);
-                              if (new Date(payment.date) < s) return null;
-                            }
-                            if (endDate && payment.date) {
-                              const e = new Date(endDate);
-                              e.setHours(23, 59, 59, 999);
-                              if (new Date(payment.date) > e) return null;
-                            }
-
-                            return (
-                              <tr key={idx}>
-                                <td
-                                  className="border border-gray-400 p-2 align-middle"
-                                  style={{ verticalAlign: "middle" }}
-                                >
-                                  {payment.date
-                                    ? formatDate(payment.date)
-                                    : "-"}
-                                </td>
-                                <td
-                                  className="border border-gray-400 p-2 text-right align-middle"
-                                  style={{ verticalAlign: "middle" }}
-                                >
-                                  {amountPaid
-                                    ? `${amountPaid.toLocaleString("en-IN")}/-`
-                                    : "-"}
-                                </td>
-                                <td
-                                  className="border border-gray-300 p-1 text-right align-middle"
-                                  style={{ verticalAlign: "middle" }}
-                                >
-                                  {totalPaidSoFar.toLocaleString("en-IN")}/-
-                                </td>
-                                <td
-                                  className="border border-gray-300 p-1 text-right align-middle"
-                                  style={{ verticalAlign: "middle" }}
-                                >
-                                  {remainingAfterPayment.toLocaleString(
-                                    "en-IN",
-                                  )}
-                                  /-
-                                </td>
-                              </tr>
-                            );
-                          })
-                        ) : (
-                          <tr>
-                            <td
-                              colSpan={4}
-                              className="border border-gray-300 p-2 text-center text-gray-500 align-middle"
-                            >
-                              No payment history
-                            </td>
-                          </tr>
-                        )}
-                        <tr className="font-bold bg-gray-50">
-                          <td
-                            colSpan={2}
-                            className="border border-gray-300 p-1 align-middle"
-                          >
-                            Total Paid:
-                          </td>
-                          <td className="border border-gray-300 p-1 text-right align-middle">
-                            {paidAmount.toLocaleString("en-IN")}/-
-                          </td>
-                          <td className="border border-gray-300 p-1 text-right font-semibold text-red-600 align-middle">
-                            {(loan.remainingAmount || 0).toLocaleString(
-                              "en-IN",
-                            )}
-                            /-
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              })}
-            </div>
-
-            {}
             <div
               style={{
-                position: "absolute",
-                bottom: "28px",
-                right: "40px",
-                textAlign: "right",
-                width: "260px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                borderBottom: "2px solid #285e68",
+                paddingBottom: "8px",
               }}
             >
-              <div
-                style={{
-                  borderTop: "1px solid #9ca3af",
-                  paddingTop: "12px",
-                  display: "flex",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <p style={{ margin: 0, fontSize: "12px", fontStyle: "italic" }}>
-                  Authorized Signature
-                </p>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <img
+                  src={logo}
+                  alt="Company Logo"
+                  crossOrigin="anonymous"
+                  style={{ width: "46px", height: "46px", objectFit: "contain" }}
+                />
+                <div>
+                  <h1 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
+                    Loan Statement
+                  </h1>
+                  <div>Abeer Motion Picture Pvt. Ltd.</div>
+                </div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <div>
+                  Period: {formatDate(startDate)} to {formatDate(endDate)}
+                </div>
+                {branch && <div>Branch: {branch.name}</div>}
+                <div>
+                  Prepared On: {formatDate(new Date().toISOString())} | Page{" "}
+                  {pageIndex + 1} of {pages.length}
+                </div>
               </div>
             </div>
+
+            {pageIndex === 0 && (
+              <table style={{ marginTop: "12px" }}>
+                <tbody>
+                  <tr>
+                    {totals.map(([label, value]) => (
+                      <td key={label} style={{ padding: "7px 9px" }}>
+                        <div style={{ color: "#4b5563", fontSize: "9px" }}>
+                          {label}
+                        </div>
+                        <div style={{ fontSize: "14px", fontWeight: 700 }}>
+                          {value}
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            )}
+
+            {sections.map((s) =>
+              s.kind === "summary" ? summary(s) : loanSection(s),
+            )}
+
+            {pageIndex === pages.length - 1 && (
+              <div
+                style={{
+                  position: "absolute",
+                  bottom: "9mm",
+                  right: "10mm",
+                  width: "200px",
+                  borderTop: "1px solid #6b7280",
+                  paddingTop: "5px",
+                  textAlign: "center",
+                }}
+              >
+                Authorized Signature
+              </div>
+            )}
           </div>
         ))}
       </div>

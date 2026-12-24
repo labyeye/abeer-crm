@@ -257,9 +257,15 @@ const SpecialReports = () => {
       scaled.dataset.capturing = "1";
       scaled.style.zoom = "";
     }
+    // html2canvas measures text with an inline image; the global "img: block"
+    // rule breaks that and pushes the words down inside their rows.
+    const fix = document.createElement("style");
+    fix.textContent = "body > div > img { display: inline !important; }";
+    if (activeReport === "loan") document.head.appendChild(fix);
     try {
       return await captureFullSizeCanvases();
     } finally {
+      fix.remove();
       if (scaled) {
         delete scaled.dataset.capturing;
         scaled.style.zoom = zoom;
@@ -363,7 +369,10 @@ const SpecialReports = () => {
 
     const node = r.current as HTMLElement;
 
-    const allCells = node.querySelectorAll("td, th");
+    // The loan statement is captured exactly as shown; its pages are filled to fit.
+    const allCells = node.querySelectorAll(
+      activeReport === "loan" ? "td[data-none]" : "td, th",
+    );
     const originalCellStyles: Array<{ el: HTMLElement; style: string }> = [];
 
     allCells.forEach((cell) => {

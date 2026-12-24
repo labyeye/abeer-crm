@@ -3,6 +3,7 @@ import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
 import paymentVoucherTemplateUrl from "../../images/paymentVoucher.pdf?url";
+import { buildCustomReceipt } from "../receiptDesigner/customReceipt";
 import customFont from "../../assets/fonts/ShareTechMono-Regular.ttf";
 
 type TextAlign = "left" | "center" | "right";
@@ -521,7 +522,8 @@ export const downloadExpenseVoucherPdf = async (expense: any) => {
   const voucherNo =
     expense?.voucherNumber ||
     (expense?._id ? String(expense._id).slice(-8).toUpperCase() : "");
-  const bytes = await buildReceiptPdfBytes({
+  const custom = await buildCustomReceipt("receipt-expense", expense || {});
+  const bytes = custom || await buildReceiptPdfBytes({
     date: expense?.date,
     amount: Number(expense?.amount || 0),
     method: expense?.paymentMethod || "cash",

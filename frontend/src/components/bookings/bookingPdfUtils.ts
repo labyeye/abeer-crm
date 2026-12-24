@@ -105,6 +105,7 @@ export const buildBookingPdfData = (booking: any) => {
     gstAmount: booking.pricing?.gstAmount || 0,
     discountAmount: booking.pricing?.discountAmount || 0,
     event: booking.event,
+    notes: booking.notes,
     videoOutput: booking.videoOutput,
     photoOutput: booking.photoOutput,
     rawOutput: booking.rawOutput,

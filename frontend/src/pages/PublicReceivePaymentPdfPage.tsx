@@ -76,6 +76,7 @@ const PublicReceivePaymentPdfPage = () => {
         const bytes = await buildReceivePaymentPdfBytes(payment, {
           qrPublicUrl: window.location.href,
           qrPositionMm: DEFAULT_RECEIPT_QR_POSITION_MM,
+          design: payment.pdfDesign || null,
         });
 
         const safeBytes = new Uint8Array(bytes.byteLength);

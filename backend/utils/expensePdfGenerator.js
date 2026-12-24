@@ -1,4 +1,5 @@
 const PDFDocument = require("pdfkit");
+const { customReceiptBuffer } = require("./customReceipt");
 
 const COMPANY = {
   name: "Abeer Motion Picture Pvt. Ltd.",
@@ -223,7 +224,10 @@ function generateExpensePdf(expense, res) {
   doc.end();
 }
 
-function generateExpensePdfBuffer(expense) {
+async function generateExpensePdfBuffer(expense) {
+  const custom = await customReceiptBuffer("receipt-expense", expense);
+  if (custom) return custom;
+
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ margin: 40, size: "A4", bufferPages: true });
     const chunks = [];

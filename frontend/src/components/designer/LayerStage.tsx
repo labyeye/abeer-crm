@@ -7,6 +7,8 @@ export type StageItem = {
   locked?: boolean; fixedSize?: boolean; keepRatio?: boolean; noRotate?: boolean;
   /** Stays in place; only its right edge can be dragged (table columns). */
   widthOnly?: boolean;
+  /** Too flat for handles on its top and bottom edge: they would block dragging. */
+  thin?: boolean;
 };
 export type Patch = Partial<Pick<StageItem, "x" | "y" | "w" | "h" | "rotation">>;
 export type InlineText = {
@@ -176,7 +178,7 @@ export default function LayerStage(props: Props) {
       ))}
       {active && !text && (
         <div className={`layer-frame ${active.locked ? "is-locked" : ""}`} style={box(active)}>
-          {!active.locked && (!active.fixedSize || active.widthOnly) && HANDLES.filter(([hx, hy]) => active.widthOnly ? hx === 1 && !hy : !active.keepRatio || (hx && hy)).map(([hx, hy]) => (
+          {!active.locked && (!active.fixedSize || active.widthOnly) && HANDLES.filter(([hx, hy]) => active.thin && !hx ? false : active.widthOnly ? hx === 1 && !hy : !active.keepRatio || (hx && hy)).map(([hx, hy]) => (
             <i
               key={`${hx}${hy}`}
               className={`layer-handle ${hx && hy ? "" : "is-side"}`}

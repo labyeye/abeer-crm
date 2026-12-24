@@ -3,6 +3,7 @@ const fs = require("fs");
 const { PDFDocument, StandardFonts, rgb } = require("pdf-lib");
 const fontkit = require("@pdf-lib/fontkit");
 const QRCode = require("qrcode");
+const { customReceiptBuffer } = require("./customReceipt");
 
 const TEMPLATE_PATH = path.join(
   __dirname,
@@ -203,6 +204,9 @@ function drawSpacedText(page, font, pageHeight, text, point, opts = {}) {
 }
 
 async function generateMoneyReceiptPdfBuffer(payment, options = {}) {
+  const custom = await customReceiptBuffer("receipt-payment", payment);
+  if (custom) return custom;
+
   const templateBytes = fs.readFileSync(TEMPLATE_PATH);
   const fontBytes = fs.readFileSync(FONT_PATH);
 

@@ -2783,7 +2783,7 @@ const SalaryManagement = () => {
       {showPaymentModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 backdrop-blur-sm overflow-y-auto">
           <div className="crm-form-dialog bg-white shadow-2xl rounded-2xl w-full max-w-4xl my-auto">
-            <div className="crm-form-heading sticky top-0 px-6 py-4">
+            <div className="crm-form-heading crm-popup-heading sticky top-0 px-6 py-4">
               <h3 className="text-xl font-bold text-white">
                 {editSalaryId ? "Edit Salary" : "Record Salary Payment"}
               </h3>
@@ -2938,7 +2938,6 @@ const SalaryManagement = () => {
                               <option key={year} value={year}>{year}</option>
                             ))}
                           </select>
-                          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                         </div>
                       </div>
                     </div>
@@ -3690,7 +3689,7 @@ const SalaryManagement = () => {
       {showAdvanceModal && (
         <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
           <div className="crm-form-dialog bg-white shadow-2xl rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="crm-form-heading px-6 py-4">
+            <div className="crm-form-heading crm-popup-heading sticky top-0 px-6 py-4">
               <h3 className="text-lg font-medium">Record Advance</h3>
               <p className="text-sm mt-1">Record an advance for a crew member</p>
             </div>

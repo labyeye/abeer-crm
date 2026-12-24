@@ -3,6 +3,8 @@ import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import QRCode from "qrcode";
 import moneyReceiptTemplateUrl from "../../images/moneyreciept.pdf?url";
+import { buildCustomReceipt } from "../receiptDesigner/customReceipt";
+import type { ReceiptDesign } from "../receiptDesigner/receiptTemplate.mjs";
 import customFont from "../../assets/fonts/ShareTechMono-Regular.ttf";
 
 type TextAlign = "left" | "center" | "right";
@@ -54,6 +56,8 @@ interface QrPositionMm {
 interface ReceiptPdfOptions {
   qrPublicUrl?: string;
   qrPositionMm?: QrPositionMm;
+  /** Saved template, for public pages that cannot load it; null = original. */
+  design?: ReceiptDesign | null;
 }
 
 const CLEAN_QR_OPTIONS = {
@@ -301,6 +305,13 @@ const buildReceiptPdfBytes = async (
   payment: PaymentData,
   options?: ReceiptPdfOptions,
 ): Promise<Uint8Array> => {
+  const custom = await buildCustomReceipt(
+    "receipt-payment",
+    payment,
+    options?.qrPublicUrl,
+    options?.design,
+  );
+  if (custom) return custom;
   try {
     const [templateBytes, fontBytes] = await Promise.all([
       assetBytes(moneyReceiptTemplateUrl),

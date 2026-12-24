@@ -1,0 +1,5 @@
+.receipt-sheet { position: relative; background: #fff; box-shadow: 0 4px 14px #25464a30; }
+.receipt-sheet > img, .receipt-sheet > svg { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.receipt-sheet > svg { pointer-events: none; }
+.receipt-box { fill: #1689d212; stroke: #1689d280; stroke-width: .4; }
+.receipt-designer .id-layers button[draggable] { cursor: grab; }
